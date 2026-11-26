@@ -1,133 +1,209 @@
 ﻿using Engine.Core.ECS;
 using Engine.Core.Serialization;
-using Engine.Core.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Engine.Core.Runtime
 {
-
-    
-
-    public static class SceneManager
+    /// <summary>
+    /// Host-owned registry of named scenes. Registration is additive; activation
+    /// controls which registered scenes receive updates and renders. Manager
+    /// lifecycle is tracked here so deactivation and host shutdown do not shut a
+    /// manager down twice.
+    /// </summary>
+    public sealed class SceneManager
     {
-
-        /// The single active scene currently being simulated and rendered.
-        private static int _currentSceneIndex = 0;
-        public static GameScene? ActiveScene
+        private sealed class Registration
         {
-            get; private set;
-        }
-
-        public static GameScene? NextScene
-        {
-            get;
-            set;
-        }
-
-        public static Dictionary<int, GameScene> TotalScenes = new Dictionary<int, GameScene>();
-
-
-        public static void AddScene(int loadOrder, GameScene newScene)
-        {
-
-            if(!TotalScenes.Keys.Contains(loadOrder))
+            public Registration(string name, GameScene scene, int loadOrder)
             {
-                TotalScenes.Add(loadOrder, newScene);
-            }
-            else
-            {
-                //recursively attempt to addscene at the next available load order
-                loadOrder++;
-                Log.Warning("Load order for scene: " + newScene.SceneName + " was taken, attempting to add scene to next available load slot");
-                AddScene(loadOrder, newScene);
+                Name = name;
+                Scene = scene;
+                LoadOrder = loadOrder;
             }
 
-           
-
-
+            public string Name { get; }
+            public GameScene Scene { get; }
+            public int LoadOrder { get; }
+            public bool IsActive { get; set; }
+            public string? SourcePath { get; set; }
+            public DatabaseManager? Database { get; set; }
         }
 
+        private readonly Dictionary<string, Registration> _registrations = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<GameManager> _initializedManagers = new();
+        private readonly HashSet<GameManager> _shutdownManagers = new();
 
-        public static void LoadFirstScene()
+        public SceneManager(IEngineContext context, SessionGlobals? session = null)
         {
-            if(TotalScenes != null && TotalScenes.Count > 0)
-            {
-                //TODO change to serializing the scene;
-                _currentSceneIndex = 0;
-                ActiveScene = TotalScenes[GetOrderedLoadOrders()[0]];
-                SetNextScene();
-               
-            }
-               
-
-           
+            Context = context ?? throw new ArgumentNullException(nameof(context));
+            Session = session;
         }
 
-        private static List<int> GetOrderedLoadOrders()
+        public IEngineContext Context { get; }
+        public SessionGlobals? Session { get; }
+
+        public GameScene? PrimaryActiveScene => GetActiveScenes().FirstOrDefault();
+
+        public string? PrimaryActiveSceneName => ActiveRegistrations().FirstOrDefault()?.Name;
+
+        public void Register(string name, GameScene scene, int loadOrder)
         {
-            return TotalScenes.Keys.OrderBy(loadOrder => loadOrder).ToList();
+            if(string.IsNullOrWhiteSpace(name))
+                throw new ArgumentException("A scene name is required.", nameof(name));
+
+            if(scene == null)
+                throw new ArgumentNullException(nameof(scene));
+
+            if(_registrations.ContainsKey(name))
+                throw new InvalidOperationException($"[SceneManager] Scene '{name}' is already registered.");
+
+            if(_registrations.Values.Any(registration => registration.LoadOrder == loadOrder))
+                throw new InvalidOperationException(
+                    $"[SceneManager] Load order {loadOrder} is already used by scene '{NameForLoadOrder(loadOrder)}'.");
+
+            _registrations.Add(name, new Registration(name, scene, loadOrder));
         }
 
-        private static void SetNextScene()
+        public void Activate(string name)
         {
-            NextScene = null;
-
-            if(TotalScenes != null && TotalScenes.Count > 0)
-            {
-                var loadOrders = GetOrderedLoadOrders();
-                int nextSceneIndex = _currentSceneIndex + 1;
-                if(nextSceneIndex < loadOrders.Count)
-                {
-                    //todo, change to preloading scene
-                    NextScene = TotalScenes[loadOrders[nextSceneIndex]];
-                }
-            }
+            Require(name).IsActive = true;
         }
 
-
-        public static void LoadNextScene()
+        public void Deactivate(string name)
         {
-            if(NextScene == null)
+            var registration = Require(name);
+            if(!registration.IsActive)
                 return;
 
-            //TODO change to serializing the scene;
-            ActiveScene = NextScene;
-
-            _currentSceneIndex++;
-            SetNextScene();
+            registration.IsActive = false;
+            ShutdownSceneManagers(registration.Scene);
         }
 
-        public static void LoadScene(GameScene newScene)
+        public void Unload(string name)
         {
-
-
-            //todo
-
-            
-            //ActiveScene = SceneSerializer.LoadScene(newScene);
-
+            var registration = Require(name);
+            ShutdownSceneManagers(registration.Scene);
+            _registrations.Remove(name);
         }
 
-
-      
-
-        public static void PreLoadScene(GameScene newScene)
+        public void Clear()
         {
-            //NextScene = SceneSerializer.LoadScene(newScene);
+            foreach(var name in _registrations.Keys.ToList())
+                Unload(name);
         }
 
-        public static void Update(float deltaTime, bool playModeActive = false)
+        public bool IsActive(string name)
         {
-            ActiveScene?.Update(deltaTime, playModeActive);
+            return _registrations.TryGetValue(name, out var registration) && registration.IsActive;
         }
 
-        public static void TickUpdate(float fixedDeltaTime, bool playModeActive = false)
+        public bool IsRegistered(string name)
         {
-            ActiveScene?.TickUpdate(fixedDeltaTime, playModeActive);
+            return _registrations.ContainsKey(name);
+        }
+
+        public IReadOnlyList<GameScene> GetActiveScenes()
+        {
+            return ActiveRegistrations()
+                .Select(registration => registration.Scene)
+                .ToList();
+        }
+
+        public int GetLoadOrder(string name)
+        {
+            return Require(name).LoadOrder;
+        }
+
+        public string? GetSourcePath(string name)
+        {
+            return _registrations.TryGetValue(name, out var registration)
+                ? registration.SourcePath
+                : null;
+        }
+
+        public void SetSourcePath(string name, string? path)
+        {
+            Require(name).SourcePath = path;
+        }
+
+        public DatabaseManager? GetDatabase(string name)
+        {
+            return _registrations.TryGetValue(name, out var registration)
+                ? registration.Database
+                : null;
+        }
+
+        public void SetDatabase(string name, DatabaseManager? database)
+        {
+            Require(name).Database = database;
+        }
+
+        internal void InitializeSceneManagers(GameScene scene)
+        {
+            foreach(var manager in scene.Managers.GetRegisteredManagers())
+            {
+                if(!manager.IsActive)
+                    continue;
+
+                manager.ContextScene = scene;
+                if(!_initializedManagers.Add(manager))
+                    continue;
+
+                _shutdownManagers.Remove(manager);
+                manager.Initialize();
+            }
+        }
+
+        internal void UpdateSceneManagers(GameScene scene, float deltaTime)
+        {
+            foreach(var manager in scene.Managers.GetRegisteredManagers())
+            {
+                if(manager.IsActive)
+                    manager.Update(deltaTime);
+            }
+        }
+
+        internal void ShutdownSceneManagers(GameScene scene)
+        {
+            foreach(var manager in scene.Managers.GetRegisteredManagers())
+            {
+                if(!_shutdownManagers.Add(manager))
+                    continue;
+
+                _initializedManagers.Remove(manager);
+                manager.Shutdown();
+            }
+        }
+
+        internal void ShutdownAllSceneManagers()
+        {
+            foreach(var registration in _registrations.Values.ToList())
+                ShutdownSceneManagers(registration.Scene);
+        }
+
+        private IEnumerable<Registration> ActiveRegistrations()
+        {
+            return _registrations.Values
+                .Where(registration => registration.IsActive)
+                .OrderBy(registration => registration.LoadOrder)
+                .ThenBy(registration => registration.Name, StringComparer.OrdinalIgnoreCase);
+        }
+
+        private Registration Require(string name)
+        {
+            if(!_registrations.TryGetValue(name, out var registration))
+                throw new KeyNotFoundException($"[SceneManager] Scene '{name}' is not registered.");
+
+            return registration;
+        }
+
+        private string? NameForLoadOrder(int loadOrder)
+        {
+            return _registrations.Values
+                .FirstOrDefault(registration => registration.LoadOrder == loadOrder)
+                ?.Name;
         }
     }
 }

@@ -18,7 +18,7 @@ Active Alpha v1 work is now tracked in [14 — Alpha v1 TODO](14-alpha-todo.md).
 
 The full prioritized checklist, verification asset inventory, acceptance notes, and execution-order diagram are preserved at [docs/archive/11-health-todo.md](archive/11-health-todo.md). Do not edit the archive; add new work to [14-alpha-todo.md](14-alpha-todo.md) instead.
 
-The portable fixture inventory is still useful for serializer verification and remains available in the archive under **Existing verification assets**. The author's saved projects under `D:\GameDevelopment\TestFolderEngine\TestProject\` remain manual integration assets and must never be modified.
+The portable fixture inventory is still useful for serializer verification and remains available in the archive under **Existing verification assets**. The author's saved projects under `D:\GameDevelopment\TestFolderEngine\TestProject\` are now maintained Alpha integration fixtures: back them up and make additive changes when formats change, while using scratch copies for destructive round-trip tests. Current fixture state is summarized in [00-status-and-scope.md](00-status-and-scope.md) and [14-alpha-todo.md](14-alpha-todo.md).
 
 ## See also
 

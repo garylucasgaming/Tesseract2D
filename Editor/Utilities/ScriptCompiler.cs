@@ -61,10 +61,10 @@ namespace Engine.Editor.Utilities
                     bool success = process.ExitCode == 0;
                     string output = string.IsNullOrWhiteSpace(stderr) ? stdout : $"{stdout}\nERRORS:\n{stderr}";
 
-                    // Path to the compiled output DLL
+                    // Path to the compiled output DLL. Assembly loading is the
+                    // caller's responsibility so failed builds cannot reload a
+                    // second copy of the previous assembly.
                     string dllPath = ProjectPaths.GetGameplayAssemblyPath(projectRoot, projectName);
-
-                    ScriptAssemblyManager.ReloadProjectAssemblies();
 
                     return new BuildResult
                     {

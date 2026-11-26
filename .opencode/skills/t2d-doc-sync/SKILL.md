@@ -13,7 +13,7 @@ Use this after a code change, not before. The goal is documentation that matches
 2. Re-open the changed source and record exact `path:line` anchors. Search by symbol if lines moved.
 3. Update status badges using `Working` / `Partial` / `Stub` / `Experimental` / `Unused/WIP`. Split a row if one part works and another does not — for example, scene activation works while serialized loading does not.
 4. Replace aspirational wording with the actual behaviour. Comments that claim a hook is "called automatically" are not evidence it is called.
-5. Add or fix cross-links instead of duplicating explanations. Active Alpha work goes in `docs/14-alpha-todo.md`; features and scope go in `docs/12-future-roadmap.md`; the closed hardening pass is archived at `docs/11-health-todo.md`.
+5. Add or fix cross-links instead of duplicating explanations. Active Alpha work goes in `docs/14-alpha-todo.md`; features and scope go in `docs/12-future-roadmap.md`; approved design specs go in `docs/superpowers/specs/`; the closed hardening pass is archived at `docs/11-health-todo.md`.
 6. Validate all Markdown links resolve before reporting done.
 
 ## Style rules

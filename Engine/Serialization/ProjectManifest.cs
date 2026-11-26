@@ -1,14 +1,47 @@
-﻿using System;
+﻿using Engine.Core.Runtime;
+using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
+using System.Text.Json.Serialization;
 
 namespace Engine.Core.Serialization
 {
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public enum QualityTier
+    {
+        Low,
+        Medium,
+        High
+    }
+
+    public sealed class RenderingSettingsDto
+    {
+        public QualityTier QualityTier { get; set; } = QualityTier.Medium;
+        public string GraphicsBackend { get; set; } = "DesktopGL";
+    }
+
+    public sealed class EditorPreferencesDto
+    {
+        public int GridSizeX { get; set; } = 1;
+        public int GridSizeY { get; set; } = 1;
+        public bool ShowGrid { get; set; } = true;
+        public string GizmoMode { get; set; } = "Transform";
+        public Dictionary<string, string> PanelState { get; set; } = new();
+    }
+
+    public sealed class ContentSettingsDto
+    {
+        public string ContentRoot { get; set; } = "Content";
+        public string AssetsRoot { get; set; } = "Content/Assets";
+        public string ScriptSourceRoot { get; set; } = "Content/Assets/Scripts";
+        public string ScriptOutputRoot { get; set; } = "";
+        public string ScenesRoot { get; set; } = "Content/Assets/Scenes";
+        public string DatabasesRoot { get; set; } = "Content/Assets/Databases";
+        public string TargetPlatform { get; set; } = "Desktop";
+    }
+
     public class ProjectManifest
     {
+        public int Version { get; set; } = SerializationVersion.Current;
         public string EngineVersion { get; set; } = "1.0.0";
         public string ProjectName { get; set; } = "New Project";
         public string LastUsedScene { get; set; } = "";
@@ -19,29 +52,71 @@ namespace Engine.Core.Serialization
         public List<string> TargetPlatforms { get; set; } = new List<string> { "Desktop" };
 
         /// <summary>
-        /// The absolute master index for the entire project workspace.
-        /// Key: Unique Asset GUID (as a string)
-        /// Value: Relative file path on disk (e.g., "Content/Databases/Items.database")
+        /// Key: unique asset GUID; value: project-relative path on disk.
         /// </summary>
         public Dictionary<string, string> AssetRegistry { get; set; } = new();
+
+        public RenderingSettingsDto Rendering { get; set; } = new();
+        public EditorPreferencesDto Editor { get; set; } = new();
+        public List<string> RegisteredScenes { get; set; } = new();
+        public string StartupScene { get; set; } = "";
+        public ContentSettingsDto Content { get; set; } = new();
+
+        internal void Normalize()
+        {
+            EngineVersion = string.IsNullOrWhiteSpace(EngineVersion) ? "1.0.0" : EngineVersion;
+            ProjectName = string.IsNullOrWhiteSpace(ProjectName) ? "New Project" : ProjectName;
+            LastUsedScene = string.IsNullOrWhiteSpace(LastUsedScene) ? "" : LastUsedScene;
+            StartupScene = string.IsNullOrWhiteSpace(StartupScene) ? "" : StartupScene;
+
+            TargetPlatforms ??= new List<string> { "Desktop" };
+            AssetRegistry ??= new Dictionary<string, string>();
+            Rendering ??= new RenderingSettingsDto();
+            Rendering.GraphicsBackend = string.IsNullOrWhiteSpace(Rendering.GraphicsBackend)
+                ? "DesktopGL"
+                : Rendering.GraphicsBackend;
+            Editor ??= new EditorPreferencesDto();
+            Editor.GizmoMode = string.IsNullOrWhiteSpace(Editor.GizmoMode) ? "Transform" : Editor.GizmoMode;
+            Editor.PanelState ??= new Dictionary<string, string>();
+            RegisteredScenes ??= new List<string>();
+            Content ??= new ContentSettingsDto();
+            Content.ContentRoot = string.IsNullOrWhiteSpace(Content.ContentRoot) ? "Content" : Content.ContentRoot;
+            Content.AssetsRoot = string.IsNullOrWhiteSpace(Content.AssetsRoot) ? "Content/Assets" : Content.AssetsRoot;
+            Content.ScriptSourceRoot = string.IsNullOrWhiteSpace(Content.ScriptSourceRoot)
+                ? "Content/Assets/Scripts"
+                : Content.ScriptSourceRoot;
+            Content.ScriptOutputRoot = string.IsNullOrWhiteSpace(Content.ScriptOutputRoot)
+                ? ""
+                : Content.ScriptOutputRoot;
+            Content.ScenesRoot = string.IsNullOrWhiteSpace(Content.ScenesRoot)
+                ? "Content/Assets/Scenes"
+                : Content.ScenesRoot;
+            Content.DatabasesRoot = string.IsNullOrWhiteSpace(Content.DatabasesRoot)
+                ? "Content/Assets/Databases"
+                : Content.DatabasesRoot;
+            Content.TargetPlatform = string.IsNullOrWhiteSpace(Content.TargetPlatform)
+                ? "Desktop"
+                : Content.TargetPlatform;
+        }
+
         public static void CreateInitialManifest(string projectRootPath, string projectName, List<string> selectedPlatforms)
         {
-            string manifestPath = Path.Combine(projectRootPath, "Content", "ProjectManifest.db");
-
+            var platforms = selectedPlatforms ?? new List<string> { "Desktop" };
             var manifest = new ProjectManifest
             {
                 ProjectName = projectName,
-                TargetPlatforms = selectedPlatforms
+                TargetPlatforms = platforms,
+                RegisteredScenes = new List<string> { "Content/Assets/Scenes/Main.scene" },
+                StartupScene = "Main",
+                Content = new ContentSettingsDto
+                {
+                    TargetPlatform = platforms.Count > 0 ? platforms[0] : "Desktop"
+                }
             };
 
-            string json = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(manifestPath, json);
+            ProjectManifestSerializer.Save(
+                ProjectLayout.GetManifestPath(projectRootPath),
+                manifest);
         }
-
-       
-
     }
 }
-
-
-  

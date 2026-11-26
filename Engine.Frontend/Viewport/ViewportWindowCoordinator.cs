@@ -1,0 +1,102 @@
+using Engine.Frontend.Interop;
+using Engine.Frontend.Shell;
+
+namespace Engine.Frontend.Viewport;
+
+/// <summary>
+/// Hands viewport visibility requests from the shell thread to the MonoGame
+/// thread. Win32 owner/show/hide calls are made on the viewport thread so they
+/// never block Photino's native message loop. Placement and back-buffer size
+/// are applied by <see cref="FrontendGame"/> from the returned placement.
+/// </summary>
+public sealed class ViewportWindowCoordinator
+{
+    private readonly ViewportRenderState _state;
+    private readonly object _gate = new();
+    private ViewportPlacement? _latestPlacement;
+    private bool _attached;
+    private bool _hidden;
+    private bool _dirty = true;
+
+    public ViewportWindowCoordinator(ViewportRenderState state)
+    {
+        _state = state;
+    }
+
+    public void SetShellHandle(IntPtr handle)
+    {
+        _state.SetShellHandle(handle);
+        MarkDirty();
+    }
+
+    public void SetViewportHandle(IntPtr handle)
+    {
+        _state.SetViewportHandle(handle);
+        MarkDirty();
+    }
+
+    public void ApplyPlacement(ViewportPlacement placement)
+    {
+        lock (_gate)
+            _latestPlacement = placement;
+
+        MarkDirty();
+    }
+
+    public void SetMinimized(bool minimized)
+    {
+        lock (_gate)
+            _hidden = minimized;
+
+        MarkDirty();
+    }
+
+    public void CloseViewport()
+    {
+        lock (_gate)
+            _hidden = true;
+
+        MarkDirty();
+    }
+
+    /// <summary>
+    /// Applies one pending placement change. Called from the MonoGame update loop.
+    /// </summary>
+    public ViewportPlacement? ApplyPending()
+    {
+        IntPtr viewportHandle;
+        ViewportPlacement? placement;
+        bool hidden;
+        bool needsOwner;
+
+        lock (_gate)
+        {
+            if (!_dirty || !_state.TryGetWindowHandles(out var shellHandle, out viewportHandle))
+                return null;
+
+            needsOwner = !_attached;
+            placement = _latestPlacement;
+            hidden = _hidden;
+            _dirty = false;
+            _attached = true;
+
+            if (needsOwner)
+                Win32Window.SetOwner(viewportHandle, shellHandle);
+        }
+
+        if (hidden)
+        {
+            Win32Window.Hide(viewportHandle);
+            return null;
+        }
+
+        Win32Window.Show(viewportHandle);
+        return placement;
+    }
+
+    private void MarkDirty()
+    {
+        lock (_gate)
+            _dirty = true;
+    }
+}

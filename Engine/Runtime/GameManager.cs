@@ -21,8 +21,8 @@ namespace Engine.Core.Runtime
         public bool IsPersistent { get; protected set; } = false; // Dictates whether this manager should persist across GameScene transitions. True for global hubs (like an SaveGameManager); False for localized maps (like a CombatManager).
 
 
-        // Lifecycle Initialization Hook. GameHost calls this once before the first
-        // update for each active registered manager in the current scene.
+        // Lifecycle Initialization Hook. The host-owned SceneManager calls this
+        // once before the first update for each active registered manager.
         public abstract void Initialize();
 
 
@@ -32,8 +32,8 @@ namespace Engine.Core.Runtime
         public abstract void Update(float deltaTime);
 
 
-        // Lifecycle Shutdown Hook. GameHost calls this on scene swap or host shutdown
-        // for every registered manager in the current scene, so subscriptions can be released.
+        // Lifecycle Shutdown Hook. SceneManager calls this on deactivation, unload,
+        // or host shutdown so subscriptions can be released once per manager.
         public abstract void Shutdown();
 
         

@@ -24,7 +24,9 @@ $projects = @(
     'Engine/Engine.Core.csproj',
     'Engine.Content/Engine.Content.csproj',
     'Editor/Engine.Editor.csproj',
-    'Engine.Desktop/Engine.Desktop.csproj'
+    'Engine.Desktop/Engine.Desktop.csproj',
+    'Engine.Frontend/Engine.Frontend.csproj',
+    'Engine.Frontend.Tests/Engine.Frontend.Tests.csproj'
 )
 
 foreach($project in $projects)
@@ -47,6 +49,17 @@ dotnet test (Join-Path $repoRoot 'Engine.Tests/Engine.Tests.csproj') `
 if($LASTEXITCODE -ne 0)
 {
     throw "Tests failed with exit code $LASTEXITCODE."
+}
+
+Write-Host '==> Running Engine.Frontend.Tests'
+dotnet test (Join-Path $repoRoot 'Engine.Frontend.Tests/Engine.Frontend.Tests.csproj') `
+    -c $Configuration `
+    --nologo `
+    --results-directory $testResultsDirectory `
+    --logger 'trx;LogFileName=Engine.Frontend.Tests.trx'
+if($LASTEXITCODE -ne 0)
+{
+    throw "Frontend tests failed with exit code $LASTEXITCODE."
 }
 
 Write-Host "Build and test complete. TRX results: $testResultsDirectory"

@@ -1,8 +1,8 @@
 # Tesseract2D
 
-A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** for physics, a Unity-flavoured ECS, YAML-based serialization, and a data/database system inspired by Unity ScriptableObjects. The editor is currently a separate WinForms application that hosts a MonoGame viewport; the long-term goal is a framework-agnostic editor (e.g. React) talking to the engine through a real API boundary.
+A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** for physics, a Unity-flavoured ECS, YAML-based serialization, and a data/database system inspired by Unity ScriptableObjects. The editor is currently a separate WinForms application that hosts a MonoGame viewport; an isolated Photino/React host foundation now exists in `Engine.Frontend/`, but it has no engine API or tool integration yet. The long-term goal remains a framework-agnostic editor talking to the engine through a real API boundary.
 
-> **Important:** This engine is **unfinished**. Core ECS, serialization, databases, physics, the shared host loop, and the editor work to varying degrees; DesktopGL host boot is partial, the other platform hosts are template stubs, and the Multiplatform tree is an isolated experiment. Read [docs/00-status-and-scope.md](docs/00-status-and-scope.md) before assuming any given subsystem or build target is production-ready.
+> **Important:** This engine is **unfinished**. Core ECS, serialization, databases, physics, the shared host loop, manifest-backed configuration, additive scene runtime, and the editor work to varying degrees; DesktopGL can boot from a project manifest but has not been visually re-verified, the other platform hosts are template stubs, and the Multiplatform tree is an isolated experiment. Read [docs/00-status-and-scope.md](docs/00-status-and-scope.md) before assuming any given subsystem or build target is production-ready.
 
 ## Documentation
 
@@ -26,6 +26,10 @@ A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** f
 
 [AGENTS.md](AGENTS.md) contains concise rules for AI agents working in this repository.
 
+### Approved design specs
+
+- [React Editor Tool Framework](docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) — approved design for built-in, project-local, and shareable dockable tools. The API described there is not implemented yet.
+
 ## Repository at a glance
 
 ```text
@@ -33,7 +37,9 @@ Engine/                  Engine.Core — the actual engine (class library, net8.
 Engine.Content/          MonoGame content builder tool
 Editor/                  WinForms editor (net8.0-windows, MonoGame.Forms.DX)
 Engine.Gameplay/         Placeholder game project (nearly empty)
-Engine.Desktop/          DesktopGL host booting the shared GameHost (partial)
+Engine.Desktop/          DesktopGL host that can boot the shared GameHost from a manifest (GUI check open)
+Engine.Frontend/         Experimental Photino/React shell + native MonoGame viewport foundation (no engine link)
+Engine.Frontend.Tests/   xUnit tests for the frontend foundation theme, slot messages, and render state
 Engine.Web/              Web host experiment (KNI/nkast BlazorGL)
 Engine.Ios/              iOS host stub (MonoGame)
 Engine.Android/          Android host stub (MonoGame)
@@ -59,3 +65,5 @@ The real engine code lives in `Engine/`. The platform folders are mostly wrapper
 5. Consult [10-known-issues.md](docs/10-known-issues.md) when something behaves surprisingly.
 6. Read [12-future-roadmap.md](docs/12-future-roadmap.md) for the Alpha v1.0 plan and the 2D-only / DesktopGL-only scope boundaries.
 7. Use [14-alpha-todo.md](docs/14-alpha-todo.md) as the active work queue; the old health checklist is archived.
+8. When planning the React editor, read the [approved tool framework design](docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md); the tool API it describes is not implemented yet.
+9. To see the experimental host foundation, run `dotnet run --project Engine.Frontend/Engine.Frontend.csproj` and read [Engine.Frontend/README.md](Engine.Frontend/README.md); it deliberately has no engine/tool integration.

@@ -97,7 +97,24 @@ namespace Engine.Core.Serialization
             }
 
             CurrentProjectRoot = projectRootPath;
-            CurrentProjectName = Path.GetFileName(projectRootPath);
+            CurrentProjectManifest = null;
+
+            var manifestPath = ProjectLayout.GetManifestPath(projectRootPath);
+            if(File.Exists(manifestPath))
+            {
+                try
+                {
+                    CurrentProjectManifest = ProjectManifestSerializer.Load(manifestPath);
+                }
+                catch(Exception ex)
+                {
+                    Log.Error($"[Editor Context] Could not load project manifest '{manifestPath}': {ex.Message}");
+                }
+            }
+
+            CurrentProjectName = string.IsNullOrWhiteSpace(CurrentProjectManifest?.ProjectName)
+                ? Path.GetFileName(projectRootPath)
+                : CurrentProjectManifest.ProjectName;
 
             Log.Info($"[Editor Context] Active project workspace successfully mounted to: {CurrentProjectRoot}");
         }
@@ -108,6 +125,8 @@ namespace Engine.Core.Serialization
         public static void CloseProjectContext()
         {
             CurrentProjectRoot = null;
+            CurrentProjectName = null;
+            CurrentProjectManifest = null;
             ActiveLoadedScene = null;
             Log.Info("[Editor Context] Project context wiped. Returned to baseline state.");
         }

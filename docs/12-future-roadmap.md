@@ -62,7 +62,7 @@ The UI rework must preserve that rule while pursuing three goals:
 
 ### 3.3 Tools are a first-class concern
 
-The author is "really big on tools" — this is why the editor was started in WinForms, where tool creation was familiar. Tools should be **dockable surfaces** in the React host, not detached utilities. The existing basic tilemap editor is the prototype for that pattern.
+The author is "really big on tools" — this is why the editor was started in WinForms, where tool creation was familiar. Tools should be **dockable surfaces** in the React host, not detached utilities. The existing basic tilemap editor is the prototype for that pattern. The chosen contract is the [React Editor Tool Framework](superpowers/specs/2026-11-25-react-editor-tool-framework-design.md): built-in tools ship as readable examples, project-local tools use the same format, and a Create Tool wizard lowers the authoring floor.
 
 ### 3.4 Modding mostly works already
 
@@ -70,7 +70,7 @@ Custom systems and managers are discovered from the game project folder, and sce
 
 - Custom systems/managers written by anyone can be dropped into a project and used.
 - Any game built with the engine can be opened in the engine and edited.
-- What is missing is **convention and distribution**, not mechanism: a dedicated mod folder that is auto-discovered with no setup, and later an API for third-party tools.
+- What is missing is **convention and distribution**, not mechanism: a dedicated mod folder that is auto-discovered with no setup, and later an API for third-party tools. The [React Editor Tool Framework](superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) supplies that convention: built-ins and project-local tools share one manifest format, and tier-3 backend command handlers are reserved for Beta rather than implemented in Alpha.
 
 ### 3.5 `GameEvent` wiring already works
 
@@ -80,9 +80,9 @@ Custom systems and managers are discovered from the game project folder, and sce
 
 `MonoGame.Forms` runs a live game; scene objects are added at runtime and serialized on save. Pressing *play* removes the block in the update loop that gates systems. `GameSystem.UsedInEditor` defaults to `false` (`Engine/ECS/GameSystem.cs:18`), so systems like Transform opt in to running outside play mode while physics runs only in play mode. The React host's native viewport must preserve this model.
 
-### 3.7 Manager lifecycle is partially landed in a working area
+### 3.7 Additive scene and manager runtime are host-owned
 
-Custom `GameManager` subclasses are registered by the editor (`Editor/Form1.cs:1381-1431`, `AddManager` call at `:1426`). `GameHost` calls `Initialize` and `Update` for active registered managers, but calls `Shutdown` for every registered manager (`Engine/Runtime/GameHost.cs:141-155`, `:207-230`). The `SceneManager` activation API is implemented (`Engine/Runtime/SceneManager.cs:34-102`, `:123-131`) but still has no host call site; `GameHost` loads/attaches one scene directly (`Engine/Runtime/GameHost.cs:69-99`). What does **not** work: `GameManager.IsPersistent`, serialized `SceneManager.LoadScene`/`PreLoadScene`, and additive scene switching. See [10-known-issues.md](10-known-issues.md).
+Custom `GameManager` subclasses are registered by the editor (`Editor/Form1.cs:1398-1481`, `AddManager` call at `:1451`). `GameHost` owns an injected `SceneManager`, loads registered scenes through `SceneSerializer.LoadScene`, and activates the manifest startup scene (`Engine/Runtime/GameHost.cs:44-65`, `:81-189`). `SceneManager` tracks named, load-ordered active scenes and deduplicates manager `Initialize`/`Shutdown` calls (`Engine/Runtime/SceneManager.cs:15-141`, `:143-184`, `:186-192`). What does **not** work: `GameManager.IsPersistent`, serialized disk loading on `SceneManager` (the methods were removed rather than wired), and runtime asset/content loading in DesktopGL. See [10-known-issues.md](10-known-issues.md).
 
 ### 3.8 `MockGame` may be replaceable, but must be validated
 
@@ -94,11 +94,11 @@ A native `Game`-derived viewport host is plausibly what the experimental content
 | ----- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0     | WinForms stability      | Health P0 + critical P1, SDK pin, sample content → then freeze WinForms                                                                                                                                                                                                                                                                                                   |
 | 1     | Core decoupling         | **Landed:** injectable context, explicit database loading, explicit creation flag, per-session globals, shared host loop (`Engine/Runtime/EngineContext.cs`, `SessionGlobals.cs`, `GameHost.cs`)                                                                                                                                                                                                                                                                       |
-| 2     | Project config v1       | Manifest schema with versioning: quality tiers + backend selector, editor preferences, scene list + startup scene, content roots + target platform; readers in editor and runtime                                                                                                                                                                                         |
-| 3     | Scene + manager runtime | Additive named scene set with activate/deactivate/unload; custom `GameManager` lifecycle wiring; serialized `SceneManager` TODOs                                                                                                                                                                                                                                 |
+| 2     | Project config v1       | **Landed:** versioned manifest schema with quality tiers + backend selector, editor preferences, scene list + startup scene, content roots + target platform; shared reader in editor and runtime (`Engine/Serialization/ProjectManifest.cs:9-98`, `ProjectManifestSerializer.cs:13-67`)                                                                                                                                                                                         |
+| 3     | Scene + manager runtime | **Landed:** host-owned additive named scenes with activate/deactivate/unload and per-scene manager lifecycle (`Engine/Runtime/GameHost.cs:130-225`, `SceneManager.cs:15-192`); serialized `SceneManager` loading deliberately absent                                                                                                                                                                                                                                 |
 | 4     | Core 2D subsystems      | Audio · animation · particles · prefabs · runtime camera                                                                                                                                                                                                                                                                                                                  |
-| 5     | New host foundation     | .NET console app, Photino webview, React/Vite build, native MonoGame viewport, JS↔.NET command/event bridge, session model; command/dirty transactions (former P2-6); decide platform-stub retirement (former P3-5); validate `MockGame` replacement                                                                                                                        |
-| 6     | Editor parity + tools   | Hierarchy/inspector/undo-redo · viewport gizmos, selection, `UsedInEditor` play-mode gating, entity inspection · `GameEvent` wiring parity · metadata-driven property schema (former P2-7) · input action mapper · tilemap parity + auto-tiling · sprite sheet slicer · basic animation and particle tools · assets browser · CSV↔database round-trip · mod folder convention · UI usability fixes and scene-data binding |
+| 5     | New host foundation     | **Foundation only:** isolated `Engine.Frontend` console host, Photino webview, React/Vite shell, and coordinated native MonoGame DesktopGL viewport are implemented (`Engine.Frontend/README.md:1-10`). Still open: JS↔.NET command/event bridge, session model, command/dirty transactions (former P2-6), tool framework foundation (registry, command metadata, wizard, tier-3 ABI reservation), platform-stub retirement (former P3-5), and `MockGame` replacement validation |
+| 6     | Editor parity + tools   | Built-in tools on the shared [tool framework](superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) · Hierarchy/inspector/undo-redo · viewport gizmos, selection, `UsedInEditor` play-mode gating, entity inspection · `GameEvent` wiring parity · metadata-driven property schema (former P2-7) · input action mapper · tilemap parity + auto-tiling · sprite sheet slicer · basic animation and particle tools · assets browser · CSV↔database round-trip · mod folder convention · UI usability fixes and scene-data binding |
 | 7     | Debug overlays          | FPS + frame/system timings · physics debug draw · entity/scene stats · log console · grid/tile info · camera bounds + quality-tier readout                                                                                                                                                                                                                                |
 | 8     | Content + alpha gate    | **Partly landed:** dev-branch pipeline documented, DesktopGL build script/CI added; validate content drift (former P3-6) against that pipeline; end-to-end acceptance run still open                                                                                                                                                                                     |
 
@@ -113,7 +113,7 @@ Phases 3–4 and 5–6 are independent after Phase 2 and can overlap.
 | Scenes             | Registered scene list + startup scene. Pairs with Phase 3.                                                                                                                |
 | Content            | Content roots, asset/source/output paths, target platform. Supersedes hardcoded `EditorContextManager` values.                                                            |
 
-A version field is part of this phase; T1 records a migration-hook decision and implements it only if Alpha acceptance requires it (see [14-alpha-todo.md T1](14-alpha-todo.md)). All three saved test projects currently have `{}` manifests, so defaults must work.
+A version field is part of this phase; T1 records a migration-hook decision and implements it only if Alpha acceptance requires it (see [14-alpha-todo.md T1](14-alpha-todo.md)). The three saved test projects now use v1 manifests with `RegisteredScenes`/`StartupScene`, so those fields are exercised; `{}` compatibility is still required for legacy manifests.
 
 ### Phase 7 detail: debug overlays
 
@@ -145,7 +145,7 @@ flowchart TD
     P7 --> P8["Phase 8: content + alpha gate"]
 ```
 
-The critical path is **Phase 2 → Phase 5 → Phase 6 → Phase 8**; Phase 1 is landed. `EngineContext`/`SessionGlobals` are now the gateway contract: the standalone game host exists, while the new editor host still needs the command/inspector layers from Phases 5–6.
+The critical path is **Phase 2 → Phase 5 → Phase 6 → Phase 8**; Phase 1 is landed. `EngineContext`/`SessionGlobals` are now the gateway contract: the standalone game host exists and the new frontend has a launchable shell/viewport foundation, but the editor host still needs the bridge, session, and command/inspector layers from Phases 5–6.
 
 ## 6. Post-Alpha tiers
 
@@ -156,7 +156,7 @@ The critical path is **Phase 2 → Phase 5 → Phase 6 → Phase 8**; Phase 1 is
 - Save-game state: global variables owned by `GameManager`, serialized alongside modified scenes — depends on the Phase 3 lifecycle wiring
 - Graphics-backend abstraction
 - **Full UI rework and polished UI editor**
-- **Modding tool API** for third-party dockable tools
+- **Tier-3 authored backend commands** for third-party dockable tools, using the reserved [tool framework ABI](superpowers/specs/2026-11-25-react-editor-tool-framework-design.md)
 - Fuller animation and particle tools
 - **Audio tool**: piano roll in the spirit of FL Studio, chiptune creation with a 5-band synth
 - Pixel art editor (draw, palette, onion skin)
@@ -182,7 +182,7 @@ The critical path is **Phase 2 → Phase 5 → Phase 6 → Phase 8**; Phase 1 is
 - 2D lighting editor
 - Replay / recording tool for bug reports
 - Custom content processor authoring
-- Plugin / tool extension manager
+- Packaged tool distribution / extension manager for the tier framework
 - Packaged mod distribution
 
 ### After full release
@@ -213,7 +213,7 @@ The critical path is **Phase 2 → Phase 5 → Phase 6 → Phase 8**; Phase 1 is
 - **P3-5 (platform stubs)** is a Phase 5 decision and Phase 8 cleanup item: retire stubs from the main solution surface or leave them explicitly template-level and excluded from Alpha acceptance/CI.
 - **P3-6 (content drift)** is Phase 8 validation against the author's dev-branch pipeline, not blind repair of stale checked-in config.
 - **P1-10's deferred collision-callback signature** is a Phase 4 decision; implementation detail remains in [13-refactor-todo.md](13-refactor-todo.md).
-- **P3-3** landed as an engine host policy, not rehydration: assembly swaps report `ReloadRequired`, and `scene.reload` reloads from disk (`Engine/Runtime/GameHost.cs:101-134`). Frozen WinForms is not wired to that event, and scenes attached without a file path cannot be reloaded.
+- **P3-3** landed as an engine host policy, not rehydration: assembly swaps report `ReloadRequired`, and `scene.reload` reloads the primary active scene from disk (`Engine/Runtime/GameHost.cs:249-288`). Frozen WinForms is not wired to that event, and scenes attached without a file path cannot be reloaded.
 
 ## See also
 
@@ -222,5 +222,6 @@ The critical path is **Phase 2 → Phase 5 → Phase 6 → Phase 8**; Phase 1 is
 - [14-alpha-todo.md](14-alpha-todo.md) — active Alpha v1 work queue
 - [11-health-todo.md](11-health-todo.md) — archived hardening pass
 - [08-react-editor-boundary.md](08-react-editor-boundary.md) — the proposed editor API surface
+- [2026-11-25-react-editor-tool-framework-design.md](superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) — approved tool framework design
 - [04-databases.md](04-databases.md) — the localization/data-authoring backbone
 - [13-refactor-todo.md](13-refactor-todo.md) — candidate refactors to reconsider before Alpha v1

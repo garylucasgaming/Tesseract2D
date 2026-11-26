@@ -2,6 +2,7 @@
 using Engine.Core.ECS.Components.UI;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
+using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -41,6 +42,40 @@ namespace Engine.Desktop
                 CurrentProjectRoot = string.IsNullOrWhiteSpace(projectRoot) ? null : projectRoot
             };
 
+            var scenePath = Environment.GetEnvironmentVariable("TESSERACT2D_SCENE");
+            var hasSceneOverride = !string.IsNullOrWhiteSpace(scenePath) && File.Exists(scenePath);
+            if(!string.IsNullOrWhiteSpace(scenePath) && !hasSceneOverride)
+            {
+                Log.Warning(
+                    $"[DesktopGL] TESSERACT2D_SCENE '{scenePath}' does not exist; falling back to manifest or an empty scene.");
+            }
+
+            ProjectManifest manifest = null;
+            if(!hasSceneOverride && !string.IsNullOrWhiteSpace(projectRoot))
+            {
+                var manifestPath = ProjectLayout.GetManifestPath(projectRoot);
+                if(File.Exists(manifestPath))
+                {
+                    try
+                    {
+                        manifest = ProjectManifestSerializer.Load(manifestPath);
+                        _context.CurrentProjectManifest = manifest;
+                        _context.CurrentProjectName = string.IsNullOrWhiteSpace(manifest.ProjectName)
+                            ? Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectRoot)))
+                            : manifest.ProjectName;
+                    }
+                    catch(Exception ex)
+                    {
+                        Log.Warning($"[DesktopGL] Could not read project manifest at '{manifestPath}': {ex.Message}");
+                    }
+                }
+                else
+                {
+                    Log.Warning(
+                        $"[DesktopGL] No project manifest at '{manifestPath}'. Falling back to an empty scene.");
+                }
+            }
+
             _session = new SessionGlobals(_context, new MonoGameInputSource());
             Globals.Current = _session;
 
@@ -48,10 +83,21 @@ namespace Engine.Desktop
             _host = new GameHost(_context, _session, renderer);
             _host.Initialize();
 
-            var scenePath = Environment.GetEnvironmentVariable("TESSERACT2D_SCENE");
-            if(!string.IsNullOrWhiteSpace(scenePath) && File.Exists(scenePath))
+            if(hasSceneOverride)
             {
-                _host.LoadScene(scenePath);
+                _host.LoadScene(scenePath!);
+            }
+            else if(manifest != null)
+            {
+                try
+                {
+                    _host.LoadManifestScenes(manifest, projectRoot);
+                }
+                catch(Exception ex)
+                {
+                    Log.Error($"[DesktopGL] Could not load manifest scenes: {ex.Message}");
+                    _host.AttachScene(new GameScene(_context, session: _session));
+                }
             }
             else
             {

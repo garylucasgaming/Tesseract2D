@@ -12,9 +12,9 @@ namespace Engine.Core.Runtime
     /// </summary>
     public interface IEngineContext
     {
-        string? CurrentProjectRoot { get; }
-        string? CurrentProjectName { get; }
-        ProjectManifest? CurrentProjectManifest { get; }
+        string? CurrentProjectRoot { get; set; }
+        string? CurrentProjectName { get; set; }
+        ProjectManifest? CurrentProjectManifest { get; set; }
         bool IsProjectLoaded { get; }
 
         bool PlayState { get; set; }
@@ -29,6 +29,8 @@ namespace Engine.Core.Runtime
         string LibraryPath { get; }
         string ScenesPath { get; }
         string ScriptsPath { get; }
+        string ScriptSourcePath { get; }
+        string ScriptOutputPath { get; }
         string PrefabsPath { get; }
         string AudioPath { get; }
         string DatabasePath { get; }
@@ -62,18 +64,33 @@ namespace Engine.Core.Runtime
 
         public bool IsProjectLoaded => !string.IsNullOrEmpty(CurrentProjectRoot);
 
-        public string ContentPath => GetPath("Content");
-        public string BinPath => GetPath(ContentPath, "Bin");
-        public string AssetsPath => GetPath("Content", "Assets");
+        public string ContentPath => ProjectLayout.GetContentPath(
+            CurrentProjectRoot ?? string.Empty,
+            CurrentProjectManifest);
+        public string BinPath => ResolveFromContent("Bin", "Content/Bin");
+        public string AssetsPath => ProjectLayout.GetAssetsPath(
+            CurrentProjectRoot ?? string.Empty,
+            CurrentProjectManifest);
         public string ProjectSettingsPath => GetPath("ProjectSettings");
         public string LibraryPath => GetPath("Library");
-        public string ScenesPath => GetPath(AssetsPath, "Scenes");
-        public string ScriptsPath => GetPath(AssetsPath, "Scripts");
-        public string PrefabsPath => GetPath(AssetsPath, "Prefabs");
-        public string AudioPath => GetPath(AssetsPath, "Audio");
-        public string DatabasePath => GetPath(AssetsPath, "Databases");
-        public string MaterialsPath => GetPath(AssetsPath, "Materials");
-        public string TexturesPath => GetPath(AssetsPath, "Textures");
+        public string ScenesPath => ProjectLayout.GetScenesPath(
+            CurrentProjectRoot ?? string.Empty,
+            CurrentProjectManifest);
+        public string ScriptsPath => ProjectLayout.GetScriptsPath(
+            CurrentProjectRoot ?? string.Empty,
+            CurrentProjectManifest);
+        public string ScriptSourcePath => ScriptsPath;
+        public string ScriptOutputPath => ProjectLayout.GetScriptOutputPath(
+            CurrentProjectRoot ?? string.Empty,
+            CurrentProjectManifest,
+            CurrentProjectName);
+        public string PrefabsPath => ResolveFromAssets("Prefabs", "Content/Assets/Prefabs");
+        public string AudioPath => ResolveFromAssets("Audio", "Content/Assets/Audio");
+        public string DatabasePath => ProjectLayout.GetDatabasesPath(
+            CurrentProjectRoot ?? string.Empty,
+            CurrentProjectManifest);
+        public string MaterialsPath => ResolveFromAssets("Materials", "Content/Assets/Materials");
+        public string TexturesPath => ResolveFromAssets("Textures", "Content/Assets/Textures");
 
         public string ResolveToAbsolutePath(string relativePath)
         {
@@ -113,6 +130,34 @@ namespace Engine.Core.Runtime
                 path = Path.Combine(path, segment);
             }
             return path;
+        }
+
+        private string ResolveFromContent(string child, string fallbackRelativePath)
+        {
+            var configured = CurrentProjectManifest?.Content?.ContentRoot;
+            var combined = string.IsNullOrWhiteSpace(configured)
+                ? fallbackRelativePath
+                : $"{configured.Replace('\\', '/').Trim().TrimStart('/')}/{child}";
+
+            return ProjectLayout.Resolve(
+                CurrentProjectRoot ?? string.Empty,
+                CurrentProjectManifest,
+                combined,
+                fallbackRelativePath);
+        }
+
+        private string ResolveFromAssets(string child, string fallbackRelativePath)
+        {
+            var configured = CurrentProjectManifest?.Content?.AssetsRoot;
+            var combined = string.IsNullOrWhiteSpace(configured)
+                ? fallbackRelativePath
+                : $"{configured.Replace('\\', '/').Trim().TrimStart('/')}/{child}";
+
+            return ProjectLayout.Resolve(
+                CurrentProjectRoot ?? string.Empty,
+                CurrentProjectManifest,
+                combined,
+                fallbackRelativePath);
         }
     }
 }

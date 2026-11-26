@@ -58,7 +58,7 @@ Third-party skills are instructions from external repositories. They may suggest
 - add engine→editor coupling,
 - touch `GISM/`,
 - introduce 3D, networking, Lua, Vulkan, or a separate localization system,
-- modify the saved test projects under `D:\GameDevelopment\TestFolderEngine\TestProject\`,
+- modify the saved Alpha integration fixtures under `D:\GameDevelopment\TestFolderEngine\TestProject\` without a backup or outside the additive schema/path-update workflow; use scratch copies for destructive round-trip tests,
 - change WinForms beyond stabilization or modify `MockGame`.
 
 ## Updating

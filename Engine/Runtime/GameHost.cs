@@ -2,6 +2,8 @@ using Engine.Core.ECS;
 using Engine.Core.Serialization;
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 
 namespace Engine.Core.Runtime
 {
@@ -32,26 +34,36 @@ namespace Engine.Core.Runtime
     /// </summary>
     public sealed class GameHost
     {
-        private readonly HashSet<GameManager> _initializedManagers = new();
+        private const string AttachedSceneName = "Attached";
+
         private bool _initialized;
         private bool _shutdown;
-        private string? _scenePath;
-        private DatabaseManager? _sceneDatabase;
+
+        private sealed record ManifestSceneEntry(string Name, string RelativePath, string FullPath);
 
         public GameHost(
             IEngineContext? context = null,
             SessionGlobals? session = null,
-            IFrameRenderer? renderer = null)
+            IFrameRenderer? renderer = null,
+            SceneManager? sceneManager = null)
         {
             Context = context ?? session?.Context ?? EngineContext.Current;
             Session = session ?? new SessionGlobals(Context);
             Renderer = renderer ?? new NullFrameRenderer();
+            Scenes = sceneManager ?? new SceneManager(Context, Session);
         }
 
         public IEngineContext Context { get; }
         public SessionGlobals Session { get; }
         public IFrameRenderer Renderer { get; }
-        public GameScene? Scene { get; private set; }
+        public SceneManager Scenes { get; }
+
+        /// <summary>
+        /// Primary active scene: the lowest load order among active scenes.
+        /// Retained for frozen single-scene callers.
+        /// </summary>
+        public GameScene? Scene => Scenes.PrimaryActiveScene;
+
         public HotReloadState HotReloadState { get; private set; } = HotReloadState.UpToDate;
 
         public event EventHandler<HotReloadStateChangedEventArgs>? HotReloadStateChanged;
@@ -66,35 +78,167 @@ namespace Engine.Core.Runtime
             _shutdown = false;
         }
 
+        /// <summary>
+        /// Compatibility overload: replaces the scene set with one loaded scene.
+        /// </summary>
         public GameScene LoadScene(string absoluteFilePath, DatabaseManager? database = null)
         {
             Initialize();
+            Scenes.Clear();
 
-            ShutdownSceneManagers();
+            var name = Path.GetFileNameWithoutExtension(absoluteFilePath);
+            var scene = LoadScene(name, absoluteFilePath, database, 0);
+            ActivateScene(name);
+            return scene;
+        }
 
-            Scene = SceneSerializer.LoadScene(
+        /// <summary>
+        /// Loads and registers a scene without activating it. Disk loading stays
+        /// with the host so the scene registry never depends on file I/O.
+        /// </summary>
+        public GameScene LoadScene(
+            string name,
+            string absoluteFilePath,
+            DatabaseManager? database = null,
+            int loadOrder = 0)
+        {
+            Initialize();
+
+            if(Scenes.IsRegistered(name))
+                throw new InvalidOperationException($"[GameHost] Scene '{name}' is already registered.");
+
+            var scene = SceneSerializer.LoadScene(
                 absoluteFilePath,
                 context: Context,
                 database: database,
                 session: Session);
-            _scenePath = absoluteFilePath;
-            _sceneDatabase = database;
-            Context.ActiveScene = Scene;
-            SetHotReloadState(HotReloadState.UpToDate);
 
-            return Scene;
+            Scenes.Register(name, scene, loadOrder);
+            Scenes.SetSourcePath(name, absoluteFilePath);
+            Scenes.SetDatabase(name, database);
+            SetHotReloadState(HotReloadState.UpToDate);
+            RefreshPrimaryScene();
+            return scene;
         }
 
-        public void AttachScene(GameScene scene)
+        /// <summary>
+        /// Replaces the scene set with the scenes declared by a project manifest.
+        /// Registered scenes keep manifest order; only the startup scene is
+        /// activated. Legacy manifests with no scene list fall back to the last
+        /// used scene and then <c>Main.scene</c> under the configured scenes root.
+        /// </summary>
+        public IReadOnlyList<GameScene> LoadManifestScenes(
+            ProjectManifest? manifest = null,
+            string? projectRoot = null)
         {
             Initialize();
 
-            ShutdownSceneManagers();
+            var root = string.IsNullOrWhiteSpace(projectRoot)
+                ? Context.CurrentProjectRoot
+                : projectRoot;
 
-            Scene = scene ?? throw new ArgumentNullException(nameof(scene));
-            _scenePath = null;
-            _sceneDatabase = null;
-            Context.ActiveScene = scene;
+            if(string.IsNullOrWhiteSpace(root))
+                throw new InvalidOperationException(
+                    "[GameHost] A project root is required to load manifest scenes.");
+
+            manifest ??= ProjectManifestSerializer.Load(ProjectLayout.GetManifestPath(root));
+            manifest.Normalize();
+
+            Context.CurrentProjectRoot = root;
+            Context.CurrentProjectManifest = manifest;
+            if(string.IsNullOrWhiteSpace(Context.CurrentProjectName))
+            {
+                Context.CurrentProjectName = Path.GetFileName(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)));
+            }
+
+            var entries = BuildManifestSceneEntries(manifest, root);
+            foreach(var entry in entries)
+            {
+                if(!File.Exists(entry.FullPath))
+                    throw new FileNotFoundException(
+                        $"[GameHost] Manifest scene '{entry.RelativePath}' was not found.",
+                        entry.FullPath);
+            }
+
+            // Validate startup selection before replacing the current scene set.
+            _ = ResolveManifestStartupName(manifest, entries);
+
+            Scenes.Clear();
+            var loaded = new List<GameScene>();
+            try
+            {
+                for(var index = 0; index < entries.Count; index++)
+                {
+                    var entry = entries[index];
+                    loaded.Add(LoadScene(entry.Name, entry.FullPath, loadOrder: index));
+                }
+
+                ActivateManifestStartupScene(manifest, entries);
+            }
+            catch
+            {
+                Scenes.Clear();
+                RefreshPrimaryScene();
+                throw;
+            }
+
+            SetHotReloadState(HotReloadState.UpToDate);
+            RefreshPrimaryScene();
+            return loaded;
+        }
+
+        public void RegisterScene(string name, GameScene scene, int loadOrder = 0)
+        {
+            Initialize();
+            Scenes.Register(name, scene, loadOrder);
+            RefreshPrimaryScene();
+        }
+
+        public void ActivateScene(string name)
+        {
+            Initialize();
+            Scenes.Activate(name);
+            RefreshPrimaryScene();
+            SetHotReloadState(HotReloadState.UpToDate);
+        }
+
+        public void DeactivateScene(string name)
+        {
+            Initialize();
+            Scenes.Deactivate(name);
+            RefreshPrimaryScene();
+        }
+
+        public void UnloadScene(string name)
+        {
+            Initialize();
+            Scenes.Unload(name);
+            RefreshPrimaryScene();
+        }
+
+        public void ClearScenes()
+        {
+            Initialize();
+            Scenes.Clear();
+            RefreshPrimaryScene();
+        }
+
+        /// <summary>
+        /// Compatibility overload: replaces the scene set with one attached scene
+        /// that has no source path and therefore cannot be reloaded.
+        /// </summary>
+        public void AttachScene(GameScene scene)
+        {
+            Initialize();
+            Scenes.Clear();
+
+            if(scene == null)
+                throw new ArgumentNullException(nameof(scene));
+
+            Scenes.Register(AttachedSceneName, scene, 0);
+            Scenes.Activate(AttachedSceneName);
+            RefreshPrimaryScene();
             SetHotReloadState(HotReloadState.UpToDate);
         }
 
@@ -115,7 +259,8 @@ namespace Engine.Core.Runtime
             if(!string.Equals(command, "scene.reload", StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            if(string.IsNullOrWhiteSpace(_scenePath))
+            var name = Scenes.PrimaryActiveSceneName;
+            if(name == null || string.IsNullOrWhiteSpace(Scenes.GetSourcePath(name)))
                 return false;
 
             ReloadScene();
@@ -124,13 +269,22 @@ namespace Engine.Core.Runtime
 
         public GameScene ReloadScene()
         {
-            if(string.IsNullOrWhiteSpace(_scenePath))
+            var name = Scenes.PrimaryActiveSceneName;
+            var sourcePath = name == null ? null : Scenes.GetSourcePath(name);
+
+            if(name == null || string.IsNullOrWhiteSpace(sourcePath))
             {
                 throw new InvalidOperationException(
                     "[GameHost] Cannot reload a scene that was attached without a file path.");
             }
 
-            return LoadScene(_scenePath, _sceneDatabase);
+            var database = Scenes.GetDatabase(name);
+            var loadOrder = Scenes.GetLoadOrder(name);
+            Scenes.Unload(name);
+
+            var scene = LoadScene(name, sourcePath, database, loadOrder);
+            ActivateScene(name);
+            return scene;
         }
 
         /// <summary>
@@ -140,29 +294,35 @@ namespace Engine.Core.Runtime
         /// </summary>
         public void Update(float deltaTime, Action? beforeSceneUpdate = null)
         {
-            var scene = RequireScene();
-
+            Initialize();
             Session.UpdateInput();
-            InitializeSceneManagers(scene);
 
-            foreach(var manager in scene.Managers.GetRegisteredManagers())
+            var activeScenes = Scenes.GetActiveScenes();
+            if(activeScenes.Count == 0)
+                return;
+
+            foreach(var scene in activeScenes)
             {
-                if(manager.IsActive)
-                    manager.Update(deltaTime);
+                Scenes.InitializeSceneManagers(scene);
+                Scenes.UpdateSceneManagers(scene, deltaTime);
             }
 
             beforeSceneUpdate?.Invoke();
-            scene.Update(deltaTime, Context.PlayState);
+
+            foreach(var scene in activeScenes)
+                scene.Update(deltaTime, Context.PlayState);
         }
 
         public void TickUpdate(float fixedDeltaTime)
         {
-            RequireScene().TickUpdate(fixedDeltaTime, Context.PlayState);
+            foreach(var scene in Scenes.GetActiveScenes())
+                scene.TickUpdate(fixedDeltaTime, Context.PlayState);
         }
 
         public void Render()
         {
-            Renderer.Render(RequireScene(), Session);
+            foreach(var scene in Scenes.GetActiveScenes())
+                Renderer.Render(scene, Session);
         }
 
         public void RunFrames(int frameCount, float deltaTime, float fixedDeltaTime = 1f / 60f)
@@ -182,17 +342,114 @@ namespace Engine.Core.Runtime
             if(_shutdown)
                 return;
 
-            ShutdownSceneManagers();
+            Scenes.ShutdownAllSceneManagers();
             Renderer.Shutdown();
             _initialized = false;
             _shutdown = true;
         }
 
-        private GameScene RequireScene()
+        private static List<ManifestSceneEntry> BuildManifestSceneEntries(
+            ProjectManifest manifest,
+            string projectRoot)
         {
-            Initialize();
-            return Scene ?? throw new InvalidOperationException(
-                "[GameHost] No scene is loaded. Call LoadScene or AttachScene first.");
+            var registered = manifest.RegisteredScenes
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Select(path => CreateManifestSceneEntry(projectRoot, manifest, path))
+                .ToList();
+
+            if(registered.Count > 0)
+                return registered;
+
+            var entries = new List<ManifestSceneEntry>();
+            foreach(var candidate in LegacySceneCandidates(manifest))
+            {
+                var fullPath = ProjectLayout.ResolveScenePath(projectRoot, manifest, candidate);
+                if(!File.Exists(fullPath))
+                    continue;
+
+                entries.Add(new ManifestSceneEntry(
+                    SceneNameFromPath(candidate),
+                    candidate,
+                    fullPath));
+                break;
+            }
+
+            return entries;
+        }
+
+        private static ManifestSceneEntry CreateManifestSceneEntry(
+            string projectRoot,
+            ProjectManifest manifest,
+            string relativePath)
+        {
+            var fullPath = ProjectLayout.ResolveScenePath(projectRoot, manifest, relativePath);
+            return new ManifestSceneEntry(SceneNameFromPath(relativePath), relativePath, fullPath);
+        }
+
+        private static IEnumerable<string> LegacySceneCandidates(ProjectManifest manifest)
+        {
+            var lastUsed = (manifest.LastUsedScene ?? string.Empty).Replace('\\', '/').Trim();
+            if(!string.IsNullOrWhiteSpace(lastUsed))
+            {
+                if(!lastUsed.EndsWith(".scene", StringComparison.OrdinalIgnoreCase))
+                    lastUsed += ".scene";
+
+                yield return lastUsed;
+            }
+
+            yield return "Content/Assets/Scenes/Main.scene";
+        }
+
+        private static string SceneNameFromPath(string path)
+        {
+            var normalized = path.Replace('\\', '/').Trim();
+            return Path.GetFileNameWithoutExtension(normalized);
+        }
+
+        private void ActivateManifestStartupScene(
+            ProjectManifest manifest,
+            IReadOnlyList<ManifestSceneEntry> entries)
+        {
+            var startupName = ResolveManifestStartupName(manifest, entries);
+            if(startupName != null)
+                Scenes.Activate(startupName);
+        }
+
+        private static string? ResolveManifestStartupName(
+            ProjectManifest manifest,
+            IReadOnlyList<ManifestSceneEntry> entries)
+        {
+            if(entries.Count == 0)
+                return null;
+
+            var startup = manifest.StartupScene;
+            if(string.IsNullOrWhiteSpace(startup))
+                return entries[0].Name;
+
+            var startupKey = NormalizeSceneKey(startup);
+            var startupFileName = NormalizeSceneKey(Path.GetFileNameWithoutExtension(startup.Replace('\\', '/')));
+
+            var match = entries.FirstOrDefault(entry =>
+                string.Equals(entry.Name, startupKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(NormalizeSceneKey(entry.RelativePath), startupKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(NormalizeSceneKey(entry.FullPath), startupKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(NormalizeSceneKey(entry.Name), startupFileName, StringComparison.OrdinalIgnoreCase));
+
+            if(match == null)
+                throw new InvalidOperationException(
+                    $"[GameHost] Startup scene '{manifest.StartupScene}' is not registered by the project manifest.");
+
+            return match.Name;
+        }
+
+        private static string NormalizeSceneKey(string value)
+        {
+            return value.Replace('\\', '/').Trim().TrimStart('/');
+        }
+
+        private void RefreshPrimaryScene()
+        {
+            Context.ActiveScene = Scenes.PrimaryActiveScene;
         }
 
         private void SetHotReloadState(HotReloadState state)
@@ -202,32 +459,6 @@ namespace Engine.Core.Runtime
 
             HotReloadState = state;
             HotReloadStateChanged?.Invoke(this, new HotReloadStateChangedEventArgs(state));
-        }
-
-        private void ShutdownSceneManagers()
-        {
-            if(Scene != null)
-            {
-                foreach(var manager in Scene.Managers.GetRegisteredManagers())
-                {
-                    manager.Shutdown();
-                }
-            }
-
-            _initializedManagers.Clear();
-        }
-
-        private void InitializeSceneManagers(GameScene scene)
-        {
-            foreach(var manager in scene.Managers.GetRegisteredManagers())
-            {
-                if(!manager.IsActive)
-                    continue;
-
-                manager.ContextScene = scene;
-                if(_initializedManagers.Add(manager))
-                    manager.Initialize();
-            }
         }
     }
 }

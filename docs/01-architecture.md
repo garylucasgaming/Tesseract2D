@@ -2,7 +2,7 @@
 
 The intended architecture is a **standalone engine class library** consumed by interchangeable front ends. This document describes that design, the actual repository layout, the current boundary violations, and the vocabulary you need to read the code.
 
-**Status:** Working (core design) · Partial (separation goal not fully realized) · Experimental (alternative hosts)
+**Status:** Working (core design) · Partial (separation goal not fully realized) · Experimental (alternative hosts, new frontend foundation)
 
 ## 1. Design philosophy
 
@@ -30,6 +30,8 @@ The API style deliberately borrows Unity's *ergonomics* without using Unity: ric
 | `Editor/` | WinForms editor, MonoGame.Forms viewport, inspector, script compiler | Partial but most complete front end |
 | `Engine.Gameplay/` | Placeholder for a game project | Stub |
 | `Engine.Desktop/` | DesktopGL host booting the shared `GameHost` | Partial |
+| `Engine.Frontend/` | Experimental Photino/React shell + native MonoGame viewport foundation; no engine reference | Experimental |
+| `Engine.Frontend.Tests/` | xUnit tests for the isolated frontend foundation | Working |
 | `Engine.Ios/`, `Engine.Android/` | Mobile hosts | Stub |
 | `Engine.Web/` | KNI/nkast BlazorGL web host | Experimental |
 | `Engine.Multiplatform/` | Separate KNI solution with shared game + platform hosts | Experimental |
@@ -37,7 +39,7 @@ The API style deliberately borrows Unity's *ergonomics* without using Unity: ric
 | `SavedGameProjectData/` | Hardcoded development sandbox (`Engine/Utilities/AssetPathProvider.cs:20-38`) | Dev-only |
 | `docs/` | This documentation | — |
 
-`Tesseract2D.sln` contains nine projects: `Engine.Editor`, `Engine.Core`, `Engine.Content`, `Engine.Desktop`, `Engine.Web`, `Engine.Ios`, `Engine.Android`, `Engine.Gameplay`, and `Engine.Tests` (`Tesseract2D.sln:6-23`). Multiplatform and GISM are deliberately outside it. See [09-build-and-content.md](09-build-and-content.md).
+`Tesseract2D.sln` contains nine projects: `Engine.Editor`, `Engine.Core`, `Engine.Content`, `Engine.Desktop`, `Engine.Web`, `Engine.Ios`, `Engine.Android`, `Engine.Gameplay`, and `Engine.Tests` (`Tesseract2D.sln:6-23`). Multiplatform, GISM, `Engine.Frontend`, and `Engine.Frontend.Tests` are deliberately outside it; the frontend pair is built by `scripts/build.ps1:23-30` only. See [09-build-and-content.md](09-build-and-content.md).
 
 ## 3. Dependency picture
 
@@ -49,6 +51,7 @@ flowchart TB
         Mobile["Engine.Ios / Engine.Android (stubs)"]
         Web["Engine.Web (KNI, no Core ref)"]
         Multi["Engine.Multiplatform (KNI, no Core ref)"]
+        Frontend["Engine.Frontend (Photino + MonoGame, no Core ref)"]
     end
 
     subgraph Core["Engine.Core — the engine"]
@@ -75,7 +78,7 @@ flowchart TB
     GISM -.->|"unused"| GISM
 ```
 
-Arrows that are dashed indicate the experimental stacks do not currently reference `Engine.Core` at all. `Engine.Core` itself references MonoGame DesktopGL (`Engine/Engine.Core.csproj:12-13`), so even the "standalone" library is desktop-coupled at the package level.
+Arrows that are dashed indicate the experimental stacks do not currently reference `Engine.Core` at all. `Engine.Frontend` has no edge into the graph: it owns a Photino shell and a native MonoGame viewport but deliberately does not consume `Engine.Core` yet (`Engine.Frontend/Engine.Frontend.csproj:12-15`, `Engine.Frontend/Program.cs:9-50`). `Engine.Core` itself references MonoGame DesktopGL (`Engine/Engine.Core.csproj:12-13`), so even the "standalone" library is desktop-coupled at the package level.
 
 ## 4. The engine/editor boundary today
 
@@ -91,12 +94,12 @@ The concrete `EditorContextManager` now lives in `Editor/Services/EditorContextM
 
 | Core contract | Usage |
 |---|---|
-| `IEngineContext` | Project root/path helpers and `PlayState` injected into scenes and services (`Engine/Runtime/EngineContext.cs:13-20`; `Engine/ECS/GameScene.cs:74-83`) |
+| `IEngineContext` | Project root, manifest, manifest-aware paths, and `PlayState` injected into scenes and services (`Engine/Runtime/EngineContext.cs:13-43`, `:67-93`; `Engine/ECS/GameScene.cs:74-83`) |
 | `DatabaseManager` | Injected into `GameScene`; `Map.ResolveDatabase` reads only `activeScene.Database` (`Engine/ECS/GameScene.cs:62-83`; `Engine/Gameplay/Map.cs:328-344`) |
 | `SessionGlobals` | Per-session `InputManager`, `EditorCamera`, and `Viewport` (`Engine/Runtime/SessionGlobals.cs:11-41`) |
 | `IInputSource` / `IFrameRenderer` | Platform input and drawing boundaries (`Engine/Runtime/IInputSource.cs`, `Engine/Runtime/IFrameRenderer.cs`) |
 
-Static `EngineContext.Current`, `SessionGlobals.Current`, and `Globals.Current` remain compatibility shims for frozen WinForms call sites; new engine code should use injection. The newer engine APIs still accept optional ambient defaults (`GameHost`, `GameScene`, `SessionGlobals`, `SystemsManager`), and both real hosts inject explicitly (`Engine.Desktop/Game1.cs:39-48`; `Editor/MGWindowControl.cs:54-64`); this is an accepted transitional tradeoff, not a new engine→editor dependency. Architecture is pinned by `Engine.Tests/ArchitectureTests.cs:9-24`: core declares no `EditorContextManager` and references no `Editor*` assembly. See [08-react-editor-boundary.md](08-react-editor-boundary.md) for the next host boundary work.
+Static `EngineContext.Current`, `SessionGlobals.Current`, and `Globals.Current` remain compatibility shims for frozen WinForms call sites; new engine code should use injection. The newer engine APIs still accept optional ambient defaults (`GameHost`, `GameScene`, `SessionGlobals`, `SystemsManager`), and both real hosts inject explicitly (`Engine.Desktop/Game1.cs:39-48`; `Editor/MGWindowControl.cs:54-64`); this is an accepted transitional tradeoff, not a new engine→editor dependency. Architecture is pinned by `Engine.Tests/ArchitectureTests.cs:9-24`: core declares no `EditorContextManager` and references no `Editor*` assembly. The experimental `Engine.Frontend` shell stays outside this boundary (`Engine.Frontend/Engine.Frontend.csproj:12-15`); see [08-react-editor-boundary.md](08-react-editor-boundary.md) for the next host boundary work.
 
 ## 5. Unity-flavoured conventions
 
@@ -124,7 +127,7 @@ Do not import or emulate Unity APIs unless the engine already provides them (man
 | `PhysicsManager.PhysicsSpace` | The actual Aether Physics2D `World` (`Engine/ECS/Managers/PhysicsManager.cs:31`, created at `:89`). |
 | `UISpace` | Enum `Screen` vs `World` for UI rendering. |
 | `GameScene` | The runtime scene graph + managers + tilemaps. **This** is the active scene. |
-| `SceneManager` | Static global scene registry; activation/next-scene methods are implemented (`Engine/Runtime/SceneManager.cs:34-102`, `:123-131`), while serialized `LoadScene`/`PreLoadScene` are TODOs (`:104-121`) and no host wires the activation API. `GameHost` loads/attaches one scene directly (`Engine/Runtime/GameHost.cs:69-99`). |
+| `SceneManager` | Instance registry of named, load-ordered scenes owned by a `GameHost` (`Engine/Runtime/SceneManager.cs:15-141`, `:186-192`). It has no serialized disk-loading methods; `GameHost` owns `SceneSerializer.LoadScene` and activation (`Engine/Runtime/GameHost.cs:81-189`, `:198-225`). |
 | `EntityManager` | Per-scene registry of GameObjects and component buckets. |
 | `isEnabled` vs `IsActive` | Component flag vs script flag — different methods fire. |
 | `OnEnabled/OnDisabled` vs `OnEnable/OnDisable` | Base component hooks vs script hooks (the scripts omit the `d`). |

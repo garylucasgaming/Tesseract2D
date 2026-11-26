@@ -75,14 +75,14 @@ GameScene                              (owns managers; Unity-"Scene" equivalent)
 
 Definitions: `Engine/ECS/GameObject.cs:12`, `GameComponent.cs:13`, `GameScene.cs:21`, `GameSystem.cs:14`, `Engine/ECS/GameSpace.cs:9`.
 
-Every `GameObject` has a `ContextScene` back-reference (`GameObject.cs:45`). `GameSpace` is **not** the active scene — it is a project metadata DTO whose `ActiveScene` is never assigned (`GameSpace.cs:23-27`). The runtime active scene is `EditorContextManager.ActiveLoadedScene` / the editor host's local reference.
+Every `GameObject` has a `ContextScene` back-reference (`GameObject.cs:45`). `GameSpace` is **not** the active scene — it is a project metadata DTO whose `ActiveScene` is never assigned (`GameSpace.cs:23-27`). The shared runtime's primary active scene is `GameHost.Scene` / `SceneManager.PrimaryActiveScene`, mirrored to `IEngineContext.ActiveScene`; WinForms separately tracks `EditorContextManager.ActiveLoadedScene` (`Engine/Runtime/GameHost.cs:61-65`, `:450-453`; `Engine/Runtime/SceneManager.cs:47-49`; `Editor/Services/EditorContextManager.cs:82`).
 
 ## 2. Scene construction and registration cascade
 
-`GameScene()` (`GameScene.cs:69-78`) initializes managers and ensures at least one `Map(25, 19)` exists (`:73-77`). `InitializeManagers()` is idempotent: managers, event subscriptions, and database loading happen once, then `FinalizeInitialization()` runs on every call (`:93-113`).
+`GameScene()` (`GameScene.cs:74-90`) initializes managers and ensures at least one `Map(25, 19)` exists (`:85-89`). `InitializeManagers()` is idempotent: managers, event subscriptions, and database loading happen once, then `FinalizeInitialization()` runs on every call (`:105-124`).
 
 ```csharp
-// Engine/ECS/GameScene.cs:95-112 (abridged)
+// Engine/ECS/GameScene.cs:107-123 (abridged)
 if(Entities == null)
 {
     Entities  = new EntityManager()  { ContextScene = this };
@@ -267,7 +267,7 @@ Order is **registration order only** — there is no priority field. `AddSystem`
 | `PhysicsManager` | Aether `World`, gravity, pixels-per-meter (`64`) | `PhysicsManager.cs:17-94` |
 | `DatabaseManager` | Load/save/lookup data databases | `Engine/Runtime/DatabaseManager.cs:12-71`, see [04-databases.md](04-databases.md) |
 
-`GameManager.Initialize/Update/Shutdown` (`Engine/Runtime/GameManager.cs:11-37`) are now driven by `GameHost`: active managers initialize once, update per frame, and shut down on scene swap or host shutdown (`Engine/Runtime/GameHost.cs:141-155`, `:207-230`). `ManagersManager.GetManager<T>()` uses `OfType<T>()` (polymorphic, `ManagersManager.cs:42-46`).
+`GameManager.Initialize/Update/Shutdown` (`Engine/Runtime/GameManager.cs:11-37`) are driven through `GameHost`'s `SceneManager`: active managers initialize once, update per frame, and shut down on deactivation, unload, or host shutdown (`Engine/Runtime/SceneManager.cs:143-184`, `Engine/Runtime/GameHost.cs:295-326`, `:340-349`). `ManagersManager.GetManager<T>()` uses `OfType<T>()` (polymorphic, `ManagersManager.cs:42-46`). `GameManager.IsPersistent` has no special behavior in this model.
 
 ## 7. Physics (Aether Physics2D)
 
@@ -275,7 +275,7 @@ Order is **registration order only** — there is no priority field. `AddSystem`
 
 ### Components
 
-- `PhysicsBodyComponent` wraps a `Body` and editor-facing backing fields (`Engine/ECS/Components/PhysicsBodyComponent.cs:13-95`); `Initialize(World, Vector2, float)` creates the body (`:81-93`).
+- `PhysicsBodyComponent` wraps a `Body` and editor-facing backing fields (`Engine/ECS/Components/PhysicsBodyComponent.cs:13-95`); `Initialize(World, Vector2, float)` creates the body (`:84-93`).
 - `ColliderComponent` wraps `Fixture`/`Shape`/`Body` and exposes category, mask, sensor, friction, restitution, density (`Engine/ECS/ColliderComponent.cs:12-161`). Subclasses implement `CreateShape(float pixelsPerMeter)`:
   - `BoxColliderComponent.cs:19-28`, `CircleColliderComponent.cs:15-21`, `PolygonColliderComponent.cs:18-32`.
 - Collider events delegate `Action<GameObject>`: `OnCollisionEnterEvent`, `OnCollisionExitEvent`, `BeforeCollisionEvent`, `AfterCollisionEvent` (`ColliderComponent.cs:98-101`, fired `:138-159`). They still receive the owner only; changing that API is deferred.
@@ -296,7 +296,7 @@ Order is **registration order only** — there is no priority field. `AddSystem`
 
 ## 8. Full frame call order
 
-The only complete loop is the editor host (`Editor/MGWindowControl.cs`):
+Both maintained hosts delegate the common loop to `GameHost`; the editor adds gizmo and fixed-tick work around it (`Editor/MGWindowControl.cs:100-129`, `Engine/Runtime/GameHost.cs:295-326`). The editor-specific sequence is:
 
 ```mermaid
 sequenceDiagram
@@ -321,10 +321,11 @@ sequenceDiagram
 
 - Host update: `MGWindowControl.cs:74-118` (input, clamp 0.25 s, 60 Hz physics accumulator, scene update).
 - Host draw: `MGWindowControl.cs:120-169`.
+- Shared `GameHost` iterates every active `GameScene` in load order for manager updates, scene updates, fixed ticks, and renders (`Engine/Runtime/GameHost.cs:300-326`, `Engine/Runtime/SceneManager.cs:186-192`).
 - `GameScene.Update/TickUpdate/Render`: `GameScene.cs:253-266`. `Render` only draws tilemaps; entity rendering happens in `SystemsManager.Render` (`SystemsManager.cs:200-220`).
 - Simulation start/stop: `MGWindowControl.cs:171-216`; stop resets script `hasStarted` via `SystemsManager.ResetSimulationStates()` and destroys runtime-created entities.
 
-Custom component/system discovery in the editor uses reflection over core and gameplay assemblies (`Editor/Form1.cs:1353-1561`, `:2063-2125`). See [06-authoring-guide.md](06-authoring-guide.md).
+Custom component/system discovery in the editor uses reflection over core and gameplay assemblies (`Editor/Form1.cs:1398-1588`, `:2063-2125`). See [06-authoring-guide.md](06-authoring-guide.md).
 
 ## 9. Component conventions
 

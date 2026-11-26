@@ -1,12 +1,12 @@
 # Projects, Scenes, and Serialization
 
-This is a reference for the on-disk project layout and the YAML formats actually emitted by the serializers in `Engine/Serialization/`. The engine stamps out a Unity-shaped folder tree, but the manifest inside it is a placeholder, scene/map/database files are hand-rolled YamlDotNet DTOs with a minimal schema version, and type resolution depends on what assemblies happen to be loaded. Read [02-ecs.md](02-ecs.md) for the object model these files reconstruct and [04-databases.md](04-databases.md) for the database runtime semantics.
+This is a reference for the on-disk project layout and the formats actually emitted by the serializers in `Engine/Serialization/`. The engine stamps out a Unity-shaped folder tree; the manifest is version-1 JSON, while scene/map/database files are hand-rolled YamlDotNet DTOs with a minimal schema version. Type resolution depends on what assemblies happen to be loaded. Read [02-ecs.md](02-ecs.md) for the object model these files reconstruct and [04-databases.md](04-databases.md) for the database runtime semantics.
 
-**Status:** Partial
+**Status:** Partial — YAML serializers and manifest config are source-anchored; content copying and editor writers remain partial.
 
 ## Project folder layout
 
-**Status:** Partial — directories and files are created and new projects get a populated manifest; older saved projects still contain a literal `{}` placeholder.
+**Status:** Working for the canonical tree — new projects get a version-1 manifest, and the three saved integration projects have been upgraded from literal `{}` manifests.
 
 `ProjectDirectoryFactory.CreateNewProject` creates the project root, three top-level folders, seven asset subfolders, a JSON config, a "manifest" file, and a starter scene (`Engine/Serialization/ProjectDirectoryFactory.cs:22-79`):
 
@@ -34,21 +34,27 @@ The launcher wraps this with solution generation, history recording, and editor 
 
 ## Manifest reality
 
-**Status:** Working for newly created projects; older saved projects still use the `{}` placeholder.
+**Status:** Working for version-1 manifests; literal `{}` still loads with defaults.
 
-`ProjectManifest` is a plain JSON-serializable class (`Engine/Serialization/ProjectManifest.cs:10-26`):
+`ProjectManifest` is a versioned JSON DTO (`Engine/Serialization/ProjectManifest.cs:42-98`). Configured content roots are project-relative; `ProjectLayout` rejects absolute/escaping root values and falls back to the canonical tree (`Engine/Runtime/ProjectLayout.cs:31-50`, `:221-233`). `RegisteredScenes` must use the same relative form: `ResolveScenePath` rejects rooted scene entries (`Engine/Runtime/ProjectLayout.cs:176-206`). An explicit absolute override belongs in `GameHost.LoadScene`, not in the manifest.
 
 | Field | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `EngineVersion` | `string` | `"1.0.0"` | Written by `CreateInitialManifest` via its default and asserted by fixture tests. |
+| `Version` | `int` | `1` | Validated by `SerializationVersion.Validate`; stale versions warn, future versions throw (`Engine/Serialization/ProjectManifestSerializer.cs:46-48`). |
+| `EngineVersion` | `string` | `"1.0.0"` | Written by `CreateInitialManifest` and asserted by fixture tests. |
 | `ProjectName` | `string` | `"New Project"` | Launcher prefers this for history, falling back to the folder name. |
-| `LastUsedScene` | `string` | `""` | Fixture manifest and tests read a populated value; no editor writer found. |
+| `LastUsedScene` | `string` | `""` | Legacy fallback for editor/runtime startup; no dedicated editor writer found. |
 | `TargetPlatforms` | `List<string>` | `["Desktop"]` | Launcher uses this, falling back when manifest read fails. |
 | `AssetRegistry` | `Dictionary<string, string>` | empty | GUID → relative path; fixture manifest and tests read it, but no editor writer/consumer found. |
+| `Rendering` | `RenderingSettingsDto` | `Medium` / `DesktopGL` | Quality tier and graphics backend (`Engine/Serialization/ProjectManifest.cs:8-20`). |
+| `Editor` | `EditorPreferencesDto` | 1×1 grid, grid on, `Transform` gizmo, empty panel state | Stored preferences; the WinForms editor reads the manifest but does not yet expose a preferences writer (`Engine/Serialization/ProjectManifest.cs:22-29`). |
+| `RegisteredScenes` | `List<string>` | empty | Ordered project-relative scene paths; read by editor startup and `GameHost.LoadManifestScenes`. |
+| `StartupScene` | `string` | `""` | Name or path selecting a registered scene; invalid values throw before a scene set is replaced. |
+| `Content` | `ContentSettingsDto` | canonical `Content`/`Content/Assets` roots | Content, assets, scripts, output, scenes, databases, and target platform (`Engine/Serialization/ProjectManifest.cs:31-40`). |
 
-`CreateInitialManifest` writes an indented manifest with `ProjectName`, `TargetPlatforms`, and the default `EngineVersion`/`LastUsedScene`/`AssetRegistry` values (`Engine/Serialization/ProjectManifest.cs:27-38`) and is called from `ProjectDirectoryFactory.CreateNewProject` (`Engine/Serialization/ProjectDirectoryFactory.cs:72-74`). Projects created before this fix still have `{}`, which deserializes to the defaults above.
+`CreateInitialManifest` writes an indented version-1 manifest with `ProjectName`, `TargetPlatforms`, `RegisteredScenes = ["Content/Assets/Scenes/Main.scene"]`, `StartupScene = "Main"`, and `Content.TargetPlatform` (`Engine/Serialization/ProjectManifest.cs:100-118`); `ProjectDirectoryFactory.CreateNewProject` calls it at `Engine/Serialization/ProjectDirectoryFactory.cs:72-74`. `ProjectManifestSerializer.Load`/`Save` are the shared JSON boundary: case-insensitive reads, optional strict unmapped-member rejection, normalization of null/blank scalar fields and collections (`Engine/Serialization/ProjectManifest.cs:65-98`), and version validation (`Engine/Serialization/ProjectManifestSerializer.cs:13-67`). There is no migration hook in Alpha.
 
-Launcher behavior is defensive: an existing project must merely have the file present; otherwise the user is offered removal from history (`Editor/Tesseract2DLauncher.cs:91-119`). When adding an existing folder, name and platforms come from the manifest with hard-coded fallbacks (`Editor/Tesseract2DLauncher.cs:315-338`). `LoadManifest` takes a full manifest path and is a try/catch JSON deserializer that returns `null` on any failure (`Editor/Tesseract2DLauncher.cs:347-361`).
+Launcher behavior is defensive: an existing project must merely have the manifest file present; otherwise the user is offered removal from history (`Editor/Tesseract2DLauncher.cs:87-116`). When adding an existing folder, name and platforms come from the manifest with hard-coded fallbacks (`Editor/Tesseract2DLauncher.cs:278-317`). `LoadManifest` delegates to `ProjectManifestSerializer.Load` and returns `null` on any failure (`Editor/Tesseract2DLauncher.cs:319-332`). The editor bridge mounts the same reader into `EngineContext.CurrentProjectManifest` (`Editor/Services/EditorContextManager.cs:91-120`).
 
 Recent projects are not stored in the project at all: `ProjectHistoryStore` writes `%AppData%\Tesseract2D\recent_projects.json` (`Engine/Serialization/ProjectManager.cs:21-27`, `Engine/Serialization/ProjectManager.cs:44-70`).
 
@@ -61,7 +67,7 @@ string repoRoot = Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\"));
 ProjectRootPath = Path.Combine(repoRoot, "SavedGameProjectData");
 ```
 
-It also exposes `ResolveProjectPath` and an engine-content path helper (`Engine/Utilities/AssetPathProvider.cs:44-56`). **Status:** Unused/WIP — no call sites were found outside the class itself. Live editor code resolves paths through `EditorContextManager`, not this provider; runtime asset path conventions are covered in [05-runtime.md](05-runtime.md).
+It also exposes `ResolveProjectPath` and an engine-content path helper (`Engine/Utilities/AssetPathProvider.cs:44-56`). **Status:** Unused/WIP — no call sites were found outside the class itself. Live editor and runtime code resolve project paths through `EngineContext`/`ProjectLayout` and the `EditorContextManager` bridge instead; conventions are covered in [05-runtime.md](05-runtime.md).
 
 ## YAML conventions and schemas
 
@@ -132,20 +138,20 @@ Strict failure is opt-in: `SceneSerializer.LoadScene(path, strict: true)`, `Tile
 
 ## Type resolution
 
-There is one resolver: `Utilities.TypeResolver.FindType` (`Engine/Utilities/TypeResolver.cs:12-77`). It is cached by `(typeName, requiredBaseType)`, applies `IsAssignableFrom`, and tries, in order: `Type.GetType` for assembly-qualified names, exact/full name across loaded assemblies, then a case-insensitive short-name scan. Multiple distinct matches at either fallback stage are treated as ambiguous and rejected with a warning (`:62`, `:71`). `ClearCache()` drops cached `Type` references (`:79-85`); the editor calls it after gameplay assembly load, reload, and unload (`Editor/Utilities/ScriptAssenblyManager.cs:43`, `:88`, `:97`).
+There is one resolver: `Utilities.TypeResolver.FindType` (`Engine/Utilities/TypeResolver.cs:14-133`). It is cached by `(typeName, requiredBaseType)`, applies `IsAssignableFrom`, and parses an assembly-qualified name before falling back: it checks the preferred gameplay assembly when the simple assembly name matches (`:27-47`, `:179-196`), then `Type.GetType` (accepted only when its assembly matches the requested identity), exact/full names across loaded assemblies, and a case-insensitive short-name scan (`:49-108`). The preferred copy is intentionally matched by simple name so a hot-reloaded assembly can win even if its version changed; other assemblies must match the full requested identity — name, version, neutral/empty culture, and public-key-token presence/value, so `PublicKeyToken=null` cannot match a signed assembly — (`:74-89`, `:198-237`). Copies sharing the same assembly identity and full type name are collapsed to one candidate (`:110-111`, `:157-174`); genuinely distinct matches are still ambiguous and rejected with a warning (`:113-129`). `ClearCache()` drops cached `Type` references (`:135-141`), and `SetPreferredAssembly` clears the cache too (`:148-155`). The editor calls these after gameplay assembly load, reload, and unload (`Editor/Utilities/ScriptAssenblyManager.cs:44-45`, `:61`, `:71-72`).
 
 It is used for every serialized type name:
 
 | Serialized field | Resolver call |
 | --- | --- |
 | Component dictionary keys | `TypeResolver.FindType(name, typeof(GameComponent))` (`Engine/Serialization/GameObjectSerializer.cs:55-74`) |
-| Database `DataType` | `TypeResolver.FindType(name, typeof(DataComponent))` (`Engine/Serialization/DatabaseSerializer.cs:113-121`) |
+| Database `DataType` | `TypeResolver.FindType(name, typeof(DataComponent))` (`Engine/Serialization/DatabaseSerializer.cs:121-123`) |
 | Scene `Managers` | `TypeResolver.FindType(name, typeof(GameManager))` (`Engine/Serialization/SceneSerializer.cs:215`) |
 | Scene `Systems` | `TypeResolver.FindType(name, typeof(GameSystem))` (`Engine/Serialization/SceneSerializer.cs:252`) |
 
 The former private `SceneSerializer.ResolveType` has been retired. Unknown, wrong-base, or ambiguous manager/system names produce a warning and are skipped rather than failing the whole scene load (`Engine/Serialization/SceneSerializer.cs:215-279`).
 
-Scene save still writes manager and custom-system type names as `AssemblyQualifiedName ?? FullName` (`Engine/Serialization/SceneSerializer.cs:103`, `:120`). Seven built-in systems are explicitly excluded from `Systems` so they are recreated by `SystemsManager` (`Engine/Serialization/SceneSerializer.cs:112-121`). Unknown, wrong-base, and ambiguous names are covered by `Engine.Tests/TypeResolverTests.cs:10` and `Engine.Tests/SceneSerializerResolverTests.cs:9`.
+Scene save still writes manager and custom-system type names as `AssemblyQualifiedName ?? FullName` (`Engine/Serialization/SceneSerializer.cs:107`, `:124`). Seven built-in systems are explicitly excluded from `Systems` so they are recreated by `SystemsManager` (`Engine/Serialization/SceneSerializer.cs:112-121`). Unknown, wrong-base, and ambiguous names are covered by `Engine.Tests/TypeResolverTests.cs:14-158` and `Engine.Tests/SceneSerializerResolverTests.cs:9`.
 
 Component keys are **short type names** (`kvp.Key.Name`) on export (`Engine/Serialization/GameObjectSerializer.cs:18-21`). Import looks them up with the cached resolver constrained to `GameComponent`; unknown types are skipped with a warning rather than failing the scene load (`Engine/Serialization/GameObjectSerializer.cs:55-74`).
 
@@ -201,7 +207,7 @@ flowchart TD
     FINAL --> LIVE[live GameScene]
 ```
 
-The editor drives this through `Form1`: `Main.scene` under `EditorContextManager.ScenesPath` is loaded at project open (`Editor/Form1.cs:338-357`), and saves are written to `Content/Assets/Scenes/<SceneName>.scene` (`Editor/Form1.cs:631-662`).
+The editor drives this through `Form1`: the configured startup scene is resolved from `RegisteredScenes`/`StartupScene` at project open, with `Main.scene` as the legacy fallback (`Editor/Form1.cs:338-360`, `Engine/Runtime/ProjectLayout.cs:121-172`), and saves are written under `EditorContextManager.ScenesPath` (`Editor/Form1.cs:658-661`). Runtime hosts load the same files through `GameHost.LoadManifestScenes` (`Engine/Runtime/GameHost.cs:130-189`).
 
 ## Map and database persistence
 
@@ -221,16 +227,16 @@ The engine-side MSBuild template still contains unreplaced `___SafeGameName___` 
 
 ## Gotchas / Known Limitations
 
-- The author's three saved test projects still have literal `{}` manifests; newly created projects do not (`Engine/Serialization/ProjectDirectoryFactory.cs:72-74`, `Engine/Serialization/ProjectManifest.cs:27-38`).
-- `LoadManifest` takes the full `Content/ProjectManifest.db` path and returns `null` only on read/deserialize failure (`Editor/Tesseract2DLauncher.cs:113`, `Editor/Tesseract2DLauncher.cs:331`, `Editor/Tesseract2DLauncher.cs:347-361`).
-- `AssetRegistry`, `LastUsedScene`, and `EngineVersion` are serialized with defaults; `FixtureManifestTests` reads populated values for all three, but the editor has no meaningful writer for `LastUsedScene`/`AssetRegistry` beyond manifest creation (`Engine/Serialization/ProjectManifest.cs:12-38`; `Engine.Tests/FixtureManifestTests.cs:12-55`).
+- The author's three saved test projects now carry version-1 manifests with registered `Main.scene` scenes; new projects get the same schema (`Engine/Serialization/ProjectManifest.cs:100-118`). Back them up before schema-changing edits; they are maintained integration fixtures, not immutable snapshots.
+- `LoadManifest` takes the full manifest path and returns `null` only on read/deserialize failure; it now delegates to `ProjectManifestSerializer.Load` (`Editor/Tesseract2DLauncher.cs:319-332`).
+- `AssetRegistry`, `LastUsedScene`, and `EngineVersion` are serialized with defaults; explicit null/blank scalars are also normalized by `ProjectManifest.Normalize()` (`Engine/Serialization/ProjectManifest.cs:65-98`). `FixtureManifestTests` reads populated values for all three, but the editor has no meaningful writer for `LastUsedScene`/`AssetRegistry` beyond manifest creation (`Engine.Tests/FixtureManifestTests.cs:9-76`). The newer fields and null handling are asserted in `Engine.Tests/ProjectManifestSerializerTests.cs:9-200`.
 - Unknown YAML fields are silently ignored. Versions are validated but there is no migration hook (`Engine/Serialization/SceneSerializer.cs:69-72`, `Engine/Serialization/DatabaseSerializer.cs:40-43`, `Engine/Serialization/TileMapSerializer.cs:52-55`, `Engine/Serialization/SerializationVersion.cs:12-22`).
 - `ExportValue` returns `null` for any unsupported value type, so those values are omitted from the saved component map (`Engine/Serialization/ComponentSerializer.cs:138`).
 - Ignore semantics are attribute-name string matching (`"IgnoreAttribute"`), not a type check (`Engine/Serialization/ComponentSerializer.cs:17-27`).
 - Malformed/missing scene, entity, parent, and database IDs are recovered with `Guid.TryParse` and a warning in default mode; strict mode throws instead (`Engine/Serialization/SceneSerializer.cs:151-162`, `Engine/Serialization/GameObjectSerializer.cs:32-54`, `Engine/Serialization/DatabaseSerializer.cs:100-110`). Scene reference resolution pairs DTOs and imported entities by index (`Engine/Serialization/SceneSerializer.cs:312-330`).
-- All serialized type names use the same cached, base-constrained resolver; a manager/system name and a component name are resolved by the same rules (`Engine/Utilities/TypeResolver.cs:12-77`, `Engine/Serialization/SceneSerializer.cs:215-279`).
+- All serialized type names use the same cached, base-constrained resolver; a manager/system name and a component name are resolved by the same rules (`Engine/Utilities/TypeResolver.cs:14-133`, `Engine/Serialization/SceneSerializer.cs:215-279`).
 - `SavedGameProjectData/Content/Scenes/HierarchyTest.scene:1-35` is old JSON with `$type`/`Children`, not the current `SceneDataDto` YAML schema; the build-output `Editor/bin/Debug/net8.0-windows/TileDatabase.yaml:1-3` (three lines, `DataEntries: {}`, no `Name`) is also not a format reference. Use `Engine.Tests/TestContent/Fonts/Content/Assets/Scenes/Main.scene:1-8` and `Engine.Tests/TestContent/Fonts/Content/Assets/Databases/tiledb.database:1-4` as the checked-in current-format examples.
-- **Current-format samples now exist in the repository as well as on the author's machine.** `Engine.Tests/TestContent/Fonts/` contains the portable fixture described above; the author also maintains three valid test projects at `D:\GameDevelopment\TestFolderEngine\TestProject\{AnotherUITest,Fonts,UITest}` with full YAML scenes, a populated `.database`, a tile map, and built copies under `Content/Bin/Content/`. See the [archived verification asset inventory](archive/11-health-todo.md).
+- **Current-format samples now exist in the repository as well as on the author's machine.** `Engine.Tests/TestContent/Fonts/` contains the portable fixture described above; the author also maintains three integration projects at `D:\GameDevelopment\TestFolderEngine\TestProject\{AnotherUITest,Fonts,UITest}` with version-1 manifests, full YAML scenes, a populated `.database`, a tile map, and built copies under `Content/Bin/Content/`. See the [archived verification asset inventory](archive/11-health-todo.md).
 - `*.database` files are loaded at runtime but not copied by the content builders (`Engine.Content/Builder/DynamicBuilder.cs:43-54`, `Engine/Runtime/DatabaseManager.cs:53`).
 
 ## See also

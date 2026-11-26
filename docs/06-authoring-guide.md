@@ -26,17 +26,17 @@ The generator also writes a master `.sln` containing `Engine.Core`, `Engine.Cont
 flowchart LR
     A["Source/&lt;Project&gt;.Gameplay/*.cs"] --> B["ScriptCompiler: dotnet build -c Debug --no-incremental"]
     B --> C["bin/Debug/net8.0/&lt;Project&gt;.Gameplay.dll"]
-    C --> D["ScriptAssemblyManager: collectible AssemblyLoadContext"]
+    C --> D["ScriptAssemblyManager: collectible AssemblyLoadContext + preferred TypeResolver assembly"]
     D --> E["Editor reflection: component / system / manager menus"]
-    B --> F["ReloadProjectAssemblies: scan &lt;projectRoot&gt;/Source/&lt;Project&gt;.Gameplay/bin/Debug/net8.0/**/*.dll"]
+    D --> F["ReloadProjectAssemblies: refresh list + resolver cache only"]
 ```
 
 ### Compilation and loading
 
-- `ScriptCompiler.CompileGameplayProjectAsync` derives the project name from the root folder when not supplied, then builds with `build "{csprojPath}" -c Debug --no-incremental` (`Editor/Utilities/ScriptCompiler.cs:21-50`). It reports success only when the exit code is 0 **and** the DLL exists at `Source/<name>.Gameplay/bin/Debug/net8.0/<name>.Gameplay.dll` (`Editor/Utilities/ScriptCompiler.cs:64-74`).
-- `ScriptAssemblyManager.LoadGameplayAssembly` reads DLL and optional PDB bytes into memory and loads them through a collectible `AssemblyLoadContext` named `GameplayContext_<Guid>` to avoid file locks (`Editor/Utilities/ScriptAssenblyManager.cs:21-43`). Unloading nulls the current assembly, clears the resolver cache, calls `Unload()`, and forces GC (`Editor/Utilities/ScriptAssenblyManager.cs:92-104`).
-- `ScriptAssemblyManager.ReloadProjectAssemblies` is a *separate* static list that scans the canonical `<currentProjectRoot>/Source/<name>.Gameplay/bin/Debug/net8.0` output recursively via `ProjectPaths.GetGameplayOutputDirectory` (`Editor/Utilities/ScriptAssenblyManager.cs:49-63`; `Engine/Runtime/ProjectPaths.cs:29-43`).
-- On project load the editor builds and loads the assembly once via `InitializeAndLoadGameplayAssemblyAsync` (`Editor/Form1.cs:970-1005`). A `FileSystemWatcher` on the canonical `Content/Assets` script root, filtered to `*.cs` with `LastWrite | FileName | Size`, triggers throttled rebuilds (1 second) and `CompileAndReloadScriptsAsync` (`Editor/Form1.cs:173-249`).
+- `ScriptCompiler.CompileGameplayProjectAsync` derives the project name from the root folder when not supplied, then builds with `build "{csprojPath}" -c Debug --no-incremental` (`Editor/Utilities/ScriptCompiler.cs:21-50`). It reports success only when the exit code is 0 **and** the DLL exists at `Source/<name>.Gameplay/bin/Debug/net8.0/<name>.Gameplay.dll`; it does not load assemblies, so a failed build cannot reload a stale copy (`Editor/Utilities/ScriptCompiler.cs:64-74`).
+- `ScriptAssemblyManager.LoadGameplayAssembly` reads DLL and optional PDB bytes into memory, loads them through a collectible `AssemblyLoadContext` named `GameplayContext_<Guid>` to avoid file locks, and calls `TypeResolver.SetPreferredAssembly` (`Editor/Utilities/ScriptAssenblyManager.cs:23-48`). Unloading clears that preference, calls `Unload()`, and forces GC (`Editor/Utilities/ScriptAssenblyManager.cs:66-80`).
+- `ScriptAssemblyManager.ReloadProjectAssemblies` refreshes the cached assembly list with the current gameplay assembly and clears the resolver cache; it no longer scans disk or byte-loads duplicates (`Editor/Utilities/ScriptAssenblyManager.cs:50-63`).
+- On project load the editor builds and loads the assembly once via `InitializeAndLoadGameplayAssemblyAsync`; a failed startup build loads the existing canonical DLL through the same manager (`Editor/Form1.cs:981-1024`). A `FileSystemWatcher` on the canonical `Content/Assets` script root, filtered to `*.cs` with `LastWrite | FileName | Size`, triggers throttled rebuilds (1 second) and `CompileAndReloadScriptsAsync` (`Editor/Form1.cs:173-249`).
 
 ## 2. Templates
 
@@ -111,7 +111,7 @@ The template also documents nested `Query.Or(...)` usage (`Editor/Templates/.cs/
 
 — `Engine/ECS/SystemUpdatePolicy.cs:9-18`; see also [02-ecs.md](02-ecs.md) for frame-flow details.
 
-Seven built-in systems are created by `SystemsManager`'s constructor — transform, sprite render, physics, script component, UI render, UI layout, UI input (`Engine/ECS/Managers/SystemsManager.cs:43-89`). Custom systems are registered in code with `scene.Systems.AddSystem(instance)`; `AddSystem` rejects duplicate concrete types, assigns `ContextScene`, buckets the system by its *current* `UpdatePolicy`, and pre-fills its entity cache from the scene (`Engine/ECS/Managers/SystemsManager.cs:92-120`). The editor discovers all non-abstract `GameSystem` subclasses in `Engine.Core` plus the loaded gameplay assembly and adds them through the same call (`Editor/Form1.cs:1455-1518`).
+Seven built-in systems are created by `SystemsManager`'s constructor — transform, sprite render, physics, script component, UI render, UI layout, UI input (`Engine/ECS/Managers/SystemsManager.cs:43-89`). Custom systems are registered in code with `scene.Systems.AddSystem(instance)`; `AddSystem` rejects duplicate concrete types, assigns `ContextScene`, buckets the system by its *current* `UpdatePolicy`, and pre-fills its entity cache from the scene (`Engine/ECS/Managers/SystemsManager.cs:92-120`). The editor discovers all non-abstract `GameSystem` subclasses in `Engine.Core` plus the loaded gameplay assembly and adds them through the same call (`Editor/Form1.cs:1500-1563`).
 
 ## 5. Scripts
 
@@ -138,9 +138,9 @@ public abstract void Update(float deltaTime);
 public abstract void Shutdown();
 ```
 
-It exposes `ContextScene`, `IsActive`, and protected-set `IsPersistent` (`Engine/Runtime/GameManager.cs:15-21`). Register with `scene.Managers.AddManager(instance)`; that method rejects a second instance of the same concrete type and otherwise only stores it in a private list (`Engine/ECS/Managers/ManagersManager.cs:23-37`). The editor reflects over `GameManager` subclasses in the core and gameplay assemblies and instantiates them through `Activator.CreateInstance` (`Editor/Form1.cs:1353-1415`).
+It exposes `ContextScene`, `IsActive`, and protected-set `IsPersistent` (`Engine/Runtime/GameManager.cs:15-21`). Register with `scene.Managers.AddManager(instance)`; that method rejects a second instance of the same concrete type and otherwise only stores it in a private list (`Engine/ECS/Managers/ManagersManager.cs:23-37`). The editor reflects over `GameManager` subclasses in the core and gameplay assemblies and instantiates them through `Activator.CreateInstance` (`Editor/Form1.cs:1398-1481`).
 
-`GameHost` calls `Initialize()` once before the first update for each active registered manager, calls `Update(deltaTime)` each frame for active managers, and calls `Shutdown()` on scene swap or host shutdown for **all** registered managers (`Engine/Runtime/GameHost.cs:141-155`, `:207-230`). The source comments now name `GameHost`; `IsPersistent` remains unused. `ManagersManager` itself is still only a registry (`Engine/ECS/Managers/ManagersManager.cs:18-65`). See [05-runtime.md](05-runtime.md).
+The host-owned `SceneManager` calls `Initialize()` once before the first update for each active registered manager, calls `Update(deltaTime)` each frame for active managers, and calls `Shutdown()` on deactivation, unload, or host shutdown for **all** registered managers (`Engine/Runtime/SceneManager.cs:143-184`, `Engine/Runtime/GameHost.cs:340-349`). The source comments now name `SceneManager`; `IsPersistent` remains unused. `ManagersManager` itself is still only a registry (`Engine/ECS/Managers/ManagersManager.cs:18-65`). See [05-runtime.md](05-runtime.md).
 
 ## 7. Data components
 
@@ -159,13 +159,13 @@ It also contributes `[DisplayName("Database Reference")] [DatabaseIgnore] Databa
 
 | Kind | Base class | Registration in code | Editor path |
 |---|---|---|---|
-| Component | `GameComponent` (`Engine/ECS/GameComponent.cs:13`) | `gameObject.AddComponent<T>()` or `AddComponent(instance)` (`Engine/ECS/GameObject.cs:213-250`) | Add Component menu reflects gameplay assembly (`Editor/Form1.cs:2063-2125`) |
-| System | `GameSystem` (`Engine/ECS/GameSystem.cs:14`) | `scene.Systems.AddSystem(instance)` (`Engine/ECS/Managers/SystemsManager.cs:92-120`) | Systems tab reflects both assemblies (`Editor/Form1.cs:1455-1518`) |
+| Component | `GameComponent` (`Engine/ECS/GameComponent.cs:13`) | `gameObject.AddComponent<T>()` or `AddComponent(instance)` (`Engine/ECS/GameObject.cs:213-250`) | Add Component menu reflects gameplay assembly (`Editor/Form1.cs:2108-2170`) |
+| System | `GameSystem` (`Engine/ECS/GameSystem.cs:14`) | `scene.Systems.AddSystem(instance)` (`Engine/ECS/Managers/SystemsManager.cs:92-120`) | Systems tab reflects both assemblies (`Editor/Form1.cs:1500-1563`) |
 | Script | `ScriptComponent` (`Engine/ECS/Components/ScriptComponent.cs:11`) | Attach as a component; driven by built-in `ScriptComponentSystem` (`Engine/ECS/Systems/ScriptComponentSystem.cs:19-56`) | Add Component menu |
-| Manager | `GameManager` (`Engine/Runtime/GameManager.cs:11`) | `scene.Managers.AddManager(instance)` (`Engine/ECS/Managers/ManagersManager.cs:23-37`) | Managers tab reflects both assemblies (`Editor/Form1.cs:1353-1415`) |
+| Manager | `GameManager` (`Engine/Runtime/GameManager.cs:11`) | `scene.Managers.AddManager(instance)` (`Engine/ECS/Managers/ManagersManager.cs:23-37`) | Managers tab reflects both assemblies (`Editor/Form1.cs:1398-1481`) |
 | Data component | `DataComponent` (`Engine/ECS/Components/DataComponent.cs:12`) | Attach as a component, link to a database | DatabaseViewer + inspector; see [04-databases.md](04-databases.md) |
 
-`Activator.CreateInstance` is used by the editor for components, systems and managers (`Editor/Form1.cs:1403,1505,2113`) and by scene deserialization (`Engine/Serialization/SceneSerializer.cs:206,233`) — every authorable type therefore needs a public parameterless constructor.
+`Activator.CreateInstance` is used by the editor for components, systems and managers (`Editor/Form1.cs:1448`, `Editor/Form1.cs:1550`, `Editor/Form1.cs:2158`) and by scene deserialization (`Engine/Serialization/SceneSerializer.cs:206,233`) — every authorable type therefore needs a public parameterless constructor.
 
 ## 9. YAML authoring
 
@@ -206,24 +206,24 @@ Entities:
         Id: 4f0f0f00-0000-0000-0000-000000000003
 ```
 
-`ResolveValue` only understands `$ref` values `GameObject`, `Component` and `GameEvent` (`Engine/Serialization/ComponentSerializer.cs:241-285`), and type resolution goes through the cached, base-constrained `TypeResolver.FindType` (`Engine/Utilities/TypeResolver.cs:12-77`): it tries `Type.GetType`, exact/full names, then case-insensitive short names, and rejects ambiguous matches with a warning. Custom system and manager type names are saved as `AssemblyQualifiedName ?? FullName` (`Engine/Serialization/SceneSerializer.cs:99-123`) and resolved through that same resolver (`Engine/Serialization/SceneSerializer.cs:215`, `:252`); built-in systems are excluded from the scene file (`Engine/Serialization/SceneSerializer.cs:112-121`). Full schema and resolution rules belong to [03-projects-and-serialization.md](03-projects-and-serialization.md).
+`ResolveValue` only understands `$ref` values `GameObject`, `Component` and `GameEvent` (`Engine/Serialization/ComponentSerializer.cs:241-285`), and type resolution goes through the cached, base-constrained `TypeResolver.FindType` (`Engine/Utilities/TypeResolver.cs:14-133`): it parses assembly-qualified names, checks the preferred gameplay assembly first, tries `Type.GetType` with assembly-identity validation, scans exact/full names then case-insensitive short names, collapses copies with the same assembly identity, and rejects genuinely distinct ambiguous matches with a warning (`:27-47`, `:49-67`, `:69-108`, `:110-111`, `:116-129`, `:157-174`, `:198-230`). Custom system and manager type names are saved as `AssemblyQualifiedName ?? FullName` (`Engine/Serialization/SceneSerializer.cs:99-123`) and resolved through that same resolver (`Engine/Serialization/SceneSerializer.cs:215`, `:252`); built-in systems are excluded from the scene file (`Engine/Serialization/SceneSerializer.cs:112-121`). Full schema and resolution rules belong to [03-projects-and-serialization.md](03-projects-and-serialization.md).
 
 ## 10. Editor workflows
 
 - **Project explorer context menus:** Open, Show in Explorer, New Folder, Add, Rename, Delete, New Prefab, New Font, and a C# submenu with New Component (Component / Data Component), New System, New Manager, New C# Script (`Editor/Form1.ProjectExplorer.cs:18-108`). `createPrefab` is declared but has no click handler assigned in this block (`Editor/Form1.ProjectExplorer.cs:38-39,93-97`).
 - **Template creation:** resolves the selected node to a directory, prompts for a class name, calls `CodeTemplateGenerator.CreateTemplate(..., ".cs", templateType, className)`, then refreshes the tree (`Editor/Form1.ProjectExplorer.cs:214-241`).
-- **Attach a component:** the Add Component dropdown collects non-abstract `GameComponent` subclasses from core plus gameplay, skips `TransformComponent`, disables already-attached types, and instantiates via `Activator.CreateInstance` before `selectedGo.AddComponent(newComp)` (`Editor/Form1.cs:2063-2125`).
-- **Add manager / system:** Managers and Systems tabs populate dropdowns by reflection on both assemblies, disable duplicate types, and instantiate + register through `AddManager`/`AddSystem` (`Editor/Form1.cs:1353-1561`). Core systems are protected from removal at `Editor/Form1.cs:1531-1535`.
+- **Attach a component:** the Add Component dropdown collects non-abstract `GameComponent` subclasses from core plus gameplay, skips `TransformComponent`, disables already-attached types, and instantiates via `Activator.CreateInstance` before `selectedGo.AddComponent(newComp)` (`Editor/Form1.cs:2108-2170`).
+- **Add manager / system:** Managers and Systems tabs populate dropdowns by reflection on both assemblies, disable duplicate types, and instantiate + register through `AddManager`/`AddSystem` (`Editor/Form1.cs:1398-1588`). Core systems are protected from removal at `Editor/Form1.cs:1531-1535`.
 
 ## Gotchas / Known Limitations
 
 - Script source has one canonical root, `Content/Assets/**/*.cs`, defined by `ProjectPaths.GetScriptSourceRoot` (`Engine/Runtime/ProjectPaths.cs:12-15`); the generated project, editor watcher, and launcher consume it (`Editor/Utilities/SolutionGenerator.cs:10-41`; `Editor/Form1.cs:173-199`).
-- Compiler output has one canonical root, `Source/<name>.Gameplay/bin/Debug/net8.0`, defined by `ProjectPaths.GetGameplayOutputDirectory` (`Engine/Runtime/ProjectPaths.cs:29-43`); `ScriptCompiler`, `ScriptAssemblyManager.ReloadProjectAssemblies`, and launcher assembly loading consume it (`Editor/Utilities/ScriptCompiler.cs:21-77`; `Editor/Utilities/ScriptAssenblyManager.cs:48-89`; `Editor/Tesseract2DLauncher.cs:137-160`).
+- Compiler output has one canonical fallback root, `Source/<name>.Gameplay/bin/Debug/net8.0`, defined by `ProjectPaths.GetGameplayOutputDirectory` and exposed as `EngineContext.ScriptOutputPath`, which honors `Content.ScriptOutputRoot` (`Engine/Runtime/ProjectPaths.cs:29-43`, `Engine/Runtime/EngineContext.cs:83-86`, `Engine/Runtime/ProjectLayout.cs:95-114`). `ScriptCompiler` and `Form1`'s failed-build fallback consume that context path; the launcher performs no assembly loading (`Editor/Utilities/ScriptCompiler.cs:21-77`; `Editor/Form1.cs:1011-1020`; `Editor/Tesseract2DLauncher.cs:118-134`).
 - The New System menu now passes `"SystemComponent"` and `CodeTemplateGenerator` reads `Editor/Templates/.cs/SystemComponent.tmpl`; its missing-file fallback still writes an empty `.cs` for any unavailable template (`Editor/Form1.ProjectExplorer.cs:95`; `Editor/Utilities/CodeTemplateGenerator.cs:20-35`; `Editor/Templates/.cs/SystemComponent.tmpl:1`).
 - Template comments about private backing-field serialization are wrong: the serializer uses `BindingFlags.Public | BindingFlags.Instance` (`Editor/Templates/.cs/Component.tmpl:21-23`; `Editor/Templates/.cs/DataComponent.tmpl:36-38`; `Engine/Serialization/ComponentSerializer.cs:15,40-67`).
 - `GameComponent.isEnabled` starts `false` on the class, but both add paths set it to `true` on attachment and ignore unchanged assignments (`Engine/ECS/GameComponent.cs:16`, `:46-64`; `Engine/ECS/GameObject.cs:213-250`).
 - `OnEnable`/`OnDisable` on `ScriptComponent` and `OnEnabled`/`OnDisabled` on `GameComponent` are distinct hooks with different triggers (`Engine/ECS/Components/ScriptComponent.cs:19-63`; `Engine/ECS/GameComponent.cs:46-76`).
-- `GameHost` initializes/updates only active registered managers, but shuts down every registered manager; `IsPersistent` and additive scene switching are still unused (`Engine/Runtime/GameManager.cs:24-37`; `Engine/Runtime/GameHost.cs:141-155`, `:207-230`).
+- `SceneManager` initializes/updates active managers and shuts down registered managers on deactivation, unload, or host shutdown; `IsPersistent` remains inert (`Engine/Runtime/GameManager.cs:11-37`, `:24-25`, `:35-37`; `Engine/Runtime/SceneManager.cs:143-184`).
 - `AddSystem` buckets a system by `UpdatePolicy` at registration time and deduplicates exact types; changing the policy later does not move it to another bucket (`Engine/ECS/Managers/SystemsManager.cs:97-106`).
 - `$ref` resolution covers only `GameObject`, `Component`, and `GameEvent`; other reference payloads deserialize as null. DTO versions are validated but there is no migration hook (`Engine/Serialization/ComponentSerializer.cs:241-286`; `Engine/Serialization/SerializationVersion.cs:12-22`; [03-projects-and-serialization.md](03-projects-and-serialization.md) §YAML conventions and schemas).
 - `SavedGameProjectData/Content/Scenes/HierarchyTest.scene:1-35` is stale JSON using `$type` and a `Children` array, not the YAML DTO described in §9. Do not copy it as a format reference. A portable current-format scene fixture is checked in at `Engine.Tests/TestContent/Fonts/Content/Assets/Scenes/Main.scene:1-8` (`Engine.Tests/TestContent/Fonts/README.md:7-18`); the author's local saved projects remain the end-to-end verification assets — see the [archived verification assets](archive/11-health-todo.md).

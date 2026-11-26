@@ -1,6 +1,4 @@
-﻿using Engine.Core.Runtime;
-using Engine.Core.Serialization;
-using Engine.Core.Utilities;
+﻿using Engine.Core.Utilities;
 using System;
 using System.IO;
 using System.Reflection;
@@ -13,6 +11,7 @@ namespace Engine.Editor.Utilities
         private AssemblyLoadContext? _currentContext;
 
         private static List<Assembly> _loadedProjectAssemblies = new List<Assembly>();
+        private static Assembly? _currentGameplayAssembly;
 
         public static IReadOnlyList<Assembly> LoadedProjectAssemblies => _loadedProjectAssemblies;
         public Assembly? CurrentAssembly
@@ -41,53 +40,23 @@ namespace Engine.Editor.Utilities
                 CurrentAssembly = _currentContext.LoadFromStream(dllStream, pdbStream);
             }
 
-            TypeResolver.ClearCache();
+            _currentGameplayAssembly = CurrentAssembly;
+            TypeResolver.SetPreferredAssembly(CurrentAssembly);
 
             Console.WriteLine($"[ScriptAssemblyManager] Successfully loaded {CurrentAssembly.FullName} into RAM!");
         }
 
+        /// <summary>
+        /// Refreshes the project assembly list and resolver cache. The gameplay
+        /// assembly itself is loaded once by <see cref="LoadGameplayAssembly"/>;
+        /// loading it again into the default context would create duplicate
+        /// runtime types and make serialized component names ambiguous.
+        /// </summary>
         public static void ReloadProjectAssemblies()
         {
-            if(string.IsNullOrEmpty(EditorContextManager.CurrentProjectRoot))
-                return;
-
-            string projectRoot = EditorContextManager.CurrentProjectRoot!;
-            string projectName = EditorContextManager.CurrentProjectName
-                ?? Path.GetFileName(projectRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            string outputPath = ProjectPaths.GetGameplayOutputDirectory(projectRoot, projectName);
-            if(!Directory.Exists(outputPath))
-                return;
-
             _loadedProjectAssemblies.Clear();
-
-            foreach(var dllPath in Directory.GetFiles(outputPath, "*.dll", SearchOption.AllDirectories))
-            {
-                try
-                {
-                    // Read bytes directly into memory to prevent file lock
-                    byte[] assemblyBytes = File.ReadAllBytes(dllPath);
-
-                    // If symbol file (.pdb) exists, load it too for full stack trace debugging
-                    string pdbPath = Path.ChangeExtension(dllPath, ".pdb");
-                    Assembly loadedAssembly;
-
-                    if(File.Exists(pdbPath))
-                    {
-                        byte[] pdbBytes = File.ReadAllBytes(pdbPath);
-                        loadedAssembly = Assembly.Load(assemblyBytes, pdbBytes);
-                    }
-                    else
-                    {
-                        loadedAssembly = Assembly.Load(assemblyBytes);
-                    }
-
-                    _loadedProjectAssemblies.Add(loadedAssembly);
-                }
-                catch
-                {
-                    // Ignore non-.NET or unreadable DLLs
-                }
-            }
+            if(_currentGameplayAssembly != null)
+                _loadedProjectAssemblies.Add(_currentGameplayAssembly);
 
             TypeResolver.ClearCache();
         }
@@ -98,7 +67,9 @@ namespace Engine.Editor.Utilities
             if(_currentContext != null)
             {
                 CurrentAssembly = null;
-                TypeResolver.ClearCache();
+                _currentGameplayAssembly = null;
+                _loadedProjectAssemblies.Clear();
+                TypeResolver.SetPreferredAssembly(null);
                 _currentContext.Unload();
                 _currentContext = null;
 

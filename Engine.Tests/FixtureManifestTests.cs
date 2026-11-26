@@ -20,6 +20,15 @@ public class FixtureManifestTests
         Assert.Contains("Content/Assets/Scenes/Main_TestMap.yaml", manifest.AssetRegistry.Values);
         Assert.Contains("Content/Assets/Databases/tiledb.database", manifest.AssetRegistry.Values);
         Assert.All(manifest.AssetRegistry.Values, path => Assert.False(Path.IsPathRooted(path)));
+
+        Assert.Equal(1, manifest.Version);
+        Assert.Equal(QualityTier.Medium, manifest.Rendering.QualityTier);
+        Assert.Equal("DesktopGL", manifest.Rendering.GraphicsBackend);
+        Assert.Equal(16, manifest.Editor.GridSizeX);
+        Assert.Equal(16, manifest.Editor.GridSizeY);
+        Assert.Equal("Content/Assets/Scenes", manifest.Content.ScenesRoot);
+        Assert.Equal("Content/Assets/Scenes/Main.scene", Assert.Single(manifest.RegisteredScenes));
+        Assert.Equal("Main", manifest.StartupScene);
     }
 
     [Fact]
@@ -32,6 +41,12 @@ public class FixtureManifestTests
         Assert.Equal(string.Empty, manifest.LastUsedScene);
         Assert.Equal("Desktop", Assert.Single(manifest.TargetPlatforms));
         Assert.Empty(manifest.AssetRegistry);
+        Assert.Equal(1, manifest.Version);
+        Assert.Equal(QualityTier.Medium, manifest.Rendering.QualityTier);
+        Assert.Equal("DesktopGL", manifest.Rendering.GraphicsBackend);
+        Assert.Equal("Desktop", manifest.Content.TargetPlatform);
+        Assert.Empty(manifest.RegisteredScenes);
+        Assert.Equal(string.Empty, manifest.StartupScene);
     }
 
     [Fact]
@@ -53,6 +68,9 @@ public class FixtureManifestTests
             Assert.Equal("Scratch", manifest.ProjectName);
             Assert.Equal(new[] { "Desktop", "Web" }, manifest.TargetPlatforms);
             Assert.Equal("1.0.0", manifest.EngineVersion);
+            Assert.Equal(1, manifest.Version);
+            Assert.Equal("Content/Assets/Scenes/Main.scene", Assert.Single(manifest.RegisteredScenes));
+            Assert.Equal("Main", manifest.StartupScene);
         }
         finally
         {

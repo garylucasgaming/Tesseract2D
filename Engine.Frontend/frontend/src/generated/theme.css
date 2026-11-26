@@ -1,0 +1,46 @@
+:root {
+  --t2d-void: #080416;
+  --t2d-ambient: #1b0a38;
+  --t2d-panel0: #0c0922;
+  --t2d-panel1: #140c2e;
+  --t2d-cyan: #24e6ff;
+  --t2d-violet: #d938ff;
+  --t2d-pink: #ff2e9e;
+  --t2d-text: #f4f6ff;
+  --t2d-muted: #9ba3c7;
+  --t2d-meter-purple: #9d4edd;
+  --t2d-meter-magenta: #f72585;
+  --t2d-meter-red: #ff4d4d;
+  --t2d-meter-hot: #ff2a55;
+
+  /* Semantic aliases */
+  --t2d-canvas: var(--t2d-void);
+  --t2d-ambient-glow: var(--t2d-ambient);
+  --t2d-surface-start: var(--t2d-panel0);
+  --t2d-surface-end: var(--t2d-panel1);
+  --t2d-border-active: var(--t2d-cyan);
+  --t2d-border-panel: var(--t2d-violet);
+  --t2d-accent: var(--t2d-pink);
+  --t2d-text-primary: var(--t2d-text);
+  --t2d-text-muted: var(--t2d-muted);
+  --t2d-waveform: var(--t2d-cyan);
+  --t2d-surface: linear-gradient(135deg, var(--t2d-surface-start), var(--t2d-surface-end));
+  --t2d-meter-gradient: linear-gradient(90deg, var(--t2d-meter-purple), var(--t2d-meter-magenta), var(--t2d-meter-red), var(--t2d-meter-hot));
+  --t2d-glow-cyan: 0 0 12px rgba(36, 230, 255, 0.45);
+  --t2d-glow-magenta: 0 0 14px rgba(217, 56, 255, 0.35);
+  --t2d-glow-pink: 0 0 12px rgba(255, 46, 158, 0.35);
+
+  /* Component tokens */
+  --t2d-panel-radius: 12px;
+  --t2d-panel-stroke: 1.5px;
+  --t2d-panel-padding: 18px;
+  --t2d-dial-track-width: 2px;
+  --t2d-meter-gap: 6px;
+  --t2d-meter-radius: 8px;
+  --t2d-waveform-tick-width: 1px;
+  --t2d-waveform-tick-spacing: 5px;
+  --t2d-header-height: 52px;
+  --t2d-left-panel-width: 260px;
+  --t2d-right-panel-width: 300px;
+  --t2d-bottom-panel-height: 176px;
+}

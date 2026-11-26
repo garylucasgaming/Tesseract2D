@@ -1,0 +1,43 @@
+{
+  "primitives": {
+    "void": "#080416",
+    "ambient": "#1B0A38",
+    "panel0": "#0C0922",
+    "panel1": "#140C2E",
+    "cyan": "#24E6FF",
+    "violet": "#D938FF",
+    "pink": "#FF2E9E",
+    "text": "#F4F6FF",
+    "muted": "#9BA3C7",
+    "meterPurple": "#9D4EDD",
+    "meterMagenta": "#F72585",
+    "meterRed": "#FF4D4D",
+    "meterHot": "#FF2A55"
+  },
+  "semantic": {
+    "canvas": "void",
+    "ambientGlow": "ambient",
+    "surfaceStart": "panel0",
+    "surfaceEnd": "panel1",
+    "borderActive": "cyan",
+    "borderPanel": "violet",
+    "accent": "pink",
+    "textPrimary": "text",
+    "textMuted": "muted",
+    "waveform": "cyan"
+  },
+  "component": {
+    "panelRadiusPx": 12,
+    "panelStrokePx": 1.5,
+    "panelPaddingPx": 18,
+    "dialTrackWidthPx": 2,
+    "meterGapPx": 6,
+    "meterRadiusPx": 8,
+    "waveformTickWidthPx": 1,
+    "waveformTickSpacingPx": 5,
+    "headerHeightPx": 52,
+    "leftPanelWidthPx": 260,
+    "rightPanelWidthPx": 300,
+    "bottomPanelHeightPx": 176
+  }
+}

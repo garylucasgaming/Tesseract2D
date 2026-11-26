@@ -39,7 +39,7 @@ Components / maps look up rows by AssetID or DisplayName
 | `DatabaseIgnoreAttribute` | `Engine/Collections/DatabaseIgnoreAttribute.cs:9-15` | Hides a property from `DatabaseViewer` grid only |
 | `DataComponent` | `Engine/ECS/Components/DataComponent.cs:12-53` | Abstract base for data rows; derives `GameComponent`, `ICloneable` |
 | `DatabaseManager` | `Engine/Runtime/DatabaseManager.cs:12-71` | Per-scene list of loaded databases + lookup helpers |
-| `DatabaseSerializer` | `Engine/Serialization/DatabaseSerializer.cs:14-157` | YAML DTO, save/load |
+| `DatabaseSerializer` | `Engine/Serialization/DatabaseSerializer.cs:14-32`, `:45-85`, `:87-174` | YAML DTO, save/load |
 | `DatabaseViewer` / `DatabaseDialog` | `Editor/DatabaseViewer.cs`, `Editor/DatabaseDialog.cs` | Editor authoring UI |
 
 ### `Database`
@@ -57,7 +57,7 @@ public class Database
 
 - `Name` — asset name; controls the file name (`<Name>.database`) and dropdown label.
 - `ID` — database file identity; `DatabaseManager` deduplicates on load by this (`DatabaseManager.cs:33-39`).
-- `DatabaseType` — short name of the `DataComponent` subtype stored here (`Editor/DatabaseViewer.cs:373`).
+- `DatabaseType` — short name of the `DataComponent` subtype stored here (`Editor/DatabaseViewer.cs:351`).
 - `ComponentDatabase` — rows keyed by `DataComponent.AssetID`.
 
 Lookups: `GetComponent(Guid)` (`Database.cs:18-30`) and `GetComponent(string displayName)` (`:32-42`). The string lookup is **case-sensitive**, unlike most editor converters.
@@ -92,7 +92,7 @@ Every row must define `DisplayName`. `AssetID` is the stable identity used for r
 Property-only, inherited, non-repeatable (`DatabaseIgnoreAttribute.cs:9-15`). Enforced only in the editor grid:
 
 ```csharp
-// Editor/DatabaseViewer.cs:232-241
+// Editor/DatabaseViewer.cs:225-230
 if(Attribute.IsDefined(prop, typeof(DatabaseIgnoreAttribute)))
 {
     col.Visible = false;
@@ -104,24 +104,24 @@ It does **not** affect serialization — `ComponentSerializer.ShouldIgnore` chec
 
 ## 3. Runtime loading
 
-`GameScene.InitializeManagers()` creates a `DatabaseManager` and immediately loads from the editor project path:
+`GameScene` accepts an injected `DatabaseManager`; otherwise `InitializeManagers()` creates one and loads from the injected `IEngineContext.DatabasePath`:
 
 ```csharp
 // Engine/ECS/GameScene.cs:74-83
 Database = database ?? new DatabaseManager();
-_databaseExternallyOwned = database != null;
+_databasesExternallyOwned = database != null;
 ```
 
 ```csharp
-// Engine/ECS/GameScene.cs:105-123
-if(!_databasesLoaded && !_databaseExternallyOwned)
+// Engine/ECS/GameScene.cs:105-124
+if(!_databasesLoaded && !_databasesExternallyOwned)
 {
     Database.LoadAllDatabasesFromFolder(Context.DatabasePath);
     _databasesLoaded = true;
 }
 ```
 
-`DatabasePath => <project>/Content/Assets/Databases` on `IEngineContext` (`Engine/Runtime/EngineContext.cs:34`, `:74`). `DatabaseManager.LoadAllDatabasesFromFolder` uses `Directory.GetFiles(folder, "*.database")` (`Engine/Runtime/DatabaseManager.cs:48-58`). An injected `DatabaseManager` is not reloaded from disk, and `Map.ResolveDatabase` reads only `GameScene.Database`.
+`DatabasePath` is declared on `IEngineContext` (`Engine/Runtime/EngineContext.cs:36`) and resolved by `ProjectLayout` from `Content.DatabasesRoot` with a canonical fallback (`Engine/Runtime/EngineContext.cs:89-91`, `Engine/Runtime/ProjectLayout.cs:88-94`, `:31-50`). `DatabaseManager.LoadAllDatabasesFromFolder` uses `Directory.GetFiles(folder, "*.database")` (`Engine/Runtime/DatabaseManager.cs:48-58`). An injected `DatabaseManager` is not reloaded from disk, and `Map.ResolveDatabase` reads only `GameScene.Database`.
 
 ```mermaid
 flowchart LR
@@ -142,31 +142,32 @@ DataComponent? sword = weapons?.GetComponent(assetId);
 DataComponent? named = weapons?.GetComponent("Iron Sword");
 ```
 
-Because `GameScene` loads from `EditorContextManager.DatabasePath`, a standalone runtime with no editor project mounted gets an empty path and **no databases load**. This is one of the concrete editor-coupling problems described in [01-architecture.md](01-architecture.md).
+Database loading is driven by the host context, not by WinForms: DesktopGL sets `CurrentProjectRoot` and mounts `ProjectManifest.db` before creating the scene (`Engine.Desktop/Game1.cs:39-77`), so a manifest-backed standalone run resolves `DatabasePath` from `ProjectManifest.Content.DatabasesRoot` (`Engine/Runtime/EngineContext.cs:89-91`, `Engine/Runtime/ProjectLayout.cs:88-94`). An injected `DatabaseManager` is used as-is; a context with no project root resolves to an empty path and `Directory.Exists` skips loading (`Engine/Runtime/DatabaseManager.cs:48-58`).
 
 ## 4. Authoring in the editor
 
-Entry point: `Editor/Form1.cs:2380-2385` reloads gameplay assemblies and opens `DatabaseViewer`.
+Entry point: `Editor/Form1.cs:2428-2433` refreshes cached project assemblies and opens `DatabaseViewer`.
 
 | Action | Source |
 |---|---|
-| Load existing databases into combo | `DatabaseViewer.cs:85-99` |
-| Create new database (choose filename + `DataComponent` subtype) | `DatabaseViewer.cs:329-388` |
+| Load existing databases into combo | `DatabaseViewer.cs:84-98` |
+| Create new database (choose filename + `DataComponent` subtype) | `DatabaseViewer.cs:305-366` |
 | New-database dialog | `Editor/DatabaseDialog.cs:10-58` |
-| Add/delete rows | `DatabaseViewer.cs:273-315`, `:56-83` |
-| Configure grid columns, enum combos, hide `[DatabaseIgnore]` | `DatabaseViewer.cs:218-271` |
-| Edit a row via component card | `DatabaseViewer.cs:163-195` |
-| Save | `DatabaseViewer.cs:318-327` (writes `<Name>.database`; no Save As) |
+| Add/delete rows | `DatabaseViewer.cs:262-292`, `:55-82` |
+| Configure grid columns, enum combos, hide `[DatabaseIgnore]` | `DatabaseViewer.cs:207-260` |
+| Edit a row via component card | `DatabaseViewer.cs:152-205` |
+| Save | `DatabaseViewer.cs:294-303` (writes `<Name>.database`; no Save As) |
 
 New databases are discovered by scanning assemblies for concrete `DataComponent` subclasses:
 
 ```csharp
-// Editor/DatabaseViewer.cs:334-358 (abridged)
-var found = assembly.GetTypes()
-    .Where(t => t.IsClass && !t.IsAbstract && typeof(DataComponent).IsAssignableFrom(t));
+// Editor/DatabaseViewer.cs:320-322 (abridged)
+availableComponents.AddRange(
+    assembly.GetTypes()
+        .Where(t => t.IsClass && !t.IsAbstract && typeof(DataComponent).IsAssignableFrom(t)));
 ```
 
-The new asset is constructed at `DatabaseViewer.cs:370-375` and saved to `EditorContextManager.DatabasePath` at `:377-378`.
+The new asset is constructed at `DatabaseViewer.cs:348-353` and saved to `EditorContextManager.DatabasePath` at `:355-356`.
 
 ## 5. YAML format
 
@@ -307,10 +308,10 @@ Only the **public properties** are serialized. The template `DataComponent.tmpl:
 - No author-authored `.database` source asset is checked in; the portable `Engine.Tests/TestContent/Fonts/Content/Assets/Databases/tiledb.database` is a sanitized fixture, not the author's original project asset.
 - `.database` files are not copied by the content builder (`Engine.Content/Builder/DynamicBuilder.cs:43-55`).
 - `Database.ID` and `DataComponent.AssetID` are distinct identities.
-- `DatabaseType` is stored as a short type name (`DatabaseViewer.cs:373`); the combo is populated with database names but the new-database flow selects `DatabaseType` (`DatabaseViewer.cs:92-95`, `:381`).
+- `DatabaseType` is stored as a short type name (`DatabaseViewer.cs:351`); the combo is populated with database names, while the new-database flow picks a subtype from the core plus cached gameplay assemblies (`DatabaseViewer.cs:91-97`, `:305-337`, `:351`).
 - YAML row keys strip spaces, but `DisplayName` does not; collision suffixes do not make duplicate display names unique after load (`DatabaseSerializer.cs:62-74`).
 - Malformed `ID` values are recovered with a generated GUID and a warning (`DatabaseSerializer.cs:100-110`); unresolved types drop the entire database (`DatabaseSerializer.cs:125-134`).
-- `TypeResolver`'s static cache is cleared by the editor after gameplay assembly load, reload, and unload (`Engine/Utilities/TypeResolver.cs:79-85`, `Editor/Utilities/ScriptAssenblyManager.cs:43`, `:88`, `:97`).
+- `TypeResolver`'s static cache is cleared by the editor after gameplay assembly load, reload, and unload; load/unload also set or clear the preferred gameplay assembly (`Engine/Utilities/TypeResolver.cs:135-141`, `:148-155`, `Editor/Utilities/ScriptAssenblyManager.cs:44-45`, `:61`, `:72`).
 - `DatabaseIgnore` is grid-only; `[Ignore]` is the serializer attribute.
 - Generic `DatabaseReference`/`DataReference` do not round-trip through YAML (see §6).
 - `Clone()` is shallow (`DataComponent.cs:50-53`).

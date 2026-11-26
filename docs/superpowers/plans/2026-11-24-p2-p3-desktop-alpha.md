@@ -36,7 +36,7 @@
 ### Task 1: P2-1 extract engine context
 
 **Files:**
-- Create: `Engine/Runtime/IEngineContext.cs`, `Engine/Runtime/EngineContext.cs`
+- Create: `Engine/Runtime/EngineContext.cs` (declares `IEngineContext` at `:13`)
 - Move: `Engine/Serialization/EditorContextManager.cs` → `Editor/Services/EditorContextManager.cs`
 - Modify: `Engine/ECS/GameScene.cs:108,148`, `Engine/Gameplay/Map.cs:330`, `Engine/Utilities/AssetManager.cs:61,65,116`, `Engine/ECS/Managers/SystemsManager.cs:211`, `Engine/ECS/Systems/UIInputSystem.cs:55`, `Engine/ECS/Components/UI/UICanvasComponent.cs:157`, `Engine/Serialization/SceneSerializer.cs:143-335`
 - Test: `Engine.Tests/ArchitectureTests.cs`, `Engine.Tests/EngineContextTests.cs`
@@ -116,7 +116,7 @@
 
 **Files:**
 - Create: `Engine/Runtime/ProjectPaths.cs`
-- Modify: `Editor/Utilities/SolutionGenerator.cs:16,24,37-40`, `Editor/Form1.cs:167-178`, `Editor/Utilities/ScriptCompiler.cs:64-74`, `Editor/Utilities/ScriptAssenblyManager.cs:48-89`, `Editor/Tesseract2DLauncher.cs:49-53`
+- Modify: `Editor/Utilities/SolutionGenerator.cs:16,24,37-40`, `Editor/Form1.cs:167-178`, `Editor/Utilities/ScriptCompiler.cs:64-74`, `Editor/Utilities/ScriptAssenblyManager.cs:23-63`, `Editor/Tesseract2DLauncher.cs:49-53`
 - Test: `Engine.Tests/ProjectPathTests.cs`
 
 **Interfaces:**
@@ -158,4 +158,4 @@
 - [x] **Step 3: Record P2-6/P2-7 deferred to roadmap Phase 5/6; P3-5/P3-6 out.**
 - [x] **Step 4: Validate all Markdown links resolve.**
 
-**Ruling:** Three GUI-only steps remain intentionally open: Task 1 Step 5 (WinForms `Fonts` load), Task 5 Step 5 (DesktopGL window launch), and Task 6 Step 4's watcher smoke. Automated builds, 71 xUnit facts, canonical path tests, and headless host frames are green; GUI-only console/visual behaviour was not verifiable in this headless session.
+**Ruling:** Three GUI-only steps remain intentionally open: Task 1 Step 5 (WinForms `Fonts` load), Task 5 Step 5 (DesktopGL window launch), and Task 6 Step 4's watcher smoke. Automated builds, 71 xUnit facts at the time (107 now), canonical path tests, and headless host frames are green; GUI-only console/visual behaviour was not verifiable in this headless session.

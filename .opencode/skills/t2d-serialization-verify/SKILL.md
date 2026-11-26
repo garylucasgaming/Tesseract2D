@@ -29,9 +29,9 @@ The author's saved projects under `D:\GameDevelopment\TestFolderEngine\TestProje
 | `Fonts` | The only populated database (`tiledb.database`, four `TileDataComponent` rows) and a real tile map |
 | `UITest` | A short-name script reference |
 
-All three have literal `{}` `ProjectManifest.db` files. New manifest code must load those defaults without requiring config. See the archived verification asset inventory in `docs/archive/11-health-todo.md`.
+All three now have version-1 `ProjectManifest.db` files with `RegisteredScenes` and `StartupScene`. New manifest code must still load a literal `{}` manifest with defaults without requiring config. See the current fixture summary in `docs/00-status-and-scope.md` and the archived inventory in `docs/archive/11-health-todo.md`.
 
-**Never modify the saved projects.** Copy them to a scratch location before testing.
+**Back up before schema-changing edits.** The saved projects are maintained Alpha integration fixtures: make additive changes there, and copy them to a scratch location before destructive round-trip tests.
 
 ## Verification workflow
 

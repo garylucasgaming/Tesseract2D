@@ -15,7 +15,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using WinFormsApp1;
 
@@ -109,17 +108,7 @@ namespace Engine.Editor
             if(_activeDatabase != null)
             {
                 string typeName = _activeDatabase.DatabaseType;
-                Type compType = Type.GetType($"Engine.Core.ECS.Components.{typeName}, Engine.Core");
-
-                if(compType == null)
-                {
-                    foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
-                    {
-                        compType = assembly.GetType(typeName) ?? assembly.GetType($"Game.Scripts.{typeName}");
-                        if(compType != null)
-                            break;
-                    }
-                }
+                Type? compType = TypeResolver.FindType(typeName, typeof(DataComponent));
 
                 if(compType == null)
                 {
@@ -278,21 +267,8 @@ namespace Engine.Editor
                 return;
 
             string typeName = _activeDatabase.DatabaseType;
-            Type compType = _activeComponentType;
-
-            if(compType == null)
-            {
-                compType = Type.GetType($"Engine.Core.ECS.Components.{typeName}, Engine.Core");
-                if(compType == null)
-                {
-                    foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
-                    {
-                        compType = assembly.GetType(typeName) ?? assembly.GetType($"Game.Scripts.{typeName}");
-                        if(compType != null)
-                            break;
-                    }
-                }
-            }
+            Type? compType = _activeComponentType
+                ?? TypeResolver.FindType(typeName, typeof(DataComponent));
 
             if(compType != null && Activator.CreateInstance(compType) is DataComponent newAsset)
             {
@@ -328,34 +304,36 @@ namespace Engine.Editor
 
         private void btnNewDatabase_Click(object sender, EventArgs e)
         {
-            // 1. Force-load project assemblies into the AppDomain before reflection scan
+            // Refresh the cached list; the gameplay assembly itself is loaded by
+            // ScriptAssemblyManager, so no extra AppDomain assembly scan is needed.
             ScriptAssemblyManager.ReloadProjectAssemblies();
 
+            var assemblies = new[] { typeof(DataComponent).Assembly }
+                .Concat(ScriptAssemblyManager.LoadedProjectAssemblies)
+                .Distinct();
             List<Type> availableComponents = new List<Type>();
 
-            foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            foreach(var assembly in assemblies)
             {
                 try
                 {
-                    // Use IsAssignableFrom to find all classes inheriting from DataComponent
-                    var found = assembly.GetTypes()
-                        .Where(t => t.IsClass && !t.IsAbstract && typeof(DataComponent).IsAssignableFrom(t));
-
-                    availableComponents.AddRange(found);
+                    availableComponents.AddRange(
+                        assembly.GetTypes()
+                            .Where(t => t.IsClass && !t.IsAbstract && typeof(DataComponent).IsAssignableFrom(t)));
                 }
                 catch(ReflectionTypeLoadException ex)
                 {
-                    // Safely fetch types that succeeded loading even if some failed
-                    var found = ex.Types
-                        .Where(t => t != null && t.IsClass && !t.IsAbstract && typeof(DataComponent).IsAssignableFrom(t));
-
-                    availableComponents.AddRange(found!);
+                    availableComponents.AddRange(
+                        ex.Types
+                            .Where(t => t != null && t.IsClass && !t.IsAbstract && typeof(DataComponent).IsAssignableFrom(t))!);
                 }
                 catch
                 {
-                    // Ignore non-reflectable system or dynamic assemblies
+                    // Ignore non-reflectable assemblies.
                 }
             }
+
+            availableComponents = availableComponents.Distinct().ToList();
 
             using(var dialog = new DatabaseDialog(availableComponents))
             {
@@ -387,36 +365,5 @@ namespace Engine.Editor
             }
         }
 
-        /// <summary>
-        /// Scans the current project's build folder and loads compiled game/script DLLs into memory[cite: 1858, 1860].
-                    /// </summary>
-        private void EnsureProjectAssembliesLoaded()
-        {
-            if(string.IsNullOrEmpty(EditorContextManager.CurrentProjectRoot))
-                return;
-
-            string binPath = Path.Combine(EditorContextManager.CurrentProjectRoot, "bin");
-            if(!Directory.Exists(binPath))
-                return;
-
-            // Retrieve all compiled assembly files in the project's output path [cite: 1860]
-            foreach(var dllPath in Directory.GetFiles(binPath, "*.dll", SearchOption.AllDirectories))
-            {
-                try
-                {
-                    var assemblyName = System.Reflection.AssemblyName.GetAssemblyName(dllPath);
-
-                    // Check if assembly isn't loaded into AppDomain yet [cite: 1861]
-                    if(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.FullName == assemblyName.FullName))
-                    {
-                        System.Reflection.Assembly.LoadFrom(dllPath); // Load into memory [cite: 1861]
-                    }
-                }
-                catch
-                {
-                    // Ignore non-.NET or unreadable DLLs
-                }
-            }
-        }
     }
 }

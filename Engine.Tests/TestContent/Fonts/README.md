@@ -1,8 +1,10 @@
 # Fonts test fixture
 
 Portable, current-format content for `Engine.Tests`. Copied from the author's
-`D:\GameDevelopment\TestFolderEngine\TestProject\Fonts` project; that source
-project must never be edited by agents.
+`D:\GameDevelopment\TestFolderEngine\TestProject\Fonts` project. That saved
+project is now a maintained Alpha integration fixture; changes there should be
+backed up and additive, and this portable copy should be refreshed when the
+shared format changes.
 
 ## Checked-in files
 
@@ -14,14 +16,15 @@ project must never be edited by agents.
   `TileDataComponent` rows with stable `AssetID`s.
 - `Content/Assets/Scripts/ListboxPopulater.cs` — compiled into the test assembly
   so short-name component resolution is exercised without a gameplay assembly.
-- `Content/ProjectManifest.db` — sanitized, populated stand-in for the source
-  project's literal `{}` manifest.
+- `Content/ProjectManifest.db` — sanitized version-1 manifest with rendering,
+  editor preferences, content roots, `RegisteredScenes`, and `StartupScene`.
 
 ## Deliberately omitted
 
 - `Content/Bin`, `.xnb`, textures, `.spritefont`, `.vs`, `obj`, and `bin`.
 - `ProjectConfig.json` because it contains absolute developer paths.
-- The original `{}` manifest; the fixture manifest uses relative asset paths.
+- The original literal `{}` manifest; the version-1 fixture uses relative asset
+  paths and a registered startup scene.
 
 All asset references in this fixture are relative. No graphics device, editor
 path, or saved project is required to read these files.

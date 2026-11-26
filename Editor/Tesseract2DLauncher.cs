@@ -1,12 +1,10 @@
 ﻿using Engine.Core.Runtime;
 using Engine.Core.Serialization;
-using Engine.Core.Utilities;
 using Engine.Editor.Theming;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
-using System.Text.Json;
 using System.Windows.Forms;
 using WinFormsApp1;
 
@@ -53,7 +51,7 @@ namespace Engine.Editor
                         ProjectHistoryStore.RecordProjectAccess(options.ProjectName, projectRootPath, options.SelectedPlatforms);
 
                         // 4. Launch Editor
-                        OpenAndLaunchEditor(options.ProjectName, projectRootPath);
+                        OpenAndLaunchEditor(projectRootPath);
                     }
                     catch(Exception ex)
                     {
@@ -87,7 +85,7 @@ namespace Engine.Editor
 
         public void OpenSelectedProject(ProjectHistoryEntry entry)
         {
-            string manifestPath = Path.Combine(entry.Path, "Content", "ProjectManifest.db");
+            string manifestPath = ProjectLayout.GetManifestPath(entry.Path);
 
             if(!File.Exists(manifestPath))
             {
@@ -113,18 +111,19 @@ namespace Engine.Editor
 
             // Record access timestamp and launch editor
             ProjectHistoryStore.RecordProjectAccess(projectName, entry.Path, platforms);
-            OpenAndLaunchEditor(projectName, entry.Path);
+            OpenAndLaunchEditor(entry.Path);
         }
 
-        private void OpenAndLaunchEditor(string projectName, string projectRootPath)
+        private void OpenAndLaunchEditor(string projectRootPath)
         {
             // 1. Mount context inside EditorContextManager
             EditorContextManager.OpenProjectContext(projectRootPath);
 
-            // 💡 2. Explicitly load compiled user script assemblies into memory
-            LoadProjectAssemblies(projectName, projectRootPath);
+            // Script assemblies are loaded by Form1's startup build (with a
+            // byte-load fallback for the last good DLL). Loading them here too
+            // would create duplicate runtime types and lock the DLL on disk.
 
-            // 3. Instantiate and show Form1
+            // 2. Instantiate and show Form1
             Form1 editorForm = new Form1();
             editorForm.FormClosed += (s, e) => Application.Exit();
 
@@ -132,31 +131,6 @@ namespace Engine.Editor
             editorForm.OnProjectLoaded();
 
             this.Hide();
-        }
-
-        private void LoadProjectAssemblies(string projectName, string projectRootPath)
-        {
-            string outputPath = ProjectPaths.GetGameplayOutputDirectory(projectRootPath, projectName);
-            if(!Directory.Exists(outputPath))
-                return;
-
-            // Scan the canonical gameplay build output for user script assemblies
-            foreach(var dllPath in Directory.GetFiles(outputPath, "*.dll", SearchOption.AllDirectories))
-            {
-                try
-                {
-                    var assemblyName = System.Reflection.AssemblyName.GetAssemblyName(dllPath);
-                    if(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.FullName == assemblyName.FullName))
-                    {
-                        System.Reflection.Assembly.LoadFrom(dllPath);
-                        Log.Info($"[AssemblyLoader] Loaded user script assembly: {assemblyName.Name}");
-                    }
-                }
-                catch(Exception ex)
-                {
-                    Log.Error($"[AssemblyLoader] Could not load assembly at {dllPath}: {ex.Message}");
-                }
-            }
         }
 
         /// <summary>
@@ -310,7 +284,7 @@ namespace Engine.Editor
                 if(folderDialog.ShowDialog() == DialogResult.OK)
                 {
                     string targetFolder = folderDialog.SelectedPath;
-                    string manifestPath = Path.Combine(targetFolder, "Content", "ProjectManifest.db");
+                    string manifestPath = ProjectLayout.GetManifestPath(targetFolder);
 
                     // 1. Verify and read ProjectManifest.db
                     if(!File.Exists(manifestPath))
@@ -348,8 +322,7 @@ namespace Engine.Editor
 
             try
             {
-                string json = File.ReadAllText(manifestPath);
-                return JsonSerializer.Deserialize<ProjectManifest>(json);
+                return ProjectManifestSerializer.Load(manifestPath);
             }
             catch
             {

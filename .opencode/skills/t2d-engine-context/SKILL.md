@@ -21,7 +21,7 @@ Read `AGENTS.md`, `docs/00-status-and-scope.md`, and `docs/02-ecs.md` before cha
 
 ## Runtime status — precise version
 
-`GameScene.Update` drives only `Systems.Update`. Scene activation works (`SceneManager.AddScene`/`LoadFirstScene`/`LoadNextScene`/`Update`/`TickUpdate`), but serialized `LoadScene`/`PreLoadScene` are empty TODOs. `GameHost` owns the frame loop: it calls `GameManager.Initialize`/`Update` for active registered managers and `Shutdown` for all registered managers. `ManagersManager` remains a duplicate-guarded registry with no tick. `IsPersistent` has no consumer. See `docs/05-runtime.md` and `docs/10-known-issues.md`.
+`GameScene.Update` drives only `Systems.Update`. `GameHost` owns the frame loop, disk loading, and activation over a host-local instance `SceneManager` (`Engine/Runtime/GameHost.cs:81-225`). `SceneManager` is a named, load-ordered registry with no serialized `LoadScene`/`PreLoadScene` methods and no filesystem access (`Engine/Runtime/SceneManager.cs:15-192`). It initializes/updates active managers and shuts down all registered managers once per scene (`Engine/Runtime/SceneManager.cs:143-184`). `ManagersManager` remains a duplicate-guarded registry with no tick. `IsPersistent` is inert. Project config is version-1 JSON read through `ProjectManifestSerializer` and resolved by `ProjectLayout`. See `docs/05-runtime.md` and `docs/10-known-issues.md`.
 
 ## Play mode
 

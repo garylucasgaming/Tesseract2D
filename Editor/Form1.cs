@@ -335,7 +335,18 @@ namespace WinFormsApp1
                 string absoluteBinContentPath = Path.Combine(EditorContextManager.BinPath, "Content");
                 mgWindowControl.Editor.Content.RootDirectory = absoluteBinContentPath;
 
-                string targetScenePath = Path.Combine(EditorContextManager.ScenesPath, "Main.scene");
+                string targetScenePath;
+                try
+                {
+                    targetScenePath = ProjectLayout.GetStartupScenePath(
+                        EditorContextManager.CurrentProjectRoot ?? string.Empty,
+                        EditorContextManager.CurrentProjectManifest);
+                }
+                catch(Exception ex)
+                {
+                    Log.Error($"[Editor UI Error] Invalid startup scene configuration: {ex.Message}");
+                    targetScenePath = string.Empty;
+                }
 
                 if(File.Exists(targetScenePath))
                 {
@@ -538,7 +549,7 @@ namespace WinFormsApp1
                 if(folderDialog.ShowDialog() == DialogResult.OK)
                 {
                     string targetFolder = folderDialog.SelectedPath;
-                    string manifestCheck = Path.Combine(targetFolder, "Content", "ProjectManifest.db");
+                    string manifestCheck = ProjectLayout.GetManifestPath(targetFolder);
 
                     if(!File.Exists(manifestCheck))
                     {
@@ -562,7 +573,7 @@ namespace WinFormsApp1
             using(var folderDialog = new OpenFileDialog())
             {
                 folderDialog.Multiselect = false;
-                folderDialog.InitialDirectory = Path.Combine(EditorContextManager.ContentPath, "Assets", "Scenes");
+                folderDialog.InitialDirectory = EditorContextManager.ScenesPath;
                 folderDialog.Filter = "Scene files (*.scene)|*.scene|All files (*.*)|*.*";
                 folderDialog.RestoreDirectory = true;
 
@@ -647,7 +658,7 @@ namespace WinFormsApp1
                 Log.Info("[Editor UI] Initiating scene hierarchy persistence pipeline...");
 
                 string sceneFileName = $"{EditorContextManager.ActiveLoadedScene.SceneName}.scene";
-                string targetScenePath = Path.Combine(EditorContextManager.CurrentProjectRoot, "Content", "Assets", "Scenes", sceneFileName);
+                string targetScenePath = Path.Combine(EditorContextManager.ScenesPath, sceneFileName);
 
                 string directoryCheck = Path.GetDirectoryName(targetScenePath);
                 if(!string.IsNullOrEmpty(directoryCheck) && !Directory.Exists(directoryCheck))
@@ -995,6 +1006,20 @@ namespace WinFormsApp1
                 }
                 else
                 {
+                    // Preserve the old preload fallback without using Assembly.LoadFrom,
+                    // which locked the DLL and produced duplicate runtime types.
+                    string projectRoot = EditorContextManager.CurrentProjectRoot!;
+                    string projectName = EditorContextManager.CurrentProjectName
+                        ?? Path.GetFileName(projectRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                    string fallbackPath = ProjectPaths.GetGameplayAssemblyPath(projectRoot, projectName);
+
+                    if(File.Exists(fallbackPath))
+                    {
+                        _scriptManager.LoadGameplayAssembly(fallbackPath);
+                        ScriptAssemblyManager.ReloadProjectAssemblies();
+                        Log.Warning($"[Script Manager] Startup build failed; loaded existing gameplay assembly from {fallbackPath}.");
+                    }
+
                     Log.Error($"[Script Manager Startup Build Error]:\n{result.OutputLog}");
                 }
             }
