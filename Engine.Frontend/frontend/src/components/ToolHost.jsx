@@ -1,0 +1,124 @@
+import { useEffect, useState } from 'react';
+import { sendCommand } from '../bridge.js';
+import AssetsBrowserTool from './AssetsBrowserTool.jsx';
+import ConsoleTool from './ConsoleTool.jsx';
+import DatabaseTool from './DatabaseTool.jsx';
+import HierarchyTool from './HierarchyTool.jsx';
+import InputActionsTool from './InputActionsTool.jsx';
+import InspectorTool from './InspectorTool.jsx';
+import PreferencesTool from './PreferencesTool.jsx';
+import SpriteEditorTool from './SpriteEditorTool.jsx';
+import TilemapTool from './TilemapTool.jsx';
+import ToolPlaceholder from './ToolPlaceholder.jsx';
+
+const REAL_TOOL_BODIES = {
+  assets: AssetsBrowserTool,
+  console: ConsoleTool,
+  database: DatabaseTool,
+  hierarchy: HierarchyTool,
+  'input-actions': InputActionsTool,
+  inspector: InspectorTool,
+  preferences: PreferencesTool,
+  'sprite-editor': SpriteEditorTool,
+  tilemap: TilemapTool,
+};
+
+function DeclarativeViews({ manifest, onError }) {
+  const views = Array.isArray(manifest?.views) ? manifest.views : [];
+  if (views.length === 0) {
+    return (
+      <ToolPlaceholder
+        id={manifest?.id || ''}
+        title={manifest?.title || 'No views'}
+        reason="This declarative manifest does not declare any views."
+      />
+    );
+  }
+
+  return (
+    <section className="panel declarative-views">
+      {views.map((view, index) => {
+        const key = `${view.kind || 'view'}-${index}`;
+        if (view.kind === 'button') {
+          return (
+            <div className="tool-buttons" key={key}>
+              <button
+                type="button"
+                disabled={!view.command}
+                onClick={() => sendCommand(view.command, {})
+                  .catch((failure) => onError(failure?.message || `Command '${view.command}' failed.`))}
+              >
+                {view.label || view.command || 'Unbound button'}
+              </button>
+            </div>
+          );
+        }
+
+        if (view.kind === 'status') {
+          return <p className="muted" key={key}>{view.label || 'Ready'}</p>;
+        }
+
+        return (
+          <p className="muted" key={key}>
+            {`${view.kind}: ${view.label || view.source || 'No source declared'}`}
+          </p>
+        );
+      })}
+    </section>
+  );
+}
+
+export default function ToolHost() {
+  const toolId = new URLSearchParams(window.location.search).get('id') || '';
+  const [manifest, setManifest] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!toolId) return;
+
+    sendCommand('tools.list')
+      .then((tools) => {
+        const match = Array.isArray(tools)
+          ? tools.find((tool) => tool.id === toolId)
+          : null;
+        setManifest(match || null);
+        setLoaded(true);
+      })
+      .catch((failure) => setError(failure.message));
+  }, [toolId]);
+
+  const ToolBody = REAL_TOOL_BODIES[toolId];
+
+  return (
+    <div className="tool-window">
+      <header className="tool-header panel-edge">
+        <span className="brand-mark" aria-hidden="true" />
+        <div>
+          <span className="micro-label cyan">TOOL WINDOW</span>
+          <h2>{manifest?.title || toolId || 'Unknown tool'}</h2>
+        </div>
+      </header>
+      <main className="tool-content">
+        {!toolId ? (
+          <ToolPlaceholder id="" title="No tool selected" reason="Launch a tool from the editor shell." />
+        ) : ToolBody ? (
+          <ToolBody />
+        ) : !loaded ? (
+          <ToolPlaceholder id={toolId} title={toolId} reason="Loading tool manifest…" />
+        ) : !manifest ? (
+          <ToolPlaceholder id={toolId} title={toolId} reason="No manifest was listed for this tool id." />
+        ) : manifest.surface === 'react' ? (
+          <ToolPlaceholder
+            id={toolId}
+            title={manifest.title || toolId}
+            reason="This tool declares a React surface; its custom body lands in a later Alpha task."
+          />
+        ) : (
+          <DeclarativeViews manifest={manifest} onError={setError} />
+        )}
+      </main>
+      {error && <footer className="launcher-error">{error}</footer>}
+    </div>
+  );
+}

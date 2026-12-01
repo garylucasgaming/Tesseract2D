@@ -30,7 +30,7 @@ The API style deliberately borrows Unity's *ergonomics* without using Unity: ric
 | `Editor/` | WinForms editor, MonoGame.Forms viewport, inspector, script compiler | Partial but most complete front end |
 | `Engine.Gameplay/` | Placeholder for a game project | Stub |
 | `Engine.Desktop/` | DesktopGL host booting the shared `GameHost` | Partial |
-| `Engine.Frontend/` | Experimental Photino/React shell + native MonoGame viewport foundation; no engine reference | Experimental |
+| `Engine.Frontend/` | Experimental Photino/React shell + native MonoGame viewport foundation; no direct engine reference, scene/session work goes through `Editor.Backend` | Experimental |
 | `Engine.Frontend.Tests/` | xUnit tests for the isolated frontend foundation | Working |
 | `Engine.Ios/`, `Engine.Android/` | Mobile hosts | Stub |
 | `Engine.Web/` | KNI/nkast BlazorGL web host | Experimental |
@@ -39,7 +39,7 @@ The API style deliberately borrows Unity's *ergonomics* without using Unity: ric
 | `SavedGameProjectData/` | Hardcoded development sandbox (`Engine/Utilities/AssetPathProvider.cs:20-38`) | Dev-only |
 | `docs/` | This documentation | — |
 
-`Tesseract2D.sln` contains nine projects: `Engine.Editor`, `Engine.Core`, `Engine.Content`, `Engine.Desktop`, `Engine.Web`, `Engine.Ios`, `Engine.Android`, `Engine.Gameplay`, and `Engine.Tests` (`Tesseract2D.sln:6-23`). Multiplatform, GISM, `Engine.Frontend`, and `Engine.Frontend.Tests` are deliberately outside it; the frontend pair is built by `scripts/build.ps1:23-30` only. See [09-build-and-content.md](09-build-and-content.md).
+`Tesseract2D.sln` contains nine projects: `Engine.Editor`, `Engine.Core`, `Engine.Content`, `Engine.Desktop`, `Engine.Web`, `Engine.Ios`, `Engine.Android`, `Engine.Gameplay`, and `Engine.Tests` (`Tesseract2D.sln:6-23`). Multiplatform, GISM, `Engine.Frontend`, and `Engine.Frontend.Tests` are deliberately outside it; the frontend pair is built by `scripts/build.ps1:23-32` only. See [09-build-and-content.md](09-build-and-content.md).
 
 ## 3. Dependency picture
 
@@ -78,7 +78,7 @@ flowchart TB
     GISM -.->|"unused"| GISM
 ```
 
-Arrows that are dashed indicate the experimental stacks do not currently reference `Engine.Core` at all. `Engine.Frontend` has no edge into the graph: it owns a Photino shell and a native MonoGame viewport but deliberately does not consume `Engine.Core` yet (`Engine.Frontend/Engine.Frontend.csproj:12-15`, `Engine.Frontend/Program.cs:9-50`). `Engine.Core` itself references MonoGame DesktopGL (`Engine/Engine.Core.csproj:12-13`), so even the "standalone" library is desktop-coupled at the package level.
+Arrows that are dashed indicate the experimental stacks do not currently reference `Engine.Core` at all. `Engine.Frontend` has no direct edge into the graph: it owns a Photino shell and a native MonoGame viewport and routes scene/session work through `Editor.Backend`, which references `Engine.Core` (`Engine.Frontend/Engine.Frontend.csproj:17-19`, `Editor.Backend/Editor.Backend.csproj:10-12`). `Engine.Core` itself references MonoGame DesktopGL (`Engine/Engine.Core.csproj:12-13`), so even the "standalone" library is desktop-coupled at the package level.
 
 ## 4. The engine/editor boundary today
 
@@ -149,6 +149,6 @@ See [10-known-issues.md](10-known-issues.md) for the full list of traps these cr
 - [02-ecs.md](02-ecs.md) — the core object model in detail
 - [07-editor-internals.md](07-editor-internals.md) — the current front end
 - [08-react-editor-boundary.md](08-react-editor-boundary.md) — the intended future boundary
-- [14-alpha-todo.md](14-alpha-todo.md) — active Alpha v1 work queue
+- [14-alpha-todo.md](14-alpha-todo.md) — active task list for the current target
 - [11-health-todo.md](11-health-todo.md) — archived hardening pass, especially P2 decoupling
 - [12-future-roadmap.md](12-future-roadmap.md) — feature scope and deferred work

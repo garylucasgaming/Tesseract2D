@@ -25,7 +25,7 @@ Read `AGENTS.md`, `docs/00-status-and-scope.md`, and `docs/02-ecs.md` before cha
 
 ## Play mode
 
-The editor is a live MonoGame game. `GameSystem.UsedInEditor` defaults to `false`: Transform opts in to running outside play mode, physics runs only in play mode. Any new host must preserve this gating. See `docs/12-future-roadmap.md` §3.6.
+The editor is a live MonoGame game. `GameSystem.UsedInEditor` defaults to `false`: Transform opts in to running outside play mode, physics runs only in play mode. Any new host must preserve this gating. See `docs/12-future-roadmap.md` §3.7.
 
 ## Hard constraints
 

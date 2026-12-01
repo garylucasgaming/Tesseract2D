@@ -18,7 +18,7 @@ description: Historical workflow for the archived hardening checklist; active Al
 
 ## Execution constraints
 
-- WinForms is frozen after roadmap Phase 0. Command/dirty and inspector-metadata work lands in the new console host, not as deep WinForms refactors.
+- WinForms is frozen. Command/dirty work landed in A2 with A3.2/A3.3 closeout, and inspector metadata is A3.2 in `docs/14-alpha-todo.md`; neither belongs in deep WinForms refactors.
 - P3-4 (WinForms dirty tracking) was dropped; do not resurrect it.
 - P3-3 landed as an engine host policy: assembly swaps report `ReloadRequired`, and `scene.reload` reloads from disk. Frozen WinForms is not wired to that event.
 - Do not add 3D, networking, Lua, Vulkan, or a separate localization system as a "bonus" fix.

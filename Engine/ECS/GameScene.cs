@@ -59,6 +59,18 @@ namespace Engine.Core.ECS
             set => _loadOrder = value;
         }
 
+        /// <summary>
+        /// This scene's runtime camera output, driven by <see cref="Systems.CameraSystem"/>
+        /// while the simulation plays with an authored camera component. Never the
+        /// shared <see cref="SessionGlobals.EditorCamera"/>; renderers select
+        /// play-mode-active scenes' ActiveCamera and fall back to the editor camera
+        /// while editing or when no camera is authored (<see cref="HasActiveCamera"/>).
+        /// </summary>
+        public Camera2D ActiveCamera { get; } = new();
+
+        /// <summary>True only while CameraSystem drove <see cref="ActiveCamera"/> this play session.</summary>
+        public bool HasActiveCamera { get; internal set; }
+
         public DatabaseManager Database { get; private set; } = null!;
 
         public IEngineContext Context { get; }

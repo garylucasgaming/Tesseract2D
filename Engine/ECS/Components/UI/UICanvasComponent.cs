@@ -188,14 +188,20 @@ namespace Engine.Core.ECS.Components.UI
                 {
                     var sprite = child.gameObject.GetComponent<SpriteComponent>();
 
-                    if(sprite.Texture != null)
+                    // Animation overrides win over authored state, matching
+                    // SpriteRenderSystem.DrawSprites; without this the canvas
+                    // path ignores runtime animation frames entirely.
+                    var texture = sprite.OverrideTexture ?? sprite.Texture;
+                    var sourceRectangle = sprite.OverrideSourceRectangle ?? sprite.SourceRectangle;
+
+                    if(texture != null)
                     {
                         Vector3 sv = sprite.Colour;
                         Color c = new Color(sv.X, sv.Y, sv.Z);
 
-                        Vector2 rawDimension = sprite.SourceRectangle.HasValue
-                            ? new Vector2(sprite.SourceRectangle.Value.Width, sprite.SourceRectangle.Value.Height)
-                            : new Vector2(sprite.Texture.Width, sprite.Texture.Height);
+                        Vector2 rawDimension = sourceRectangle.HasValue
+                            ? new Vector2(sourceRectangle.Value.Width, sourceRectangle.Value.Height)
+                            : new Vector2(texture.Width, texture.Height);
 
                         // Check for valid dimensions before drawing, but don't use 'continue' here!
                         if(rawDimension.X != 0 && rawDimension.Y != 0)
@@ -208,9 +214,9 @@ namespace Engine.Core.ECS.Components.UI
                             Vector2 finalScale = baseScale * transform.Scale;
 
                             sb.Draw(
-                                sprite.Texture,
+                                texture,
                                 drawPosition,
-                                sprite.SourceRectangle,
+                                sourceRectangle,
                                 c,
                                 transform.Rotation,
                                 transform.OriginVector,

@@ -1,0 +1,310 @@
+using System.Text.Json;
+using Editor.Backend.Commands;
+using Editor.Backend.Settings;
+using Editor.Backend.Events;
+using Editor.Backend.Session;
+using Editor.Backend.Tools;
+using Engine.Frontend.Host;
+using Xunit;
+
+namespace Engine.Frontend.Tests;
+
+public class BuiltInToolManifestTests
+{
+    private static readonly string[] BuiltInIds =
+    {
+        "hierarchy", "database", "tilemap", "inspector", "console", "input-actions", "assets",
+        "preferences", "sprite-editor",
+    };
+
+    [Fact]
+    public void InputActionsIdIsStableBuiltIn()
+    {
+        Assert.Equal("input-actions", BuiltInToolIds.InputActions);
+        Assert.Contains(BuiltInToolIds.InputActions, BuiltInToolIds.All);
+        Assert.Contains(BuiltInToolIds.InputActions, BuiltInIds);
+    }
+
+    [Theory]
+    [InlineData("hierarchy")]
+    [InlineData("database")]
+    [InlineData("tilemap")]
+    [InlineData("inspector")]
+    [InlineData("console")]
+    [InlineData("input-actions")]
+    [InlineData("assets")]
+    [InlineData("preferences")]
+    public void BuiltInManifestLoadsWithValidApiVersion(string id)
+    {
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
+
+        Assert.Equal(id, manifest.Id);
+        Assert.Equal(1, manifest.ApiVersion);
+        Assert.False(string.IsNullOrWhiteSpace(manifest.Title));
+        Assert.Contains(manifest.Surface, new[] { "declarative", "react" });
+        Assert.Contains(manifest.Dock, new[] { "left", "right", "top", "bottom", "center" });
+    }
+
+    [Theory]
+    [InlineData("hierarchy", 320, 720)]
+    [InlineData("inspector", 320, 720)]
+    [InlineData("tilemap", 320, 720)]
+    [InlineData("console", 720, 360)]
+    [InlineData("assets", 720, 360)]
+    [InlineData("database", 900, 520)]
+    [InlineData("sprite-editor", 900, 520)]
+    public void SizedBuiltInsDeclareTheirPracticalDefaultGeometry(string id, int width, int height)
+    {
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
+
+        Assert.Equal(new WindowGeometryDto(0, 0, width, height), manifest.DefaultGeometry);
+    }
+
+    [Fact]
+    public void InputActionsKeepsHostDefaultBecauseNoPracticalSizeWasApproved()
+    {
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, "input-actions", "tool.json"));
+
+        Assert.Null(manifest.DefaultGeometry);
+    }
+
+    [Fact]
+    public void DatabaseHasUsableGeometry()
+    {
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, "database", "tool.json"));
+
+        Assert.Equal(new WindowGeometryDto(0, 0, 900, 520), manifest.DefaultGeometry);
+        Assert.Equal(720, manifest.MinWidth);
+        Assert.Equal(420, manifest.MinHeight);
+        Assert.True(manifest.DefaultGeometry!.Width >= manifest.MinWidth);
+        Assert.True(manifest.DefaultGeometry.Height >= manifest.MinHeight);
+    }
+
+    [Fact]
+    public async Task DatabaseManifestPermissionsMatchItsDeclaredCommands()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, "database", "tool.json"));
+        var described = await host.Catalog.DescribeAsync();
+        var expected = described
+            .Where(item => manifest.Commands.Contains(item.Id, StringComparer.Ordinal))
+            .SelectMany(item => item.Permissions)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(
+            expected.OrderBy(permission => permission, StringComparer.Ordinal),
+            manifest.Permissions.OrderBy(permission => permission, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task HierarchyManifestPermissionsMatchItsDeclaredCommands()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, "hierarchy", "tool.json"));
+        var described = await host.Catalog.DescribeAsync();
+        var expected = described
+            .Where(item => manifest.Commands.Contains(item.Id, StringComparer.Ordinal))
+            .SelectMany(item => item.Permissions)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(
+            expected.OrderBy(permission => permission, StringComparer.Ordinal),
+            manifest.Permissions.OrderBy(permission => permission, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void BuiltInsDeclareOnlyCommandsPresentInCommandDescribe()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var available = host.RegisteredCommandIds.ToHashSet(StringComparer.Ordinal);
+
+        foreach (var manifest in LoadBuiltIns())
+        {
+            foreach (var command in manifest.Commands)
+            {
+                Assert.Contains(command, available);
+            }
+
+            foreach (var command in manifest.Views.Select(view => view.Command)
+                         .Where(command => !string.IsNullOrWhiteSpace(command)))
+            {
+                Assert.Contains(command!, manifest.Commands);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("hierarchy")]
+    public void DeclarativeBuiltInsDeclareViewsInToolJson(string id)
+    {
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
+
+        Assert.Equal("declarative", manifest.Surface);
+        var kinds = manifest.Views.Select(view => view.Kind).ToArray();
+        Assert.Contains("list", kinds);
+        Assert.Contains("button", kinds);
+        Assert.Contains("status", kinds);
+        Assert.All(manifest.Views, view => Assert.False(string.IsNullOrWhiteSpace(view.Kind)));
+    }
+
+    [Fact]
+    public void ProjectLocalManifestOverridesBuiltInById()
+    {
+        using var temp = new TempToolDirectory();
+        var overrideDirectory = Path.Combine(temp.Root, "hierarchy");
+        Directory.CreateDirectory(overrideDirectory);
+        File.WriteAllText(Path.Combine(overrideDirectory, "tool.json"), """
+            {
+              "id": "hierarchy",
+              "title": "Project Hierarchy",
+              "apiVersion": 1,
+              "surface": "declarative",
+              "dock": "left",
+              "commands": ["scene.list"],
+              "events": ["ActiveSceneChanged"]
+            }
+            """);
+
+        var registry = new ToolRegistry(LoadBuiltIns(), new[] { temp.Root });
+
+        var hierarchy = Assert.Single(registry.Manifests, manifest => manifest.Id == "hierarchy");
+        Assert.Equal("Project Hierarchy", hierarchy.Title);
+        Assert.Equal(new[] { "scene.list" }, hierarchy.Commands.ToArray());
+        Assert.Equal(BuiltInIds.Length, registry.Manifests.Count);
+    }
+
+    [Fact]
+    public void BuiltInReadmesListTheirCommandsAndEvents()
+    {
+        foreach (var id in BuiltInIds)
+        {
+            var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
+            var readme = File.ReadAllText(Path.Combine(BuiltInDirectory, id, "README.md"));
+
+            foreach (var command in manifest.Commands)
+            {
+                Assert.Contains(command, readme, StringComparison.Ordinal);
+            }
+
+            foreach (var editorEvent in manifest.Events)
+            {
+                Assert.Contains(editorEvent, readme, StringComparison.Ordinal);
+            }
+
+            Assert.Contains("tool.json", readme, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("copy", readme, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task Tier3ContributionIsListedUnavailableAndLoadsNoHandlerAssembly()
+    {
+        using var temp = new TempToolDirectory();
+        var toolDirectory = Path.Combine(temp.Root, "sample.tier3");
+        Directory.CreateDirectory(Path.Combine(toolDirectory, "commands"));
+
+        // Copy a real managed assembly to the declared handler path. A loader that tried
+        // to honor the declaration would put this assembly name in the loaded set.
+        var candidate = Directory.GetFiles(AppContext.BaseDirectory, "*.dll")
+            .First(path => !AppDomain.CurrentDomain.GetAssemblies()
+                .Any(assembly => string.Equals(
+                    assembly.GetName().Name,
+                    Path.GetFileNameWithoutExtension(path),
+                    StringComparison.OrdinalIgnoreCase)));
+        var fileName = Path.GetFileName(candidate);
+        var handlerName = Path.GetFileNameWithoutExtension(fileName);
+        File.Copy(candidate, Path.Combine(toolDirectory, "commands", fileName));
+        File.WriteAllText(Path.Combine(toolDirectory, "tool.json"), $$"""
+            {
+              "id": "sample.tier3",
+              "title": "Tier 3 Sample",
+              "apiVersion": 1,
+              "surface": "declarative",
+              "dock": "right",
+              "commands": [],
+              "events": ["CommandFailed"],
+              "contributes": {
+                "commands": [
+                  {
+                    "id": "sample.tier3.count",
+                    "commandApiVersion": 1,
+                    "handler": "./commands/{{fileName}}",
+                    "input": { "type": "object" },
+                    "emits": ["SampleDataChanged"],
+                    "permissions": ["tools:read"]
+                  }
+                ]
+              }
+            }
+            """);
+
+        var registry = new ToolRegistry(Array.Empty<ToolManifestDto>(), new[] { temp.Root });
+        var manifest = Assert.Single(registry.Manifests);
+        var contributed = Assert.Single(manifest.ContributedCommands);
+        Assert.Equal("sample.tier3.count", contributed.Id);
+        Assert.Equal(1, contributed.CommandApiVersion);
+        Assert.Equal($"./commands/{fileName}", contributed.Handler);
+
+        var catalog = new CommandCatalog();
+        var eventBus = new EventBus();
+        var dispatcher = new CommandDispatcher(
+            catalog, eventBus, new DirtyState(eventBus), new UndoStack(), registry);
+        var result = await dispatcher.DispatchAsync(
+            new CommandRequest("command.describe", JsonSerializer.SerializeToElement(new { })));
+
+        Assert.True(result.Success);
+        var entry = Assert.Single(result.Output.EnumerateArray(),
+            description => description.GetProperty("id").GetString() == "sample.tier3.count");
+        Assert.False(entry.GetProperty("available").GetBoolean());
+        Assert.Equal("Tier3HandlerUnavailable", entry.GetProperty("unavailableReason").GetString());
+        Assert.Equal($"./commands/{fileName}", entry.GetProperty("handler").GetString());
+        Assert.DoesNotContain(handlerName,
+            AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetName().Name));
+    }
+
+    private static string BuiltInDirectory
+    {
+        get
+        {
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root is not null && !File.Exists(Path.Combine(root.FullName, "Tesseract2D.sln")))
+            {
+                root = root.Parent;
+            }
+
+            Assert.NotNull(root);
+            return Path.Combine(root!.FullName, "Engine.Frontend", "tools", "builtins");
+        }
+    }
+
+    private static IReadOnlyList<ToolManifestDto> LoadBuiltIns()
+    {
+        var directory = BuiltInDirectory;
+        Assert.True(Directory.Exists(directory), $"Missing built-in tool directory: {directory}");
+        return ToolManifestLoader.LoadDirectory(directory);
+    }
+
+    private static string SettingsPath()
+        => Path.Combine(Path.GetTempPath(), $"t2d-builtin-manifests-{Guid.NewGuid():N}", "settings.json");
+
+    private sealed class TempToolDirectory : IDisposable
+    {
+        public TempToolDirectory()
+        {
+            Root = Path.Combine(Path.GetTempPath(), $"t2d-builtin-override-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(Root);
+        }
+
+        public string Root { get; }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(Root))
+            {
+                Directory.Delete(Root, recursive: true);
+            }
+        }
+    }
+}

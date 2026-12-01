@@ -25,6 +25,28 @@ public sealed class ViewportRenderState
             _viewportHandle = handle;
     }
 
+    /// <summary>
+    /// Reads the shell handle alone. Tool windows need an owner as soon as the shell
+    /// exists; the viewport handle may not exist until the editor is activated.
+    /// </summary>
+    public bool TryGetShellHandle(out IntPtr shellHandle)
+    {
+        lock (_gate)
+        {
+            shellHandle = _shellHandle;
+            return shellHandle != IntPtr.Zero;
+        }
+    }
+
+    public bool TryGetViewportHandle(out IntPtr viewportHandle)
+    {
+        lock (_gate)
+        {
+            viewportHandle = _viewportHandle;
+            return viewportHandle != IntPtr.Zero;
+        }
+    }
+
     public bool TryGetWindowHandles(out IntPtr shellHandle, out IntPtr viewportHandle)
     {
         lock (_gate)

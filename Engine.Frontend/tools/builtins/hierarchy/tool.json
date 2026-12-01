@@ -1,0 +1,22 @@
+{
+  "id": "hierarchy",
+  "title": "Hierarchy",
+  "apiVersion": 1,
+  "surface": "declarative",
+  "dock": "left",
+  "permissions": ["scene:read", "scene:write", "selection:read", "selection:write", "settings:read", "settings:manage", "files:read", "files:write"],
+  "commands": ["hierarchy.refresh", "scene.list", "scene.activate", "scene.save", "selection.set", "entity.add", "entity.delete", "entity.reparent", "entity.rename", "entity.icon.get", "entity.icon.set", "entity.reorder", "prefab.list", "prefab.create", "prefab.instantiate"],
+  "events": ["SceneHierarchyChanged", "ActiveSceneChanged", "SelectionChanged", "CommandFailed", "SettingsChanged"],
+  "menu": "Window/Hierarchy",
+  "defaultVisible": true,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 320, "height": 720 },
+  "views": [
+    {
+      "kind": "list",
+      "source": "scene.hierarchy",
+      "refreshOn": ["SceneHierarchyChanged", "ActiveSceneChanged", "SelectionChanged"]
+    },
+    { "kind": "button", "label": "Refresh", "command": "hierarchy.refresh" },
+    { "kind": "status", "label": "No scene open" }
+  ]
+}

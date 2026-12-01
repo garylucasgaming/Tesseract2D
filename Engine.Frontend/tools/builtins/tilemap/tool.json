@@ -1,0 +1,25 @@
+{
+  "id": "tilemap",
+  "title": "Tilemap",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["tools:read", "tools:manage", "map:read", "map:write"],
+  "commands": [
+    "map.list",
+    "map.paint.mode.set",
+    "map.select",
+    "map.tile.select",
+    "map.tile.custom-value.set",
+    "map.tile.size",
+    "map.tile.type.set",
+    "map.tile.paint",
+    "map.tile.value.set",
+    "command.describe",
+    "tools.reload"
+  ],
+  "events": ["MapPaintModeChanged", "MapTileChanged", "ToolsReloaded", "CommandFailed"],
+  "menu": "Window/Tilemap",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 320, "height": 720 }
+}

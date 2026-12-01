@@ -1,0 +1,51 @@
+<h2>Viewport grid intensity</h2>
+<p class="subtitle">All three keep the same 32&nbsp;px authoring grid. I’ve left the bright cyan version in as a baseline so you can compare it directly.</p>
+
+<div class="cards">
+  <div class="card" data-choice="grid-current" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="position:relative;height:220px;border-radius:8px;overflow:hidden;border:1px solid #342a4d;background-color:#080416;background-image:linear-gradient(rgba(36,230,255,.38) 1px,transparent 1px),linear-gradient(90deg,rgba(36,230,255,.38) 1px,transparent 1px);background-size:32px 32px">
+        <div style="position:absolute;left:18%;top:28%;width:42%;height:38%;background:#22324a;border:1px solid #37506f"></div>
+        <div style="position:absolute;left:58%;top:52%;width:24%;height:28%;background:#3a2b42;border:1px solid #60465f"></div>
+        <div style="position:absolute;left:33%;top:34%;width:96px;height:72px;border:2px solid #a8ff60;box-shadow:0 0 0 1px rgba(0,0,0,.6)"></div>
+        <div style="position:absolute;left:calc(33% + 46px);top:calc(34% + 34px);width:8px;height:8px;border-radius:50%;background:#a8ff60"></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A · Current</h3>
+      <p>Bright cyan lines. Easy to count cells, but visually noisy behind the scene.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="grid-dim" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="position:relative;height:220px;border-radius:8px;overflow:hidden;border:1px solid #342a4d;background-color:#080416;background-image:linear-gradient(rgba(184,172,214,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(184,172,214,.14) 1px,transparent 1px),linear-gradient(rgba(184,172,214,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(184,172,214,.22) 1px,transparent 1px);background-size:32px 32px,32px 32px,128px 128px,128px 128px">
+        <div style="position:absolute;left:18%;top:28%;width:42%;height:38%;background:#22324a;border:1px solid #37506f"></div>
+        <div style="position:absolute;left:58%;top:52%;width:24%;height:28%;background:#3a2b42;border:1px solid #60465f"></div>
+        <div style="position:absolute;left:33%;top:34%;width:96px;height:72px;border:2px solid #a8ff60;box-shadow:0 0 0 1px rgba(0,0,0,.6)"></div>
+        <div style="position:absolute;left:calc(33% + 46px);top:calc(34% + 34px);width:8px;height:8px;border-radius:50%;background:#a8ff60"></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B · Dim neutral</h3>
+      <p>Low-contrast lavender-grey minor lines with slightly stronger lines every four cells.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="grid-dotted" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="position:relative;height:220px;border-radius:8px;overflow:hidden;border:1px solid #342a4d;background-color:#080416;background-image:radial-gradient(circle,rgba(184,172,214,.34) 1px,transparent 1.5px),linear-gradient(rgba(184,172,214,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(184,172,214,.12) 1px,transparent 1px);background-size:32px 32px,128px 128px,128px 128px">
+        <div style="position:absolute;left:18%;top:28%;width:42%;height:38%;background:#22324a;border:1px solid #37506f"></div>
+        <div style="position:absolute;left:58%;top:52%;width:24%;height:28%;background:#3a2b42;border:1px solid #60465f"></div>
+        <div style="position:absolute;left:33%;top:34%;width:96px;height:72px;border:2px solid #a8ff60;box-shadow:0 0 0 1px rgba(0,0,0,.6)"></div>
+        <div style="position:absolute;left:calc(33% + 46px);top:calc(34% + 34px);width:8px;height:8px;border-radius:50%;background:#a8ff60"></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C · Dotted cells</h3>
+      <p>Small dots at each cell corner and faint major lines. Quietest option, but harder to judge alignment.</p>
+    </div>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top:18px">Click a card to pick one, or tell me here if you want a different balance.</p>

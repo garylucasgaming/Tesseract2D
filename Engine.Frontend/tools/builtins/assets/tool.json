@@ -1,0 +1,23 @@
+﻿{
+  "id": "assets",
+  "title": "Assets",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write", "scene:write"],
+  "commands": [
+    "files.list",
+    "files.createFolder",
+    "files.createFile",
+    "files.delete",
+    "files.rename",
+    "files.open",
+    "files.reveal",
+    "files.createTemplate",
+    "scene.activate"
+  ],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/Assets",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 720, "height": 360 }
+}

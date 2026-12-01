@@ -21,6 +21,14 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Gameplay", "Engine.G
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Tests", "Engine.Tests\Engine.Tests.csproj", "{FF41DCBC-43C1-4086-B976-86D573F1F992}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Frontend", "Engine.Frontend\Engine.Frontend.csproj", "{F65C9BFF-1FFD-5AE5-F9B3-5901BB03DDB0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Frontend.Tests", "Engine.Frontend.Tests\Engine.Frontend.Tests.csproj", "{55030740-7090-7899-FCA5-80328FD85CBB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Editor.Backend", "Editor.Backend\Editor.Backend.csproj", "{3BF96BBC-267E-13EE-8D77-0C3AB352A0B2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Editor.Backend.Tests", "Editor.Backend.Tests\Editor.Backend.Tests.csproj", "{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -63,6 +71,22 @@ Global
 		{FF41DCBC-43C1-4086-B976-86D573F1F992}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FF41DCBC-43C1-4086-B976-86D573F1F992}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FF41DCBC-43C1-4086-B976-86D573F1F992}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F65C9BFF-1FFD-5AE5-F9B3-5901BB03DDB0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F65C9BFF-1FFD-5AE5-F9B3-5901BB03DDB0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F65C9BFF-1FFD-5AE5-F9B3-5901BB03DDB0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F65C9BFF-1FFD-5AE5-F9B3-5901BB03DDB0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{55030740-7090-7899-FCA5-80328FD85CBB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{55030740-7090-7899-FCA5-80328FD85CBB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{55030740-7090-7899-FCA5-80328FD85CBB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{55030740-7090-7899-FCA5-80328FD85CBB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3BF96BBC-267E-13EE-8D77-0C3AB352A0B2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3BF96BBC-267E-13EE-8D77-0C3AB352A0B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3BF96BBC-267E-13EE-8D77-0C3AB352A0B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3BF96BBC-267E-13EE-8D77-0C3AB352A0B2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -25,7 +25,7 @@ Persistent guidance for AI agents working in this repository. Human-readable doc
 | Serialization / file formats | `docs/03-projects-and-serialization.md`, `Engine/Serialization/` |
 | Databases / data assets | `docs/04-databases.md`, `Engine/Collections/Database.cs` |
 | Editor or inspector work | `docs/07-editor-internals.md`, `Editor/Form1.cs`, `Editor/PropertyWrappers/` |
-| React / new editor planning | `docs/08-react-editor-boundary.md`, `docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md`, then `docs/12-future-roadmap.md` §4 Phase 5 |
+| React / new editor planning | `docs/08-react-editor-boundary.md`, `docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md`, then `docs/12-future-roadmap.md` §4 |
 | Alpha v1 work | `docs/14-alpha-todo.md`, then `docs/12-future-roadmap.md` |
 | Feature or scope question | `docs/12-future-roadmap.md` |
 | Build failures | `docs/09-build-and-content.md` |
@@ -45,7 +45,7 @@ Persistent guidance for AI agents working in this repository. Human-readable doc
 ## Verification guidance
 
 - .NET 8 SDK is required for the main projects; editor requires Windows/WinForms; iOS/Android targets need .NET 9 workloads. A plain `dotnet build Tesseract2D.sln` on Windows will fail on mobile targets without those workloads — build individual projects instead.
-- CI runs `scripts/build.ps1:23-50` via `.github/workflows/ci.yml:19-21`; the current `Engine.Tests` suite has 107 `[Fact]` tests. It supplements the author's saved-project integration workflow rather than replacing it. Verify manifest/scene changes by opening the saved projects under `D:\GameDevelopment\TestFolderEngine\TestProject\` in the editor and by running the affected project build (`dotnet run --project Editor/Engine.Editor.csproj` where relevant) and checking the console log.
+- CI runs `scripts/build.ps1:23-78` via `.github/workflows/ci.yml:19-21`; the current `Engine.Tests` suite has 112 `[Fact]` tests. It supplements the author's saved-project integration workflow rather than replacing it. Verify manifest/scene changes by opening the saved projects under `D:\GameDevelopment\TestFolderEngine\TestProject\` in the editor and by running the affected project build (`dotnet run --project Editor/Engine.Editor.csproj` where relevant) and checking the console log.
 - Content is built by `Engine.Content` via `Editor/Form1.cs:388-420` at editor startup; paths in that area are inconsistent, so asset-loading bugs are often path bugs. See `docs/09`.
 - After changing nested `AGENTS.md` files (if added later), start a new session so the new instructions apply.
 

@@ -90,7 +90,11 @@ namespace Engine.Core.ECS.Systems
                 var transform = sc.gameObject?.GetComponent<TransformComponent>();
                 if(transform != null)
                 {
-                    if(sc.Texture == null)
+                    // The animation system pushes runtime-only overrides; authored
+                    // texture/slice state is never mutated during play.
+                    var texture = sc.OverrideTexture ?? sc.Texture;
+                    var sourceRectangle = sc.OverrideSourceRectangle ?? sc.SourceRectangle;
+                    if(texture == null)
                     {
                         continue;
                     }
@@ -103,9 +107,9 @@ namespace Engine.Core.ECS.Systems
                     // 1. Determine the raw dimensions of the texture we are sampling.
                     // If the sprite component has a specific source rectangle (e.g. for spritesheets),
                     // we use that size. Otherwise, we use the entire texture's width and height.
-                    Vector2 rawDimension = sc.SourceRectangle.HasValue
-                        ? new Vector2(sc.SourceRectangle.Value.Width, sc.SourceRectangle.Value.Height)
-                        : new Vector2(sc.Texture.Width, sc.Texture.Height);
+                    Vector2 rawDimension = sourceRectangle.HasValue
+                        ? new Vector2(sourceRectangle.Value.Width, sourceRectangle.Value.Height)
+                        : new Vector2(texture.Width, texture.Height);
 
                     // 2. Prevent a nasty division-by-zero crash if an asset fails to load
                     if(rawDimension.X == 0 || rawDimension.Y == 0)
@@ -123,9 +127,9 @@ namespace Engine.Core.ECS.Systems
 
                     // 5. Draw it! Pass the calculated finalScale instead of transform.Scale.
                     sb.Draw(
-                        sc.Texture,
+                        texture,
                         transform.WorldPosition,
-                        sc.SourceRectangle, // Keeps its clean value (null for full image, or a spritesheet slice)
+                        sourceRectangle, // Keeps its clean value (null for full image, or a spritesheet slice)
                         c,
                         transform.Rotation,
                         transform.OriginVector,

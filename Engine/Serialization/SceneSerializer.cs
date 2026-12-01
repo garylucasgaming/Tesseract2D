@@ -266,6 +266,13 @@ namespace Engine.Core.Serialization
                             continue;
                         }
 
+                        // Built-in systems are created by SystemsManager's constructor;
+                        // their serialized entries are redundant, and re-instantiating
+                        // types whose constructors take parameters (AnimationSystem,
+                        // InputActionSystem) cannot succeed and only logged noise.
+                        if(scene.Systems.GetSystem(systemType) != null)
+                            continue;
+
                         try
                         {
                             if(Activator.CreateInstance(systemType) is GameSystem systemInstance)

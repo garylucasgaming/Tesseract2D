@@ -1,0 +1,22 @@
+{
+  "views": [
+    {
+      "kind": "list",
+      "label": "Active scene entities",
+      "source": "scene.hierarchy",
+      "refreshOn": ["SceneHierarchyChanged", "ActiveSceneChanged", "SelectionChanged"]
+    },
+    { "kind": "button", "label": "Refresh", "command": "hierarchy.refresh" },
+    { "kind": "button", "label": "Add Entity", "command": "entity.add" },
+    {
+      "kind": "form",
+      "label": "Selected entity edit",
+      "source": "selection.entity",
+      "refreshOn": ["SelectionChanged", "SceneHierarchyChanged"]
+    },
+    { "kind": "button", "label": "Rename", "command": "entity.rename" },
+    { "kind": "button", "label": "Reparent", "command": "entity.reparent" },
+    { "kind": "button", "label": "Delete", "command": "entity.delete" },
+    { "kind": "status", "label": "No scene open" }
+  ]
+}

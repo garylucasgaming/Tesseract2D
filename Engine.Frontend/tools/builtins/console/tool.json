@@ -1,0 +1,13 @@
+{
+  "id": "console",
+  "title": "Console",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "bottom",
+  "permissions": ["console:read"],
+  "commands": ["log.replay"],
+  "events": ["LogEntryReceived", "CommandFailed"],
+  "menu": "Window/Console",
+  "defaultVisible": true,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 720, "height": 360 }
+}

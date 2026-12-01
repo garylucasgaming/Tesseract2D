@@ -33,18 +33,23 @@ namespace Engine.Core.Utilities
 
         /// <summary>
         /// Converts Screen/Viewport coordinates (e.g. raw Mouse position) into World space coordinates.
+        /// Screen coordinates are absolute device pixels, so the viewport origin
+        /// (letterbox offset) is subtracted before the inverse view transform.
         /// </summary>
         public Vector2 ScreenToWorld(Vector2 screenPos, Viewport viewport)
         {
-            return Vector2.Transform(screenPos, Matrix.Invert(GetViewMatrix(viewport)));
+            var local = new Vector2(screenPos.X - viewport.X, screenPos.Y - viewport.Y);
+            return Vector2.Transform(local, Matrix.Invert(GetViewMatrix(viewport)));
         }
 
         /// <summary>
-        /// Converts World space coordinates into Screen/Viewport coordinates.
+        /// Converts World space coordinates into absolute Screen/Viewport coordinates,
+        /// adding the viewport origin (letterbox offset) after the view transform.
         /// </summary>
         public Vector2 WorldToScreen(Vector2 worldPos, Viewport viewport)
         {
-            return Vector2.Transform(worldPos, GetViewMatrix(viewport));
+            var local = Vector2.Transform(worldPos, GetViewMatrix(viewport));
+            return new Vector2(local.X + viewport.X, local.Y + viewport.Y);
         }
     }
 }

@@ -140,7 +140,7 @@ public abstract void Shutdown();
 
 It exposes `ContextScene`, `IsActive`, and protected-set `IsPersistent` (`Engine/Runtime/GameManager.cs:15-21`). Register with `scene.Managers.AddManager(instance)`; that method rejects a second instance of the same concrete type and otherwise only stores it in a private list (`Engine/ECS/Managers/ManagersManager.cs:23-37`). The editor reflects over `GameManager` subclasses in the core and gameplay assemblies and instantiates them through `Activator.CreateInstance` (`Editor/Form1.cs:1398-1481`).
 
-The host-owned `SceneManager` calls `Initialize()` once before the first update for each active registered manager, calls `Update(deltaTime)` each frame for active managers, and calls `Shutdown()` on deactivation, unload, or host shutdown for **all** registered managers (`Engine/Runtime/SceneManager.cs:143-184`, `Engine/Runtime/GameHost.cs:340-349`). The source comments now name `SceneManager`; `IsPersistent` remains unused. `ManagersManager` itself is still only a registry (`Engine/ECS/Managers/ManagersManager.cs:18-65`). See [05-runtime.md](05-runtime.md).
+The host-owned `SceneManager` calls `Initialize()` once before the first update for each active registered manager, calls `Update(deltaTime)` each frame for active managers, and calls `Shutdown()` on deactivation, unload, or host shutdown for **all** registered managers (`Engine/Runtime/SceneManager.cs:143-184`, `Engine/Runtime/GameHost.cs:343-352`). The source comments now name `SceneManager`; `IsPersistent` remains unused. `ManagersManager` itself is still only a registry (`Engine/ECS/Managers/ManagersManager.cs:18-65`). See [05-runtime.md](05-runtime.md).
 
 ## 7. Data components
 
@@ -239,6 +239,6 @@ Entities:
 - [07-editor-internals.md](07-editor-internals.md) — editor menus and inspector internals
 - [09-build-and-content.md](09-build-and-content.md) — building the generated solution
 - [10-known-issues.md](10-known-issues.md) — consolidated quirks
-- [14-alpha-todo.md](14-alpha-todo.md) — active Alpha v1 work queue, including new-host tooling
+- [14-alpha-todo.md](14-alpha-todo.md) — active task list for the current target, including new-host tooling
 - [11-health-todo.md](11-health-todo.md) — archived hardening pass for authoring, templates, and script paths
 - [12-future-roadmap.md](12-future-roadmap.md) — feature scope and deferred work

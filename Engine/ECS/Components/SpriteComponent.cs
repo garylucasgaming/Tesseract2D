@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System.Reflection;
 using Engine.Core.Utilities;
+using Engine.Core.Runtime;
 using Microsoft.Xna.Framework.Content; // Added for [GISMIgnore]
 
 namespace Engine.Core.ECS.Components
@@ -64,6 +65,33 @@ namespace Engine.Core.ECS.Components
         [Browsable(true)]
         public string ? SpriteSheetPath { get; set; }
 
+        /// <summary>
+        /// Authored slice into the bound <see cref="SpriteSheetPath"/> sheet
+        /// (row-major, 0-based); -1 draws the whole texture.
+        /// </summary>
+        [Browsable(true)]
+        public int SliceIndex { get; set; } = -1;
+
+        /// <summary>
+        /// Runtime-only push surface for the animation system: overrides win over
+        /// the authored texture/slice without touching serialized state. Cleared
+        /// by <see cref="ResetToDefault"/>.
+        /// </summary>
+        [Browsable(false)]
+        [IgnoreAttribute]
+        public Texture2D? OverrideTexture { get; set; }
+
+        [Browsable(false)]
+        [IgnoreAttribute]
+        public Rectangle? OverrideSourceRectangle { get; set; }
+
+        /// <summary>Clears the animation system's runtime overrides.</summary>
+        public void ResetToDefault()
+        {
+            OverrideTexture = null;
+            OverrideSourceRectangle = null;
+        }
+
       
         [Browsable(true)]
         public Vector3 Colour {
@@ -106,11 +134,31 @@ namespace Engine.Core.ECS.Components
         {
             if(TexturePath != null)
             {
-                // Resolve the clean, relative content path (e.g., "Assets/Textures/Enemies/goblin")
-                string relativePath = AssetManager.GetContentRelativePath(TexturePath, AssetType.Texture);
+                Spritesheet? sheet = null;
+                if(!string.IsNullOrWhiteSpace(SpriteSheetPath))
+                {
+                    // Live scene context over the static Current (host-dependent).
+                    sheet = Runtime.Spritesheet.TryLoad(cm, SpriteSheetPath, gameObject?.ContextScene?.Context);
+                    sheet?.LoadTexture(cm);
+                }
 
-                // MonoGame handles appending the .xnb extension and finding the file[cite: 18]
-                Texture = cm.Load<Texture2D>(relativePath);
+                if (sheet is { IsTextureLoaded: true })
+                {
+                    // The bound sheet is authoritative: its texture fills the
+                    // sprite, and an authored SliceIndex cuts one cell out.
+                    Texture = sheet.Texture;
+                    SourceRectangle = SliceIndex >= 0 ? sheet.CellRectangle(SliceIndex) : null;
+                }
+                else
+                {
+                    // Resolve the clean, relative content path (e.g., "Assets/Textures/Enemies/goblin")
+                    string relativePath = AssetManager.GetContentRelativePath(TexturePath, AssetType.Texture);
+
+                    // MonoGame handles appending the .xnb extension and finding the file[cite: 18]
+                    Texture = cm.Load<Texture2D>(relativePath);
+                    SourceRectangle = null;
+                }
+
                 isSpriteLoaded = true;
             }
         }

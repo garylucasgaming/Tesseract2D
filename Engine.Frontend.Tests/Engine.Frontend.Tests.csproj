@@ -19,12 +19,18 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Engine.Frontend\Engine.Frontend.csproj" />
+    <ProjectReference Include="..\Editor.Backend\Editor.Backend.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\Engine.Frontend\wwwroot\index.html" Link="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Engine.Frontend\frontend\src\components\EditorShell.jsx" Link="frontend/EditorShell.jsx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Engine.Frontend\theme\theme.json" Link="theme/theme.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Engine.Frontend\frontend\src\generated\theme.css" Link="theme/theme.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Engine.Frontend\theme\EditorTheme.cs" Link="theme/EditorTheme.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Engine.Frontend\Viewport\FrontendGame.cs" Link="viewport/FrontendGame.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Engine.Frontend\Viewport\FrontendViewportRenderer.cs" Link="viewport/FrontendViewportRenderer.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Engine.Frontend\Program.cs" Link="Program.cs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

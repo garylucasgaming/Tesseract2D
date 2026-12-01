@@ -1,0 +1,24 @@
+{
+  "id": "inspector",
+  "title": "Inspector",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "right",
+  "permissions": ["selection:read", "property:read", "property:write", "scene:write", "scene:read"],
+  "commands": [
+    "component.add",
+    "component.remove",
+    "component.types.list",
+    "property.describe",
+    "property.get",
+    "property.set",
+    "audio.preview",
+    "audio.stopPreview",
+    "assets.keys",
+    "spritesheet.keys"
+  ],
+  "events": ["SelectionChanged", "SceneHierarchyChanged", "PropertyChanged", "CommandFailed"],
+  "menu": "Window/Inspector",
+  "defaultVisible": true,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 320, "height": 720 }
+}

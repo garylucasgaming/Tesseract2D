@@ -6,7 +6,9 @@
   "scripts": {
     "generate:theme": "node ../tools/generate-theme.mjs",
     "dev": "npm run generate:theme && vite --host 127.0.0.1",
-    "build": "npm run generate:theme && vite build && node tools/inline-build.mjs"
+    "test:color": "node --test tools/color.test.mjs",
+    "test:render": "node tools/render-smoke.mjs",
+    "build": "npm run generate:theme && vite build && node tools/inline-build.mjs && node tools/render-smoke.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

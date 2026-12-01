@@ -1,0 +1,21 @@
+{
+  "id": "sprite-editor",
+  "title": "SpriteEditor",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write"],
+  "commands": [
+    "spritesheet.list",
+    "spritesheet.get",
+    "spritesheet.save",
+    "spritesheet.previewTexture",
+    "spritesheet.textures",
+    "command.describe",
+    "tools.reload"
+  ],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/SpriteEditor",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 900, "height": 520 }
+}

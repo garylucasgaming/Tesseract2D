@@ -21,29 +21,31 @@ namespace Engine.Core.Utilities
         // Logs a message with the specified severity level. binds to winforms event
         public static event Action<LogSeverity, string>? OnLogMessage;
 
+        // Structured log entry broadcast for consumers that need severity, source, category, data, and timestamp.
+        public static event Action<LogEntry>? OnLogEntry;
 
         // Logs an informational message with the specified severity level. 
-        public static void Info(string message)
+        public static void Info(string message, string source = "engine", string category = "general", IReadOnlyDictionary<string, object?>? data = null)
         {
-            FormatAndBroadcast(LogSeverity.Info, message);
+            Publish(new LogEntry(DateTimeOffset.Now, LogSeverity.Info, source, category, message, data));
         }
 
         // Logs an informational message with the specified severity level. 
-        public static void Warning(string message)
+        public static void Warning(string message, string source = "engine", string category = "general", IReadOnlyDictionary<string, object?>? data = null)
         {
-            FormatAndBroadcast(LogSeverity.Warning, message);
+            Publish(new LogEntry(DateTimeOffset.Now, LogSeverity.Warning, source, category, message, data));
         }
 
         // Logs an informational message with the specified severity level. 
-        public static void Error(string message)
+        public static void Error(string message, string source = "engine", string category = "general", IReadOnlyDictionary<string, object?>? data = null)
         {
-            FormatAndBroadcast(LogSeverity.Error, message);
+            Publish(new LogEntry(DateTimeOffset.Now, LogSeverity.Error, source, category, message, data));
         }
 
         //a generic print function for logging messages to the console without severity
-        public static void Print(string message)
+        public static void Print(string message, string source = "engine", string category = "general", IReadOnlyDictionary<string, object?>? data = null)
         {
-            FormatAndBroadcast(LogSeverity.Print, message);
+            Publish(new LogEntry(DateTimeOffset.Now, LogSeverity.Print, source, category, message, data));
         }
 
 
@@ -62,6 +64,21 @@ namespace Engine.Core.Utilities
             System.Diagnostics.Debug.WriteLine(formattedMessage); // fallback to debug output if no listeners are attached
 
             OnLogMessage?.Invoke(severity, formattedMessage);
+        }
+
+        // Publishes the structured entry, then broadcasts the legacy formatted line to legacy listeners.
+        private static void Publish(LogEntry entry)
+        {
+            FormatAndBroadcast(entry.Severity, entry.Message);
+
+            try
+            {
+                OnLogEntry?.Invoke(entry);
+            }
+            catch (Exception)
+            {
+                // A throwing structured listener must not suppress the legacy line or escape into engine callers.
+            }
         }
 
     }

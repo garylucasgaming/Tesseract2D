@@ -1,0 +1,69 @@
+using Editor.Backend.Viewport;
+using Engine.Core.Runtime;
+using Engine.Frontend.Viewport;
+using Xunit;
+
+namespace Engine.Frontend.Tests;
+
+public class FrontendViewportRendererTests
+{
+    [Fact]
+    public void OverlayPolicyGatesSelectionModesAndPlay()
+    {
+        var session = new SessionGlobals(new EngineContext());
+        Assert.False(ViewportOverlayPolicy.ShouldDraw(new EditorViewportFrame(null!, session, null!, false, string.Empty, null, "Translate")));
+        Assert.False(ViewportOverlayPolicy.ShouldDraw(new EditorViewportFrame(null!, session, null!, false, string.Empty, "id", "TilePaint")));
+        Assert.False(ViewportOverlayPolicy.ShouldDraw(new EditorViewportFrame(null!, session, null!, true, string.Empty, "id", "Translate")));
+        Assert.True(ViewportOverlayPolicy.ShouldDraw(new EditorViewportFrame(null!, session, null!, false, string.Empty, "id", "Translate")));
+    }
+
+    [Fact]
+    public void RendererUsesOverlayPolicyAndFramePlayModeGating()
+    {
+        var source = ReadRendererSource();
+        // Source-contract: batch order/GPU pixel smoke remains manual because no headless GraphicsDevice harness exists.
+        Assert.Contains("OverlayDrawsLastFrame = 0", source, StringComparison.Ordinal);
+        Assert.Contains("ViewportOverlayPolicy.ShouldDraw(frame)", source, StringComparison.Ordinal);
+        Assert.Contains("if (!frame.PlayModeActive)", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RendererLetterboxesAroundTheProjectResolution()
+    {
+        // Source-contract: bars are cleared over the full back buffer, batches run
+        // with the device viewport on the game rectangle, and the full viewport is
+        // restored in finally so the placeholder and next clear cover the window.
+        var source = ReadRendererSource();
+        Assert.Contains("var fullViewport = new XnaViewport(0, 0, backBuffer.BackBufferWidth, backBuffer.BackBufferHeight)", source, StringComparison.Ordinal);
+        Assert.Contains("_graphicsDevice.Clear(_theme.Current.Colors[\"canvas\"] * 0.45f)", source, StringComparison.Ordinal);
+        Assert.Contains("_graphicsDevice.Viewport = gameViewport;", source, StringComparison.Ordinal);
+        Assert.Contains("DrawGameAreaChrome(gameViewport)", source, StringComparison.Ordinal);
+        Assert.Contains("var viewMatrix = camera.GetViewMatrix(gameViewport)", source, StringComparison.Ordinal);
+        Assert.Contains("_graphicsDevice.Viewport = fullViewport;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FrontendGameAppliesTheProjectResolutionFitBeforeInputAndRender()
+    {
+        var source = File.ReadAllText(Path.Combine(RepositoryRoot, "Engine.Frontend", "Viewport", "FrontendGame.cs"));
+        Assert.Contains("ComputeGameViewport(frame)", source, StringComparison.Ordinal);
+        Assert.Contains("GraphicsDevice.Viewport = gameViewport;", source, StringComparison.Ordinal);
+        Assert.Contains("frame.Session.EditorCamera.ScreenToWorld(input.MousePosition, gameViewport)", source, StringComparison.Ordinal);
+        Assert.Contains("ViewportLayout.GetTargetResolution", source, StringComparison.Ordinal);
+    }
+
+    private static string ReadRendererSource()
+        => File.ReadAllText(Path.Combine(RepositoryRoot, "Engine.Frontend", "Viewport", "FrontendViewportRenderer.cs"));
+
+    private static string RepositoryRoot
+    {
+        get
+        {
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root is not null && !File.Exists(Path.Combine(root.FullName, "Tesseract2D.sln")))
+                root = root.Parent;
+            Assert.NotNull(root);
+            return root!.FullName;
+        }
+    }
+}

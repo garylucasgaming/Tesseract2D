@@ -1,0 +1,16 @@
+{
+  "views": [
+    {
+      "kind": "form",
+      "label": "Selected component properties",
+      "source": "selection.properties",
+      "refreshOn": ["SelectionChanged", "PropertyChanged"]
+    },
+    {
+      "kind": "keyValueGrid",
+      "label": "GameEvent bindings",
+      "source": "selection.gameEvents",
+      "refreshOn": ["SelectionChanged", "PropertyChanged"]
+    }
+  ]
+}

@@ -28,6 +28,10 @@ namespace Engine.Core.ECS.Managers
         public SessionGlobals Session { get; }
 
         public  TransformSystem transformSystem { get; private set; } = null!;
+        public  InputActionSystem inputActionSystem { get; private set; } = null!;
+        public  AudioSystem audioSystem { get; private set; } = null!;
+        public  CameraSystem cameraSystem { get; private set; } = null!;
+        public  AnimationSystem animationSystem { get; private set; } = null!;
         public  SpriteRenderSystem spriteRenderSystem { get; private set; } = null!;
 
         public PhysicsSystem physicsSystem { get; private set; } = null!;
@@ -56,6 +60,26 @@ namespace Engine.Core.ECS.Managers
             {
                 transformSystem = new TransformSystem() { ContextScene = ContextScene};
                 AddSystem(transformSystem);
+            }
+            if(inputActionSystem == null)
+            {
+                inputActionSystem = new InputActionSystem(Session.InputManager) { ContextScene = ContextScene };
+                AddSystem(inputActionSystem);
+            }
+            if(audioSystem == null)
+            {
+                audioSystem = new AudioSystem() { ContextScene = ContextScene };
+                AddSystem(audioSystem);
+            }
+            if(cameraSystem == null)
+            {
+                cameraSystem = new CameraSystem() { ContextScene = ContextScene };
+                AddSystem(cameraSystem);
+            }
+            if(animationSystem == null)
+            {
+                animationSystem = new AnimationSystem() { ContextScene = ContextScene };
+                AddSystem(animationSystem);
             }
             if(spriteRenderSystem == null)
             {
@@ -117,8 +141,7 @@ namespace Engine.Core.ECS.Managers
             {
                 var matchedList = ContextScene.Entities.GetQuery(system.RequiredComponents);
                 foreach(var entity in matchedList)
-                {
-                    matchingSet.Add(entity);
+                {                    matchingSet.Add(entity);
                 }
             }
         }
@@ -219,6 +242,12 @@ namespace Engine.Core.ECS.Managers
                 }
 
                 // Call the generic render pass safely (Render always runs so editor previews display)
+                if (system is AudioSystem audioSystem)
+                    audioSystem.SetContentManager(cm);
+
+                if (system is AnimationSystem animationSystem)
+                    animationSystem.SetContentManager(cm);
+
                 system.Render(cachedEntities, spriteBatch);
             }
         }
@@ -249,9 +278,36 @@ namespace Engine.Core.ECS.Managers
         /// Runs TickUpdate systems on your locked, rigid simulation step ticker.
         public void TickUpdate(float fixedDeltaTime, bool playModeActive)
         {
-           
+
             ExecuteSystemBucket(SystemUpdatePolicy.TickUpdate, fixedDeltaTime, playModeActive);
         }
+
+        /// <summary>
+        /// Disposes every registered system that implements <see cref="IDisposable"/>
+        /// and empties the registry. Called from
+        /// <c>SceneManager.ShutdownSceneManagers</c> on scene deactivate/unload and
+        /// host shutdown so unmanaged per-scene resources (audio voices) are
+        /// released. Idempotent; a shut-down scene's systems are not re-armed —
+        /// reload the scene instead.
+        /// </summary>
+        public void ShutdownAll()
+        {
+            if (_systemsShutdown)
+                return;
+
+            _systemsShutdown = true;
+            foreach(var system in _systemEntityCache.Keys.ToList())
+            {
+                (system as IDisposable)?.Dispose();
+            }
+
+            foreach(var bucket in _policyBuckets.Values)
+                bucket.Clear();
+
+            _systemEntityCache.Clear();
+        }
+
+        private bool _systemsShutdown;
 
         /// Drives Manual systems. Call this explicitly to trigger a manual system by type.
         public void TriggerManualSystem<T>(float deltaTime) where T : GameSystem
@@ -336,6 +392,16 @@ namespace Engine.Core.ECS.Managers
         public T? GetSystem<T>() where T : GameSystem
         {
             return _systemEntityCache.Keys.OfType<T>().FirstOrDefault();
+        }
+
+        /// <summary>
+        /// Non-generic lookup for serializer/host code that only knows a type at
+        /// runtime. Returns the first registered system assignable to the type.
+        /// </summary>
+        public GameSystem? GetSystem(Type systemType)
+        {
+            ArgumentNullException.ThrowIfNull(systemType);
+            return _systemEntityCache.Keys.FirstOrDefault(systemType.IsInstanceOfType);
         }
 
         public void RemoveSystem(GameSystem system)

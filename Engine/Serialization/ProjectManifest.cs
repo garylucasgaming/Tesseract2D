@@ -17,6 +17,13 @@ namespace Engine.Core.Serialization
     {
         public QualityTier QualityTier { get; set; } = QualityTier.Medium;
         public string GraphicsBackend { get; set; } = "DesktopGL";
+
+        /// <summary>
+        /// Authored game resolution. Viewports letterbox to this aspect; zero or
+        /// negative values fall back to the free-aspect behavior.
+        /// </summary>
+        public int TargetWidth { get; set; } = 1280;
+        public int TargetHeight { get; set; } = 720;
     }
 
     public sealed class EditorPreferencesDto
@@ -75,6 +82,10 @@ namespace Engine.Core.Serialization
             Rendering.GraphicsBackend = string.IsNullOrWhiteSpace(Rendering.GraphicsBackend)
                 ? "DesktopGL"
                 : Rendering.GraphicsBackend;
+            if(Rendering.TargetWidth <= 0)
+                Rendering.TargetWidth = 1280;
+            if(Rendering.TargetHeight <= 0)
+                Rendering.TargetHeight = 720;
             Editor ??= new EditorPreferencesDto();
             Editor.GizmoMode = string.IsNullOrWhiteSpace(Editor.GizmoMode) ? "Transform" : Editor.GizmoMode;
             Editor.PanelState ??= new Dictionary<string, string>();

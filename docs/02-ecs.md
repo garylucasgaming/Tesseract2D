@@ -245,29 +245,35 @@ Defined in `Engine/ECS/SystemUpdatePolicy.cs:9-18`.
 
 ### Built-in systems and order
 
-`SystemsManager`'s constructor (`SystemsManager.cs:43-89`) creates them in this order:
+`SystemsManager`'s constructor (`SystemsManager.cs:48-113`) creates them in this order:
 
 1. `TransformSystem` — `Has<TransformComponent>`, `UsedInEditor = true` (`TransformSystem.cs:20-26`)
-2. `SpriteRenderSystem` — sprite+transform, not UI, `UsedInEditor = true` (`SpriteRenderSystem.cs:32-39`)
-3. `PhysicsSystem` — `TickUpdate`, not used in editor (`PhysicsSystem.cs:30-47`)
-4. `ScriptComponentSystem` — `FrameUpdate`
-5. `UIRenderSystem` — `UsedInEditor = true`
-6. `UILayoutSystem` — `UsedInEditor = true`
-7. `UIInputSystem` — needs `InputManager`, `Camera2D`, `Viewport` via constructor (`UIInputSystem.cs:30-39`)
+2. `InputActionSystem` — `Has<InputActionComponent>`, `UsedInEditor = true`; polls the session's engine-owned action map and fires only while `Context.PlayState` is true (`InputActionSystem.cs:13-51`)
+3. `AudioSystem` — `Has<AudioComponent>`, `UsedInEditor = false`; gameplay playback in `Update`, always-on stop/preview tick in `Render`→`TickWhenNotPlaying`, `IDisposable` voices (`AudioSystem.cs:30-140`, `:223-231`)
+4. `CameraSystem` — `Has<GameCameraComponent>().And<TransformComponent>()`, `UsedInEditor = false`; drives the scene's own `ActiveCamera` while playing, resets state on stop via `Render`→`TickWhenNotPlaying`, and claims `HasActiveCamera` only when a usable camera exists (`CameraSystem.cs:25-86`, `GameScene.cs:69-72`)
+5. `AnimationSystem` — `Has<AnimationComponent>`, `UsedInEditor = false`; advances frames in play and pushes the current slice onto the sprite's runtime overrides; authored `Frames` win when non-empty, empty plays every cell of the bound sheet in row-major order; stops clear overrides and reseed start frames (`AnimationSystem.cs:66-92`, `:97-112`, `:190-222`); sheet resolution threads the live scene context (`:160-168`)
+6. `SpriteRenderSystem` — sprite+transform, not UI, `UsedInEditor = true`; renders `OverrideTexture ?? Texture` against `OverrideSourceRectangle ?? SourceRectangle` so animation never mutates authored state (`SpriteRenderSystem.cs:88-141`). The UI-canvas draw path honors the same overrides (`UICanvasComponent.cs:186-229`) — before 2026-12-01 it drew authored state only, so animations on `isUI` sprites never showed
+7. `PhysicsSystem` — `TickUpdate`, not used in editor (`PhysicsSystem.cs:30-47`)
+8. `ScriptComponentSystem` — `FrameUpdate`
+9. `UIRenderSystem` — `UsedInEditor = true`
+10. `UILayoutSystem` — `UsedInEditor = true`
+11. `UIInputSystem` — needs `InputManager`, `Camera2D`, `Viewport` via constructor (`UIInputSystem.cs:30-39`)
 
-Order is **registration order only** — there is no priority field. `AddSystem` rejects duplicate concrete types (`SystemsManager.cs:92-120`). `ExecuteSystemBucket` skips disabled systems and, outside play mode, systems with `UsedInEditor == false` (`SystemsManager.cs:263-278`).
+Order is **registration order only** — there is no priority field. `AddSystem` rejects duplicate concrete types (`SystemsManager.cs:102-130`). `ExecuteSystemBucket` skips disabled systems and, outside play mode, systems with `UsedInEditor == false` (`SystemsManager.cs:281-300`).
+
+**System teardown:** `SystemsManager.ShutdownAll()` (`SystemsManager.cs:279-297`) disposes every registered system implementing `IDisposable` and empties the buckets/caches; it is idempotent. `SceneManager.ShutdownSceneManagers` calls it after shutting down the scene's `GameManager`s (`SceneManager.cs:168-183`), so deactivation, unload, and host shutdown all release system-owned resources (audio voices). A shut-down scene's systems are not re-armed: reload the scene instead (matches the editor's Play-saves/Stop-reloads flow; no live caller reactivates a scene today).
 
 ## 6. Managers
 
 | Manager | Responsibility | Key source |
 |---|---|---|
 | `EntityManager` | GameObject registry, component buckets, mutation events, lookups | `Engine/ECS/Managers/EntityManager.cs:11-229` |
-| `SystemsManager` | System registry, update policies, warm caches, render dispatch, scene context rebinding (`SetContextScene`/`RebuildCaches`) | `SystemsManager.cs:15-343` |
+| `SystemsManager` | System registry, update policies, warm caches, render dispatch, scene context rebinding (`SetContextScene`/`RebuildCaches`), `ShutdownAll` teardown | `SystemsManager.cs:15-351` |
 | `ManagersManager` | Scene-local `GameManager` service registry; rejects duplicate types | `ManagersManager.cs:10-65` |
 | `PhysicsManager` | Aether `World`, gravity, pixels-per-meter (`64`) | `PhysicsManager.cs:17-94` |
 | `DatabaseManager` | Load/save/lookup data databases | `Engine/Runtime/DatabaseManager.cs:12-71`, see [04-databases.md](04-databases.md) |
 
-`GameManager.Initialize/Update/Shutdown` (`Engine/Runtime/GameManager.cs:11-37`) are driven through `GameHost`'s `SceneManager`: active managers initialize once, update per frame, and shut down on deactivation, unload, or host shutdown (`Engine/Runtime/SceneManager.cs:143-184`, `Engine/Runtime/GameHost.cs:295-326`, `:340-349`). `ManagersManager.GetManager<T>()` uses `OfType<T>()` (polymorphic, `ManagersManager.cs:42-46`). `GameManager.IsPersistent` has no special behavior in this model.
+`GameManager.Initialize/Update/Shutdown` (`Engine/Runtime/GameManager.cs:11-37`) are driven through `GameHost`'s `SceneManager`: active managers initialize once, update per frame, and shut down on deactivation, unload, or host shutdown (`Engine/Runtime/SceneManager.cs:143-184`, `Engine/Runtime/GameHost.cs:297-325`, `:340-349`). `ManagersManager.GetManager<T>()` uses `OfType<T>()` (polymorphic, `ManagersManager.cs:42-46`). `GameManager.IsPersistent` has no special behavior in this model.
 
 ## 7. Physics (Aether Physics2D)
 
@@ -296,7 +302,7 @@ Order is **registration order only** — there is no priority field. `AddSystem`
 
 ## 8. Full frame call order
 
-Both maintained hosts delegate the common loop to `GameHost`; the editor adds gizmo and fixed-tick work around it (`Editor/MGWindowControl.cs:100-129`, `Engine/Runtime/GameHost.cs:295-326`). The editor-specific sequence is:
+Both maintained hosts delegate the common loop to `GameHost`; the editor adds gizmo and fixed-tick work around it (`Editor/MGWindowControl.cs:100-129`, `Engine/Runtime/GameHost.cs:297-325`). The editor-specific sequence is:
 
 ```mermaid
 sequenceDiagram
@@ -321,7 +327,7 @@ sequenceDiagram
 
 - Host update: `MGWindowControl.cs:74-118` (input, clamp 0.25 s, 60 Hz physics accumulator, scene update).
 - Host draw: `MGWindowControl.cs:120-169`.
-- Shared `GameHost` iterates every active `GameScene` in load order for manager updates, scene updates, fixed ticks, and renders (`Engine/Runtime/GameHost.cs:300-326`, `Engine/Runtime/SceneManager.cs:186-192`).
+- Shared `GameHost` iterates every active `GameScene` in load order for manager updates, scene updates, fixed ticks, and renders (`Engine/Runtime/GameHost.cs:297-325`, `Engine/Runtime/SceneManager.cs:186-192`).
 - `GameScene.Update/TickUpdate/Render`: `GameScene.cs:253-266`. `Render` only draws tilemaps; entity rendering happens in `SystemsManager.Render` (`SystemsManager.cs:200-220`).
 - Simulation start/stop: `MGWindowControl.cs:171-216`; stop resets script `hasStarted` via `SystemsManager.ResetSimulationStates()` and destroys runtime-created entities.
 
@@ -354,6 +360,6 @@ Custom component/system discovery in the editor uses reflection over core and ga
 - [04-databases.md](04-databases.md) — data components and databases
 - [05-runtime.md](05-runtime.md) — services around the ECS
 - [06-authoring-guide.md](06-authoring-guide.md) — writing your own components/systems
-- [14-alpha-todo.md](14-alpha-todo.md) — active Alpha v1 work queue
+- [14-alpha-todo.md](14-alpha-todo.md) — active task list for the current target
 - [11-health-todo.md](11-health-todo.md) — archived hardening pass
 - [12-future-roadmap.md](12-future-roadmap.md) — feature scope and deferred work

@@ -1,0 +1,16 @@
+{
+  "id": "input-actions",
+  "title": "Input Actions",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["tools:read", "input:read", "input:write"],
+  "commands": [
+    "input.actions.list",
+    "input.action.set",
+    "input.actions.save"
+  ],
+  "events": ["CommandFailed"],
+  "menu": "Window/Input Actions",
+  "defaultVisible": false
+}

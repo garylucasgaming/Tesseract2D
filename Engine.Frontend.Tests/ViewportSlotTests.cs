@@ -27,6 +27,12 @@ public class ViewportSlotTests
     [InlineData("{\"type\":\"viewport-slot\",\"x\":0,\"y\":0,\"width\":0,\"height\":10}")]
     [InlineData("{\"type\":\"viewport-slot\",\"x\":0,\"y\":0,\"width\":10,\"height\":-1}")]
     [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[1,2,3]")]
+    [InlineData("\"hi\"")]
+    [InlineData("123")]
+    [InlineData("true")]
     public void RejectsInvalidViewportSlotMessages(string json)
     {
         Assert.False(ViewportSlotMessage.TryParse(json, out _));

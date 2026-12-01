@@ -1,6 +1,6 @@
 # Tesseract2D
 
-A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** for physics, a Unity-flavoured ECS, YAML-based serialization, and a data/database system inspired by Unity ScriptableObjects. The editor is currently a separate WinForms application that hosts a MonoGame viewport; an isolated Photino/React host foundation now exists in `Engine.Frontend/`, but it has no engine API or tool integration yet. The long-term goal remains a framework-agnostic editor talking to the engine through a real API boundary.
+A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** for physics, a Unity-flavoured ECS, YAML-based serialization, and a data/database system inspired by Unity ScriptableObjects. The editor is currently a separate WinForms application that hosts a MonoGame viewport; an isolated Photino/React host with a DTO/command/event bridge and eight built-in tools (Hierarchy, Inspector, Database, Tilemap, Console/FPS, Input Actions, Assets, Preferences) now exists in `Engine.Frontend/`. The long-term goal remains a framework-agnostic editor talking to the engine through a real API boundary. The native viewport renders the backend's live scene when a frame resolves and keeps themed placeholders only as the no-frame/failed-frame fallback (`Engine.Frontend/Viewport/FrontendGame.cs:258-283`, `:286-317`); Alpha A12 acceptance remains open because manual GUI/content/saved-project/pixel checks are outstanding. See [Engine.Frontend/README.md](Engine.Frontend/README.md) and [docs/08-react-editor-boundary.md](docs/08-react-editor-boundary.md) for the landed QoL paths and remaining gaps.
 
 > **Important:** This engine is **unfinished**. Core ECS, serialization, databases, physics, the shared host loop, manifest-backed configuration, additive scene runtime, and the editor work to varying degrees; DesktopGL can boot from a project manifest but has not been visually re-verified, the other platform hosts are template stubs, and the Multiplatform tree is an isolated experiment. Read [docs/00-status-and-scope.md](docs/00-status-and-scope.md) before assuming any given subsystem or build target is production-ready.
 
@@ -19,16 +19,16 @@ A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** f
 | [08 — React Editor Boundary](docs/08-react-editor-boundary.md) | What a non-WinForms editor would need from the engine |
 | [09 — Build & Content](docs/09-build-and-content.md) | Solutions, build targets, prerequisites, content pipeline |
 | [10 — Known Issues](docs/10-known-issues.md) | Consolidated gotchas with source citations |
-| [11 — Engine Health TODO](docs/11-health-todo.md) | Archived hardening pass; active work moved to the Alpha TODO |
-| [12 — Future Roadmap](docs/12-future-roadmap.md) | Alpha v1.0 phases, exit criteria, feature tiers, and tools |
-| [13 — Refactor Backlog](docs/13-refactor-todo.md) | Candidate engine/runtime refactors to reconsider before Alpha v1 |
-| [14 — Alpha v1 TODO](docs/14-alpha-todo.md) | Active Alpha work queue, derived from roadmap phases and exit criteria |
+| [11 — Engine Health TODO](docs/11-health-todo.md) | Archived hardening pass; no active work |
+| [12 — Target Roadmap](docs/12-future-roadmap.md) | Major features and exit criteria for Alpha v1, Beta v1, and Full Release v1 |
+| [13 — Refactor Backlog](docs/13-refactor-todo.md) | Non-scheduled engine/runtime refactor inventory, not a target checklist |
+| [14 — Current TODO](docs/14-alpha-todo.md) | Active task list for the current target: Alpha v1 |
 
 [AGENTS.md](AGENTS.md) contains concise rules for AI agents working in this repository.
 
 ### Approved design specs
 
-- [React Editor Tool Framework](docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) — approved design for built-in, project-local, and shareable dockable tools. The API described there is not implemented yet.
+- [React Editor Tool Framework](docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) — approved design for built-in, project-local, and shareable dockable tools. The registry, eight built-in manifests, and React bodies are landed, including Preferences; the declarative view wizard and tier-3 contributed handlers remain design. See [docs/08-react-editor-boundary.md](docs/08-react-editor-boundary.md) for the landed QoL paths and [docs/10-known-issues.md](docs/10-known-issues.md) for the remaining manual/WebView gaps.
 
 ## Repository at a glance
 
@@ -38,7 +38,7 @@ Engine.Content/          MonoGame content builder tool
 Editor/                  WinForms editor (net8.0-windows, MonoGame.Forms.DX)
 Engine.Gameplay/         Placeholder game project (nearly empty)
 Engine.Desktop/          DesktopGL host that can boot the shared GameHost from a manifest (GUI check open)
-Engine.Frontend/         Experimental Photino/React shell + native MonoGame viewport foundation (no engine link)
+Engine.Frontend/         Experimental Photino/React shell + native MonoGame viewport foundation (no new engine-to-editor coupling or Engine/ source change; uses Engine.Core types through Editor.Backend for the staged gate, cameras, and DTO resolution)
 Engine.Frontend.Tests/   xUnit tests for the frontend foundation theme, slot messages, and render state
 Engine.Web/              Web host experiment (KNI/nkast BlazorGL)
 Engine.Ios/              iOS host stub (MonoGame)
@@ -63,7 +63,7 @@ The real engine code lives in `Engine/`. The platform folders are mostly wrapper
 3. Read [02-ecs.md](docs/02-ecs.md) and [04-databases.md](docs/04-databases.md) — the two central systems.
 4. Use [06-authoring-guide.md](docs/06-authoring-guide.md) when writing game code.
 5. Consult [10-known-issues.md](docs/10-known-issues.md) when something behaves surprisingly.
-6. Read [12-future-roadmap.md](docs/12-future-roadmap.md) for the Alpha v1.0 plan and the 2D-only / DesktopGL-only scope boundaries.
-7. Use [14-alpha-todo.md](docs/14-alpha-todo.md) as the active work queue; the old health checklist is archived.
-8. When planning the React editor, read the [approved tool framework design](docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md); the tool API it describes is not implemented yet.
-9. To see the experimental host foundation, run `dotnet run --project Engine.Frontend/Engine.Frontend.csproj` and read [Engine.Frontend/README.md](Engine.Frontend/README.md); it deliberately has no engine/tool integration.
+6. Read [12-future-roadmap.md](docs/12-future-roadmap.md) for target definitions and the 2D-only / DesktopGL-only scope boundaries.
+7. Use [14-alpha-todo.md](docs/14-alpha-todo.md) as the only active work queue; the old health checklist is archived.
+8. When planning the React editor, read the [approved tool framework design](docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md); portions of the tool API are landed and the rest remains design.
+9. To see the experimental host foundation, run `dotnet run --project Engine.Frontend/Engine.Frontend.csproj` and read [Engine.Frontend/README.md](Engine.Frontend/README.md); it has a landed host/tool bridge but not full editor parity.

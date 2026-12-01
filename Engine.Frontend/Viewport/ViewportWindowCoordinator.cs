@@ -35,6 +35,12 @@ public sealed class ViewportWindowCoordinator
         MarkDirty();
     }
 
+    public bool TryGetShellHandle(out IntPtr shellHandle)
+        => _state.TryGetShellHandle(out shellHandle);
+
+    public bool TryGetViewportHandle(out IntPtr viewportHandle)
+        => _state.TryGetViewportHandle(out viewportHandle);
+
     public void ApplyPlacement(ViewportPlacement placement)
     {
         lock (_gate)

@@ -1,0 +1,16 @@
+{
+  "views": [
+    {
+      "kind": "keyValueGrid",
+      "label": "Database rows",
+      "source": "database.rows",
+      "refreshOn": ["DatabaseChanged"]
+    },
+    {
+      "kind": "form",
+      "label": "Selected row values",
+      "source": "database.selectedRow",
+      "refreshOn": ["DatabaseChanged"]
+    }
+  ]
+}

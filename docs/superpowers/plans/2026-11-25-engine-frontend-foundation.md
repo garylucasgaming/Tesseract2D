@@ -2,7 +2,7 @@
 
 **Goal:** Add a launchable, isolated foundation for the new editor: a themed Photino/React shell plus a coordinated native MonoGame viewport, with mock panels for visual exploration. Do not connect it to the engine, WinForms, tools, dirty state, or project loading yet.
 
-**Status:** Foundation implemented and programmatically smoke-tested. A client-origin alignment bug found during visual confirmation was fixed and re-measured; final user visual re-confirmation is the remaining step. The editor backend portion of Phase 5 is still open.
+**Status:** Foundation implemented and programmatically smoke-tested. A client-origin alignment bug found during visual confirmation was fixed and re-measured; final user visual re-confirmation is the remaining step. The Alpha editor backend/tool parity work tracked in [14-alpha-todo.md](../../14-alpha-todo.md) is still open.
 
 ## Architecture
 
@@ -92,5 +92,5 @@ Theme tokens live once in `Engine.Frontend/theme/theme.json`. A Node generator e
 
 - [x] Step 1: Build `Engine.Frontend/Engine.Frontend.csproj` and run the maintained build script.
 - [x] Step 2: Run `git -c core.safecrlf=false diff --check` and the docs validator after all source/docs edits.
-- [x] Step 3: Update docs from `Stub` to `Partial`/`Experimental` only for the foundation that exists; explicitly say no engine/tool integration exists.
+- [x] Step 3: Update docs from `Stub` to `Partial`/`Experimental` only for the foundation that exists; at that stage the foundation had no engine/tool integration.
 - [ ] Step 4: Ask the user to launch `dotnet run --project Engine.Frontend/Engine.Frontend.csproj` and visually confirm both coordinated windows.

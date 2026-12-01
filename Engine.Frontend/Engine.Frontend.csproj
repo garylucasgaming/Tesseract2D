@@ -15,7 +15,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Editor.Backend\Editor.Backend.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="tools\builtins\**\*" Link="Tools\builtins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

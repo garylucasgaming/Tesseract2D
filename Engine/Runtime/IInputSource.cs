@@ -5,19 +5,40 @@ namespace Engine.Core.Runtime
 {
     /// <summary>
     /// A single frame of input captured by a session's input source.
+    /// Mouse buttons, the wheel and one gamepad are captured once here so the
+    /// viewport, gameplay systems and tests all read the same snapshot.
     /// </summary>
     public readonly struct InputSnapshot
     {
-        public InputSnapshot(Vector2 mousePosition, bool leftButtonDown, KeyboardState keyboardState)
+        public InputSnapshot(
+            Vector2 mousePosition,
+            bool leftButtonDown,
+            KeyboardState keyboardState,
+            bool rightButtonDown = false,
+            bool middleButtonDown = false,
+            int scrollWheelValue = 0,
+            GamePadState gamePadState = default)
         {
             MousePosition = mousePosition;
             LeftButtonDown = leftButtonDown;
             KeyboardState = keyboardState;
+            RightButtonDown = rightButtonDown;
+            MiddleButtonDown = middleButtonDown;
+            ScrollWheelValue = scrollWheelValue;
+            GamePadState = gamePadState;
         }
 
         public Vector2 MousePosition { get; }
         public bool LeftButtonDown { get; }
         public KeyboardState KeyboardState { get; }
+        public bool RightButtonDown { get; }
+        public bool MiddleButtonDown { get; }
+
+        /// <summary>Absolute MonoGame wheel position; consumers diff against the previous frame.</summary>
+        public int ScrollWheelValue { get; }
+
+        /// <summary>Player-one gamepad state. One pad is the Alpha contract.</summary>
+        public GamePadState GamePadState { get; }
     }
 
     /// <summary>

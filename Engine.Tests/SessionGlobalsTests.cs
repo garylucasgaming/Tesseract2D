@@ -10,8 +10,18 @@ public sealed class SessionGlobalsTests
     [Fact]
     public void SessionsKeepIndependentInputAndCameras()
     {
-        var sourceA = new NullInputSource { MousePosition = new Vector2(10, 20) };
-        var sourceB = new NullInputSource { MousePosition = new Vector2(30, 40) };
+        var sourceA = new NullInputSource
+        {
+            MousePosition = new Vector2(10, 20),
+            IsRightButtonDown = true,
+            ScrollWheelValue = 120,
+        };
+        var sourceB = new NullInputSource
+        {
+            MousePosition = new Vector2(30, 40),
+            IsMiddleButtonDown = true,
+            ScrollWheelValue = -120,
+        };
         var sessionA = new SessionGlobals(new EngineContext(), sourceA);
         var sessionB = new SessionGlobals(new EngineContext(), sourceB);
 
@@ -25,6 +35,12 @@ public sealed class SessionGlobalsTests
         Assert.NotSame(sessionA.EditorCamera, sessionB.EditorCamera);
         Assert.Equal(new Vector2(10, 20), sessionA.InputManager.MousePosition);
         Assert.Equal(new Vector2(30, 40), sessionB.InputManager.MousePosition);
+        Assert.True(sessionA.InputManager.IsRightButtonDown);
+        Assert.False(sessionA.InputManager.IsMiddleButtonDown);
+        Assert.False(sessionB.InputManager.IsRightButtonDown);
+        Assert.True(sessionB.InputManager.IsMiddleButtonDown);
+        Assert.Equal(120, sessionA.InputManager.ScrollWheelValue);
+        Assert.Equal(-120, sessionB.InputManager.ScrollWheelValue);
         Assert.Equal(new Vector2(1, 2), sessionA.EditorCamera.Position);
         Assert.Equal(new Vector2(3, 4), sessionB.EditorCamera.Position);
 

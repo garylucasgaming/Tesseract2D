@@ -313,9 +313,9 @@ These are facts a replacement has to account for; no design is implied here.
 - [05-runtime.md](05-runtime.md)
 - [06-authoring-guide.md](06-authoring-guide.md)
 - [08-react-editor-boundary.md](08-react-editor-boundary.md)
-- [React Editor Tool Framework design](superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) — approved design; not implemented
+- [React Editor Tool Framework design](superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) — approved design; built-in manifests and declarative renderer landed, tier-3 handler ABI still design only
 - [09-build-and-content.md](09-build-and-content.md)
 - [10-known-issues.md](10-known-issues.md)
-- [14-alpha-todo.md](14-alpha-todo.md) — active Alpha v1 work queue
+- [14-alpha-todo.md](14-alpha-todo.md) — active task list for the current target
 - [11-health-todo.md](11-health-todo.md) — archived hardening pass
 - [12-future-roadmap.md](12-future-roadmap.md) — React/Photino feature scope

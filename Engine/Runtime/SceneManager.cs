@@ -175,6 +175,10 @@ namespace Engine.Core.Runtime
                 _initializedManagers.Remove(manager);
                 manager.Shutdown();
             }
+
+            // Releases unmanaged system-owned resources (e.g. audio voices);
+            // idempotent, so the deactivate/unload/shutdown call path can repeat it.
+            scene.Systems.ShutdownAll();
         }
 
         internal void ShutdownAllSceneManagers()

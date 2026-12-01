@@ -1,37 +1,84 @@
+using Editor.Backend.Scenes;
+using Editor.Backend.Viewport;
+using Engine.Core.ECS.Components;
+using Engine.Core.ECS.Systems;
+using Engine.Core.Runtime;
+using Engine.Core.Utilities;
 using Engine.Frontend.Interop;
+using Engine.Frontend.Shell;
 using Engine.Frontend.Theme;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using XnaViewport = Microsoft.Xna.Framework.Graphics.Viewport;
 
 namespace Engine.Frontend.Viewport;
 
 public sealed class FrontendGame : Game
 {
+    private const float TargetTickTime = 1f / 60f;
+
     private readonly GraphicsDeviceManager _graphics;
+    private readonly IEditorViewportFrameSource _frameSource;
     private readonly ViewportRenderState _state;
     private readonly ViewportWindowCoordinator _coordinator;
     private readonly Action<IntPtr> _viewportHandleReady;
+    private readonly ViewportSimulationState _simulationState;
+    private readonly ViewportTilePaintController? _paintController;
+    private readonly ViewportToolModeState _viewportToolModeState;
+    private readonly Action<ViewportGizmoEditRequest>? _gizmoDispatcher;
+    private readonly FrontendThemeState _theme;
     private IntPtr _win32Handle;
     private SpriteBatch? _spriteBatch;
     private Texture2D? _pixel;
+    private FrontendViewportRenderer? _renderer;
+    private ViewportCameraController _cameraController;
+    private ViewportGizmoController _gizmoController = new();
+    private InputManager? _activeInput;
+    private float _physicsAccumulator;
+    private (int X, int Y)? _lastPaintedCell;
 
-    public FrontendGame(ViewportRenderState state, ViewportWindowCoordinator coordinator, Action<IntPtr> viewportHandleReady)
+    public FrontendGame(
+        IEditorViewportFrameSource frameSource,
+        ViewportRenderState state,
+        ViewportWindowCoordinator coordinator,
+        Action<IntPtr> viewportHandleReady,
+        ViewportSimulationState? simulationState = null,
+        ViewportTilePaintController? paintController = null,
+        FrontendThemeState? theme = null,
+        IViewportCameraInput? cameraInput = null,
+        ViewportToolModeState? viewportToolModeState = null,
+        Action<ViewportGizmoEditRequest>? gizmoDispatcher = null,
+        Action? viewportActivated = null)
     {
+        _frameSource = frameSource ?? throw new ArgumentNullException(nameof(frameSource));
         _state = state;
         _coordinator = coordinator;
         _viewportHandleReady = viewportHandleReady;
+        _simulationState = simulationState ?? ViewportSimulationState.Shared;
+        _paintController = paintController;
+        _viewportToolModeState = viewportToolModeState ?? ViewportToolModeState.Shared;
+        _gizmoDispatcher = gizmoDispatcher;
+        _theme = theme ?? new FrontendThemeState();
+        _viewportActivated = viewportActivated;
         // Do not pin a back-buffer size: the shell-owned slot drives the window size.
         _graphics = new GraphicsDeviceManager(this);
 
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
+        _cameraController = new ViewportCameraController(cameraInput ?? new SessionViewportCameraInput(() => _activeInput));
     }
+
+    private readonly Action? _viewportActivated;
 
     protected override void Initialize()
     {
         base.Initialize();
 
         Window.Title = "Tesseract2D — Scene Viewport";
+
+        // Every activation of the viewport tells the shell to re-assert tool
+        // windows above it; a viewport click must never bury the tool windows.
+        Activated += (_, _) => _viewportActivated?.Invoke();
 
         try
         {
@@ -56,10 +103,19 @@ public sealed class FrontendGame : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData([Color.White]);
+        _renderer = new FrontendViewportRenderer(GraphicsDevice, _spriteBatch, Content, _simulationState, _theme);
+        _frameSource.SetRenderer((scene, session) =>
+        {
+            if (_frameSource.TryGetFrame(out var frame))
+                _renderer.Render(scene, session, frame);
+            else
+                _renderer.Render(scene, session);
+        });
     }
 
     protected override void UnloadContent()
     {
+        _renderer?.Dispose();
         _pixel?.Dispose();
         base.UnloadContent();
     }
@@ -87,12 +143,235 @@ public sealed class FrontendGame : Game
             return;
         }
 
+        try
+        {
+            if (!_frameSource.TryGetFrame(out var frame))
+            {
+                _gizmoController.Clear();
+                _activeInput = null;
+                base.Update(gameTime);
+                return;
+            }
+
+            // One capture per host frame. Gizmos, paint, the editor camera and the
+            // engine all read this snapshot instead of querying devices separately.
+            frame.Session.UpdateInput();
+            _activeInput = frame.Session.InputManager;
+
+            // Project-resolution letterbox: the GPU viewport points at the game area
+            // for the rest of the frame. Camera2D applies the origin offset when
+            // converting raw device pixels, and GPU frustum clipping keeps scene
+            // content out of the letterbox bars.
+            var gameViewport = ComputeGameViewport(frame);
+            GraphicsDevice.Viewport = gameViewport;
+
+            var paintSuppressedByGizmo = HandleGizmoInput(frame);
+            HandlePaintInput(frame, paintSuppressedByGizmo, gameViewport);
+
+            if (!string.Equals(Content.RootDirectory, frame.ContentRoot, StringComparison.Ordinal))
+                Content.RootDirectory = frame.ContentRoot;
+
+            frame.Host.Context.PlayState = frame.PlayModeActive;
+            var deltaTime = Math.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.25f);
+            if (frame.PlayModeActive)
+                _physicsAccumulator += deltaTime;
+            else
+                _physicsAccumulator = 0f;
+
+            // Snapshot the resolved host so a mid-frame replacement cannot change the
+            // target of the fixed ticks scheduled in the callback.
+            var _host = frame.Host;
+            frame.Host.Update(deltaTime, () =>
+            {
+                frame.Session.SetViewport(GraphicsDevice.Viewport);
+                frame.Scene?.Systems.GetSystem<UIInputSystem>()?.SetViewport(GraphicsDevice.Viewport);
+                var suppressCamera = _gizmoController.ShouldSuppressEditorInput;
+                _cameraController.Update(frame.Session.EditorCamera, deltaTime, _simulationState.PlayModeActive || suppressCamera);
+
+                while (frame.PlayModeActive && _physicsAccumulator >= TargetTickTime)
+                {
+                    _host.TickUpdate(TargetTickTime);
+                    _physicsAccumulator -= TargetTickTime;
+                }
+            }, captureInput: false);
+        }
+        catch (Exception exception)
+        {
+            Log.Error(
+                $"[Viewport] Live update failed: {exception.Message}",
+                source: "FrontendGame",
+                category: "Viewport");
+        }
+
         base.Update(gameTime);
+    }
+
+    private bool HandleGizmoInput(EditorViewportFrame frame)
+    {
+        if (_simulationState.PlayModeActive)
+        {
+            _gizmoController.Clear();
+            return false;
+        }
+
+        var mode = _viewportToolModeState.Mode;
+        if (string.Equals(mode, ViewportToolModes.TilePaint, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(frame.SelectedId))
+        {
+            _gizmoController.Clear();
+            return false;
+        }
+
+        var selected = frame.Scene.Entities.GetSerializableEntities()
+            .FirstOrDefault(candidate => candidate is not null &&
+                string.Equals(candidate.Id.ToString("D"), frame.SelectedId, StringComparison.OrdinalIgnoreCase));
+        var transform = selected?.GetComponent<TransformComponent>();
+        if (transform is null)
+        {
+            _gizmoController.Clear();
+            return false;
+        }
+
+        var input = frame.Session.InputManager;
+        var snapshot = new ViewportGizmoInputSnapshot(
+            input.IsLeftButtonDown,
+            input.MousePosition,
+            input.PreviousMousePosition,
+            frame.Session.EditorCamera,
+            GraphicsDevice.Viewport,
+            new ViewportGizmoTarget(
+                transform.WorldPosition.X,
+                transform.WorldPosition.Y,
+                transform.Size.X,
+                transform.Size.Y,
+                transform.Scale.X,
+                transform.Scale.Y,
+                transform.RenderTopLeft.X,
+                transform.RenderTopLeft.Y),
+            mode,
+            Enabled: true,
+            PreviousLeftDown: input.PreviousLeftButtonDown);
+
+        var request = _gizmoController.Update(snapshot, frame.SelectedId!);
+        if (request is not null)
+            _gizmoDispatcher?.Invoke(request);
+
+        return _gizmoController.ShouldSuppressEditorInput;
+    }
+
+    /// <summary>
+    /// Resolves the letterboxed game rectangle for this frame from the project's
+    /// authored target resolution (<c>ProjectManifest.Rendering.TargetWidth/Height</c>).
+    /// A manifest without a positive target keeps the full-window free aspect.
+    /// </summary>
+    private XnaViewport ComputeGameViewport(EditorViewportFrame frame)
+    {
+        var (targetWidth, targetHeight) = ViewportLayout.GetTargetResolution(
+            frame.Host.Context.CurrentProjectManifest);
+        var backBuffer = GraphicsDevice.PresentationParameters;
+        var fit = ViewportLayout.Fit(
+            backBuffer.BackBufferWidth,
+            backBuffer.BackBufferHeight,
+            targetWidth,
+            targetHeight);
+
+        return new XnaViewport(fit.X, fit.Y, Math.Max(1, fit.Width), Math.Max(1, fit.Height));
+    }
+
+    /// <summary>
+    /// Forwards one paint intent per left-button press while in editor mode. The
+    /// cell-to-command mapping itself lives in the injectable controller so no MonoGame
+    /// loop is needed to test it. Simulation gating from Task 3 is preserved. Paint
+    /// samples are game-area local: the letterbox origin is subtracted first.
+    /// </summary>
+    private void HandlePaintInput(EditorViewportFrame frame, bool suppressedByGizmo, XnaViewport gameViewport)
+    {
+        var input = frame.Session.InputManager;
+        var buttonHeld = input.IsLeftButtonDown;
+        var clickStarted = buttonHeld && !input.PreviousLeftButtonDown;
+
+        if (_paintController is null || _simulationState.PlayModeActive || suppressedByGizmo)
+        {
+            if (clickStarted)
+            {
+                // These early gates previously dropped clicks silently; say why.
+                Log.Info(
+                    $"[TilePaint] click dropped: playing={_simulationState.PlayModeActive} "
+                    + $"gizmoSuppressed={suppressedByGizmo} controller={(_paintController is null ? "missing" : "ready")}",
+                    source: "TilePaint",
+                    category: "Viewport");
+            }
+
+            return;
+        }
+
+        if (!buttonHeld)
+        {
+            _lastPaintedCell = null;
+            return;
+        }
+
+        // Click → world via the origin-aware editor camera: pan, zoom, and the
+        // letterbox offset are all honored (ScreenToWorld subtracts the game
+        // viewport origin itself). The controller then maps world → cell.
+        var world = frame.Session.EditorCamera.ScreenToWorld(input.MousePosition, gameViewport);
+        var cellUnits = Math.Max(1, _paintController.CellPixels);
+        var cell = (
+            (int)Math.Floor(world.X / cellUnits),
+            (int)Math.Floor(world.Y / cellUnits));
+
+        // WinForms parity: paint on click and continuously while held, one
+        // command per cell change rather than one per frame.
+        var dispatched = false;
+        if (clickStarted || _lastPaintedCell is null || _lastPaintedCell.Value != cell)
+        {
+            dispatched = _paintController.TryPaint(world.X, world.Y);
+        }
+
+        if (clickStarted || (dispatched && _lastPaintedCell != cell))
+        {
+            Log.Info(
+                $"[TilePaint] {(clickStarted ? "click" : "drag")} "
+                + $"mouse=({input.MousePosition.X:0},{input.MousePosition.Y:0}) "
+                + $"world=({world.X:0.##},{world.Y:0.##}) cell=({cell.Item1},{cell.Item2}) "
+                + $"dispatched={dispatched} paintMode={_paintController.Enabled} cellUnits={cellUnits}",
+                source: "TilePaint",
+                category: "Viewport");
+        }
+
+        _lastPaintedCell = cell;
     }
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.Clear(EditorTheme.Canvas);
+        try
+        {
+            if (!_frameSource.TryGetFrame(out var frame))
+            {
+                DrawPlaceholder(gameTime);
+                return;
+            }
+
+            if (_renderer is not null)
+                _renderer.Render(frame.Scene, frame.Session, frame);
+            else
+                frame.Host.Render();
+        }
+        catch (Exception exception)
+        {
+            Log.Error(
+                $"[Viewport] Live render failed: {exception.Message}",
+                source: "FrontendGame",
+                category: "Viewport");
+            DrawPlaceholder(gameTime);
+            return;
+        }
+
+        base.Draw(gameTime);
+    }
+
+    private void DrawPlaceholder(GameTime gameTime)
+    {
+        GraphicsDevice.Clear(_theme.Current.Colors["canvas"]);
 
         if (_spriteBatch is null || _pixel is null)
         {
@@ -106,33 +385,53 @@ public sealed class FrontendGame : Game
         _spriteBatch.Begin();
 
         DrawAmbientGlow(width, height);
-        DrawGrid(width, height);
-        DrawAxes(width, height);
-        DrawSelectionBox(width, height);
-        DrawCornerBrackets(width, height);
-        DrawTelemetryStrip(width, height);
+        DrawModeStrip(width);
+
+        // The native viewport is still an Experimental placeholder, but the mode
+        // receiver is live: editor overlays disappear only while actually playing.
+        if (!_simulationState.PlayModeActive)
+        {
+            DrawGrid(width, height);
+            DrawAxes(width, height);
+            DrawSelectionBox(width, height);
+            DrawCornerBrackets(width, height);
+            DrawTelemetryStrip(width, height);
+        }
 
         _spriteBatch.End();
         base.Draw(gameTime);
     }
 
+    private void DrawModeStrip(int width)
+    {
+        var color = _simulationState.Mode switch
+        {
+            SimulationModes.Playing => _theme.Current.Colors["pink"],
+            SimulationModes.Paused => _theme.Current.Colors["violet"],
+            _ => _theme.Current.Colors["borderActive"],
+        };
+        FillRect(new Rectangle(0, 0, width, 3), EditorTheme.WithAlpha(color, 180));
+    }
+
     private void DrawAmbientGlow(int width, int height)
     {
-        FillRect(new Rectangle(0, 0, width / 2, height / 2), EditorTheme.WithAlpha(EditorTheme.AmbientGlow, 34));
-        FillRect(new Rectangle(width - 180, height - 120, 180, 120), EditorTheme.WithAlpha(EditorTheme.Accent, 12));
-        FillRect(new Rectangle(0, 0, width, 3), EditorTheme.WithAlpha(EditorTheme.BorderActive, 110));
+        FillRect(new Rectangle(0, 0, width / 2, height / 2), EditorTheme.WithAlpha(_theme.Current.Colors["ambientGlow"], 34));
+        FillRect(new Rectangle(width - 180, height - 120, 180, 120), EditorTheme.WithAlpha(_theme.Current.Colors["accent"], 12));
+        FillRect(new Rectangle(0, 0, width, 3), EditorTheme.WithAlpha(_theme.Current.Colors["borderActive"], 110));
     }
 
     private void DrawGrid(int width, int height)
     {
         const int spacing = 32;
-        var gridColor = EditorTheme.WithAlpha(EditorTheme.Cyan, 24);
+        const int majorSpacing = spacing * 4;
+        var minorColor = _theme.Current.Colors["gridMinor"];
+        var majorColor = _theme.Current.Colors["gridMajor"];
 
         for (var x = spacing; x < width; x += spacing)
-            FillRect(new Rectangle(x, 0, 1, height), gridColor);
+            FillRect(new Rectangle(x, 0, 1, height), x % majorSpacing == 0 ? majorColor : minorColor);
 
         for (var y = spacing; y < height; y += spacing)
-            FillRect(new Rectangle(0, y, width, 1), gridColor);
+            FillRect(new Rectangle(0, y, width, 1), y % majorSpacing == 0 ? majorColor : minorColor);
     }
 
     private void DrawAxes(int width, int height)
@@ -140,16 +439,16 @@ public sealed class FrontendGame : Game
         var centerX = width / 2;
         var centerY = height / 2;
 
-        FillRect(new Rectangle(centerX, 0, 1, height), EditorTheme.WithAlpha(EditorTheme.Violet, 72));
-        FillRect(new Rectangle(0, centerY, width, 1), EditorTheme.WithAlpha(EditorTheme.Pink, 56));
-        FillRect(new Rectangle(centerX - 4, centerY - 4, 8, 8), EditorTheme.Cyan);
+        FillRect(new Rectangle(centerX, 0, 1, height), _theme.Current.Colors["axisX"]);
+        FillRect(new Rectangle(0, centerY, width, 1), _theme.Current.Colors["axisY"]);
+        FillRect(new Rectangle(centerX - 4, centerY - 4, 8, 8), _theme.Current.Colors["cyan"]);
     }
 
     private void DrawSelectionBox(int width, int height)
     {
         var box = new Rectangle(width / 2 - 124, height / 2 - 78, 248, 156);
-        FillRect(box, EditorTheme.WithAlpha(EditorTheme.Cyan, 16));
-        DrawOutline(box, EditorTheme.BorderActive, 2);
+        FillRect(box, EditorTheme.WithAlpha(_theme.Current.Colors["cyan"], 16));
+        DrawOutline(box, _theme.Current.Colors["borderActive"], 2);
 
         var handleSize = 6;
         var handles = new[]
@@ -161,14 +460,14 @@ public sealed class FrontendGame : Game
         };
 
         foreach (var handle in handles)
-            FillRect(new Rectangle(handle.X - handleSize / 2, handle.Y - handleSize / 2, handleSize, handleSize), EditorTheme.Pink);
+            FillRect(new Rectangle(handle.X - handleSize / 2, handle.Y - handleSize / 2, handleSize, handleSize), _theme.Current.Colors["pink"]);
     }
 
     private void DrawCornerBrackets(int width, int height)
     {
         const int length = 18;
         const int thickness = 2;
-        var color = EditorTheme.WithAlpha(EditorTheme.Cyan, 150);
+        var color = EditorTheme.WithAlpha(_theme.Current.Colors["cyan"], 150);
 
         FillRect(new Rectangle(8, 8, length, thickness), color);
         FillRect(new Rectangle(8, 8, thickness, length), color);
@@ -185,6 +484,13 @@ public sealed class FrontendGame : Game
         const int barWidth = 5;
         const int gap = 6;
         var bars = new[] { 0.32f, 0.58f, 0.81f, 0.47f, 0.92f, 0.64f, 0.38f, 0.74f, 0.51f, 0.86f };
+        var meterColors = new[]
+        {
+            _theme.Current.Colors["meterPurple"],
+            _theme.Current.Colors["meterMagenta"],
+            _theme.Current.Colors["meterRed"],
+            _theme.Current.Colors["meterHot"],
+        };
         var baseY = height - 18;
         var startX = width - 18 - bars.Length * (barWidth + gap);
 
@@ -192,11 +498,11 @@ public sealed class FrontendGame : Game
         {
             var barHeight = (int)(bars[index] * 42);
             var rect = new Rectangle(startX + index * (barWidth + gap), baseY - barHeight, barWidth, barHeight);
-            FillRect(rect, EditorTheme.MeterGradient[index % EditorTheme.MeterGradient.Length]);
+            FillRect(rect, meterColors[index % meterColors.Length]);
         }
 
         for (var x = 18; x < width / 2; x += 12)
-            FillRect(new Rectangle(x, height - 14, 2, x % 36 == 18 ? 8 : 4), EditorTheme.WithAlpha(EditorTheme.Waveform, 120));
+            FillRect(new Rectangle(x, height - 14, 2, x % 36 == 18 ? 8 : 4), EditorTheme.WithAlpha(_theme.Current.Colors["waveform"], 120));
     }
 
     private void DrawOutline(Rectangle rectangle, Color color, int thickness)

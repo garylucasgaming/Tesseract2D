@@ -1,0 +1,16 @@
+{
+  "views": [
+    {
+      "kind": "tilePicker",
+      "label": "Tile picker",
+      "source": "tilemap.picker",
+      "refreshOn": ["MapTileChanged"]
+    },
+    {
+      "kind": "keyValueGrid",
+      "label": "Map cells",
+      "source": "tilemap.cells",
+      "refreshOn": ["MapTileChanged"]
+    }
+  ]
+}

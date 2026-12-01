@@ -1,0 +1,469 @@
+using Editor.Backend.Settings;
+using Editor.Backend.Tools;
+using Engine.Frontend.Bridge;
+using Engine.Frontend.Interop;
+
+namespace Engine.Frontend.Shell;
+
+/// <summary>
+/// Owns the Photino windows for built-in and project-local tool windows. Each tool
+/// gets its own webview loading the shared bundle in tool mode. Opening a tool
+/// that is already present replaces its native window; the highest generation
+/// wins when overlapping opens publish their events out of order. A normal
+/// window close reports its final geometry and generation through the supplied callback;
+/// the host decides whether that close also needs a ToolClosed event. Shutdown
+/// closes windows with the callback suppressed so persisted open state survives.
+/// </summary>
+public sealed class ToolWindowManager
+{
+    private readonly ShellOptions _options;
+    private readonly BackendBridge _bridge;
+    private readonly IToolWindowFactory _factory;
+    private readonly Action<string, long, WindowGeometryDto?> _onWindowClosed;
+    private readonly Action<Action> _postToUiThread;
+    private readonly object _gate = new();
+    private readonly Dictionary<string, PendingOpen> _opens = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _installedGenerationById = new(StringComparer.Ordinal);
+    private bool _suppressWindowClosedCallbacks;
+
+    public ToolWindowManager(
+        ShellOptions options,
+        BackendBridge bridge,
+        Action<string, long, WindowGeometryDto?> onWindowClosed,
+        Action<Action>? postToUiThread = null,
+        IToolWindowFactory? windowFactory = null,
+        Func<IntPtr>? ownerHandleProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(bridge);
+        ArgumentNullException.ThrowIfNull(onWindowClosed);
+
+        _options = options;
+        _bridge = bridge;
+        _onWindowClosed = onWindowClosed;
+        _postToUiThread = postToUiThread ?? StartDedicatedThread;
+        _factory = windowFactory ?? new PhotinoToolWindowFactory(options, ownerHandleProvider);
+    }
+
+    public void OpenAll(IEnumerable<ToolWindowDto> windows)
+    {
+        ArgumentNullException.ThrowIfNull(windows);
+
+        foreach (var window in windows)
+            Open(window);
+    }
+
+    public void Open(ToolWindowDto window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        PendingOpen open = new(window, new ToolWindowLifetime());
+        PendingOpen? previous;
+        IToolWindowHandle? previousNative;
+        lock (_gate)
+        {
+            // Dispatch events can arrive out of order when opens overlap. The
+            // backend generation is monotonic, so an older open must not replace
+            // a newer native window that is already installed.
+            if (_installedGenerationById.TryGetValue(window.Id, out var installedGeneration)
+                && window.Generation <= installedGeneration)
+            {
+                return;
+            }
+
+            _installedGenerationById[window.Id] = window.Generation;
+            _opens.TryGetValue(window.Id, out previous);
+            previousNative = previous?.Native;
+            if (previous is not null)
+            {
+                previous.Cancelled = true;
+                previous.Ready = false;
+            }
+
+            _opens[window.Id] = open;
+        }
+
+        if (previous is not null)
+        {
+            // Each open is a distinct native window generation. Retire the old
+            // surface so its late close callback cannot target the replacement.
+            // A native close can throw if the surface is already gone; the
+            // lifetime still has to be released so its waiter can finish.
+            try
+            {
+                CloseQuietly(previousNative);
+            }
+            finally
+            {
+                previous.Lifetime.OnClosing();
+            }
+        }
+
+        // WebView2 paints only when the native window is created on the thread that
+        // owns Photino's shared message loop. The waiter runs separately so that
+        // closing a tool cannot block the UI thread.
+        try
+        {
+            _postToUiThread(() => StartWindow(open));
+        }
+        catch (Exception)
+        {
+            FailOpen(open);
+            return;
+        }
+
+        var waiter = new Thread(() => CompleteOnClose(open))
+        {
+            IsBackground = true,
+            Name = $"T2D.Frontend.Tool.{window.Id}",
+        };
+        waiter.Start();
+    }
+
+    public void Close(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return;
+
+        PendingOpen? open;
+        lock (_gate)
+        {
+            if (!_opens.TryGetValue(id, out open))
+                return;
+
+            open.Cancelled = true;
+            open.Ready = false;
+        }
+
+        try
+        {
+            CloseQuietly(open.Native);
+        }
+        finally
+        {
+            open.Lifetime.OnClosing();
+        }
+    }
+
+    public void CloseAll()
+    {
+        List<string> ids;
+        lock (_gate)
+        {
+            ids = _opens.Keys.ToList();
+        }
+
+        foreach (var id in ids)
+            Close(id);
+    }
+
+    public void CloseAllForShutdown()
+    {
+        lock (_gate)
+        {
+            _suppressWindowClosedCallbacks = true;
+        }
+
+        CloseAll();
+    }
+
+    public bool IsOpen(string id)
+    {
+        lock (_gate)
+        {
+            // Close marks an open as cancelled synchronously; its waiter removes
+            // it from the registry a moment later. A cancelled open is no longer
+            // usable, so report it as closed immediately.
+            return _opens.TryGetValue(id, out var open) && !open.Cancelled;
+        }
+    }
+
+    /// <summary>
+    /// Keeps every open tool window above <paramref name="windowHandle"/> (the
+    /// native viewport). Only the viewport itself moves: it is placed directly
+    /// below the bottom-most tool in the Z order, so tool relative order and
+    /// focus are untouched. A no-op when no tools are open or the handle is
+    /// unknown (including a fake test surface). Safe to call from the viewport
+    /// thread; SetWindowPos marshals to each window's own thread.
+    /// </summary>
+    public void KeepBelow(IntPtr windowHandle)
+    {
+        List<IntPtr> handles;
+        lock (_gate)
+        {
+            handles = _opens.Values
+                .Where(open => open.Ready && open.Native is not null)
+                .Select(open => open.Native!.NativeHandle)
+                .Where(handle => handle != IntPtr.Zero)
+                .Distinct()
+                .ToList();
+        }
+
+        if (handles.Count == 0 || windowHandle == IntPtr.Zero)
+            return;
+
+        try
+        {
+            // Walk down the Z chain from any tool until the next window is no
+            // longer one of ours; that window is the bottom-most tool.
+            var liveTools = new HashSet<IntPtr>(handles);
+            var bottomTool = handles[0];
+            while (true)
+            {
+                var next = Win32Window.GetNextWindowBelow(bottomTool);
+                if (next == IntPtr.Zero || !liveTools.Contains(next))
+                    break;
+
+                bottomTool = next;
+            }
+
+            Win32Window.SetWindowPosAfter(windowHandle, bottomTool);
+        }
+        catch (Exception)
+        {
+            // A closing tool or a dead viewport handle must never break input.
+        }
+    }
+
+    public void Broadcast(string message)
+    {
+        List<IToolWindowHandle> windows;
+        lock (_gate)
+        {
+            windows = _opens.Values
+                .Where(open => open.Ready && open.Native is not null)
+                .Select(open => open.Native!)
+                .ToList();
+        }
+
+        foreach (var window in windows)
+        {
+            try
+            {
+                window.SendWebMessage(message);
+            }
+            catch (ApplicationException)
+            {
+                // The webview is not ready or has already closed.
+            }
+        }
+    }
+
+    private void StartWindow(PendingOpen open)
+    {
+        if (!TryClaimStart(open))
+            return;
+
+        IToolWindowHandle native;
+        try
+        {
+            native = _factory.Create(
+                open.Window,
+                message => OnMessage(open, message),
+                () => OnNativeClosing(open));
+        }
+        catch (Exception)
+        {
+            FailOpen(open);
+            return;
+        }
+
+        bool stale;
+        lock (_gate)
+        {
+            stale = IsCancelledOrReplaced(open);
+            if (!stale)
+                open.Native = native;
+        }
+
+        if (stale)
+        {
+            CloseQuietly(native);
+            return;
+        }
+
+        bool cancelledBeforeLoad;
+        lock (_gate)
+        {
+            cancelledBeforeLoad = IsCancelledOrReplaced(open);
+        }
+
+        if (cancelledBeforeLoad)
+        {
+            CloseQuietly(native);
+            return;
+        }
+
+        try
+        {
+            native.Load(_options.ToolHtmlUri(open.Window.Id));
+
+            bool cancelledAfterLoad;
+            lock (_gate)
+            {
+                cancelledAfterLoad = IsCancelledOrReplaced(open);
+            }
+
+            if (cancelledAfterLoad)
+            {
+                CloseQuietly(native);
+                return;
+            }
+
+            // Photino needs one message-loop pump to present the secondary WebView,
+            // but its WaitForClose returns immediately for a window that does not
+            // own the shared loop. Pump here, then watch the real close off-thread;
+            // the closing handler or a manager close signals the lifetime.
+            native.EnsurePresented();
+            _ = Task.Run(() =>
+            {
+                var closed = false;
+                try
+                {
+                    native.WaitForClose();
+                    closed = native.IsClosed;
+                }
+                catch (Exception)
+                {
+                    // A failed native wait must not retire a live tool.
+                }
+
+                if (closed)
+                    open.Lifetime.OnClosing();
+            });
+        }
+        catch (Exception)
+        {
+            FailOpen(open);
+            CloseQuietly(native);
+        }
+    }
+
+    private bool TryClaimStart(PendingOpen open)
+    {
+        lock (_gate)
+        {
+            return !IsCancelledOrReplaced(open);
+        }
+    }
+
+    /// <summary>
+    /// Native teardown has begun: drop the window from the Broadcast/KeepBelow
+    /// sets immediately, before the close waiter retires it. Otherwise a dying
+    /// window keeps receiving SendWebMessage calls (each a blocking cross-thread
+    /// Photino Invoke) that can never complete — the 2026-12-01 freeze.
+    /// </summary>
+    private void OnNativeClosing(PendingOpen open)
+    {
+        lock (_gate)
+        {
+            open.Ready = false;
+            open.Cancelled = true;
+        }
+
+        open.Lifetime.OnClosing();
+    }
+
+    private bool IsCancelledOrReplaced(PendingOpen open)
+        => open.Cancelled ||
+           !_opens.TryGetValue(open.Window.Id, out var current) ||
+           !ReferenceEquals(current, open);
+
+    private void OnMessage(PendingOpen open, string message)
+    {
+        lock (_gate)
+        {
+            if (IsCancelledOrReplaced(open))
+                return;
+
+            open.Ready = true;
+        }
+
+        if (!BridgeMessages.IsViewportSlotMessage(message))
+            _ = _bridge.HandleAsync(message);
+    }
+
+    private void FailOpen(PendingOpen open)
+    {
+        lock (_gate)
+        {
+            if (TryRemove(open))
+                open.Cancelled = true;
+        }
+
+        open.Lifetime.OnClosing();
+    }
+
+    private void CompleteOnClose(PendingOpen open)
+    {
+        open.Lifetime.WaitForClose();
+
+        IToolWindowHandle? native;
+        bool suppressCallback;
+        lock (_gate)
+        {
+            if (!TryRemove(open))
+                return;
+
+            native = open.Native;
+            open.Cancelled = true;
+            open.Ready = false;
+            suppressCallback = _suppressWindowClosedCallbacks;
+        }
+
+        // Native properties must not be read here: Photino marshals them back to
+        // its UI thread, which deadlocks the close waiter. The closing handler
+        // captured geometry on that thread before signalling the lifetime.
+        var geometry = native?.CapturedGeometry;
+
+        if (!suppressCallback)
+            _onWindowClosed(open.Window.Id, open.Window.Generation, geometry);
+    }
+
+    private bool TryRemove(PendingOpen open)
+    {
+        if (!_opens.TryGetValue(open.Window.Id, out var current) || !ReferenceEquals(current, open))
+            return false;
+
+        _opens.Remove(open.Window.Id);
+        return true;
+    }
+
+    private static void CloseQuietly(IToolWindowHandle? native)
+    {
+        if (native is null)
+            return;
+
+        try
+        {
+            native.Close();
+        }
+        catch (ApplicationException)
+        {
+            // The native window may already be gone.
+        }
+    }
+
+    private static void StartDedicatedThread(Action action)
+    {
+        var thread = new Thread(() => action())
+        {
+            IsBackground = true,
+            Name = "T2D.Frontend.Tool.Ui",
+        };
+        thread.Start();
+    }
+
+    private sealed class PendingOpen(ToolWindowDto window, ToolWindowLifetime lifetime)
+    {
+        public ToolWindowDto Window { get; } = window;
+
+        public ToolWindowLifetime Lifetime { get; } = lifetime;
+
+        public bool Cancelled { get; set; }
+
+        public bool Ready { get; set; }
+
+        public IToolWindowHandle? Native { get; set; }
+    }
+}

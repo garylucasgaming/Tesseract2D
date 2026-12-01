@@ -84,6 +84,16 @@ namespace Engine.Core.Serialization
                 var vec = (Vector2) value;
                 return new Dictionary<string, float> { { "X", vec.X }, { "Y", vec.Y } };
             }
+            if(valType == typeof(Vector3))
+            {
+                var vec = (Vector3) value;
+                return new Dictionary<string, float> { { "X", vec.X }, { "Y", vec.Y }, { "Z", vec.Z } };
+            }
+            if(valType == typeof(Vector4))
+            {
+                var vec = (Vector4) value;
+                return new Dictionary<string, float> { { "X", vec.X }, { "Y", vec.Y }, { "Z", vec.Z }, { "W", vec.W } };
+            }
             if(valType.IsPrimitive || valType == typeof(string))
                 return value;
 
@@ -157,18 +167,9 @@ namespace Engine.Core.Serialization
                     var field = type.GetField(kvp.Key, Flags);
                     if(field != null && !ShouldIgnore(field))
                     {
-                        if(field.FieldType.IsEnum)
+                        if(ImportValue(field.FieldType, kvp.Value, out var importedField))
                         {
-                            field.SetValue(component, Enum.Parse(field.FieldType, kvp.Value.ToString()));
-                        }
-                        else if(field.FieldType == typeof(Vector2))
-                        {
-                            field.SetValue(component, ParseVector2(kvp.Value));
-                        }
-                        else
-                        {
-                            var converted = Convert.ChangeType(kvp.Value, field.FieldType);
-                            field.SetValue(component, converted);
+                            field.SetValue(component, importedField);
                         }
                         continue;
                     }
@@ -177,18 +178,9 @@ namespace Engine.Core.Serialization
                     var prop = type.GetProperty(kvp.Key, Flags);
                     if(prop != null && prop.CanWrite && !ShouldIgnore(prop))
                     {
-                        if(prop.PropertyType.IsEnum)
+                        if(ImportValue(prop.PropertyType, kvp.Value, out var importedProperty))
                         {
-                            prop.SetValue(component, Enum.Parse(prop.PropertyType, kvp.Value.ToString()), null);
-                        }
-                        else if(prop.PropertyType == typeof(Vector2))
-                        {
-                            prop.SetValue(component, ParseVector2(kvp.Value), null);
-                        }
-                        else
-                        {
-                            var converted = Convert.ChangeType(kvp.Value, prop.PropertyType);
-                            prop.SetValue(component, converted, null);
+                            prop.SetValue(component, importedProperty, null);
                         }
                     }
                 }
@@ -197,6 +189,138 @@ namespace Engine.Core.Serialization
                     // Reference dictionaries are ignored gracefully during primitive pass
                 }
             }
+        }
+
+        /// <summary>
+        /// Primitive/enum/Vector/List<int> import for one member. Returns false when
+        /// the value is not a plain-state payload (references resolve in pass 2).
+        /// </summary>
+        private static bool ImportValue(Type memberType, object raw, out object? value)
+        {
+            value = null;
+
+            if(memberType.IsEnum)
+            {
+                value = Enum.Parse(memberType, raw.ToString());
+                return true;
+            }
+
+            if(memberType == typeof(Vector2))
+            {
+                value = ParseVector2(raw);
+                return true;
+            }
+
+            if(memberType == typeof(Vector3))
+            {
+                value = ParseVector3(raw);
+                return true;
+            }
+
+            if(memberType == typeof(Vector4))
+            {
+                value = ParseVector4(raw);
+                return true;
+            }
+
+            if(memberType == typeof(List<int>))
+            {
+                value = ParseIntList(raw);
+                return true;
+            }
+
+            var converted = Convert.ChangeType(raw, memberType);
+            value = converted;
+            return true;
+        }
+
+        private static List<int> ParseIntList(object raw)
+        {
+            var result = new List<int>();
+
+            if(raw is IList list)
+            {
+                foreach(var item in list)
+                {
+                    if(int.TryParse(item?.ToString(), out var parsed))
+                        result.Add(parsed);
+                }
+
+                return result;
+            }
+
+            if(raw is string text)
+            {
+                foreach(var part in text.Split(new[] { ',', ' ', ':' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if(int.TryParse(part, out var parsed))
+                        result.Add(parsed);
+                }
+            }
+
+            return result;
+        }
+
+        private static Vector3 ParseVector3(object value)
+        {
+            if(value is Vector3 directVec)
+                return directVec;
+
+            if(value is IDictionary dict)
+            {
+                float x = 0f, y = 0f, z = 0f;
+                if(dict.Contains("X")) x = Convert.ToSingle(dict["X"]);
+                if(dict.Contains("Y")) y = Convert.ToSingle(dict["Y"]);
+                if(dict.Contains("Z")) z = Convert.ToSingle(dict["Z"]);
+                return new Vector3(x, y, z);
+            }
+
+            if(value is string str)
+            {
+                var parts = SplitVectorParts(str);
+                float x = 0, y = 0, z = 0;
+                if(parts.Length > 0) float.TryParse(parts[0], out x);
+                if(parts.Length > 1) float.TryParse(parts[1], out y);
+                if(parts.Length > 2) float.TryParse(parts[2], out z);
+                return new Vector3(x, y, z);
+            }
+
+            return Vector3.Zero;
+        }
+
+        private static Vector4 ParseVector4(object value)
+        {
+            if(value is Vector4 directVec)
+                return directVec;
+
+            if(value is IDictionary dict)
+            {
+                float x = 0f, y = 0f, z = 0f, w = 0f;
+                if(dict.Contains("X")) x = Convert.ToSingle(dict["X"]);
+                if(dict.Contains("Y")) y = Convert.ToSingle(dict["Y"]);
+                if(dict.Contains("Z")) z = Convert.ToSingle(dict["Z"]);
+                if(dict.Contains("W")) w = Convert.ToSingle(dict["W"]);
+                return new Vector4(x, y, z, w);
+            }
+
+            if(value is string str)
+            {
+                var parts = SplitVectorParts(str);
+                float x = 0, y = 0, z = 0, w = 0;
+                if(parts.Length > 0) float.TryParse(parts[0], out x);
+                if(parts.Length > 1) float.TryParse(parts[1], out y);
+                if(parts.Length > 2) float.TryParse(parts[2], out z);
+                if(parts.Length > 3) float.TryParse(parts[3], out w);
+                return new Vector4(x, y, z, w);
+            }
+
+            return Vector4.Zero;
+        }
+
+        private static string[] SplitVectorParts(string text)
+        {
+            text = text.Trim('{', '}', ' ');
+            return text.Split(new[] { ',', ' ', ':' }, StringSplitOptions.RemoveEmptyEntries);
         }
 
         // ====================================================
@@ -240,6 +364,26 @@ namespace Engine.Core.Serialization
 
         private static object ResolveValue(object rawValue, Type targetType, Dictionary<Guid, GameObject> idToEntityMap)
         {
+            // 0. Primitives, enums, and plain vectors (e.g. List<int> animation
+            //    frames resolved item-by-item inside the IList branch below).
+            if(targetType.IsEnum && rawValue is string enumName)
+                return Enum.Parse(targetType, enumName);
+
+            if(rawValue is IConvertible &&
+               (targetType.IsPrimitive || targetType == typeof(string)))
+            {
+                return Convert.ChangeType(rawValue, targetType);
+            }
+
+            if(rawValue is IDictionary plainDict && targetType == typeof(Vector2))
+                return ParseVector2(plainDict);
+
+            if(rawValue is IDictionary vec3Dict && targetType == typeof(Vector3))
+                return ParseVector3(vec3Dict);
+
+            if(rawValue is IDictionary vec4Dict && targetType == typeof(Vector4))
+                return ParseVector4(vec4Dict);
+
             // 1. Single Reference Payload
             if(rawValue is IDictionary dict)
             {

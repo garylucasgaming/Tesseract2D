@@ -10,11 +10,22 @@ namespace Engine.Core.Runtime
     {
         public Vector2 MousePosition { get; set; }
         public bool IsLeftButtonDown { get; set; }
+        public bool IsRightButtonDown { get; set; }
+        public bool IsMiddleButtonDown { get; set; }
+        public int ScrollWheelValue { get; set; }
         public KeyboardState KeyboardState { get; set; } = new KeyboardState();
+        public GamePadState GamepadState { get; set; } = default;
 
         public InputSnapshot Capture()
         {
-            return new InputSnapshot(MousePosition, IsLeftButtonDown, KeyboardState);
+            return new InputSnapshot(
+                MousePosition,
+                IsLeftButtonDown,
+                KeyboardState,
+                IsRightButtonDown,
+                IsMiddleButtonDown,
+                ScrollWheelValue,
+                GamepadState);
         }
     }
 }

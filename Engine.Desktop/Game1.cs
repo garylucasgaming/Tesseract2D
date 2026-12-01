@@ -79,6 +79,17 @@ namespace Engine.Desktop
             _session = new SessionGlobals(_context, new MonoGameInputSource());
             Globals.Current = _session;
 
+            // Size the runtime window to the project's authored resolution so the
+            // game framing matches the editor letterbox. Manifest-less runs keep
+            // MonoGame's default window size.
+            if(manifest?.Rendering is { } rendering &&
+               rendering.TargetWidth > 0 && rendering.TargetHeight > 0)
+            {
+                _graphics.PreferredBackBufferWidth = rendering.TargetWidth;
+                _graphics.PreferredBackBufferHeight = rendering.TargetHeight;
+                _graphics.ApplyChanges();
+            }
+
             var renderer = new MonoGameFrameRenderer(GraphicsDevice, Content);
             _host = new GameHost(_context, _session, renderer);
             _host.Initialize();

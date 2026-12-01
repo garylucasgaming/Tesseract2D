@@ -6,7 +6,7 @@
 
 **Goal:** Close the remaining P2/P3 health items needed for a DesktopGL Alpha v1 runtime, without building a CLI or Photino editor host.
 
-**Architecture:** Introduce an injectable engine context and per-session globals so `Engine.Core` no longer depends on editor state. Add a shared host-owned frame loop consumed by `Engine.Desktop` (real MonoGame window) and headless tests (null renderer). Align script paths and add CI, then document the hot-reload policy. P2-6/P2-7 are deferred to roadmap Phase 5/6; P3-5/P3-6 are out of scope.
+**Architecture:** Introduce an injectable engine context and per-session globals so `Engine.Core` no longer depends on editor state. Add a shared host-owned frame loop consumed by `Engine.Desktop` (real MonoGame window) and headless tests (null renderer). Align script paths and add CI, then document the hot-reload policy. P2-6 landed in A2 and A3.2/A3.3 closeout is landed, P2-7 landed in A3.2, P3-5 is deferred, and P3-6 is A12 in [14-alpha-todo.md](../../14-alpha-todo.md).
 
 **Tech Stack:** .NET 8, MonoGame DesktopGL 3.8.4.1, Aether.Physics2D, YamlDotNet, xUnit, GitHub Actions.
 
@@ -155,7 +155,7 @@
 
 - [x] **Step 1: Re-open changed source and record exact `path:line` anchors.**
 - [x] **Step 2: Update status badges and mark P2-1…P2-5 / P3-1…P3-3 closed with evidence.**
-- [x] **Step 3: Record P2-6/P2-7 deferred to roadmap Phase 5/6; P3-5/P3-6 out.**
+- [x] **Step 3: Route P2-6/P2-7, P3-5, and P3-6 to current Alpha IDs in [14-alpha-todo.md](../../14-alpha-todo.md).**
 - [x] **Step 4: Validate all Markdown links resolve.**
 
-**Ruling:** Three GUI-only steps remain intentionally open: Task 1 Step 5 (WinForms `Fonts` load), Task 5 Step 5 (DesktopGL window launch), and Task 6 Step 4's watcher smoke. Automated builds, 71 xUnit facts at the time (107 now), canonical path tests, and headless host frames are green; GUI-only console/visual behaviour was not verifiable in this headless session.
+**Ruling:** Three GUI-only steps remain intentionally open: Task 1 Step 5 (WinForms `Fonts` load), Task 5 Step 5 (DesktopGL window launch), and Task 6 Step 4's watcher smoke. Automated builds, 71 xUnit facts at the time (2026-11-28 full run: 112/112 Engine.Tests, 189/189 Engine.Frontend.Tests, and 220/220 Editor.Backend.Tests (`.superpowers/sdd/2026-11-28-react-core-tools-alpha/review4-full-build.log:138,152,165`)), canonical path tests, and headless host frames are green; GUI-only console/visual behaviour was not verifiable in this headless session.

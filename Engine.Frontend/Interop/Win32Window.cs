@@ -7,6 +7,7 @@ internal static class Win32Window
     private const int GWLP_HWNDPARENT = -8;
     private const int SW_HIDE = 0;
     private const int SW_SHOW = 5;
+    private const int GW_HWNDNEXT = 2;
 
     public static bool IsWindow(IntPtr handle) => handle != IntPtr.Zero && IsWindowNative(handle);
 
@@ -16,6 +17,35 @@ internal static class Win32Window
             return;
 
         _ = SetWindowLongPtr(window, GWLP_HWNDPARENT, owner);
+    }
+
+    /// <summary>
+    /// Returns the window immediately below <paramref name="window"/> in the Z
+    /// order, or IntPtr.Zero when there is none.
+    /// </summary>
+    public static IntPtr GetNextWindowBelow(IntPtr window)
+    {
+        if (!IsWindow(window))
+            return IntPtr.Zero;
+
+        return GetWindowNative(window, GW_HWNDNEXT);
+    }
+
+    /// <summary>
+    /// Moves <paramref name="window"/> to sit directly below
+    /// <paramref name="insertAfter"/> in the Z order without moving, resizing, or
+    /// activating anything. Used to keep the viewport under the tool windows.
+    /// </summary>
+    public static bool SetWindowPosAfter(IntPtr window, IntPtr insertAfter)
+    {
+        if (!IsWindow(window) || insertAfter == IntPtr.Zero)
+            return false;
+
+        const uint SWP_NOSIZE = 0x0001;
+        const uint SWP_NOMOVE = 0x0002;
+        const uint SWP_NOACTIVATE = 0x0010;
+
+        return SetWindowPos(window, insertAfter, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
     }
 
     public static bool MoveTo(IntPtr window, int x, int y, int width, int height)
@@ -84,9 +114,41 @@ internal static class Win32Window
             _ = ShowWindow(window, SW_HIDE);
     }
 
+    /// <summary>
+    /// Reads the outer window rectangle (position + size) with a pure P/Invoke —
+    /// no cross-thread Photino Invoke, safe during teardown.
+    /// </summary>
+    public static bool TryGetWindowRect(IntPtr window, out int x, out int y, out int width, out int height)
+    {
+        x = y = width = height = 0;
+        if (!IsWindow(window) || !GetWindowRect(window, out var rect))
+            return false;
+
+        x = rect.Left;
+        y = rect.Top;
+        width = rect.Right - rect.Left;
+        height = rect.Bottom - rect.Top;
+        return width > 0 && height > 0;
+    }
+
+    /// <summary>Whether the window is maximized (pure P/Invoke, teardown-safe).</summary>
+    public static bool GetIsZoomed(IntPtr window)
+        => IsWindow(window) && IsZoomedNative(window);
+
     [DllImport("user32.dll", EntryPoint = "IsWindow", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowNative(IntPtr hWnd);
+
+    [DllImport("user32.dll", EntryPoint = "IsZoomed", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsZoomedNative(IntPtr hWnd);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindow", SetLastError = true)]
+    private static extern IntPtr GetWindowNative(IntPtr hWnd, int nCmd);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowPos", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int width, int height, uint uFlags);
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);

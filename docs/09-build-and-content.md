@@ -2,7 +2,7 @@
 
 This is a reference for the repository's solutions, target frameworks, build prerequisites, commands, and the MonoGame content pipeline as actually configured. It deliberately separates the working MonoGame/editor path from template hosts and isolated KNI experiments; see [00-status-and-scope.md](00-status-and-scope.md) for the status matrix and [01-architecture.md](01-architecture.md) for the dependency picture.
 
-**Status:** Partial (editor, core, content builder, Desktop boot/CI) · Stub (iOS/Android hosts and `Engine.Gameplay`) · Experimental (Web, Multiplatform) · Unused/WIP (GISM, `BuildContent.targets`)
+**Status:** Partial (editor, core, content builder, Desktop boot/CI, automatic backend content build on project open in the Photino host) · Stub (iOS/Android hosts and `Engine.Gameplay`) · Experimental (Web, Multiplatform) · Unused/WIP (GISM, `BuildContent.targets`)
 
 ## 1. Solutions
 
@@ -23,15 +23,15 @@ The generated per-game solutions are a different path: `SolutionGenerator` write
 | `Engine.Editor` | `net8.0-windows`, `WinExe`, WinForms | MonoGame.Forms.DX `3.2.1`, NLua, Tommy, YamlDotNet | References `Engine.Content` and `Engine.Core` (`Editor/Engine.Editor.csproj:3-27`). Windows-only. |
 | `Engine.Content` | `net8.0`, `Exe` (`AppendTargetFrameworkToOutputPath=false`) | MonoGame.Framework.Content.Pipeline `3.8.5-preview.*` plus native/tool packages; references `Engine.Core` | `Engine.Content/Engine.Content.csproj:2-27`. This is the content builder. |
 | `Engine.Desktop` | `net8.0`, `WinExe` | MonoGame.Framework.DesktopGL `3.8.*`, Content.Builder.Task | References `Engine.Gameplay` and `Engine.Core`; `Game1` boots `GameHost` with MonoGame renderer/input, accepts `TESSERACT2D_SCENE` as an override that works without a readable manifest, and otherwise loads registered scenes from a project manifest (`Engine.Desktop/Engine.Desktop.csproj:2-31`; `Engine.Desktop/Game1.cs:35-105`). Runtime asset loading remains editor-led. |
-| `Engine.Frontend` | `net8.0-windows`, `Exe` | MonoGame.Framework.DesktopGL `3.8.*`, Photino.NET `4.0.16` | **No `Engine.Core`, `Engine.Content`, or `Editor` reference** (`Engine.Frontend/Engine.Frontend.csproj:12-15`). Ships a checked-in self-contained webview bundle (`Engine.Frontend/wwwroot/index.html`) and an isolated Windows-only shell/viewport host (`Engine.Frontend/README.md:1-10`). |
-| `Engine.Frontend.Tests` | `net8.0-windows`, xUnit | References `Engine.Frontend` | 12 facts covering generated theme tokens, viewport-slot parsing/placement, and render state (`Engine.Frontend.Tests/ThemeTests.cs:5-48`, `Engine.Frontend.Tests/ViewportSlotTests.cs:5-62`, `Engine.Frontend.Tests/ViewportRenderStateTests.cs:5-26`). |
+| `Engine.Frontend` | `net8.0-windows`, `Exe` | MonoGame.Framework.DesktopGL `3.8.*`, Photino.NET `4.0.16` | **No direct `Engine.Core`, `Engine.Content`, or WinForms `Editor` reference; engine-side state goes through `Editor.Backend`, which references `Engine.Core` and `Engine.Content`** (`Engine.Frontend/Engine.Frontend.csproj:17-19`, `Editor.Backend/Editor.Backend.csproj:10-13`). Ships a checked-in self-contained webview bundle (`Engine.Frontend/wwwroot/index.html`) and an isolated Windows-only shell/viewport host (`Engine.Frontend/README.md:1-10`). |
+| `Engine.Frontend.Tests` | `net8.0-windows`, xUnit | References `Engine.Frontend` | 235 test cases covering the typed bridge, backend host/session lifetime, tool windows, theme/slot contracts, and resize CSS (`Engine.Frontend.Tests/EditorBackendHostTests.cs:40-101`, `Engine.Frontend.Tests/EditorSessionLifetimeTests.cs`, `Engine.Frontend.Tests/ToolWindowManagerTests.cs:127-154`, `Engine.Frontend.Tests/ResizeCssTests.cs:10-72`; `.superpowers/sdd/2026-11-29-live-viewport-and-content-build/progress.md:160-164`). |
 | `Engine.Web` | `net8.0`, Blazor WebAssembly | nkast/KNI `4.2.9001` packages, `nkast.Kni.Platform.Blazor.GL` `4.2.9001.2` | **No `Engine.Core` reference** (`Engine.Web/Engine.Web.csproj:1-51`). |
 | `Engine.Ios` | `net9.0-ios`, `Exe` | MonoGame.Framework.iOS `3.8.*` | References `Engine.Gameplay` + `Engine.Core`; codesign key configured (`Engine.Ios/Engine.Ios.csproj:3-15`). |
 | `Engine.Android` | `net9.0-android`, `Exe` | MonoGame.Framework.Android `3.8.*` | References `Engine.Gameplay` + `Engine.Core` (`Engine.Android/Engine.Android.csproj:3-17`). |
 | `Engine.Gameplay` | `net8.0`, class library | References `Engine.Core` only | Placeholder: only `testSystem.cs`, an empty `GameSystem` subclass (`Engine.Gameplay/Engine.Gameplay.csproj:3-10`; `Engine.Gameplay/testSystem.cs:10-22`). |
 | `Engine.Multiplatform.Game` | `net8.0`, library, `AssemblyName=QueryTestGame` | nkast/KNI `4.2.9001` | No `Engine.Core` reference; source is a single template game file (`Engine.Multiplatform/Engine.Multiplatform.Game/Engine.Multiplatform.Game.csproj:3-28`). |
 
-**There is no FNA anywhere in this repository.** The Web and Multiplatform trees use KNI/nkast (`Engine.Web.csproj:32-43`, `Engine.Multiplatform.Game.csproj:15-25`); the rest uses MonoGame 3.8.x. This matches the summary in `README.md:50` and `docs/00-status-and-scope.md:51`.
+**There is no FNA anywhere in this repository.** The Web and Multiplatform trees use KNI/nkast (`Engine.Web.csproj:32-43`, `Engine.Multiplatform.Game.csproj:15-25`); the rest uses MonoGame 3.8.x. This matches the summary in `README.md:57` and `docs/00-status-and-scope.md:55`.
 
 `GISM/` is an abandoned custom-markup experiment with its own `GISM.csproj` and parser/serializer sources (`GISM/GISM.csproj`, `GISM/Core/Parser/GISMParser.cs`); it is absent from the main solution project list (`Tesseract2D.sln:6-23`). Do not build or extend it.
 
@@ -42,7 +42,7 @@ Verified requirements from the project files and repository guidance:
 - **.NET 8 SDK** for `Engine.Core`, `Engine.Content`, `Engine.Editor`, `Engine.Desktop`, `Engine.Frontend`, `Engine.Frontend.Tests`, `Engine.Web`, `Engine.Gameplay`, and Multiplatform's shared game.
 - **.NET 9 SDK plus iOS/Android workloads** for `Engine.Ios` / `Engine.Android`; their nested `global.json:1-7` files pin `9.0.100` with `rollForward: latestFeature`. Run mobile builds from those directories so the nested pin applies (for example, `cd Engine.Ios; dotnet build Engine.Ios.csproj`).
 - **Windows SDK / WinForms** for the editor (`net8.0-windows`, `UseWindowsForms=true` at `Editor/Engine.Editor.csproj:5-8`).
-- **CI and build script:** `scripts/build.ps1:23-63` builds `Engine.Core`, `Engine.Content`, `Engine.Editor`, `Engine.Desktop`, `Engine.Frontend`, and `Engine.Frontend.Tests`, then runs both `Engine.Tests` and `Engine.Frontend.Tests` with TRX loggers (`:43-63`) into `artifacts/test-results` (`:20-21`). `.github/workflows/ci.yml:7-29` runs that script on `windows-latest`, installs the SDK pinned by the root `global.json` (`:14-17`), and uploads the TRX file (`:23-29`). Mobile, Web, Multiplatform, and GISM are excluded by the script's explicit project list (`:23-30`). WebView2 is required at runtime for the Photino shell; Node/npm is not needed because the webview bundle is checked in.
+- **CI and build script:** `scripts/build.ps1:23-78` builds the eight maintained projects and runs `Engine.Tests`, `Engine.Frontend.Tests`, and `Editor.Backend.Tests` with TRX loggers into `artifacts/test-results` (`:20-21`). `.github/workflows/ci.yml:7-29` runs that script on `windows-latest`, installs the SDK pinned by the root `global.json` (`:14-17`), and uploads the TRX files (`:23-29`). Mobile, Web, Multiplatform, and GISM are excluded by the script's explicit project list. WebView2 is required at runtime for the Photino shell; Node/npm is not needed because the webview bundle is checked in.
 - **SDK pin:** the repo-root `global.json:1-7` pins `8.0.428` with `rollForward: latestFeature`, so `dotnet --version` there resolves to 8.x; `.NET 9 SDK` is intentionally not installed in the verification environment, so the nested mobile pins report "compatible SDK not found" locally. Verify changes by running `./scripts/build.ps1` and, where relevant, launching the editor and checking its log (`AGENTS.md`).
 
 ```powershell
@@ -70,7 +70,7 @@ dotnet run --project Engine.Web/Engine.Web.csproj
 dotnet build Engine.Multiplatform/Engine.Multiplatform.sln -c Debug
 ```
 
-These commands follow the project/solution layout above; `./scripts/build.ps1` now scripts and CI-verifies six maintained builds and both test suites. `dotnet build Tesseract2D.sln -c Debug` is still expected to fail on Windows without the .NET 9 mobile workloads and is deliberately excluded from both script and workflow.
+These commands follow the project/solution layout above; `./scripts/build.ps1` now scripts and CI-verifies eight maintained projects and three test suites. `dotnet build Tesseract2D.sln -c Debug` is still expected to fail on Windows without the .NET 9 mobile workloads and is deliberately excluded from both script and workflow.
 
 ## 4. Content pipeline
 
@@ -106,6 +106,14 @@ flowchart TD
     E --> F["ContentManager.Load / AssetManager<br/>expects .../Content/Assets/&lt;type&gt;/&lt;key&gt;.xnb"]
 ```
 
+#### 4.3.1 Photino host invocation (`Working` for the automatic trigger; A12 still open)
+
+The new host does not share WinForms' `EditorContextManager` bridge. `EditorContentBuildService.BuildArguments` derives `WorkingDirectory` and `SourceDirectory` from `ProjectLayout.GetAssetsPath`, `OutputDirectory` from `<content path>/Bin`, and platform `DesktopGL`/mode `Builder` from the project manifest (`Editor.Backend/Content/EditorContentBuildService.cs:50-61`); `BuildAsync` coalesces in-flight builds by canonicalized root and runs `DynamicBuilder` with `EngineContentLogger` off the calling thread (`:63-92`, `:94-127`). Failures are logged as `[Content Build Error]` and never thrown to the caller (`:115-127`). `EditorBackendHost` constructs the service by default (`Engine.Frontend/Host/EditorBackendHost.cs:51-63`), calls it only after `SceneSession.OpenProject(project)` succeeds on `ProjectOpened`/`ProjectCreated` (`:162-220`), and gives each canonical root one in-flight request slot with a continuation that releases it on completion or fault (`:222-269`). No `.mgcb`, `BuildContent.targets`, `MockGame`, React command, or manifest-schema change was added (`Editor.Backend.Tests/ContentBuildServiceTests.cs:22`, `:35`; `Editor.Backend/Editor.Backend.csproj:10-13`).
+
+The live viewport consumes the same layout: its frame carries `<content path>/Bin/Content` as `ContentRoot` (`Editor.Backend/Scenes/EditorSceneSession.cs:617-623`), which `FrontendGame` assigns to `Content.RootDirectory` (`Engine.Frontend/Viewport/FrontendGame.cs:154-155`).
+
+**Status:** `Working` for the host-side trigger and argument derivation, verified by backend unit tests for arguments, failure isolation, and in-flight reuse (`Editor.Backend.Tests/ContentBuildServiceTests.cs:22-113`); `Partial` for end-to-end content validation. No real content-pipeline smoke on the author's saved projects was performed, so Alpha A12 remains open (see [14-alpha-todo.md](14-alpha-todo.md)).
+
 `BuildContent.targets` is **not imported anywhere** (repository-wide search found no reference), and it still contains unreplaced template tokens `___SafeGameName___` in its content path, command path, and project reference (`Engine.Content/BuildContent.targets:1-10`). `Engine.Desktop.csproj` defines its own `BuildContent` target that writes `ContentOutPut` but passes `$(ContentOutput)` into `-o` (spelling mismatch), and uses `-s Assets` even though there is no `Assets` folder in that project (`Engine.Desktop/Engine.Desktop.csproj:33-40`). All checked-in MGCB manifests are effectively empty: iOS (`Engine.Ios/Content/Content.mgcb:13`), Android (`Engine.Android/Content/Content.mgcb:14`), and Multiplatform (`Engine.Multiplatform/Engine.MultiplatformContent/Engine.MultiplatformContent.mgcb:14`).
 
 ### 4.4 Experimental dev-branch hot content pipeline (author's actual setup)
@@ -139,7 +147,7 @@ Consequences for reading this repository:
 - `dotnet build Tesseract2D.sln -c Debug` is not a clean one-command build on Windows without .NET 9 iOS/Android workloads; the mobile projects are in the main solution (`Tesseract2D.sln:16-18`).
 - `Editor/Editor.sln:6` now points at `Engine.Editor.csproj` and uses the main solution's editor project GUID; `dotnet sln Editor/Editor.sln list` resolves the real project.
 - `Engine.Web/Engine.Web.sln:6` now uses the same Web project GUID as `Tesseract2D.sln:14`; `dotnet sln Engine.Web/Engine.Web.sln list` resolves the real project.
-- CI is limited to the six maintained DesktopGL/frontend targets (`scripts/build.ps1:23-30`; `.github/workflows/ci.yml:7-21`). The whole solution, mobile targets, Web, Multiplatform, and GISM are not automatically verified. The SDK is pinned by `global.json` (see §3).
+- CI is limited to the eight maintained projects (`scripts/build.ps1:23-78`; `.github/workflows/ci.yml:19-21`). Mobile, Web, Multiplatform, GISM, and the whole solution are not automatically verified. The SDK is pinned by `global.json` (see §3).
 - The editor sets the content output directory to `Content/Bin` (`Editor/Form1.cs:403`) but sets `Content.RootDirectory` to `Content/Bin/Content` (`Editor/Form1.cs:335-336`) and `AssetManager` expects `Content/Bin/Content/Assets/...` (`Engine/Utilities/AssetManager.cs:115-121`). Asset-loading failures are often path mismatches; see [10-known-issues.md](10-known-issues.md).
 - `DynamicBuilder` includes `*` and `""` wildcards twice and never uses `_targetAssetFolder` or its second default parameter block (`Engine.Content/Builder/DynamicBuilder.cs:13-36`).
 - `.database` assets are not copy-included by the content builder, despite `.data` being included (`Engine.Content/Builder/DynamicBuilder.cs:43-55`); see [04-databases.md](04-databases.md).
@@ -155,6 +163,6 @@ Consequences for reading this repository:
 - [06-authoring-guide.md](06-authoring-guide.md) — generated gameplay project and script compilation
 - [07-editor-internals.md](07-editor-internals.md) — editor startup and content build call site
 - [10-known-issues.md](10-known-issues.md) — consolidated path/build issues
-- [14-alpha-todo.md](14-alpha-todo.md) — active Phase 8 content gate, including former P3-6
+- [14-alpha-todo.md](14-alpha-todo.md) — A12 content gate, including former P3-6
 - [11-health-todo.md](11-health-todo.md) — archived hardening pass
 - [12-future-roadmap.md](12-future-roadmap.md) — dev-branch/content scope decisions

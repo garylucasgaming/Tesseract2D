@@ -1,13 +1,27 @@
 # Engine.Frontend
 
-**Status:** `Experimental` foundation spike for the new editor host. It is intentionally isolated from `Engine.Core`, `Engine.Content`, and the frozen WinForms editor.
+**Status:** `Experimental` host foundation with a `Partial` landed React parity tool set. The shell adds no new engine-to-editor coupling and no `Engine/` source change; it uses `Engine.Core` types through `Editor.Backend` for the staged `GameSystem` gate, cameras, and DTO resolution. The frozen WinForms editor is untouched. The native viewport renders the backend's active scene through `GameHost` when a frame resolves and keeps themed placeholders only as the no-frame/failed-frame fallback (`Engine.Frontend/Viewport/FrontendGame.cs:258-283`, `:286-317`); live ECS system gating is staged. Theme preview and the 2026-11-30 QoL tool fixes are `Working` for source/generated contracts and `Partial` for WebView-dependent EyeDropper support and manual GUI checks (see [docs/08-react-editor-boundary.md](../docs/08-react-editor-boundary.md) and [docs/10-known-issues.md](../docs/10-known-issues.md)).
 
 This project launches two coordinated native windows:
 
-1. A Photino webview shell with the themed header bar, mock hierarchy/inspector/console/meter panels, and a reserved center viewport slot.
-2. A native MonoGame DesktopGL window that draws a placeholder scene grid and gizmos.
+1. A Photino webview shell with the themed header bar, project context, tool chips, play/pause/stop controls, FPS readout, and a reserved center viewport slot; panels open as separate tool windows, including all eight real tools: Hierarchy, Inspector, Database, Tilemap, Console, Input Actions, Assets, and Preferences (`Engine.Frontend/frontend/src/components/EditorShell.jsx:143-224`, `Engine.Frontend/frontend/src/components/ToolHost.jsx:13-22`).
+2. A native MonoGame DesktopGL window that renders the active backend scene through `GameHost` (`Editor.Backend/Scenes/EditorSceneSession.cs:589-627`, `Engine.Frontend/Viewport/FrontendGame.cs:116-178`, `Engine.Frontend/Viewport/FrontendViewportRenderer.cs:41-78`) and falls back to a themed placeholder grid/gizmo drawing only when no frame is available or a live draw fails (`Engine.Frontend/Viewport/FrontendGame.cs:258-283`, `:286-317`).
 
 The MonoGame window's client area is measured and placed over the webview's center slot, follows the shell when it moves or resizes, hides when the shell is minimized, and closes with the shell. Ownership and placement interop is Windows-only and lives in this project; nothing is added to `Engine/`.
+
+## Live viewport and automatic content build
+
+**Status: `Working` for the source-derived frame path and build trigger; `Partial` for end-to-end pixel/pipeline proof.** The backend exposes a lazy snapshot of the active host, session, scene, play state, and `<content>/Bin/Content` root through `IEditorViewportFrameSource`/`EditorViewportFrameSource` (`Editor.Backend/Viewport/EditorViewportFrame.cs:11-16`, `Editor.Backend/Viewport/EditorViewportFrameSource.cs:11-30`, `Editor.Backend/Scenes/EditorSceneSession.cs:589-627`). `FrontendGame` resolves it each update/draw, drives `GameHost.Update`, fixed ticks, and `GameHost.Render`, and keeps placeholder geometry only for no-frame/failed-frame cases (`Engine.Frontend/Viewport/FrontendGame.cs:75-82`, `:116-145`, `:258-283`, `:286-317`). A long-lived `EditorViewportFrameRenderer` forwards `Render` without being cleared by host replacement (`Editor.Backend/Viewport/EditorViewportFrameRenderer.cs:12-32`), and `FrontendViewportRenderer` clears to the theme canvas, applies the editor camera, then draws tilemaps → systems → world UI → screen UI (with a separate `PointClamp` screen pass while playing) (`Engine.Frontend/Viewport/FrontendViewportRenderer.cs:41-78`). Both batches are closed in `finally` blocks, so a live draw failure cannot leave the shared `SpriteBatch` active before the placeholder fallback (`Engine.Frontend/Viewport/FrontendViewportRenderer.cs:48-76`, `Engine.Frontend/Viewport/FrontendGame.cs:258-283`, `:286-317`). The production host supplies `MonoGameInputSource` instead of the headless default (`Engine.Frontend/Program.cs:24`, `Editor.Backend/Scenes/EditorSceneSession.cs:36-40`, `:817-818`).
+
+On a successful `ProjectOpened`/`ProjectCreated`, the host calls an injectable `EditorContentBuildService` that mirrors WinForms' `DynamicBuilder` arguments using manifest-aware `ProjectLayout` paths (`Engine.Frontend/Host/EditorBackendHost.cs:162-220`, `Editor.Backend/Content/EditorContentBuildService.cs:15-18`, `:50-61`, `:94-127`). The host coalesces requests per canonical project root and logs build failures without blocking shell notification (`Engine.Frontend/Host/EditorBackendHost.cs:51-63`, `:222-269`); there is no public `content.build` command and no React source change. No manual pixel smoke or content-pipeline run on the author's saved projects was performed, so Alpha A12 remains open (see [A12](../docs/14-alpha-todo.md)).
+
+## Theme preview and editor QoL (2026-11-30)
+
+**Status: `Working` for source/generated contracts; `Partial` for EyeDropper availability and manual GUI checks.** The backend registers read-only `theme.preview.set`/`theme.preview.clear` commands that emit `ThemePreviewChanged`, normalize `themeColors`, load settings, and never call `SaveAsync` (`Editor.Backend/Events/EditorEventTypes.cs:20`, `Editor.Backend/Settings/SettingsCommands.cs:59-99`, `:102-116`; catalog pin at `Engine.Frontend.Tests/EditorBackendHostTests.cs:100-101`, `:115-116`). `Program` reloads persisted settings on `SettingsChanged` but applies preview payloads through `FrontendThemeState.ApplyPreview`, which ignores payloads without a `themeColors` object (`Engine.Frontend/Program.cs:34-46`, `Engine.Frontend/theme/FrontendThemeState.cs:72-89`); the React shell applies only payloads that carry a `themeColors` property (`Engine.Frontend/frontend/src/components/EditorShell.jsx:70-75`). The Preferences manifest declares both commands and the event (`Engine.Frontend/tools/builtins/preferences/tool.json:8-9`).
+
+`PreferencesTool` now uses a custom saturation/value field, hue slider, hex input, and optional EyeDropper (`Engine.Frontend/frontend/src/components/ColorPicker.jsx:12-26`, `:28-69`, `:79`, `:98-145`; `Engine.Frontend/frontend/src/color.js:7-14`, `:16-67`). Drafts apply locally and send debounced `theme.preview.set`; close without save sends `theme.preview.clear`; only `settings.save` persists a fresh full settings DTO (`Engine.Frontend/frontend/src/components/PreferencesTool.jsx:46-55`, `:85-95`, `:113-131`). The Save footer is sticky (`Engine.Frontend/frontend/src/styles.css:2742-2753`). `window.EyeDropper` is WebView/browser-dependent and the button is explicitly disabled with a fallback title when unavailable (`ColorPicker.jsx:59-69`, `:136-145`). The pure color contract runs with `npm run test:color` (`Engine.Frontend/frontend/package.json:9`).
+
+Tool windows now receive an optional owner handle from the shell and apply it on Photino `WindowCreated` through the existing Win32 owner setter, with no `Topmost` or forced focus (`Engine.Frontend/Shell/ToolWindowManager.cs:34`, `:44`; `Engine.Frontend/Program.cs:169-170`; `Engine.Frontend/Shell/PhotinoToolWindowFactory.cs:15-19`, `:40`, `:68-87`; `Engine.Frontend/Interop/Win32Window.cs:13-18`). The tool batch keeps only the primary `ToolHost` header (`Engine.Frontend/frontend/src/components/ToolHost.jsx:13-22`, `:93-99`), colors Console message text by normalized severity (`Engine.Frontend/frontend/src/components/ConsoleTool.jsx:13-19`, `:100`; `Engine.Frontend/frontend/src/styles.css:1386-1400`), wires Assets reveal to `files.reveal` (`Engine.Frontend/frontend/src/components/AssetsBrowserTool.jsx:381-386`), and selects `TilePaint` before enabling map paint while leaving the backend gate fail-closed (`Engine.Frontend/frontend/src/components/TilemapTool.jsx:157-165`; `Editor.Backend/Maps/MapToolService.cs:41-54`). Verification is source/generated-bundle contracts plus `npm.cmd run build` render smoke, not mounted React, GUI, saved-project, or pixel acceptance; see the [Task 1 report](../.superpowers/sdd/2026-11-30-editor-qol-parity/task-1-report.md), [Task 2 report](../.superpowers/sdd/2026-11-30-editor-qol-parity/task-2-report.md), and [Task 3 report](../.superpowers/sdd/2026-11-30-editor-qol-parity/task-3-report.md).
 
 ## Run
 
@@ -25,7 +39,59 @@ dotnet test Engine.Frontend.Tests/Engine.Frontend.Tests.csproj
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
 ```
 
-`scripts/build.ps1` builds `Engine.Frontend` and runs `Engine.Frontend.Tests` alongside the maintained DesktopGL targets.
+`scripts/build.ps1` builds `Engine.Frontend` and runs `Engine.Frontend.Tests` alongside the maintained DesktopGL targets (`scripts/build.ps1:23-78`). Latest recorded suite results after the 2026-11-30 QoL pass are Engine.Tests 112/112 (prior full run), Engine.Frontend.Tests 322/322 ([Task 3 report](../.superpowers/sdd/2026-11-30-editor-qol-parity/task-3-report.md)), and Editor.Backend.Tests 309/309 ([Task 1 report](../.superpowers/sdd/2026-11-30-editor-qol-parity/task-1-report.md)); the 235/271 and 300/306 totals are historical. The frontend Node color contract is `npm run test:color` (`Engine.Frontend/frontend/package.json:9`). The frontend total includes `ToolStaysOpenAndDispatchesWhenNativeWaitReturnsImmediately` (`Engine.Frontend.Tests/ToolWindowManagerTests.cs:127-154`), the editor minimum-size contract (`Engine.Frontend.Tests/ShellOptionsTests.cs:46-50`), the generated-bundle resize contract (`Engine.Frontend.Tests/ResizeCssTests.cs:10-72`), and per-tool bundle/source tests (`SimulationControlsBundleTests.cs:21-77`, `InputActionsBundleTests.cs:41-119`, `AssetsBrowserBundleTests.cs:1-293`, `ConsoleParityBundleTests.cs`, `InspectorBundleTests.cs`, `DatabaseToolBundleTests.cs`, `TilemapBundleTests.cs`, `ProjectToolRemovalTests.cs`, `HierarchyEditBundleTests.cs`, `EntityIconBundleTests.cs`, `PreferencesPreviewContractTests.cs`, `ThemePreviewWiringTests.cs`, `ToolWindowOwnerWiringTests.cs`, `ToolHeaderAndCommandContractTests.cs`).
+
+## Scene and Hierarchy surface
+
+`Editor.Backend` owns one editable active scene at a time through `EditorSceneSession`; only DTOs leave the backend (`Editor.Backend/Scenes/EditorSceneSession.cs:12-16`, `:30-81`, `:95-106`). Four navigation/read commands are registered (`Editor.Backend/Scenes/SceneCommands.cs:29-76`, `Editor.Backend/Scenes/HierarchyCommands.cs:29-72`):
+
+| Command | Output | Declared events | Metadata |
+|---|---|---|---|
+| `scene.list` | `SceneListDto` | none | `Undoable: false`, `MutatesScene: false`, `scene:read` |
+| `scene.activate` | `SceneActivationDto` | `ActiveSceneChanged`, `SceneHierarchyChanged`, `SelectionChanged` | `Undoable: false`, `MutatesScene: false`, `scene:write` |
+| `hierarchy.refresh` | `SceneHierarchyDto` | `SceneHierarchyChanged` | `Undoable: false`, `MutatesScene: false`, `scene:read`, `selection:read` |
+| `selection.set` | `SelectionDto` | `SelectionChanged` | `Undoable: false`, `MutatesScene: false`, `selection:write` |
+
+`CommandDispatcher` publishes each declared event with the command output as payload (`Editor.Backend/Commands/CommandDispatcher.cs:74-93`); failures publish `CommandFailed` instead (`Editor.Backend/Commands/CommandDispatcher.cs:107-112`). The event names are defined in `Editor.Backend/Events/EditorEventTypes.cs:5-26` (including `ThemePreviewChanged` at `:20`), and the on-disk Hierarchy manifest declares the eleven current commands and five events (`Engine.Frontend/tools/builtins/hierarchy/tool.json:7-9`); the legacy compiled `Editor.Backend/Tools/BuiltInToolManifests.cs` is test-only and is not the production source.
+
+Settings are schema v2 (`Editor.Backend/Settings/UserSettingsDto.cs:5`, `Editor.Backend/Settings/UserSettingsService.cs:13`). `LastUsedSceneByProject` uses case-insensitive project-root keys, v1/missing maps normalize to an empty map, and last-used scene paths live in editor settings rather than the project manifest (`Editor.Backend/Settings/UserSettingsDto.cs:21-22`, `Editor.Backend/Settings/UserSettingsService.cs:130-158`, `:163-175`, `:251-268`).
+
+The scene catalog comes from `ProjectInfoDto.RegisteredScenes`; project open prefers a still-registered saved last-used scene, otherwise startup. Absolute `ProjectService` startup paths are normalized against the project root (`Editor.Backend/Scenes/EditorSceneSession.cs:617-638`). Activation loads a fresh headless host, clears selection on success, and persists last-used only after success; unknown or unreadable scenes keep the current scene/selection, emit no success events, and log `Log.Error` through `LogBridge` (`:115-162`, `:588-615`).
+
+The React tool receives a **flat, ordered** DTO — `id`, `parentId`, `order`, `depth`, `name`, `isActive`, `componentTypeNames` — and builds the tree client-side: missing parents become roots, a visited set prevents cycles, and a final pass renders every entity once (`Editor.Backend/Scenes/SceneHierarchyDtos.cs:3-18`, `Engine.Frontend/frontend/src/components/HierarchyTool.jsx:57-139`). Selection is a single `string | null`; there is no dirty or undo UI. The 2026-11-28 pass added expand/collapse chevrons, drag/drop reparent with self/descendant guards, and a context menu (`Engine.Frontend/frontend/src/components/HierarchyTool.jsx:118-138`, `:491-563`, `:570-635`). Sibling order is applied server-side from editor settings and `entity.reorder` adds a before/after insertion line for valid sibling drops (`Engine.Frontend/frontend/src/components/HierarchyTool.jsx:356-368`, `:499-586`). `Engine.Frontend/frontend/src/components/ToolHost.jsx:3-20`, `:67-115` routes `toolId === 'hierarchy'` to the real tool, and the generated inlined bundle contains the inlined build (`Engine.Frontend/wwwroot/index.html:17`). See [08-react-editor-boundary.md](../docs/08-react-editor-boundary.md) for the remaining backend boundary.
+
+## Input Actions surface
+
+`input-actions` is a built-in React tool routed by stable id in `frontend/src/components/ToolHost.jsx`
+and manifested at `tools/builtins/input-actions/tool.json`. It uses only
+`input.actions.list`, `input.action.set`, and `input.actions.save`; all payloads are
+DTO strings/lists, and no engine input object crosses the bridge. Configuration is
+editor-owned project metadata at `Content/InputActions.json`, with four `Editor`
+defaults (`Translate=D1`, `Scale=D2`, `Size=D3`, `TilePaint=D4`) and no gameplay
+defaults. Binding names are validated against MonoGame `Keys` enum names. This tool
+does not change `InputManager`, gizmo modes, or gameplay behavior; see the
+[Task 10 WinForms study](../.superpowers/sdd/phase5-6-alpha-completion/task-10-winforms-study.md)
+and [report](../.superpowers/sdd/phase5-6-alpha-completion/task-10-report.md).
+
+## Built-in tools (all landed)
+
+The production manifests live in `tools/builtins/<id>/tool.json`; ids are pinned by `Editor.Backend/Tools/BuiltInToolIds.cs:7-25` and `ToolHost` routes each id to its React body (`frontend/src/components/ToolHost.jsx:3-20`, `:67-115`). Most tools declare a practical `defaultGeometry` used only when no saved geometry exists; Input Actions keeps Photino's host default (`Editor.Backend/Tools/ToolSession.cs:51-64`, `:89-121`). Stale persisted `project` ids are pruned by settings normalization (`Editor.Backend/Settings/UserSettingsService.cs:163-216`). Assets is the single file/browser surface.
+
+| Id | React body | Commands / notes |
+|---|---|---|
+| `hierarchy` | `HierarchyTool.jsx` | scene/entity/selection navigation and editing; `surface: declarative` in the manifest is inert because `ToolHost` routes by id |
+| `inspector` | `InspectorTool.jsx` | `property.describe/get/set`, GameObject + component cards, `GameEvent` cascade |
+| `database` | `DatabaseTool.jsx` | seven `database.*` commands; no CSV or schema-field editing |
+| `tilemap` | `TilemapTool.jsx` | nine `map.*` commands with a clean select/size/type/custom-value/paint-mode split, data-URL tilesheet picker, DTO/event-gated viewport painting; no `map.save` |
+| `console` | `ConsoleTool.jsx` | `log.replay`, filter/search/level controls; FPS readout is rendered by the shell, not the tool |
+| `input-actions` | `InputActionsTool.jsx` | three DTO-only `input.*` commands; no engine input semantics change |
+| `assets` | `AssetsBrowserTool.jsx` | Explorer tree/breadcrumbs, approved `files.*` commands, `scene.activate` for `.scene`, OS open/reveal, C# templates; metadata-only preview |
+
+The 2026-11-28 Track 2 tilemap pass separated tile-type binding (`map.tile.type.set`) and per-tile custom values (`map.tile.custom-value.set`) from size and grid-cell writes, added non-mutating `map.paint.mode.set`/`MapPaintModeChanged`, and made native paint start disabled behind `ViewportTilePaintRouter` (`Editor.Backend/Maps/MapCommands.cs:41-127`, `Editor.Backend/Events/EditorEventTypes.cs:10`, `Engine.Frontend/Viewport/ViewportTilePaintController.cs:40-58`, `Engine.Frontend/Viewport/ViewportTilePaintRouter.cs:42-84`). The generated bundle was rebuilt with `npm.cmd run build`, and its tilemap labels/overlay/toggle are guarded by `Engine.Frontend.Tests/TilemapBundleTests.cs:141-211`; the viewport now renders the live scene when a frame resolves (`Editor.Backend/Viewport/EditorViewportFrameSource.cs:25-29`, `Engine.Frontend/Viewport/FrontendViewportRenderer.cs:41-78`), with placeholders retained only for the no-frame/failed-frame fallback (`Engine.Frontend/Viewport/FrontendGame.cs:258-283`, `:286-317`).
+
+The approved [tool-UX follow-up design](../docs/superpowers/specs/2026-11-28-react-tool-ux-followups-design.md) adds three React-only behaviors behind the same command bridge: tilesheet clicks dispatch non-mutating `map.tile.select` and the picker initializes from the returned DTO (`Editor.Backend/Maps/MapCommands.cs:57-67`, `Editor.Backend/Maps/MapToolDto.cs:39-58`, `Engine.Frontend/frontend/src/components/TilemapTool.jsx:23-58`, `:136-138`, `:277`); each `tool-content` panel is bounded with a 4px bottom inset on its inner scroll region (`Engine.Frontend/frontend/src/styles.css:1296-1300`, `:1533-1545`, `:1852-1859`, `:2012-2021`, `:2362-2369`); and sibling order lives in editor settings, not scene data (`Editor.Backend/Settings/UserSettingsDto.cs:35-36`, `HierarchyOrderService.cs:20-141`, `HierarchyOrderCommands.cs:25-61`). The generated bundle was rebuilt only with `npm.cmd run build`; source-contract tests cover the drag insertion line because no JS DOM runner exists.
+
+`views.json` remains inert metadata for React tools, and the Create Tool wizard plus executable tier-3 handlers remain design only. See [docs/08-react-editor-boundary.md](../docs/08-react-editor-boundary.md) for the full DTO/command/event boundary.
 
 ## Theme
 
@@ -54,24 +120,47 @@ The Vite build is inlined into `Engine.Frontend/wwwroot/index.html` so Photino c
 
 | Path | Role |
 |---|---|
-| `Program.cs` | Starts the Photino shell and the dedicated MonoGame viewport thread. |
-| `Shell/PhotinoShell.cs` | Configures the webview and routes resize/move/web messages. |
+| `Program.cs` | Initializes the backend host, starts the launcher window, and starts the dedicated MonoGame viewport thread on demand. |
+| `Host/EditorBackendHost.cs` | Composition root; registers scene/hierarchy/entity-icon commands, loads or clears the backend scene session from project events (`Engine.Frontend/Host/EditorBackendHost.cs:51-108`, `:162-220`), exposes the viewport frame source (`:76-77`, `:128`), and triggers a backend content build after successful open (`:215-216`, `:222-269`). |
+| `Shell/LauncherWindow.cs` | Owns the launcher webview, navigates it into editor mode, and routes resize/move/web messages. |
+| `Shell/EditorShellController.cs` | Tracks editor activation, first viewport slot, placement refresh, minimize/restore, and close. |
+| `Shell/WindowBroadcaster.cs` | Snapshots native send targets under a lock and invokes them outside it. |
+| `Shell/ToolWindowManager.cs`, `Shell/ToolWindowLifetime.cs` | Own one webview per built-in tool on the Photino message-loop thread, cancel queued starts when a tool closes first, pump one message-loop pass to present the secondary WebView, and do not retire a live tool when Photino's `WaitForClose()` returns before the native close signal (`Engine.Frontend/Shell/ToolWindowManager.cs:100-119`, `:264-284`); explicit cancels, replacements, and the native closing handler still release the lifetime. The close waiter reports geometry captured by the closing handler without reading native properties off-thread (`:331-355`). A regression test covers a native wait that returns immediately (`Engine.Frontend.Tests/ToolWindowManagerTests.cs:127-154`, `:304-331`). |
+| `Shell/IToolWindowFactory.cs`, `Shell/PhotinoToolWindowFactory.cs` | Isolate the native Photino surface behind a seam; the handle exposes `IsClosed`, UI-thread `CapturedGeometry`, presentation pumping, and close waiting (`Engine.Frontend/Shell/IToolWindowFactory.cs:22-49`, `Engine.Frontend/Shell/PhotinoToolWindowFactory.cs:36-44`, `:56-96`). |
+| `Host/NativeToolClosePublisher.cs` | Dispatches generation-scoped `tools.close` for a native close; no-op closes emit no duplicate event (`Engine.Frontend/Host/NativeToolClosePublisher.cs:7-41`). |
+| `Shell/EditorSessionLifetime.cs` | Coordinates one-shot editor-close and host-return shutdown. |
 | `Shell/ViewportSlotMessage.cs` | Parses the center-slot rectangle reported by React. |
 | `Shell/ViewportPlacement.cs` | Converts webview-relative slot offsets to screen coordinates using the shell's client origin, not its outer window location. |
-| `Viewport/FrontendGame.cs` | The engine-agnostic placeholder MonoGame scene view. |
+| `Viewport/FrontendGame.cs` | Drives `GameHost` from a lazy backend frame and registers the live renderer (`Engine.Frontend/Viewport/FrontendGame.cs:75-82`, `:116-178`); placeholder drawing is the no-frame/failed-frame fallback (`:258-283`, `:286-317`). |
+| `Viewport/FrontendViewportRenderer.cs` | Live engine frame renderer: theme clear, editor camera, tilemaps, systems, world UI, and screen UI (`Engine.Frontend/Viewport/FrontendViewportRenderer.cs:41-78`). |
 | `Viewport/ViewportWindowCoordinator.cs` | Hands shell occlusion/placement requests to the viewport thread and sets Win32 ownership. |
 | `Viewport/ViewportRenderState.cs` | Thread-safe handle and shutdown handoff. |
 | `Interop/Win32Window.cs` | Win32 owner/show/hide calls and client-rectangle placement. |
 | `Interop/SdlWindow.cs` | Resolves MonoGame's SDL window to a Win32 HWND and sizes/borders it. |
-| `frontend/` | React/Vite mock shell source. |
-| `wwwroot/index.html` | Built, self-contained webview content. |
+| `frontend/` | React/Vite launcher, editor shell, and per-tool webview source. |
+| `frontend/src/components/HierarchyTool.jsx` | Real Hierarchy tool: scene dropdown, refresh, single selection, nested tree with cycle protection, drag/drop reparent, context menu, editor-only entity icons, and event-driven refresh (`Engine.Frontend/frontend/src/components/HierarchyTool.jsx:57-139`, `:141-277`, `:343-450`, `:498-676`). |
+| `wwwroot/index.html` | Built, self-contained webview content generated only by `npm.cmd run build`; the current inlined build contains all eight React tool bodies, the R2 resize CSS, and the Track 3 icon picker (`Engine.Frontend/frontend/src/components/ToolHost.jsx:13-22`; `Engine.Frontend/wwwroot/index.html:17`). |
 
-## Non-goals for this spike
+## Entity icons (`Working` for editor-only metadata)
 
-- No engine scene loading or rendering.
-- No commands, dirty state, transactions, or tool registry.
+Hierarchy icons are user settings, not scene data. `UserSettingsDto.EntityIconsByScene` is keyed by normalized scene path and entity id (`Editor.Backend/Settings/UserSettingsDto.cs:24-29`), and `UserSettingsService.Normalize` sanitizes stored keys and file names without touching the filesystem (`Editor.Backend/Settings/UserSettingsService.cs:174`, `:271`). `EntityIconService` owns the only filesystem boundary: custom images must be top-level files in `<projectRoot>/Editor/Icons`, use `.png`/`.jpg`/`.jpeg`/`.gif`/`.webp`, stay under 256 KiB, avoid reparse points and subdirectories, and pass a magic-byte MIME check before a data URL is returned (`Editor.Backend/Settings/EntityIconService.cs:10`, `:138-215`, `Editor.Backend/Settings/EntityIconDto.cs:46-53`, `:116-143`). A missing or invalid stored image returns `imageIssue` and leaves settings unchanged.
+
+`entity.icon.get` returns `{ scenePath, icons, images }` for the active scene; `entity.icon.set` requires an active-scene entity, performs a full assignment replacement, writes settings only, emits `SettingsChanged`, and declares `Undoable=false`/`MutatesScene=false` (`Editor.Backend/Settings/EntityIconCommands.cs:26-115`). Both commands canonicalize GUID entity ids while preserving non-GUID keys; both ids, the event, and the required settings permissions are declared in `tools/builtins/hierarchy/tool.json:7-9` and its README. React renders authored inline SVG or validated data URLs, loads the scene-wide map with a stale-response token, and writes through the same command (`Engine.Frontend/frontend/src/components/HierarchyTool.jsx:9-17`, `:198`, `:253-261`, `:369-381`, `:641-737`; `Engine.Frontend/frontend/src/styles.css:341-477`). No engine or scene DTO or manifest schema was added; the native viewport now has a live engine-scene path (`Engine.Frontend/Viewport/FrontendViewportRenderer.cs:41-78`) with placeholders only as the no-frame/failed-frame fallback (`Engine.Frontend/Viewport/FrontendGame.cs:258-283`, `:286-317`). Behavior is guarded by C# source-contract tests (`Engine.Frontend.Tests/EntityIconBundleTests.cs:11-44`, `Editor.Backend.Tests/EntityIconCommandsTests.cs:80-250`) because no JS DOM runner exists.
+
+## Resize behavior
+
+**Status: `Working` for the narrow resize paths below; the shell remains `Experimental` overall.** The native editor floor is the single `300x220` value exposed by `ShellOptions.EditorMinSize` (`Engine.Frontend/Shell/ShellOptions.cs:25`) and assigned to Photino's `MinSize` on the UI thread in `LauncherWindow.ActivateEditor` (`Engine.Frontend/Shell/LauncherWindow.cs:97`). The value is pinned by `EditorMinSizeAllowsParkedWindow` (`Engine.Frontend.Tests/ShellOptionsTests.cs:46-50`).
+
+Console lines shrink and wrap through `minmax(0, 1fr)` message tracks, `min-width: 0`, and `overflow-wrap: anywhere` (`Engine.Frontend/frontend/src/styles.css:747-768`, `:1129-1136`). Both console containers scroll vertically only (`Engine.Frontend/frontend/src/styles.css:747-755`, `:1129-1132`). Below 560px wide or 420px tall, the compact breakpoint collapses shell rows and hides the header, filebar/tool chips, status footer, and viewport placeholder (`Engine.Frontend/frontend/src/styles.css:1530-1540`); these render in `EditorShell.jsx:143-163`, `:165-210`, `:212-225`, and `:227-231`. Tool panels additionally fill their slot with `height: 100%`/`min-height: 0`, and the inspector, database, tilesheet, and asset-tree scroll regions reserve a 4px bottom inset (`Engine.Frontend/frontend/src/styles.css:1296-1300`, `:1533-1545`, `:1852-1859`, `:2012-2021`, `:2362-2369`). Selector-scoped tests read the shipped inlined bundle (`Engine.Frontend/wwwroot/index.html:17`, `Engine.Frontend.Tests/ResizeCssTests.cs:10-72`), so a stale generated artifact fails the suite.
+
+A controller live smoke exercised the rendered behavior with UIA plus `GetWindowRect`/`MoveWindow`: the temp `supernewtest` project opened, native editor resizes to 900x600 and 300x220 landed at those exact bounds, a 150-character `Missing.scene` error (`Editor.Backend/Scenes/EditorSceneSession.cs:132-145`) was generated via Hierarchy and replayed into the Console tool (`Engine.Frontend/frontend/src/components/ConsoleTool.jsx:47-59`), the native Console resized to 300x220, all 14 UIA text elements stayed within `window right + 2px` (0 violations in the live smoke), and header/tool/status elements were hidden at 300x220 and visible again after restore to 1280x800. See the [R3 resize report](../.superpowers/sdd/phase5-6-chat/task-R3-resize-report.md). This does not add viewport aspect-ratio or project-resolution behavior. See [12-future-roadmap.md](../docs/12-future-roadmap.md) for the deferred viewport requirement and [14-alpha-todo.md](../docs/14-alpha-todo.md) for the active task list for the current target.
+
+## Current limits of this spike
+
+- The native viewport now renders the backend's live `GameScene` through `GameHost` (`Engine.Frontend/Viewport/FrontendGame.cs:116-178`); the DTO-backed backend session remains the source of that scene, not an in-process WinForms viewport.
+- The typed command/event bridge, dirty state, transactions, tool registry, and all eight built-in React tools now exist; the persistent Viewport Tools bar and native selection overlays/draggable gizmos are landed, while public script/content build-job commands and retiring WinForms remain open.
 - No engine→editor coupling.
 - No WinForms changes.
 - No `MockGame` changes.
-- No floating tool windows or real docking.
+- Separate built-in tool windows exist; real docking is still absent.
 - No GISM, 3D, networking, Lua, or mobile targets.

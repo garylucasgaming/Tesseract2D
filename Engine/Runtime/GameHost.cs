@@ -291,11 +291,14 @@ namespace Engine.Core.Runtime
         /// Runs one variable-step frame. <paramref name="beforeSceneUpdate"/> is
         /// the host-specific slot between input/manager updates and the engine's
         /// system update (the editor uses it for gizmo and fixed-tick work).
+        /// Hosts that already captured input for the frame pass
+        /// <paramref name="captureInput"/> false so no device is read twice.
         /// </summary>
-        public void Update(float deltaTime, Action? beforeSceneUpdate = null)
+        public void Update(float deltaTime, Action? beforeSceneUpdate = null, bool captureInput = true)
         {
             Initialize();
-            Session.UpdateInput();
+            if(captureInput)
+                Session.UpdateInput();
 
             var activeScenes = Scenes.GetActiveScenes();
             if(activeScenes.Count == 0)

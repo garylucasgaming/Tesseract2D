@@ -1,0 +1,23 @@
+{
+  "id": "database",
+  "title": "Database",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["database:read", "database:write"],
+  "commands": [
+    "database.create",
+    "database.describe",
+    "database.list",
+    "database.row.add",
+    "database.row.remove",
+    "database.row.set",
+    "database.save"
+  ],
+  "events": ["DatabaseChanged", "CommandFailed"],
+  "menu": "Window/Database",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 900, "height": 520 },
+  "minWidth": 720,
+  "minHeight": 420
+}

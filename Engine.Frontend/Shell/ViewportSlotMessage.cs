@@ -16,6 +16,8 @@ public sealed record ViewportSlotMessage(int X, int Y, int Width, int Height)
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return false;
 
             if (!TryGetString(root, "type", out var type) ||
                 !string.Equals(type, "viewport-slot", StringComparison.OrdinalIgnoreCase) ||
@@ -32,6 +34,10 @@ public sealed record ViewportSlotMessage(int X, int Y, int Width, int Height)
             return true;
         }
         catch (JsonException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
         {
             return false;
         }

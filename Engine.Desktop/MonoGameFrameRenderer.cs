@@ -1,5 +1,6 @@
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components.UI;
+using Engine.Core.ECS.Systems;
 using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -9,13 +10,18 @@ using System;
 namespace Engine.Desktop
 {
     /// <summary>
-    /// Presents a host scene through the real MonoGame DesktopGL window.
+    /// Presents a host scene through the real MonoGame DesktopGL window. Renders
+    /// letterboxed to the project's authored resolution so a resized window keeps
+    /// the project framing; at the authored window size the game area fills it.
     /// </summary>
     public sealed class MonoGameFrameRenderer : IFrameRenderer
     {
+        private static readonly Color BarColor = new(24, 26, 32);
+
         private readonly GraphicsDevice _graphicsDevice;
         private readonly ContentManager _content;
         private SpriteBatch? _spriteBatch;
+        private Texture2D? _pixel;
 
         public MonoGameFrameRenderer(GraphicsDevice graphicsDevice, ContentManager content)
         {
@@ -26,6 +32,8 @@ namespace Engine.Desktop
         public void Initialize(SessionGlobals session)
         {
             _spriteBatch ??= new SpriteBatch(_graphicsDevice);
+            _pixel ??= new Texture2D(_graphicsDevice, 1, 1);
+            _pixel.SetData([Color.White]);
             session.SetViewport(_graphicsDevice.Viewport);
         }
 
@@ -34,23 +42,50 @@ namespace Engine.Desktop
             var spriteBatch = _spriteBatch ?? throw new InvalidOperationException(
                 "[MonoGameFrameRenderer] Initialize must be called before Render.");
 
-            _graphicsDevice.Clear(Color.CornflowerBlue);
+            var backBuffer = _graphicsDevice.PresentationParameters;
+            var fullViewport = new Viewport(0, 0, backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-            scene.Render(spriteBatch, _content);
-            scene.Systems.Render(spriteBatch, _content);
-            scene.Systems.RenderUI(spriteBatch, _content, UISpace.World);
-            spriteBatch.End();
+            var (targetWidth, targetHeight) = ViewportLayout.GetTargetResolution(
+                session.Context.CurrentProjectManifest);
+            var fit = ViewportLayout.Fit(
+                backBuffer.BackBufferWidth,
+                backBuffer.BackBufferHeight,
+                targetWidth,
+                targetHeight);
+            var gameViewport = new Viewport(fit.X, fit.Y, Math.Max(1, fit.Width), Math.Max(1, fit.Height));
 
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-            scene.Systems.RenderUI(spriteBatch, _content, UISpace.Screen);
-            spriteBatch.End();
+            _graphicsDevice.Viewport = fullViewport;
+            _graphicsDevice.Clear(BarColor);
+            _graphicsDevice.Viewport = gameViewport;
+            session.SetViewport(gameViewport);
+
+            try
+            {
+                scene.Systems.GetSystem<UIInputSystem>()?.SetViewport(gameViewport);
+
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+                spriteBatch.Draw(_pixel, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), Color.CornflowerBlue);
+                scene.Render(spriteBatch, _content);
+                scene.Systems.Render(spriteBatch, _content);
+                scene.Systems.RenderUI(spriteBatch, _content, UISpace.World);
+                spriteBatch.End();
+
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+                scene.Systems.RenderUI(spriteBatch, _content, UISpace.Screen);
+                spriteBatch.End();
+            }
+            finally
+            {
+                _graphicsDevice.Viewport = fullViewport;
+            }
         }
 
         public void Shutdown()
         {
             _spriteBatch?.Dispose();
             _spriteBatch = null;
+            _pixel?.Dispose();
+            _pixel = null;
         }
     }
 }

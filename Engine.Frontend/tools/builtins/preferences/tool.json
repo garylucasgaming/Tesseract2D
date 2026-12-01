@@ -1,0 +1,15 @@
+{
+  "id": "preferences",
+  "title": "Preferences",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "right",
+  "permissions": ["settings:read", "settings:manage"],
+  "commands": ["settings.load", "settings.save", "theme.preview.set", "theme.preview.clear"],
+  "events": ["SettingsChanged", "ThemePreviewChanged"],
+  "menu": "Window/Preferences",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 240, "y": 160, "width": 760, "height": 640 },
+  "minWidth": 640,
+  "minHeight": 520
+}

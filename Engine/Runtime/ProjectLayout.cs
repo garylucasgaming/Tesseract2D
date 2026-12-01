@@ -16,6 +16,7 @@ namespace Engine.Core.Runtime
     public static class ProjectLayout
     {
         public const string ManifestRelativePath = "Content/ProjectManifest.db";
+        public const string GameplayInputFileName = "GameplayInput.inputactions";
 
         private const string DefaultContentRoot = "Content";
         private const string DefaultAssetsRoot = "Content/Assets";
@@ -83,6 +84,18 @@ namespace Engine.Core.Runtime
                 manifest,
                 manifest?.Content?.ScriptSourceRoot ?? DefaultScriptsRoot,
                 DefaultScriptsRoot);
+        }
+
+        /// <summary>
+        /// Engine-owned action map. It lives beside the project manifest under the
+        /// configured content root, not under <c>Assets</c>, so the MonoGame content
+        /// builder never treats it as an XNB source.
+        /// </summary>
+        public static string GetInputActionsPath(string projectRoot, ProjectManifest? manifest)
+        {
+            return Path.Combine(
+                GetContentPath(projectRoot, manifest),
+                GameplayInputFileName);
         }
 
         public static string GetDatabasesPath(string projectRoot, ProjectManifest? manifest)
