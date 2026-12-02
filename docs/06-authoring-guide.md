@@ -111,7 +111,7 @@ The template also documents nested `Query.Or(...)` usage (`Editor/Templates/.cs/
 
 — `Engine/ECS/SystemUpdatePolicy.cs:9-18`; see also [02-ecs.md](02-ecs.md) for frame-flow details.
 
-Seven built-in systems are created by `SystemsManager`'s constructor — transform, sprite render, physics, script component, UI render, UI layout, UI input (`Engine/ECS/Managers/SystemsManager.cs:43-89`). Custom systems are registered in code with `scene.Systems.AddSystem(instance)`; `AddSystem` rejects duplicate concrete types, assigns `ContextScene`, buckets the system by its *current* `UpdatePolicy`, and pre-fills its entity cache from the scene (`Engine/ECS/Managers/SystemsManager.cs:92-120`). The editor discovers all non-abstract `GameSystem` subclasses in `Engine.Core` plus the loaded gameplay assembly and adds them through the same call (`Editor/Form1.cs:1500-1563`).
+Eleven built-in systems are created by `SystemsManager`'s constructor — transform, input action, audio, camera, animation, sprite render, physics, script component, UI render, UI layout, UI input (`Engine/ECS/Managers/SystemsManager.cs:49-117`). Custom systems are registered in code with `scene.Systems.AddSystem(instance)`; `AddSystem` rejects duplicate concrete types, assigns `ContextScene`, buckets the system by its *current* `UpdatePolicy`, and pre-fills its entity cache from the scene (`Engine/ECS/Managers/SystemsManager.cs:120-147`). The editor discovers all non-abstract `GameSystem` subclasses in `Engine.Core` plus the loaded gameplay assembly and adds them through the same call (`Editor/Form1.cs:1500-1563`).
 
 ## 5. Scripts
 
@@ -160,7 +160,7 @@ It also contributes `[DisplayName("Database Reference")] [DatabaseIgnore] Databa
 | Kind | Base class | Registration in code | Editor path |
 |---|---|---|---|
 | Component | `GameComponent` (`Engine/ECS/GameComponent.cs:13`) | `gameObject.AddComponent<T>()` or `AddComponent(instance)` (`Engine/ECS/GameObject.cs:213-250`) | Add Component menu reflects gameplay assembly (`Editor/Form1.cs:2108-2170`) |
-| System | `GameSystem` (`Engine/ECS/GameSystem.cs:14`) | `scene.Systems.AddSystem(instance)` (`Engine/ECS/Managers/SystemsManager.cs:92-120`) | Systems tab reflects both assemblies (`Editor/Form1.cs:1500-1563`) |
+| System | `GameSystem` (`Engine/ECS/GameSystem.cs:14`) | `scene.Systems.AddSystem(instance)` (`Engine/ECS/Managers/SystemsManager.cs:120-152`; a system with no `RequiredComponents` query registers with an empty warm cache and a warning instead of querying) | Systems tab reflects both assemblies (`Editor/Form1.cs:1500-1563`) |
 | Script | `ScriptComponent` (`Engine/ECS/Components/ScriptComponent.cs:11`) | Attach as a component; driven by built-in `ScriptComponentSystem` (`Engine/ECS/Systems/ScriptComponentSystem.cs:19-56`) | Add Component menu |
 | Manager | `GameManager` (`Engine/Runtime/GameManager.cs:11`) | `scene.Managers.AddManager(instance)` (`Engine/ECS/Managers/ManagersManager.cs:23-37`) | Managers tab reflects both assemblies (`Editor/Form1.cs:1398-1481`) |
 | Data component | `DataComponent` (`Engine/ECS/Components/DataComponent.cs:12`) | Attach as a component, link to a database | DatabaseViewer + inspector; see [04-databases.md](04-databases.md) |
@@ -224,7 +224,7 @@ Entities:
 - `GameComponent.isEnabled` starts `false` on the class, but both add paths set it to `true` on attachment and ignore unchanged assignments (`Engine/ECS/GameComponent.cs:16`, `:46-64`; `Engine/ECS/GameObject.cs:213-250`).
 - `OnEnable`/`OnDisable` on `ScriptComponent` and `OnEnabled`/`OnDisabled` on `GameComponent` are distinct hooks with different triggers (`Engine/ECS/Components/ScriptComponent.cs:19-63`; `Engine/ECS/GameComponent.cs:46-76`).
 - `SceneManager` initializes/updates active managers and shuts down registered managers on deactivation, unload, or host shutdown; `IsPersistent` remains inert (`Engine/Runtime/GameManager.cs:11-37`, `:24-25`, `:35-37`; `Engine/Runtime/SceneManager.cs:143-184`).
-- `AddSystem` buckets a system by `UpdatePolicy` at registration time and deduplicates exact types; changing the policy later does not move it to another bucket (`Engine/ECS/Managers/SystemsManager.cs:97-106`).
+- `AddSystem` buckets a system by `UpdatePolicy` at registration time and deduplicates exact types; changing the policy later does not move it to another bucket (`Engine/ECS/Managers/SystemsManager.cs:126-133`).
 - `$ref` resolution covers only `GameObject`, `Component`, and `GameEvent`; other reference payloads deserialize as null. DTO versions are validated but there is no migration hook (`Engine/Serialization/ComponentSerializer.cs:241-286`; `Engine/Serialization/SerializationVersion.cs:12-22`; [03-projects-and-serialization.md](03-projects-and-serialization.md) §YAML conventions and schemas).
 - `SavedGameProjectData/Content/Scenes/HierarchyTest.scene:1-35` is stale JSON using `$type` and a `Children` array, not the YAML DTO described in §9. Do not copy it as a format reference. A portable current-format scene fixture is checked in at `Engine.Tests/TestContent/Fonts/Content/Assets/Scenes/Main.scene:1-8` (`Engine.Tests/TestContent/Fonts/README.md:7-18`); the author's local saved projects remain the end-to-end verification assets — see the [archived verification assets](archive/11-health-todo.md).
 

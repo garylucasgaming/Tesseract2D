@@ -5,18 +5,15 @@ using Xunit;
 namespace Engine.Frontend.Tests;
 
 /// <summary>
-/// Guards the shipped React assets browser artifact. The tool is routed by its
-/// stable manifest id and must expose scoped, accessible browser/preview controls,
-/// declare the approved file command set, and keep preview metadata-only with an
-/// explicit no-public-file-content-read-command limitation.
+/// Source/bundle contracts for the Assets browser: scoped selectors, accessible
+/// controls, the approved file command set (including the A24 preview command),
+/// drag-and-drop import, and the preview honest limitations.
 /// </summary>
 public sealed class AssetsBrowserBundleTests
 {
     private static readonly string[] ScopedSelectors =
     {
-        ".assets-browser-tool .content-root-selector",
         ".assets-browser-tool .preview-pane",
-        ".assets-browser-tool .open-containing-folder",
         ".assets-browser-tool .assets-error",
         ".assets-browser-tool .assets-folder-tree",
         ".assets-browser-tool .assets-breadcrumbs",
@@ -27,19 +24,16 @@ public sealed class AssetsBrowserBundleTests
     private static readonly string[] AccessibleLabels =
     {
         "Assets browser",
-        "Content root",
         "Preview pane",
-        "Open containing folder",
-        "All",
         "Assets folder tree",
         "Breadcrumbs",
         "Open",
         "New Folder",
-        "New File",
+        "Open folder location",
         "Rename",
         "Delete",
         "Reveal in Explorer",
-        "New C# file templates",
+        "Import hint",
     };
 
     private static readonly string[] ApprovedCommandIds =
@@ -47,11 +41,14 @@ public sealed class AssetsBrowserBundleTests
         "files.list",
         "files.createFolder",
         "files.createFile",
-        "files.createTemplate",
+        "files.createScript",
         "files.delete",
+        "files.import",
+        "files.preview",
         "files.rename",
         "files.open",
         "files.reveal",
+        "assets.pendingNavigate",
         "scene.activate",
     };
 
@@ -59,22 +56,15 @@ public sealed class AssetsBrowserBundleTests
     {
         "files.list",
         "files.createFolder",
-        "files.createFile",
+        "files.createScript",
+        "files.import",
+        "files.preview",
         "files.delete",
         "files.rename",
         "files.open",
         "files.reveal",
-        "files.createTemplate",
+        "assets.pendingNavigate",
         "scene.activate",
-    };
-
-    private static readonly string[] TemplateMenuLabels =
-    {
-        "New C# Component",
-        "New C# Data Component",
-        "New C# System Component",
-        "New C# Manager",
-        "New C# Script",
     };
 
     private static readonly string[] ForbiddenTokens =
@@ -82,7 +72,6 @@ public sealed class AssetsBrowserBundleTests
         "fetch(",
         "window.fs",
         "FileReader",
-        "<img",
         "Editor.Backend",
     };
 
@@ -113,7 +102,7 @@ public sealed class AssetsBrowserBundleTests
     public void ReactSourceUsesOnlyApprovedCommandsAndNoForbiddenAccess()
     {
         var source = ReadSource();
-        var ids = Regex.Matches(source, @"'(files\.[A-Za-z.]+|scene\.[A-Za-z.]+)'")
+        var ids = Regex.Matches(source, @"'((?:files|scene|assets)\.[A-Za-z.]+)'")
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(id => id, StringComparer.Ordinal)
@@ -131,7 +120,7 @@ public sealed class AssetsBrowserBundleTests
     {
         var bundle = NormalizeQuotes(ReadGeneratedBundle());
         var source = ReadSource();
-        var commandIds = Regex.Matches(source, @"'(files\.[A-Za-z.]+|scene\.[A-Za-z.]+)'")
+        var commandIds = Regex.Matches(source, @"'((?:files|scene|assets)\.[A-Za-z.]+)'")
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(id => id, StringComparer.Ordinal)
@@ -139,8 +128,8 @@ public sealed class AssetsBrowserBundleTests
 
         Assert.Equal(SourceCommandIds.OrderBy(id => id, StringComparer.Ordinal), commandIds);
         Assert.Contains("\"files.list\"", bundle, StringComparison.Ordinal);
-        Assert.Contains("no public file-content read command", bundle, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("metadata-only", bundle, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("asset-preview-image", bundle, StringComparison.Ordinal);
+        Assert.Contains("asset-preview-text", bundle, StringComparison.Ordinal);
         foreach (var token in ForbiddenTokens)
         {
             Assert.DoesNotContain(token, source, StringComparison.Ordinal);
@@ -170,7 +159,7 @@ public sealed class AssetsBrowserBundleTests
         Assert.Contains("files.rename", source, StringComparison.Ordinal);
         Assert.Contains("files.delete", source, StringComparison.Ordinal);
         Assert.Contains("files.reveal", source, StringComparison.Ordinal);
-        Assert.Contains("no public file-content read command", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("files.preview", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -179,14 +168,13 @@ public sealed class AssetsBrowserBundleTests
         var source = ReadSource();
         var start = source.IndexOf("const renderTreeRows", StringComparison.Ordinal);
         Assert.True(start >= 0, "Missing renderTreeRows block.");
-        var end = source.IndexOf("}, [busy, contentRoot, expanded", start, StringComparison.Ordinal);
+        var end = source.IndexOf("}, [busy, dropHasFiles", start, StringComparison.Ordinal);
         Assert.True(end > start, "Unclosed renderTreeRows block.");
         var renderTreeRows = source.Substring(start, end - start);
 
         Assert.Contains("treeCache[parent]", renderTreeRows, StringComparison.Ordinal);
         Assert.Contains("entry.kind === 'folder'", renderTreeRows, StringComparison.Ordinal);
         Assert.Contains("onDoubleClick={() => openEntry(entry)}", renderTreeRows, StringComparison.Ordinal);
-        Assert.Contains("contentRoot === 'All'", renderTreeRows, StringComparison.Ordinal);
         Assert.DoesNotContain("asset-details-pane", source, StringComparison.Ordinal);
         Assert.DoesNotContain("asset-list", source, StringComparison.Ordinal);
     }
@@ -206,17 +194,25 @@ public sealed class AssetsBrowserBundleTests
     }
 
     [Fact]
-    public void ShippedBundleExposesTheApprovedTemplateContextMenuLabels()
+    public void ShippedBundleExposesTheDragDropImportFlow()
     {
         var bundle = NormalizeQuotes(ReadGeneratedBundle());
         var source = ReadSource();
-        foreach (var label in TemplateMenuLabels)
-        {
-            Assert.Contains(label, bundle, StringComparison.Ordinal);
-        }
 
-        Assert.Contains("files.createTemplate", source, StringComparison.Ordinal);
+        Assert.Contains("\"files.import\"", bundle, StringComparison.Ordinal);
+        Assert.Contains("files.import", source, StringComparison.Ordinal);
+        Assert.Contains("contentBase64", source, StringComparison.Ordinal);
+        Assert.Contains("bufferToBase64", source, StringComparison.Ordinal);
+        Assert.Contains("onDrop", source, StringComparison.Ordinal);
+        Assert.Contains("onDragOver", source, StringComparison.Ordinal);
+        Assert.Contains("dropHasFiles", source, StringComparison.Ordinal);
+        Assert.Contains("MAX_IMPORT_BYTES", source, StringComparison.Ordinal);
         Assert.Contains("assets-context-menu", source, StringComparison.Ordinal);
+
+        // The New File / C# template UI is removed in A19; import supersedes it.
+        Assert.DoesNotContain("files.createTemplate", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("TEMPLATE_ITEMS", source, StringComparison.Ordinal);
+        Assert.DoesNotContain(">New File<", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -245,9 +241,8 @@ public sealed class AssetsBrowserBundleTests
         var readme = File.ReadAllText(Path.Combine(toolDirectory, "README.md"));
         Assert.Contains("tool.json", readme, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("files.list", readme, StringComparison.Ordinal);
+        Assert.Contains("files.preview", readme, StringComparison.Ordinal);
         Assert.Contains("ProjectFilesChanged", readme, StringComparison.Ordinal);
-        Assert.Contains("no public file-content read command", readme, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("metadata-only", readme, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("copy", readme, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -289,19 +284,16 @@ public sealed class AssetsBrowserBundleTests
     }
 
     [Fact]
-    public void ShippedBundleRevealsTheSelectedAssetsEntry()
+    public void ShippedBundleRevealsThroughContextItemsOnly()
     {
+        // A22: the toolbar reveal button was removed; reveal flows through the
+        // context menu (Open folder location / Reveal in Explorer).
         var bundle = NormalizeQuotes(ReadGeneratedBundle());
 
-        var start = bundle.IndexOf("className:\"open-containing-folder\"", StringComparison.Ordinal);
-        Assert.True(start >= 0, "Missing open-containing-folder button in shipped bundle.");
-        var label = bundle.IndexOf("children:\"Open containing folder\"", start, StringComparison.Ordinal);
-        Assert.True(label > start, "Missing open-containing-folder label in shipped bundle.");
-        var button = bundle.Substring(start, label - start);
-
-        Assert.Contains("\"files.reveal\"", button, StringComparison.Ordinal);
-        Assert.Contains("relativePath:", button, StringComparison.Ordinal);
-        Assert.DoesNotContain("navigate(", button, StringComparison.Ordinal);
+        Assert.DoesNotContain("open-containing-folder", bundle, StringComparison.Ordinal);
+        Assert.Contains("Open folder location", bundle, StringComparison.Ordinal);
+        Assert.Contains("Reveal in Explorer", bundle, StringComparison.Ordinal);
+        Assert.Contains("\"files.reveal\"", bundle, StringComparison.Ordinal);
     }
 
     private static string ReadGeneratedBundle()

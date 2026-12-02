@@ -490,7 +490,6 @@ export default function DatabaseTool() {
         <thead>
           <tr>
             <th>Row</th>
-            <th>Asset ID</th>
             {fields.map((field) => (
               <th key={field.name}>{field.displayName || field.name}</th>
             ))}
@@ -515,7 +514,6 @@ export default function DatabaseTool() {
                   Select row
                 </button>
               </td>
-              <td className="database-asset-id">{row.assetId}</td>
               {fields.map((field) => (
                 <td key={field.name}>
                   {row.assetId === selectedAssetId && field.kind !== 'collection' ? (

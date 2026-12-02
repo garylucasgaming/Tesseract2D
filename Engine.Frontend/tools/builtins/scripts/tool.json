@@ -1,0 +1,15 @@
+{
+  "id": "scripts",
+  "title": "Scripts",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write", "project:read", "tools:manage"],
+  "commands": ["files.list", "files.createScript", "assets.navigate", "project.openCode", "tools.open"],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/Scripts",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 680, "height": 440 },
+  "minWidth": 520,
+  "minHeight": 320
+}

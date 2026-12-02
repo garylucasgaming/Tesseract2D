@@ -14,7 +14,7 @@ public class BuiltInToolManifestTests
     private static readonly string[] BuiltInIds =
     {
         "hierarchy", "database", "tilemap", "inspector", "console", "input-actions", "assets",
-        "preferences", "sprite-editor",
+        "preferences", "sprite-editor", "scripts", "managers-systems",
     };
 
     [Fact]
@@ -34,6 +34,8 @@ public class BuiltInToolManifestTests
     [InlineData("input-actions")]
     [InlineData("assets")]
     [InlineData("preferences")]
+    [InlineData("scripts")]
+    [InlineData("managers-systems")]
     public void BuiltInManifestLoadsWithValidApiVersion(string id)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -50,9 +52,11 @@ public class BuiltInToolManifestTests
     [InlineData("inspector", 320, 720)]
     [InlineData("tilemap", 320, 720)]
     [InlineData("console", 720, 360)]
-    [InlineData("assets", 720, 360)]
+    [InlineData("assets", 900, 520)]
     [InlineData("database", 900, 520)]
     [InlineData("sprite-editor", 900, 520)]
+    [InlineData("scripts", 680, 440)]
+    [InlineData("managers-systems", 720, 560)]
     public void SizedBuiltInsDeclareTheirPracticalDefaultGeometry(string id, int width, int height)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));

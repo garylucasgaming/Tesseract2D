@@ -119,7 +119,11 @@ namespace Engine.Core.Serialization
                    sysType != typeof(ScriptComponentSystem) &&
                    sysType != typeof(UIRenderSystem) &&
                    sysType != typeof(UILayoutSystem) &&
-                   sysType != typeof(UIInputSystem))
+                   sysType != typeof(UIInputSystem) &&
+                   sysType != typeof(AudioSystem) &&
+                   sysType != typeof(CameraSystem) &&
+                   sysType != typeof(AnimationSystem) &&
+                   sysType != typeof(InputActionSystem))
                 {
                     string typeName = sysType.AssemblyQualifiedName ?? sysType.FullName;
                     sceneDto.Systems.Add(typeName);

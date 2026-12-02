@@ -47,6 +47,10 @@ namespace Engine.Core.ECS
     {
         private readonly Type _type;
         public HasComponentQuery(Type type) => _type = type;
+
+        /// <summary>Queried component type; the A17 planner reads this for bucket resolution.</summary>
+        public Type ComponentType => _type;
+
         public bool IsMatched(GameObject entity)
         {
             // 👇 FIX: Evaluate the dictionary .Values (the actual component instances)
@@ -69,6 +73,9 @@ namespace Engine.Core.ECS
         {
             _queries = new[] { left, right };
         }
+
+        /// <summary>Child queries; the A17 planner reads this for bucket intersection.</summary>
+        public IReadOnlyList<IComponentQuery> Children => _queries;
 
         public bool IsMatched(GameObject entity)
         {

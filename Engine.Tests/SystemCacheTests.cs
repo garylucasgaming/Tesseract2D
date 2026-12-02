@@ -115,6 +115,82 @@ public class SystemCacheTests
     {
     }
 
+    // A stock authoring state: a system created from the template (or by hand)
+    // whose RequiredComponents query has not been assigned yet.
+    private sealed class NoQuerySystem : GameSystem
+    {
+        public override IComponentQuery RequiredComponents
+        {
+            get;
+            set;
+        }
+
+        public int UpdateCount
+        {
+            get; private set;
+        }
+
+        public override void Update(HashSet<GameObject> gameObjects, float deltaTime)
+        {
+            UpdateCount++;
+        }
+    }
+
+    [Fact]
+    public void AddingASystemWithoutAQueryRegistersItWithoutThrowing()
+    {
+        var scene = new GameScene();
+        var noQuery = new NoQuerySystem();
+
+        scene.Systems.AddSystem(noQuery);
+
+        Assert.Contains(noQuery, scene.Systems.GetRegisteredSystems());
+        Assert.Empty(scene.Systems._systemEntityCache[noQuery]);
+    }
+
+    [Fact]
+    public void EntityChangesDoNotThrowWhileAQueryIsMissing()
+    {
+        var scene = new GameScene();
+        var noQuery = new NoQuerySystem();
+        scene.Systems.AddSystem(noQuery);
+
+        var entity = new GameObject { Name = "Probe" };
+        entity.AddComponent<CacheProbeComponent>();
+        scene.AddGameObject(entity);
+
+        Assert.DoesNotContain(entity, scene.Systems._systemEntityCache[noQuery]);
+    }
+
+    [Fact]
+    public void AssigningAQueryAndRebuildingCachesStartsEntityFlow()
+    {
+        var scene = new GameScene();
+        var noQuery = new NoQuerySystem();
+        scene.Systems.AddSystem(noQuery);
+
+        var entity = new GameObject { Name = "Probe" };
+        entity.AddComponent<CacheProbeComponent>();
+        scene.AddGameObject(entity);
+
+        noQuery.RequiredComponents = Query.Has<CacheProbeComponent>();
+        scene.Systems.RebuildCaches();
+
+        Assert.Contains(entity, scene.Systems._systemEntityCache[noQuery]);
+    }
+
+    [Fact]
+    public void SystemWithoutAQueryStillRunsOnItsUpdatePolicyWithAnEmptySet()
+    {
+        var scene = new GameScene();
+        var noQuery = new NoQuerySystem();
+        scene.Systems.AddSystem(noQuery);
+
+        scene.Systems.Update(deltaTime: 0.016f, playModeActive: true);
+
+        Assert.Equal(1, noQuery.UpdateCount);
+    }
+
     private sealed class CacheProbeSystem : GameSystem
     {
         public override IComponentQuery RequiredComponents

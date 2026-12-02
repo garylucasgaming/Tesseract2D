@@ -41,7 +41,6 @@ public sealed class PropertySchemaService
 
         var fields = GetMembers(type)
             .Select(member => CreateField(member))
-            .OrderBy(field => field.Name, StringComparer.Ordinal)
             .ToArray();
 
         return new PropertySchemaDto(type.FullName ?? type.Name, DisplayNameFor(type), fields);
@@ -193,6 +192,11 @@ public sealed class PropertySchemaService
         return fields
             .Concat(properties)
             .Where(member => IsSupported(GetKind(member.MemberType, member.Name, out _, out _)))
+            // Metadata tokens order all fields before all properties, and within
+            // each table follow source order, so the Inspector shows fields the
+            // way the author wrote them instead of alphabetically. Field/property
+            // interleaving is not preserved.
+            .OrderBy(member => member.Info.MetadataToken)
             .ToArray();
     }
 

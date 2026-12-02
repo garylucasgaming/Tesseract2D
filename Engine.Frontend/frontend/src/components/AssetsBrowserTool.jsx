@@ -3,16 +3,21 @@ import { sendCommand, subscribe } from '../bridge.js';
 
 const REFRESH_EVENTS = new Set(['ProjectFilesChanged']);
 
-const TEMPLATE_ITEMS = [
-  { kind: 'Component', label: 'New C# Component' },
-  { kind: 'DataComponent', label: 'New C# Data Component' },
-  { kind: 'SystemComponent', label: 'New C# System Component' },
-  { kind: 'Manager', label: 'New C# Manager' },
-  { kind: 'Script', label: 'New C# Script' },
-];
+// Alpha import cap, mirrored from the backend's files.import limit.
+const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 
 function failureMessage(failure, fallback) {
   return failure?.message || fallback;
+}
+
+function bufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
 }
 
 function parentPath(path) {
@@ -72,17 +77,29 @@ function assetIcon(entry) {
   );
 }
 
+function dropHasFiles(event) {
+  return Array.from(event.dataTransfer?.types || []).includes('Files');
+}
+
 export default function AssetsBrowserTool() {
   const [relativePath, setRelativePath] = useState('');
   const [entries, setEntries] = useState([]);
   const [treeCache, setTreeCache] = useState({});
+  // Mirror for callbacks that must read the cache without re-subscribing the
+  // event pump on every refresh write.
+  const treeCacheRef = useRef(treeCache);
+
+  useEffect(() => {
+    treeCacheRef.current = treeCache;
+  }, [treeCache]);
   const [expanded, setExpanded] = useState(() => new Set());
-  const [contentRoot, setContentRoot] = useState('All');
   const [selectedPath, setSelectedPath] = useState('');
   const [selectedEntry, setSelectedEntry] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [menu, setMenu] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(0);
   const mountedRef = useRef(true);
   const requestRef = useRef(0);
   const relativePathRef = useRef('');
@@ -111,10 +128,25 @@ export default function AssetsBrowserTool() {
         selectedPathRef.current = selected.path;
         setSelectedPath(selected.path);
         setSelectedEntry(selected);
+        if (selected.kind !== 'folder') {
+          const previewTarget = selected.path;
+          sendCommand('files.preview', { relativePath: previewTarget })
+            .then((dto) => {
+              if (!mountedRef.current || selectedPathRef.current !== previewTarget) return;
+              setPreview(dto ?? null);
+            })
+            .catch(() => {
+              if (!mountedRef.current || selectedPathRef.current !== previewTarget) return;
+              setPreview(null);
+            });
+        } else {
+          setPreview(null);
+        }
       } else {
         selectedPathRef.current = '';
         setSelectedPath('');
         setSelectedEntry(null);
+        setPreview(null);
       }
       setError('');
     } catch (failure) {
@@ -125,33 +157,6 @@ export default function AssetsBrowserTool() {
       if (mountedRef.current && request === requestRef.current) setBusy(false);
     }
   }, []);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    const stop = subscribe((envelope) => {
-      if (!REFRESH_EVENTS.has(envelope?.name)) return;
-      refresh();
-    });
-
-    refresh('');
-    return () => {
-      mountedRef.current = false;
-      stop();
-    };
-  }, [refresh]);
-
-  const contentRoots = useMemo(() => {
-    const labels = new Set(['All']);
-    for (const entry of entries) {
-      const label = String(entry?.contentRoot || '').trim();
-      if (label) labels.add(label);
-    }
-    return Array.from(labels);
-  }, [entries]);
-
-  useEffect(() => {
-    if (!contentRoots.includes(contentRoot)) setContentRoot('All');
-  }, [contentRoot, contentRoots]);
 
   const breadcrumbs = useMemo(() => {
     const result = [{ label: 'project root', path: '' }];
@@ -168,10 +173,27 @@ export default function AssetsBrowserTool() {
     setSelectedPath(entry.path);
     setSelectedEntry(entry);
     setError('');
+    if (entry.kind === 'folder') {
+      setPreview(null);
+      return;
+    }
+
+    const requested = entry.path;
+    sendCommand('files.preview', { relativePath: requested })
+      .then((dto) => {
+        if (!mountedRef.current || selectedPathRef.current !== requested) return;
+        setPreview(dto ?? null);
+      })
+      .catch((failure) => {
+        if (!mountedRef.current || selectedPathRef.current !== requested) return;
+        setPreview(null);
+        setError(failureMessage(failure, `Failed to preview '${entry.name}'.`));
+      });
   }, []);
 
   const navigate = useCallback(async (path, selection = '') => {
     setMenu(null);
+    setPreview(null);
     setError('');
     await refresh(path, selection);
   }, [refresh]);
@@ -182,6 +204,89 @@ export default function AssetsBrowserTool() {
     setTreeCache((previous) => ({ ...previous, [path]: children }));
     return children;
   }, []);
+
+  // Backend event pump: refreshes the tree on project-file changes and honors
+  // assets.navigate payloads so other tools (Scripts) can jump here.
+  const navigateToEntry = useCallback(async (entryPath) => {
+    if (!entryPath) return;
+    const separator = entryPath.lastIndexOf('/');
+    const folder = separator > 0 ? entryPath.slice(0, separator) : '';
+
+    // Two things must hold for the target to be VISIBLE in the tree: every
+    // ancestor is in `expanded` (renderTreeRows recurses only through expanded
+    // folders) and every ancestor has a treeCache listing (rows render strictly
+    // from cached listings, which normally only toggleFolder populates).
+    // Load missing listings first — loadChildren writes treeCache directly,
+    // without the request-sequence guard, so these survive the root refresh
+    // being superseded on a fresh mount.
+    const ancestors = [''];
+    let current = '';
+    for (const segment of folder.split('/').filter(Boolean)) {
+      current = current ? `${current}/${segment}` : segment;
+      if (current !== folder) ancestors.push(current);
+    }
+    for (const ancestor of ancestors) {
+      if (Array.isArray(treeCacheRef.current[ancestor])) {
+        continue;
+      }
+
+      try {
+        await loadChildren(ancestor);
+      } catch (failure) {
+        // A failed ancestor listing (transient IO, window closing mid-mount)
+        // must not abort the whole navigation: continue with what loaded,
+        // surface the error, and still jump — breadcrumbs/preview remain
+        // correct even if a row is missing.
+        setError(failureMessage(failure, 'Failed to load the folder tree for navigation.'));
+        break;
+      }
+    }
+
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      for (const ancestor of ancestors) {
+        if (ancestor) next.add(ancestor);
+      }
+      next.add(folder);
+      return next;
+    });
+    void navigate(folder, entryPath);
+  }, [loadChildren, navigate]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const stop = subscribe((envelope) => {
+      if (!REFRESH_EVENTS.has(envelope?.name)) return;
+      // A27: cross-tool navigation — a payload with { path, action: 'navigate' }
+      // jumps to the containing folder and selects the entry.
+      const navigatePath = envelope?.payload?.action === 'navigate'
+        ? String(envelope.payload?.path || '')
+        : '';
+      if (navigatePath) {
+        void navigateToEntry(navigatePath);
+        return;
+      }
+      refresh();
+    });
+
+    refresh('');
+
+    // The tool window may have been opened BY a navigation request; that event
+    // was published before this webview mounted, so it was missed. Consume any
+    // pending target the backend kept for exactly this case.
+    sendCommand('assets.pendingNavigate', {})
+      .then((dto) => {
+        const pendingPath = String(dto?.relativePath || '');
+        if (!mountedRef.current || !pendingPath) return;
+        void navigateToEntry(pendingPath);
+      })
+      .catch(() => { });
+
+    return () => {
+      mountedRef.current = false;
+      stop();
+    };
+  }, [navigateToEntry, refresh]);
 
   const toggleFolder = useCallback(async (entry) => {
     if (expanded.has(entry.path)) {
@@ -260,6 +365,23 @@ export default function AssetsBrowserTool() {
     await runEntryCommand(id, { relativePath: relative }, fallback);
   }, [menu, runEntryCommand]);
 
+  // WinForms project-explorer parity (A25): the "C#" submenu and New Font item
+  // create one file from the repository template via files.createScript. The
+  // className becomes the file name; the backend validates and substitutes it
+  // into the template.
+  const createScriptEntry = useCallback(async (kind, promptLabel) => {
+    if (!menu) return;
+    const name = window.prompt(promptLabel, 'NewName');
+    if (!name || !name.trim()) {
+      setMenu(null);
+      return;
+    }
+    await runEntryCommand(
+      'files.createScript',
+      { relativePath: menuDirectory(menu.entry), kind, className: name.trim() },
+      `Failed to create the ${kind} file.`);
+  }, [menu, runEntryCommand]);
+
   const renameEntry = useCallback(async () => {
     if (!menu?.entry) return;
     const name = window.prompt('New name', menu.entry.name);
@@ -294,32 +416,59 @@ export default function AssetsBrowserTool() {
       'Failed to reveal the project entry.');
   }, [menu, runEntryCommand]);
 
-  const createTemplate = useCallback(async (item) => {
-    if (!menu) return;
-    const className = window.prompt(`Class name for ${item.label}`, 'NewClass');
+  // Explorer drag-and-drop import (A19): files dropped anywhere in the browser
+  // import into the browsed folder; folder rows import into that folder. Content
+  // is read in the webview and sent as base64 because WebView2 File objects do
+  // not expose source paths. The backend auto-renames collisions and reports the
+  // final path, which becomes the selection.
+  const importFiles = useCallback(async (fileList, targetFolder) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
     setMenu(null);
-    if (!className || !className.trim()) return;
-
-    const relative = menuDirectory(menu.entry);
+    setError('');
+    setImporting(files.length);
     try {
-      await sendCommand('files.createTemplate', {
-        relativePath: relative,
-        kind: item.kind,
-        className: className.trim(),
-      });
+      let lastPath = '';
+      for (const file of files) {
+        if (file.size > MAX_IMPORT_BYTES) {
+          throw new Error(`'${file.name}' exceeds the 64 MB Alpha import limit.`);
+        }
+
+        const target = joinPath(targetFolder, file.name);
+        if (!target) {
+          throw new Error(`'${file.name}' is not a valid single file name.`);
+        }
+
+        const contentBase64 = bufferToBase64(await file.arrayBuffer());
+        const result = await sendCommand('files.import', { relativePath: target, contentBase64 });
+        lastPath = result?.relativePath || lastPath;
+      }
+
       setError('');
-      await refresh(relative, '');
+      await refresh(targetFolder, lastPath);
     } catch (failure) {
-      setError(failureMessage(failure, 'Failed to create the C# template.'));
+      setError(failureMessage(failure, 'Failed to import the dropped files.'));
+    } finally {
+      if (mountedRef.current) setImporting(0);
     }
-  }, [menu, refresh]);
+  }, [refresh]);
+
+  const handleBrowserDragOver = useCallback((event) => {
+    if (!dropHasFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  }, []);
+
+  const handleBrowserDrop = useCallback((event) => {
+    if (!dropHasFiles(event) || !event.dataTransfer.files?.length) return;
+    event.preventDefault();
+    void importFiles(event.dataTransfer.files, relativePathRef.current);
+  }, [importFiles]);
 
   const renderTreeRows = useCallback((parent, depth) => {
     const cached = Array.isArray(treeCache[parent]) ? treeCache[parent] : [];
-    const visible = cached.filter((entry) =>
-      contentRoot === 'All' || entry.contentRoot === contentRoot);
 
-    return visible.map((entry) => {
+    return cached.map((entry) => {
       const isFolder = entry.kind === 'folder';
       const isExpanded = isFolder && expanded.has(entry.path);
       const classes = ['asset-tree-row'];
@@ -332,6 +481,18 @@ export default function AssetsBrowserTool() {
             style={{ paddingLeft: `${depth * 12}px` }}
             onContextMenu={(event) => openContextMenu(event, entry)}
             onDoubleClick={() => openEntry(entry)}
+            onDragOver={isFolder ? (event) => {
+              if (!dropHasFiles(event)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+            } : undefined}
+            onDrop={isFolder ? (event) => {
+              if (!dropHasFiles(event) || !event.dataTransfer.files?.length) return;
+              event.preventDefault();
+              event.stopPropagation();
+              void importFiles(event.dataTransfer.files, entry.path);
+            } : undefined}
           >
             {isFolder ? (
               <button
@@ -361,33 +522,17 @@ export default function AssetsBrowserTool() {
         </Fragment>
       );
     });
-  }, [busy, contentRoot, expanded, openContextMenu, openEntry, selectEntry, selectedPath, toggleFolder, treeCache]);
+  }, [busy, dropHasFiles, expanded, importFiles, openContextMenu, openEntry, selectEntry, selectedPath, toggleFolder, treeCache]);
 
   return (
-    <section className="panel assets-browser-tool" aria-label="Assets browser">
+    <section
+      className="panel assets-browser-tool"
+      aria-label="Assets browser"
+      onDragOver={handleBrowserDragOver}
+      onDrop={handleBrowserDrop}
+    >
       <div className="assets-browser-controls">
-        <label className="assets-field">
-          <span>Content root</span>
-          <select
-            className="content-root-selector"
-            aria-label="Content root"
-            value={contentRoot}
-            disabled={busy}
-            onChange={(event) => setContentRoot(event.target.value)}
-          >
-            {contentRoots.map((label) => <option key={label} value={label}>{label}</option>)}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="open-containing-folder"
-          aria-label="Open containing folder"
-          disabled={busy || !selectedEntry}
-          onClick={() => sendCommand('files.reveal', { relativePath: selectedEntry.path })}
-        >
-          Open containing folder
-        </button>
-        <span className="muted">{busy ? 'LOADING' : 'LIVE'} · {pathLabel(relativePath)}</span>
+        <span className="muted">{importing > 0 ? `IMPORTING ${importing}` : busy ? 'LOADING' : 'LIVE'} · {pathLabel(relativePath)}</span>
       </div>
 
       <nav className="assets-breadcrumbs" aria-label="Breadcrumbs">
@@ -429,6 +574,27 @@ export default function AssetsBrowserTool() {
         <aside className="preview-pane" aria-label="Preview pane">
           <span className="console-filter">PREVIEW</span>
           {selectedEntry ? (
+            preview ? (
+              preview.kind === 'image' && preview.content ? (
+                <span className="asset-preview-image-wrap">
+                  <img
+                    className="asset-preview-image"
+                    src={preview.content}
+                    alt={`Preview of ${selectedEntry.name}`}
+                  />
+                </span>
+              ) : preview.kind === 'text' && preview.content !== null && preview.content !== undefined ? (
+                <pre className="asset-preview-text">{preview.content}</pre>
+              ) : (
+                <p className="muted">{preview.note || preview.issue || 'No preview available.'}</p>
+              )
+            ) : (
+              <p className="muted">Loading preview…</p>
+            )
+          ) : (
+            <p className="muted">Select an entry to inspect its metadata.</p>
+          )}
+          {selectedEntry && (
             <dl className="asset-preview-meta">
               <dt>Name</dt>
               <dd>{selectedEntry.name}</dd>
@@ -439,12 +605,7 @@ export default function AssetsBrowserTool() {
               <dt>ContentRoot</dt>
               <dd>{selectedEntry.contentRoot}</dd>
             </dl>
-          ) : (
-            <p className="muted">Select an entry to inspect its metadata.</p>
           )}
-          <p className="asset-preview-limitation">
-            Metadata-only preview: Alpha has no public file-content read command, so text/image bytes are not loaded and source files are not claimed as built XNB content.
-          </p>
         </aside>
       </div>
 
@@ -457,24 +618,25 @@ export default function AssetsBrowserTool() {
           onMouseLeave={() => setMenu(null)}
         >
           <button type="button" role="menuitem" aria-label="New Folder" onClick={() => createNamedEntry('files.createFolder', 'New folder name', 'Failed to create the folder.')}>New Folder</button>
-          <button type="button" role="menuitem" aria-label="New File" onClick={() => createNamedEntry('files.createFile', 'New file name', 'Failed to create the file.')}>New File</button>
+          <button type="button" role="menuitem" aria-label="Open folder location" onClick={() => runEntryCommand(
+            'files.reveal',
+            { relativePath: menuDirectory(menu.entry) },
+            'Failed to open the folder location.')}>Open folder location</button>
+          <span className="context-menu-divider" />
+          <span className="context-menu-heading" aria-label="C# templates">New C#</span>
+          <button type="button" role="menuitem" aria-label="New Script" onClick={() => createScriptEntry('Script', 'Script class name')}>New Script</button>
+          <button type="button" role="menuitem" aria-label="New Component" onClick={() => createScriptEntry('Component', 'Component class name')}>New Component</button>
+          <button type="button" role="menuitem" aria-label="New Data Component" onClick={() => createScriptEntry('DataComponent', 'Data component class name')}>New Data Component</button>
+          <button type="button" role="menuitem" aria-label="New System" onClick={() => createScriptEntry('SystemComponent', 'System class name')}>New System</button>
+          <button type="button" role="menuitem" aria-label="New Manager" onClick={() => createScriptEntry('Manager', 'Manager class name')}>New Manager</button>
+          <button type="button" role="menuitem" aria-label="New Font" onClick={() => createScriptEntry('Font', 'Font asset name')}>New Font</button>
+          <span className="context-menu-divider" />
           <button type="button" role="menuitem" aria-label="Rename" onClick={renameEntry}>Rename</button>
           <button type="button" role="menuitem" aria-label="Delete" onClick={deleteEntry}>Delete</button>
           <button type="button" role="menuitem" aria-label="Open" onClick={() => openEntry(menu.entry)}>Open</button>
           <button type="button" role="menuitem" aria-label="Reveal in Explorer" onClick={revealEntry}>Reveal in Explorer</button>
           <span className="context-menu-divider" />
-          <span className="context-menu-heading" aria-label="New C# file templates">New C# file templates</span>
-          {TEMPLATE_ITEMS.map((item) => (
-            <button
-              key={item.kind}
-              type="button"
-              role="menuitem"
-              aria-label={item.label}
-              onClick={() => createTemplate(item)}
-            >
-              {item.label}
-            </button>
-          ))}
+          <span className="context-menu-heading" aria-label="Import hint">Import files by dragging them from Explorer</span>
         </div>
       )}
     </section>

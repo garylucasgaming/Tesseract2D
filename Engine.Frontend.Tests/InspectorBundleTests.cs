@@ -287,7 +287,7 @@ public class InspectorBundleTests
         const string Marker = "aria-label=\"GameObject Name\"";
         var start = source.IndexOf(Marker, StringComparison.Ordinal);
         Assert.True(start >= 0, "GameObject name input not found.");
-        var end = source.IndexOf("<label className=\"inspector-field\">", start + Marker.Length, StringComparison.Ordinal);
+        var end = source.IndexOf("<div className=\"inspector-gameobject-id-row\">", start + Marker.Length, StringComparison.Ordinal);
         Assert.True(end > start, "GameObject name block is not closed.");
         return source.Substring(start, end - start);
     }

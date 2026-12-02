@@ -6,7 +6,9 @@ import DatabaseTool from './DatabaseTool.jsx';
 import HierarchyTool from './HierarchyTool.jsx';
 import InputActionsTool from './InputActionsTool.jsx';
 import InspectorTool from './InspectorTool.jsx';
+import ManagersSystemsTool from './ManagersSystemsTool.jsx';
 import PreferencesTool from './PreferencesTool.jsx';
+import ScriptsTool from './ScriptsTool.jsx';
 import SpriteEditorTool from './SpriteEditorTool.jsx';
 import TilemapTool from './TilemapTool.jsx';
 import ToolPlaceholder from './ToolPlaceholder.jsx';
@@ -18,7 +20,9 @@ const REAL_TOOL_BODIES = {
   hierarchy: HierarchyTool,
   'input-actions': InputActionsTool,
   inspector: InspectorTool,
+  'managers-systems': ManagersSystemsTool,
   preferences: PreferencesTool,
+  scripts: ScriptsTool,
   'sprite-editor': SpriteEditorTool,
   tilemap: TilemapTool,
 };

@@ -12,4 +12,9 @@
     <ProjectReference Include="..\Engine.Content\Engine.Content.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\Editor\Templates\.cs\*.tmpl" Link="Templates\.cs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Editor\Templates\.spritefont\*.spritefont" Link="Templates\.spritefont\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

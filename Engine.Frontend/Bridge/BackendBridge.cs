@@ -25,17 +25,13 @@ public sealed class BackendBridge : IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly object _logThrottleGate = new();
     private readonly Dictionary<string, long> _lastLogSeen = new(StringComparer.Ordinal);
-    private readonly Channel<string> _outgoing = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
+    private readonly Channel<object> _outgoing = Channel.CreateUnbounded<object>(new UnboundedChannelOptions
     {
         SingleReader = true,
         SingleWriter = false,
     });
     private readonly CancellationTokenSource _deliveryCts = new();
     private readonly Task _deliveryWorker;
-    private readonly object _drainGate = new();
-    private long _enqueuedCount;
-    private long _deliveredCount;
-    private TaskCompletionSource _drainedSignal = CreateDrainedSignal();
     private bool _disposed;
 
     public BackendBridge(
@@ -84,17 +80,18 @@ public sealed class BackendBridge : IDisposable
 
     /// <summary>
     /// Completes when every message enqueued so far has been handed to the web
-    /// broadcaster. Tests await this instead of relying on delivery timing.
+    /// broadcaster. Hang-proof by construction: the idle marker rides the SAME
+    /// FIFO channel as the messages, so the worker can only complete it after
+    /// delivering everything queued ahead of it — no counters or signals to race.
     /// </summary>
     public Task WaitForIdleDeliveryAsync()
     {
-        lock (_drainGate)
-        {
-            if (Interlocked.Read(ref _deliveredCount) >= Interlocked.Read(ref _enqueuedCount))
-                return Task.CompletedTask;
+        if (_disposed)
+            return Task.CompletedTask;
 
-            return _drainedSignal.Task;
-        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _outgoing.Writer.TryWrite(completion);
+        return completion.Task;
     }
 
     public void Dispose()
@@ -121,48 +118,30 @@ public sealed class BackendBridge : IDisposable
     {
         try
         {
-            await foreach (var message in _outgoing.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+            await foreach (var item in _outgoing.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
+                if (item is TaskCompletionSource idleMarker)
+                {
+                    // Everything queued before this marker has been delivered.
+                    idleMarker.TrySetResult();
+                    continue;
+                }
+
                 try
                 {
-                    _sendToWeb(message);
+                    if (item is string message)
+                        _sendToWeb(message);
                 }
                 catch (Exception)
                 {
                     // A closed webview must not break delivery for the others.
                 }
-
-                SignalDrainedIfIdle();
             }
         }
         catch (OperationCanceledException)
         {
             // Shutdown: pending messages are moot.
         }
-    }
-
-    private void SignalDrainedIfIdle()
-    {
-        lock (_drainGate)
-        {
-            if (Interlocked.Read(ref _deliveredCount) >= Interlocked.Read(ref _enqueuedCount))
-            {
-                _drainedSignal.TrySetResult();
-                _drainedSignal = CreateDrainedSignal();
-            }
-        }
-    }
-
-    private static TaskCompletionSource CreateDrainedSignal()
-        => new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    private void Enqueue(string message)
-    {
-        if (_disposed)
-            return;
-
-        Interlocked.Increment(ref _enqueuedCount);
-        _outgoing.Writer.TryWrite(message);
     }
 
     private static bool TryParseEnvelope(
@@ -220,7 +199,6 @@ public sealed class BackendBridge : IDisposable
 
         Enqueue(BridgeMessages.SerializeEvent(editorEvent));
     }
-
     private bool ShouldForwardLog(EditorEvent editorEvent)
     {
         var key = GetLogEventKey(editorEvent);
@@ -264,5 +242,14 @@ public sealed class BackendBridge : IDisposable
     private void SendResult(CommandResult result, string requestId)
     {
         Enqueue(BridgeMessages.SerializeResult(requestId, result));
+    }
+
+    /// <summary>Queues one outgoing item (message or idle marker) behind prior work.</summary>
+    private void Enqueue(object item)
+    {
+        if (_disposed)
+            return;
+
+        _outgoing.Writer.TryWrite(item);
     }
 }

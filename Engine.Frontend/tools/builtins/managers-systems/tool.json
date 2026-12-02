@@ -1,0 +1,15 @@
+{
+  "id": "managers-systems",
+  "title": "Managers & Systems",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["scene:read", "scene:write"],
+  "commands": ["lifecycle.list", "lifecycle.addManager", "lifecycle.removeManager", "lifecycle.addSystem", "lifecycle.removeSystem", "scripts.reloadTypes"],
+  "events": ["SceneLifecycleChanged", "ScriptTypesReloaded", "CommandFailed"],
+  "menu": "Window/Managers & Systems",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 720, "height": 560 },
+  "minWidth": 560,
+  "minHeight": 400
+}

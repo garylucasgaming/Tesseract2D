@@ -75,6 +75,27 @@ public sealed class EditorShellController
         if (!ViewportSlotMessage.TryParse(message, out var slot))
             return false;
 
+        // A38 resize diagnostics: the author-reported "viewport stays 1280x720
+        // when the main window shrinks below it" needs the slot side observed.
+        // Log only on change so a continuous resize does not spam.
+        lock (_gate)
+        {
+            if (_lastSlot is not { } last ||
+                last.Width != slot.Width ||
+                last.Height != slot.Height)
+            {
+                Log.Info(
+                    $"[ViewportResize] shell reported slot {slot.Width}x{slot.Height} at {slot.X},{slot.Y}",
+                    source: "ViewportResize",
+                    category: "Viewport",
+                    data: new Dictionary<string, object?>
+                    {
+                        ["width"] = slot.Width,
+                        ["height"] = slot.Height,
+                    });
+            }
+        }
+
         bool startViewport;
         ViewportPlacement? placement = null;
         lock (_gate)

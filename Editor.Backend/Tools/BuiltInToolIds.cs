@@ -14,6 +14,8 @@ public static class BuiltInToolIds
     public const string InputActions = "input-actions";
     public const string Assets = "assets";
     public const string Preferences = "preferences";
+    public const string Scripts = "scripts";
+    public const string ManagersSystems = "managers-systems";
 
     // Kept for the legacy compiled descriptor in BuiltInToolManifests; it is not a
     // manifest shipped with the Alpha built-in suite.
@@ -22,5 +24,6 @@ public static class BuiltInToolIds
     public static IReadOnlyList<string> All { get; } = new[]
     {
         Hierarchy, Database, Tilemap, Inspector, Console, InputActions, Assets, Preferences,
+        Scripts, ManagersSystems,
     };
 }

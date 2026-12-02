@@ -136,7 +136,16 @@ namespace Engine.Core.ECS.Managers
             var matchingSet = new HashSet<GameObject>();
             _systemEntityCache[system] = matchingSet;
 
-            // Ingest any pre-existing entities in the scene that match this query immediately
+            // Ingest any pre-existing entities in the scene that match this query immediately.
+            // A system without a query is a legitimate mid-authoring state: register it with an
+            // empty warm cache and let it start receiving entities once a query is assigned
+            // and the caches rebuild.
+            if(system.RequiredComponents == null)
+            {
+                Log.Warning($"[SystemsManager] System '{systemType.Name}' has no RequiredComponents query; it will receive no entities until one is assigned.");
+                return;
+            }
+
             if(ContextScene?.Entities != null)
             {
                 var matchedList = ContextScene.Entities.GetQuery(system.RequiredComponents);
@@ -159,6 +168,18 @@ namespace Engine.Core.ECS.Managers
             RebuildCaches();
         }
 
+        /// <summary>
+        /// Returns the currently registered systems (built-ins included), in the
+        /// order the registry currently holds them. Read-only snapshot for
+        /// editors and serializers; the returned list is a copy and does not
+        /// track later registrations, and the order is an implementation detail
+        /// (callers sort for display).
+        /// </summary>
+        public IReadOnlyList<GameSystem> GetRegisteredSystems()
+        {
+            return _systemEntityCache.Keys.ToList();
+        }
+
         public void RebuildCaches()
         {
             foreach(var kvp in _systemEntityCache)
@@ -167,6 +188,10 @@ namespace Engine.Core.ECS.Managers
                 cache.Clear();
 
                 if(ContextScene?.Entities == null)
+                    continue;
+
+                // Systems without a query keep an empty warm cache until one is assigned.
+                if(kvp.Key.RequiredComponents == null)
                     continue;
 
                 foreach(var entity in ContextScene.Entities.GetQuery(kvp.Key.RequiredComponents))
@@ -348,7 +373,10 @@ namespace Engine.Core.ECS.Managers
                 var cache = kvp.Value;
 
                 bool wasInCache = cache.Contains(entity);
-                bool matches = entity.isActive && system.RequiredComponents.IsMatched(entity);
+                // Systems without a query match nothing until one is assigned.
+                bool matches = entity.isActive &&
+                               system.RequiredComponents != null &&
+                               system.RequiredComponents.IsMatched(entity);
 
                 // The cache is derived state: reconcile it on every mutation, including removal.
                 if(matches)

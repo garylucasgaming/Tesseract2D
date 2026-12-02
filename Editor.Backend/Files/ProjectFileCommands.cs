@@ -34,6 +34,12 @@ public sealed class ProjectFileCommands
 
     private const int MaxLinkHops = 40;
 
+    /// <summary>Alpha import size cap for one dropped file, decoded bytes.</summary>
+    private const long MaxImportBytes = 64L * 1024 * 1024;
+
+    /// <summary>Preview cap for text content and image data URLs.</summary>
+    private const long MaxPreviewTextBytes = 256L * 1024;
+
     private readonly EditorSceneSession _session;
     private readonly IRecycleBinDeleter _recycleBin;
     private readonly Func<string, string?> _resolveLinkTarget;
@@ -156,16 +162,51 @@ public sealed class ProjectFileCommands
 
         catalog.Register(
             CreateMetadata(
-                "files.createTemplate",
-                "Create Project C# Template",
+                "files.import",
+                "Import Project File",
+                new[] { "relativePath", "contentBase64" },
+                new[] { EditorEventTypes.ProjectFilesChanged },
+                "files:write"),
+            (input, _) =>
+            {
+                var request = Deserialize(input);
+                return Serialize(Import(request.RelativePath, request.ContentBase64));
+            });
+
+        catalog.Register(
+            CreateMetadata(
+                "files.createScript",
+                "Create Project Script",
                 new[] { "relativePath", "kind", "className" },
                 new[] { EditorEventTypes.ProjectFilesChanged },
                 "files:write"),
             (input, _) =>
             {
                 var request = Deserialize(input);
-                return Serialize(CreateTemplate(request.RelativePath, request.Kind, request.ClassName));
+                return Serialize(CreateScript(request.RelativePath, request.Kind, request.ClassName));
             });
+
+        catalog.Register(
+            CreateMetadata(
+                "files.preview",
+                "Preview Project File",
+                new[] { "relativePath" },
+                Array.Empty<string>(),
+                "files:read"),
+            (input, _) =>
+            {
+                var request = Deserialize(input);
+                return Serialize(Preview(request.RelativePath));
+            });
+
+        catalog.Register(
+            CreateMetadata(
+                "project.openCode",
+                "Open Code Project",
+                Array.Empty<string>(),
+                Array.Empty<string>(),
+                "project:read"),
+            (input, _) => Serialize(OpenCodeProject()));
     }
 
     public ProjectFileListDto List(string? relativePath)
@@ -344,12 +385,30 @@ public sealed class ProjectFileCommands
                 resolved.FullPath);
         }
 
-        _launchProcess(new ProcessLaunchRequest(resolved.FullPath, string.Empty, UseShellExecute: true));
-        return new ProjectFileMutationDto(
-            resolved.RelativePath,
-            "file",
-            Classify(resolved.Root, resolved.FullPath),
-            $"Opened '{resolved.RelativePath}' with the operating system shell.");
+        try
+        {
+            _launchProcess(new ProcessLaunchRequest(resolved.FullPath, string.Empty, UseShellExecute: true));
+            return new ProjectFileMutationDto(
+                resolved.RelativePath,
+                "file",
+                Classify(resolved.Root, resolved.FullPath),
+                $"Opened '{resolved.RelativePath}' with the operating system shell.");
+        }
+        catch (Exception ex)
+        {
+            // Files without a shell association (source code on machines without
+            // an IDE handler) would otherwise surface a bare "command failed";
+            // reveal the file in Explorer instead and say so honestly. The lead
+            // sentence describes the fallback, not a guessed cause.
+            var arguments = $"/select,\"{resolved.FullPath}\"";
+            _launchProcess(new ProcessLaunchRequest("explorer.exe", arguments, UseShellExecute: false));
+            return new ProjectFileMutationDto(
+                resolved.RelativePath,
+                "file",
+                Classify(resolved.Root, resolved.FullPath),
+                $"Could not open '{resolved.RelativePath}' with the operating system shell ({ex.Message}); "
+                + "revealed it in File Explorer instead.");
+        }
     }
 
     public ProjectFileMutationDto Reveal(string? relativePath)
@@ -374,7 +433,281 @@ public sealed class ProjectFileCommands
             $"Revealed '{resolved.RelativePath}' in File Explorer.");
     }
 
-    public ProjectFileMutationDto CreateTemplate(string? relativePath, string? kind, string? className)
+    /// <summary>
+    /// Writes one imported asset file (base64 content from a browser file drop)
+    /// under a project-relative path. A name collision auto-renames with a
+    /// numeric suffix — the same rule the prefab/spritesheet flows use — and the
+    /// mutation DTO returns the final path so the caller can select it.
+    /// </summary>
+    public ProjectFileMutationDto Import(string? relativePath, string? contentBase64)
+    {
+        var resolved = Resolve(relativePath, allowRoot: false);
+        RejectReparsePoint(resolved.FullPath, resolved.RelativePath);
+
+        if (contentBase64 is null)
+        {
+            throw new ArgumentException(
+                "Imported file content is required as base64.", nameof(contentBase64));
+        }
+
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(contentBase64);
+        }
+        catch (FormatException exception)
+        {
+            throw new ArgumentException(
+                "Imported file content is not valid base64.", exception);
+        }
+
+        if (bytes.Length > MaxImportBytes)
+        {
+            throw new ArgumentException(
+                $"Imported file exceeds the {MaxImportBytes / (1024 * 1024)} MB Alpha import limit.",
+                nameof(contentBase64));
+        }
+
+        var directory = Path.GetDirectoryName(resolved.FullPath);
+        if (string.IsNullOrEmpty(directory) || !IsWithin(resolved.Root, directory))
+        {
+            throw new InvalidOperationException(
+                $"Import path '{resolved.RelativePath}' resolves outside the project root.");
+        }
+
+        Directory.CreateDirectory(directory);
+        var finalPath = UniqueTarget(resolved.FullPath);
+        File.WriteAllBytes(finalPath, bytes);
+
+        var finalRelative = ToRelativePath(resolved.Root, finalPath);
+        return new ProjectFileMutationDto(
+            finalRelative,
+            "file",
+            Classify(resolved.Root, finalPath),
+            $"Imported '{finalRelative}' under the project root.");
+    }
+
+    private string UniqueTarget(string fullPath)
+    {
+        if (!File.Exists(fullPath))
+        {
+            return fullPath;
+        }
+
+        var directory = Path.GetDirectoryName(fullPath) ?? string.Empty;
+        var stem = Path.GetFileNameWithoutExtension(fullPath);
+        var extension = Path.GetExtension(fullPath);
+        for (var index = 2; ; index++)
+        {
+            var candidate = Path.Combine(directory, $"{stem} ({index}){extension}");
+            if (!File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
+    private (string Root, string RelativePath, string FullPath) ResolveForShell(string? relativePath)
+    {
+        var resolved = Resolve(relativePath, allowRoot: false);
+        RejectReparsePoint(resolved.FullPath, resolved.RelativePath);
+        return resolved;
+    }
+
+    /// <summary>
+    /// Opens the project's code in the system's associated IDE — the Unity
+    /// "Open C# Project" equivalent (A28). Resolution order:
+    /// <c>&lt;root&gt;/&lt;ProjectName&gt;.sln</c>, then any <c>*.sln</c> at the
+    /// project root, then the gameplay csproj via
+    /// <see cref="ProjectPaths.GetGameplayProjectPath"/>, then any
+    /// <c>Source/**/*.csproj</c>. Shell-executes the resolved file, falling back
+    /// to an Explorer reveal with an honest message when nothing is associated.
+    /// </summary>
+    public ProjectFileMutationDto OpenCodeProject()
+    {
+        var rootPath = _session.RequireProjectRootPath();
+        var projectName = _session.RequireProjectName();
+        var manifest = _session.RequireProjectManifest();
+        var candidates = new List<string>
+        {
+            Path.Combine(rootPath, $"{manifest.ProjectName}.sln"),
+            Path.Combine(rootPath, $"{projectName}.sln"),
+            ProjectPaths.GetGameplayProjectPath(rootPath, projectName),
+            Path.Combine(rootPath, "Source", $"{projectName}.Gameplay", $"{projectName}.Gameplay.csproj"),
+        };
+
+        // Suffix candidates: any solution/csproj on disk (first by path order).
+        candidates.AddRange(Directory.EnumerateFiles(rootPath, "*.sln", SearchOption.TopDirectoryOnly)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase));
+        var sourceRoot = Path.Combine(rootPath, "Source");
+        if (Directory.Exists(sourceRoot))
+        {
+            candidates.AddRange(Directory.EnumerateFiles(
+                    sourceRoot,
+                    "*.csproj",
+                    SearchOption.AllDirectories)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase));
+        }
+
+        var resolvedPath = candidates
+            .Where(File.Exists)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault()
+            ?? throw new FileNotFoundException(
+                "No solution or gameplay project file was found for this project "
+                + $"looked for '<root>/<name>.sln' and 'Source/<name>.Gameplay/<name>.Gameplay.csproj' under '{rootPath}'.");
+
+        try
+        {
+            _launchProcess(new ProcessLaunchRequest(resolvedPath, string.Empty, UseShellExecute: true));
+            return new ProjectFileMutationDto(
+                resolvedPath[rootPath.Length..].TrimStart('\\', '/').Replace('\\', '/'),
+                "file",
+                "Source",
+                $"Opened '{Path.GetFileName(resolvedPath)}' with the operating system shell.");
+        }
+        catch (Exception ex)
+        {
+            var arguments = $"/select,\"{resolvedPath}\"";
+            _launchProcess(new ProcessLaunchRequest("explorer.exe", arguments, UseShellExecute: false));
+            return new ProjectFileMutationDto(
+                resolvedPath[rootPath.Length..].TrimStart('\\', '/').Replace('\\', '/'),
+                "file",
+                "Source",
+                $"Could not open '{Path.GetFileName(resolvedPath)}' with the operating system shell ({ex.Message}); "
+                + "revealed it in File Explorer instead.");
+        }
+    }
+
+    /// <summary>
+    /// Validates a project-relative path with the standard guards (canonical
+    /// resolution, root containment, reparse-point rejection, existence) and
+    /// returns the canonical forward-slash project-relative path. Used by
+    /// navigation commands that must not trust frontend-supplied paths.
+    /// </summary>
+    public string Canonicalize(string? relativePath)
+    {
+        var resolved = Resolve(relativePath, allowRoot: false);
+        RejectReparsePoint(resolved.FullPath, resolved.RelativePath);
+        if (!File.Exists(resolved.FullPath) && !Directory.Exists(resolved.FullPath))
+        {
+            throw new FileNotFoundException(
+                $"Project path '{resolved.RelativePath}' does not exist.",
+                resolved.FullPath);
+        }
+
+        return resolved.RelativePath;
+    }
+
+    /// <summary>
+    /// Alpha asset preview: images become CSP-safe data URLs (PNG + JPEG via
+    /// magic-byte checks), text-family files return their content with a size
+    /// cap, and everything else reports <c>unsupported</c>. Read-only — no file
+    /// bytes leave unless the format is previewable.
+    /// </summary>
+    public FilePreviewDto Preview(string? relativePath)
+    {
+        var resolved = Resolve(relativePath, allowRoot: false);
+        RejectReparsePoint(resolved.FullPath, resolved.RelativePath);
+
+        if (!File.Exists(resolved.FullPath))
+        {
+            throw new FileNotFoundException(
+                $"Project file '{resolved.RelativePath}' does not exist.",
+                resolved.FullPath);
+        }
+
+        // Check the size before reading: a multi-GB asset must be rejected without
+        // allocating the full byte array.
+        var fileInfo = new FileInfo(resolved.FullPath);
+        if (fileInfo.Length > MaxPreviewTextBytes)
+        {
+            var extensionForCap = Path.GetExtension(resolved.FullPath).ToLowerInvariant();
+            return new FilePreviewDto(
+                resolved.RelativePath,
+                extensionForCap is ".png" or ".jpg" or ".jpeg" ? "image" : "text",
+                null,
+                $"file-exceeds-{MaxPreviewTextBytes / 1024}KB",
+                null);
+        }
+
+        var bytes = File.ReadAllBytes(resolved.FullPath);
+        var extension = Path.GetExtension(resolved.FullPath).ToLowerInvariant();
+
+        if (extension is ".png" or ".jpg" or ".jpeg")
+        {
+            if (TryBuildImageDataUrl(bytes, extension, out var dataUrl, out var imageError))
+            {
+                return new FilePreviewDto(
+                    resolved.RelativePath,
+                    "image",
+                    dataUrl,
+                    null,
+                    null);
+            }
+
+            return new FilePreviewDto(
+                resolved.RelativePath,
+                "image",
+                null,
+                imageError ?? "unrecognized",
+                null);
+        }
+
+        if (extension is ".cs" or ".scene" or ".data" or ".json" or ".yaml" or ".yml"
+            or ".txt" or ".spritefont" or ".prefab" or ".sprsheet" or ".tmpl")
+        {
+            if (bytes.Length > MaxPreviewTextBytes)
+            {
+                return new FilePreviewDto(
+                    resolved.RelativePath,
+                    "text",
+                    null,
+                    null,
+                    $"File exceeds the {MaxPreviewTextBytes / 1024} KB text preview cap.");
+            }
+
+            return new FilePreviewDto(
+                resolved.RelativePath,
+                "text",
+                System.Text.Encoding.UTF8.GetString(bytes),
+                null,
+                null);
+        }
+
+        return new FilePreviewDto(
+            resolved.RelativePath,
+            "unsupported",
+            null,
+            null,
+            $"No preview for '{extension}' files in Alpha.");
+    }
+
+    /// <summary>
+    /// The approved template kinds: five C# kinds matching the frozen WinForms
+    /// project explorer's "C#" context submenu, plus the MonoGame font asset.
+    /// Templates live in <c>Editor/Templates/.cs/&lt;kind&gt;.tmpl</c> and
+    /// <c>Editor/Templates/.spritefont/Font.spritefont</c> in the repository and
+    /// are copied next to the backend assembly at build time.
+    /// </summary>
+    private static readonly Dictionary<string, (string TemplateFile, string Extension)> ScriptTemplateKinds
+        = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Script"] = ("Script.tmpl", ".cs"),
+            ["Component"] = ("Component.tmpl", ".cs"),
+            ["DataComponent"] = ("DataComponent.tmpl", ".cs"),
+            ["SystemComponent"] = ("SystemComponent.tmpl", ".cs"),
+            ["Manager"] = ("Manager.tmpl", ".cs"),
+            ["Font"] = ("Font.spritefont", ".spritefont"),
+        };
+
+    /// <summary>
+    /// Creates one project script/asset from a repository template — the React
+    /// equivalent of the frozen WinForms "C#" context submenu (plus the New Font
+    /// item). The class name is validated, the destination resolved with the same
+    /// guards as every write command, and duplicates are rejected.
+    /// </summary>
+    public ProjectFileMutationDto CreateScript(string? relativePath, string? kind, string? className)
     {
         var directory = Resolve(relativePath, allowRoot: true);
         if (!Directory.Exists(directory.FullPath))
@@ -384,13 +717,27 @@ public sealed class ProjectFileCommands
         }
 
         RejectReparsePoint(directory.FullPath, directory.RelativePath);
-        if (!FileTemplateService.IsKnownKind(kind))
+        if (string.IsNullOrWhiteSpace(kind) ||
+            !ScriptTemplateKinds.TryGetValue(kind.Trim(), out var template))
         {
-            throw new ArgumentException($"'{kind}' is not a supported template kind.", nameof(kind));
+            throw new ArgumentException(
+                $"'{kind}' is not a supported script kind; use one of: "
+                + $"{string.Join(", ", ScriptTemplateKinds.Keys)}.", nameof(kind));
         }
 
-        var name = FileTemplateService.ValidateClassName(className);
-        var fileName = $"{name}.cs";
+        var name = (className ?? string.Empty).Trim();
+        if (name.Length == 0)
+        {
+            throw new ArgumentException("A class or asset name is required.", nameof(className));
+        }
+
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new ArgumentException(
+                $"Name '{name}' contains invalid file-name characters.", nameof(className));
+        }
+
+        var fileName = Path.GetFileNameWithoutExtension(name) + template.Extension;
         var targetRelative = string.IsNullOrEmpty(directory.RelativePath)
             ? fileName
             : $"{directory.RelativePath}/{fileName}";
@@ -410,19 +757,99 @@ public sealed class ProjectFileCommands
                 $"Project path '{target.RelativePath}' resolves outside the project root.");
         }
 
-        File.WriteAllText(target.FullPath, FileTemplateService.Render(kind!, name));
+        var templateContent = ReadTemplateContent(kind.Trim(), className);
+        File.WriteAllText(target.FullPath, templateContent);
         return new ProjectFileMutationDto(
             target.RelativePath,
             "file",
             Classify(target.Root, target.FullPath),
-            $"Created {kind} template '{target.RelativePath}' under the project root.");
+            $"Created {kind} '{target.RelativePath}' under the project root.");
     }
 
-    private (string Root, string RelativePath, string FullPath) ResolveForShell(string? relativePath)
+    /// <summary>
+    /// Reads one template file and substitutes <c>{"ClassName"}</c>. The build
+    /// copies the repository templates next to the backend assembly
+    /// (<c>AppContext.BaseDirectory/Templates/...); when that copy is absent the
+    /// lookup falls back to walking up to the solution root, the anchor the
+    /// WinForms generator used.
+    /// </summary>
+    private static string ReadTemplateContent(string kind, string className)
     {
-        var resolved = Resolve(relativePath, allowRoot: false);
-        RejectReparsePoint(resolved.FullPath, resolved.RelativePath);
-        return resolved;
+        var templateFile = ScriptTemplateKinds[kind].TemplateFile;
+        var extension = Path.GetExtension(templateFile).ToLowerInvariant();
+        var languageFolder = extension == ".spritefont" ? ".spritefont" : ".cs";
+
+        // Preferred: the build-time copy beside the backend assembly
+        // (Editor.Backend.csproj links the repository templates there).
+        var copiedPath = Path.Combine(AppContext.BaseDirectory, "Templates", languageFolder, templateFile);
+        if (File.Exists(copiedPath))
+        {
+            return File.ReadAllText(copiedPath)
+                .Replace("{ClassName}", Path.GetFileNameWithoutExtension(className));
+        }
+
+        // Fallback: the repository copy, located from the solution root.
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Tesseract2D.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        if (directory is null)
+        {
+            throw new InvalidOperationException(
+                $"[CreateScript] Cannot locate the solution root for template '{templateFile}'.");
+        }
+
+        var templatePath = Path.Combine(
+            directory.FullName, "Editor", "Templates", languageFolder, templateFile);
+        if (!File.Exists(templatePath))
+        {
+            throw new InvalidOperationException(
+                $"[CreateScript] Template file '{templateFile}' not found under '{templatePath}'.");
+        }
+
+        return File.ReadAllText(templatePath)
+            .Replace("{ClassName}", Path.GetFileNameWithoutExtension(className));
+    }
+
+    private static bool TryBuildImageDataUrl(byte[] bytes, string extension, out string? dataUrl, out string? error)
+    {        dataUrl = null;
+        error = null;
+
+        var isPng = bytes.Length >= 8 &&
+                    bytes[0] == 0x89 && bytes[1] == (byte)'P' && bytes[2] == (byte)'N' && bytes[3] == (byte)'G' &&
+                    bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A;
+        var isJpeg = bytes.Length >= 3 &&
+                     bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
+
+        if (extension is ".png" && !isPng)
+        {
+            error = "not-png";
+            return false;
+        }
+
+        if (extension is ".jpg" or ".jpeg" && !isJpeg)
+        {
+            error = "not-jpeg";
+            return false;
+        }
+
+        if (!isPng && !isJpeg)
+        {
+            error = "unrecognized";
+            return false;
+        }
+
+        if (bytes.Length > MaxPreviewTextBytes)
+        {
+            error = $"file-exceeds-{MaxPreviewTextBytes / 1024}KB";
+            return false;
+        }
+
+        var mime = isPng ? "image/png" : "image/jpeg";
+        dataUrl = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+        return true;
     }
 
     private void RejectReparsePoint(string fullPath, string relativePath)
@@ -705,6 +1132,8 @@ public sealed class ProjectFileCommands
         public string? RelativePath { get; set; }
 
         public string? Contents { get; set; }
+
+        public string? ContentBase64 { get; set; }
 
         public string? NewName { get; set; }
 

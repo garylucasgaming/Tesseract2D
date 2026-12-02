@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <Compile Include="..\Engine.Frontend\Host\EditorBackendHost.cs" Link="LinkedSources\EditorBackendHost.cs" />
+    <Compile Include="..\Engine.Frontend\Host\GameplayScriptWatcher.cs" Link="LinkedSources\GameplayScriptWatcher.cs" />
   </ItemGroup>
 
 </Project>

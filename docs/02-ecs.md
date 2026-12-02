@@ -97,7 +97,7 @@ InitializeManagerEvents();
 FinalizeInitialization();
 ```
 
-`FinalizeInitialization()` is the canonical engine-only "scene is ready" step: it rebinds every manager's `ContextScene`, calls `SystemsManager.SetContextScene(this)`, and rebuilds all warm caches (`GameScene.cs:126-137`, `Engine/ECS/Managers/SystemsManager.cs:122-150`). `SceneSerializer.LoadScene` calls it before returning (`Engine/Serialization/SceneSerializer.cs:337`), and `resetContextSceneInManagers()` is now an alias (`GameScene.cs:286-289`). No WinForms call-site change is needed.
+`FinalizeInitialization()` is the canonical engine-only "scene is ready" step: it rebinds every manager's `ContextScene`, calls `SystemsManager.SetContextScene(this)`, and rebuilds all warm caches (`GameScene.cs:126-137`, `Engine/ECS/Managers/SystemsManager.cs:160-176`). `SceneSerializer.LoadScene` calls it before returning (`Engine/Serialization/SceneSerializer.cs:337`), and `resetContextSceneInManagers()` is now an alias (`GameScene.cs:286-289`). No WinForms call-site change is needed.
 
 `InitializeManagerEvents()` (`GameScene.cs:80-91`) is the bridge from entity mutations to system cache reconciliation and guards against duplicate subscriptions with `_managerEventsInitialized`:
 
@@ -132,7 +132,7 @@ flowchart LR
 
 - `isEnabled` defaults to **false** on the class (`Engine/ECS/GameComponent.cs:16`), but both add paths register the component and then set it to true (`GameObject.cs:213-250`). The setter now ignores unchanged assignments (`GameComponent.cs:46-64`).
 - Setting true calls virtual `OnEnabled()`; setting false calls `OnDisabled()` (`GameComponent.cs:55-62`).
-- `entity.isActive` remains the system cache gate; `isEnabled` is component-local and is not consulted by system caches (`SystemsManager.cs:291`).
+- `entity.isActive` remains the system cache gate; `isEnabled` is component-local and is not consulted by system caches (`SystemsManager.cs:377`).
 - `RemoveComponent<T>()` sets `gameObject = null`, disables, removes the actual stored key, and fires `OnComponentRemoved` (`GameObject.cs:305-324`); the non-generic overload (`:326-337`) does not disable.
 
 `GameObject.isActive` (`GameObject.cs:20-35`) calls script `OnEnable`/`OnDisable` and resets `hasStarted` on disable (`:341-353`).
@@ -214,10 +214,10 @@ RequiredComponents = Query
 ### Evaluation and caching
 
 - `EntityManager.GetQuery(IComponentQuery)` (`EntityManager.cs:214-228`) scans all entities, filters `isActive && query.IsMatched(entity)`, and returns a fresh `List<GameObject>`. It does **not** use the component-type buckets (those serve `GetEntitiesWithComponent(Type)`, `:186-193`).
-- `SystemsManager.AddSystem` (`SystemsManager.cs:92-120`) builds a per-system warm `HashSet<GameObject>` once at registration via `GetQuery`.
-- `SystemsManager.OnEntityChanged` (`SystemsManager.cs:283-317`) now reconciles membership from `entity.isActive && system.RequiredComponents.IsMatched(entity)`: matches are added, non-matches are evicted, and `EntityUpdate` fires only on a non-match → match transition.
+- `SystemsManager.AddSystem` (`SystemsManager.cs:120-152`) builds a per-system warm `HashSet<GameObject>` once at registration via `GetQuery`; a system whose `RequiredComponents` query has not been assigned (a legitimate mid-authoring state) is registered with an empty warm cache and a warning instead of querying.
+- `SystemsManager.OnEntityChanged` (`SystemsManager.cs:368-409`) now reconciles membership from `entity.isActive && system.RequiredComponents.IsMatched(entity)`: matches are added, non-matches are evicted, and `EntityUpdate` fires only on a non-match → match transition.
 
-Cache membership deliberately ignores `GameComponent.isEnabled`; after P1-4 that flag is component-local and both add paths enable it. `entity.isActive` is the gate at `SystemsManager.cs:291`, so systems rely on the cache rather than re-checking component flags at update time.
+Cache membership deliberately ignores `GameComponent.isEnabled`; after P1-4 that flag is component-local and both add paths enable it. `entity.isActive` is the gate at `SystemsManager.cs:377`, so systems rely on the cache rather than re-checking component flags at update time.
 
 ## 5. Systems and update policies
 
@@ -237,15 +237,15 @@ public virtual void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBa
 |---|---|---|
 | `FrameUpdate` | `SystemsManager.Update` | Default; variable frame delta |
 | `TickUpdate` | `SystemsManager.TickUpdate` | Fixed host tick (editor uses 1/60 s) |
-| `FixedUpdate` | `SystemsManager.Update` | Custom `UpdateInterval` accumulator; subtracts the interval, passes the fixed interval, caps catch-up at 8 ticks while preserving the sub-interval remainder, and guards non-positive intervals (`SystemsManager.cs:171-193`) |
-| `EntityUpdate` | `SystemsManager.OnEntityChanged` only | Reactive on non-match → match transitions; a rematch after component removal/re-add fires again (`SystemsManager.cs:303-315`) |
-| `Manual` | `TriggerManualSystem<T>()` | Explicit call only (`SystemsManager.cs:252-260`) |
+| `FixedUpdate` | `SystemsManager.Update` | Custom `UpdateInterval` accumulator; subtracts the interval, passes the fixed interval, caps catch-up at 8 ticks while preserving the sub-interval remainder, and guards non-positive intervals (`SystemsManager.cs:196-249` accumulator logic + `TickUpdate` routing at `:304-317`) |
+| `EntityUpdate` | `SystemsManager.OnEntityChanged` only | Reactive on non-match → match transitions; a rematch after component removal/re-add fires again (`SystemsManager.cs:368-381`) |
+| `Manual` | `TriggerManualSystem<T>()` | Explicit call only (`SystemsManager.cs:338-348`) |
 
 Defined in `Engine/ECS/SystemUpdatePolicy.cs:9-18`.
 
 ### Built-in systems and order
 
-`SystemsManager`'s constructor (`SystemsManager.cs:48-113`) creates them in this order:
+`SystemsManager`'s constructor (`SystemsManager.cs:49-117`) creates them in this order:
 
 1. `TransformSystem` — `Has<TransformComponent>`, `UsedInEditor = true` (`TransformSystem.cs:20-26`)
 2. `InputActionSystem` — `Has<InputActionComponent>`, `UsedInEditor = true`; polls the session's engine-owned action map and fires only while `Context.PlayState` is true (`InputActionSystem.cs:13-51`)
@@ -259,16 +259,16 @@ Defined in `Engine/ECS/SystemUpdatePolicy.cs:9-18`.
 10. `UILayoutSystem` — `UsedInEditor = true`
 11. `UIInputSystem` — needs `InputManager`, `Camera2D`, `Viewport` via constructor (`UIInputSystem.cs:30-39`)
 
-Order is **registration order only** — there is no priority field. `AddSystem` rejects duplicate concrete types (`SystemsManager.cs:102-130`). `ExecuteSystemBucket` skips disabled systems and, outside play mode, systems with `UsedInEditor == false` (`SystemsManager.cs:281-300`).
+Order is **registration order only** — there is no priority field. `AddSystem` rejects duplicate concrete types (`SystemsManager.cs:126-128`). `ExecuteSystemBucket` skips disabled systems and, outside play mode, systems with `UsedInEditor == false` (`SystemsManager.cs:348-366`).
 
-**System teardown:** `SystemsManager.ShutdownAll()` (`SystemsManager.cs:279-297`) disposes every registered system implementing `IDisposable` and empties the buckets/caches; it is idempotent. `SceneManager.ShutdownSceneManagers` calls it after shutting down the scene's `GameManager`s (`SceneManager.cs:168-183`), so deactivation, unload, and host shutdown all release system-owned resources (audio voices). A shut-down scene's systems are not re-armed: reload the scene instead (matches the editor's Play-saves/Stop-reloads flow; no live caller reactivates a scene today).
+**System teardown:** `SystemsManager.ShutdownAll()` (`SystemsManager.cs:318-336`) disposes every registered system implementing `IDisposable` and empties the buckets/caches; it is idempotent. `SceneManager.ShutdownSceneManagers` calls it after shutting down the scene's `GameManager`s (`SceneManager.cs:168-183`), so deactivation, unload, and host shutdown all release system-owned resources (audio voices). A shut-down scene's systems are not re-armed: reload the scene instead (matches the editor's Play-saves/Stop-reloads flow; no live caller reactivates a scene today).
 
 ## 6. Managers
 
 | Manager | Responsibility | Key source |
 |---|---|---|
 | `EntityManager` | GameObject registry, component buckets, mutation events, lookups | `Engine/ECS/Managers/EntityManager.cs:11-229` |
-| `SystemsManager` | System registry, update policies, warm caches, render dispatch, scene context rebinding (`SetContextScene`/`RebuildCaches`), `ShutdownAll` teardown | `SystemsManager.cs:15-351` |
+| `SystemsManager` | System registry, update policies, warm caches, render dispatch, scene context rebinding (`SetContextScene`/`RebuildCaches`), `ShutdownAll` teardown | `SystemsManager.cs:15-422` |
 | `ManagersManager` | Scene-local `GameManager` service registry; rejects duplicate types | `ManagersManager.cs:10-65` |
 | `PhysicsManager` | Aether `World`, gravity, pixels-per-meter (`64`) | `PhysicsManager.cs:17-94` |
 | `DatabaseManager` | Load/save/lookup data databases | `Engine/Runtime/DatabaseManager.cs:12-71`, see [04-databases.md](04-databases.md) |
@@ -328,7 +328,7 @@ sequenceDiagram
 - Host update: `MGWindowControl.cs:74-118` (input, clamp 0.25 s, 60 Hz physics accumulator, scene update).
 - Host draw: `MGWindowControl.cs:120-169`.
 - Shared `GameHost` iterates every active `GameScene` in load order for manager updates, scene updates, fixed ticks, and renders (`Engine/Runtime/GameHost.cs:297-325`, `Engine/Runtime/SceneManager.cs:186-192`).
-- `GameScene.Update/TickUpdate/Render`: `GameScene.cs:253-266`. `Render` only draws tilemaps; entity rendering happens in `SystemsManager.Render` (`SystemsManager.cs:200-220`).
+- `GameScene.Update/TickUpdate/Render`: `GameScene.cs:253-266`. `Render` only draws tilemaps; entity rendering happens in `SystemsManager.Render` (`SystemsManager.cs:252-272`).
 - Simulation start/stop: `MGWindowControl.cs:171-216`; stop resets script `hasStarted` via `SystemsManager.ResetSimulationStates()` and destroys runtime-created entities.
 
 Custom component/system discovery in the editor uses reflection over core and gameplay assemblies (`Editor/Form1.cs:1398-1588`, `:2063-2125`). See [06-authoring-guide.md](06-authoring-guide.md).
@@ -346,11 +346,11 @@ Custom component/system discovery in the editor uses reflection over core and ga
 - `GameComponent.isEnabled` defaults to false on the class, but both `AddComponent<T>()` and `AddComponent(GameComponent)` register the component and then set it true (`GameObject.cs:213-250`).
 - `GetComponent<T>()` is polymorphic but `HasComponent<T>()` and `EntityManager` buckets are exact-type (`GameObject.cs:253-281`, `EntityManager.cs:184-195`); this split is intentional.
 - `Query.Has<T>` is assignable-from; `HasComponent<T>` is exact — same name, different semantics, pinned by `Engine.Tests/QueryTests.cs:9`.
-- System warm caches reconcile on component add/remove and `isActive` changes, but do not consult `GameComponent.isEnabled` (`SystemsManager.cs:283-317`, `GameScene.cs:85-90`).
-- `SystemsManager.OnEntityChanged` defaults `deltaTime = 0` and `playModeActive = true` (`SystemsManager.cs:283`), so `EntityUpdate` systems get zero delta.
+- System warm caches reconcile on component add/remove and `isActive` changes, but do not consult `GameComponent.isEnabled` (`SystemsManager.cs:368-409`, `GameScene.cs:85-90`).
+- `SystemsManager.OnEntityChanged` defaults `deltaTime = 0` and `playModeActive = true` (`SystemsManager.cs:368`), so `EntityUpdate` systems get zero delta.
 - `GameComponent.Parent` has a no-op setter (`GameComponent.cs:39-41`); `TransformComponent` cannot be removed (`GameObject.cs:307-308`, `:328-329`).
 - `GameScene.resetContextSceneInManagers()` is now an alias for `FinalizeInitialization()` (`GameScene.cs:286-289`), which rebinds contexts and rebuilds caches; the sandbox path's double `InitializeManagers()` is harmless (`Editor/Form1.SceneHierarchy.cs:420-443`).
-- `FixedUpdate` preserves the sub-interval accumulator remainder even when the 8-tick catch-up cap drops whole-interval backlog, passes the fixed interval to the system, and runs once per frame for a non-positive `UpdateInterval` (`SystemsManager.cs:171-193`).
+- `FixedUpdate` preserves the sub-interval accumulator remainder even when the 8-tick catch-up cap drops whole-interval backlog, passes the fixed interval to the system, and runs once per frame for a non-positive `UpdateInterval` (`SystemsManager.cs:196-249` accumulator logic + `TickUpdate` routing at `:304-317`).
 - Tilemap rendering is not a `GameSystem` — it lives in `Engine/Gameplay/TileMapRenderSystem.cs` and is called by `GameScene.Render`.
 - See the full catalogue in [10-known-issues.md](10-known-issues.md).
 

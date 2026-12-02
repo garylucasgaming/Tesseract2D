@@ -9,15 +9,18 @@
     "files.list",
     "files.createFolder",
     "files.createFile",
+    "files.createScript",
     "files.delete",
     "files.rename",
     "files.open",
     "files.reveal",
-    "files.createTemplate",
+    "files.import",
+    "files.preview",
+    "assets.pendingNavigate",
     "scene.activate"
   ],
   "events": ["ProjectFilesChanged", "CommandFailed"],
   "menu": "Window/Assets",
   "defaultVisible": false,
-  "defaultGeometry": { "x": 0, "y": 0, "width": 720, "height": 360 }
+  "defaultGeometry": { "x": 0, "y": 0, "width": 900, "height": 520 }
 }

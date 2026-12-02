@@ -37,3 +37,17 @@ public sealed record ProcessLaunchRequest(
     string FileName,
     string Arguments,
     bool UseShellExecute);
+
+/// <summary>
+/// Alpha asset preview for one project file: <see cref="Kind"/> is
+/// <c>image</c> (data-URL in <see cref="Content"/>), <c>text</c> (file text in
+/// <see cref="Content"/>), or <c>unsupported</c>. <see cref="Issue"/> carries a
+/// short reason when the preview could not be produced, and
+/// <see cref="Note"/> a non-blocking limitation.
+/// </summary>
+public sealed record FilePreviewDto(
+    string Path,
+    string Kind,
+    string? Content,
+    string? Issue,
+    string? Note);

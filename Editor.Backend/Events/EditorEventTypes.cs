@@ -16,6 +16,8 @@ public static class EditorEventTypes
     public const string ProjectSettingsChanged = "ProjectSettingsChanged";
     public const string PropertyChanged = "PropertyChanged";
     public const string SceneHierarchyChanged = "SceneHierarchyChanged";
+    public const string SceneLifecycleChanged = "SceneLifecycleChanged";
+    public const string ScriptTypesReloaded = "ScriptTypesReloaded";
     public const string SelectionChanged = "SelectionChanged";
     public const string SettingsChanged = "SettingsChanged";
     public const string ThemePreviewChanged = "ThemePreviewChanged";

@@ -98,9 +98,13 @@ internal static class Program
             try
             {
                 // transform.translate/transform.scale/transform.size carry final absolute values.
+                // The gizmo dispatches under the "viewport.gizmo" source so the
+                // Inspector can live-refresh on TransformChanged without filtering
+                // its own property edits (A32).
                 await host.Dispatcher.DispatchAsync(new CommandRequest(
                     request.CommandId,
-                    JsonSerializer.SerializeToElement(new { entityId = request.EntityId, x = request.X, y = request.Y })));
+                    JsonSerializer.SerializeToElement(new { entityId = request.EntityId, x = request.X, y = request.Y }),
+                    Source: "viewport.gizmo"));
             }
             catch (Exception ex)
             {

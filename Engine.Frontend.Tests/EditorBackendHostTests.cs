@@ -58,8 +58,19 @@ public class EditorBackendHostTests : IDisposable
             "database.save",
             "files.createFile",
             "files.createFolder",
-            "files.createTemplate",
+            "files.createScript",
+            "files.import",
+            "files.preview",
             "files.delete",
+            "lifecycle.list",
+            "lifecycle.addManager",
+            "lifecycle.removeManager",
+            "lifecycle.addSystem",
+            "lifecycle.removeSystem",
+            "scripts.reloadTypes",
+            "assets.navigate",
+            "assets.pendingNavigate",
+            "project.openCode",
             "files.list",
             "files.open",
             "files.rename",
@@ -128,7 +139,7 @@ public class EditorBackendHostTests : IDisposable
             "viewport.mode.set",
         };
 
-        Assert.Equal(81, host.RegisteredCommandIds.Count);
+        Assert.Equal(92, host.RegisteredCommandIds.Count);
         Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal));
 
         var descriptions = await host.Catalog.DescribeAsync();

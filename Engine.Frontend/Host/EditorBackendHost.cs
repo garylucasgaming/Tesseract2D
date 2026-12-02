@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using Editor.Backend.Audio;
+using System.Threading.Tasks;
+using Editor.Backend.Ai;using Editor.Backend.Audio;
 using Editor.Backend.Assets;
 using Editor.Backend.Commands;
 using Editor.Backend.Content;
@@ -15,6 +16,7 @@ using Editor.Backend.Projects;
 using Editor.Backend.Scenes;
 using Editor.Backend.Session;
 using Editor.Backend.Settings;
+using Editor.Backend.Scripts;
 using Editor.Backend.Spritesheets;
 using Editor.Backend.Tools;
 using Editor.Backend.Viewport;
@@ -45,6 +47,10 @@ public sealed class EditorBackendHost : IDisposable
     private readonly ConcurrentDictionary<string, byte> _buildRequests =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly IContentBuildService _contentBuildService;
+    private readonly GameplayScriptService _gameplayScripts;
+    private readonly GameplayScriptWatcher _scriptWatcher;
+    private readonly AssetNavigationTarget _navigationTarget;
+    private readonly AiCommandHost _aiBridge;
     private bool _disposed;
 
     public EditorBackendHost(string settingsPath)
@@ -91,7 +97,10 @@ public sealed class EditorBackendHost : IDisposable
         EntityIconCommands.Register(Catalog, EntityIcons, SceneSession);
         HierarchyOrderCommands.Register(Catalog, new HierarchyOrderService(Settings), SceneSession);
         SceneCommands.Register(Catalog, SceneSession);
-        new ProjectFileCommands(SceneSession, recycleBin).Register(Catalog);
+        var fileCommands = new ProjectFileCommands(SceneSession, recycleBin);
+        fileCommands.Register(Catalog);
+        _navigationTarget = new AssetNavigationTarget();
+        AssetsNavigationCommands.Register(Catalog, fileCommands, EventBus, _navigationTarget);
         SimulationCommands.Register(Catalog, SceneSession);
         HierarchyCommands.Register(Catalog, SceneSession);
         ViewportCommands.Register(Catalog, ViewportModes);
@@ -112,6 +121,16 @@ public sealed class EditorBackendHost : IDisposable
         AssetKeyCommands.Register(Catalog, SceneSession);
         ProjectSettingsCommands.Register(Catalog, SceneSession);
         ComponentCommands.Register(Catalog, SceneSession);
+        LifecycleCommands.Register(Catalog, SceneSession);
+        _gameplayScripts = new GameplayScriptService(SceneSession, EventBus);
+        ScriptCommands.Register(Catalog, SceneSession, _gameplayScripts);
+        _scriptWatcher = new GameplayScriptWatcher(id =>
+        {
+            // The watcher runs on a FileSystemWatcher thread; dispatching through
+            // the host dispatcher mirrors the gizmo edit path (background-thread
+            // command dispatch is an accepted pattern in this host).
+            _ = Dispatcher.DispatchAsync(new CommandRequest(id, JsonSerializer.SerializeToElement(new { })));
+        });
         SpritesheetCommands.Register(Catalog, new SpritesheetToolService(SceneSession));
         PropertyCommands.Register(Catalog, Properties, (entityId, componentTypeName) =>
             SceneSession.TryGetComponent(entityId, componentTypeName, out var component) ? component : null,
@@ -133,12 +152,16 @@ public sealed class EditorBackendHost : IDisposable
             Dirty,
             Undo,
             tools: Tools,
-            modeGuard: new EditorModeGuard(() => SceneSession.SimulationMode));
+            modeGuard: new EditorModeGuard(
+                () => SceneSession.SimulationMode,
+                () => SceneSession.IsSceneSwapInProgress));
 
         var catalogIds = Catalog.DescribeAsync().GetAwaiter().GetResult().Select(metadata => metadata.Id);
         RegisteredCommandIds = Array.AsReadOnly(new[] { DescribeCommandId }.Concat(catalogIds).ToArray());
 
         _eventSubscription = EventBus.Subscribe(OnEditorEvent);
+        _aiBridge = new AiCommandHost(Dispatcher);
+        _aiBridge.Start();
     }
 
     public CommandCatalog Catalog { get; }
@@ -191,6 +214,8 @@ public sealed class EditorBackendHost : IDisposable
             return;
 
         _disposed = true;
+        _scriptWatcher.Dispose();
+        _aiBridge.Dispose();
         _paintModeCoordinator.Dispose();
         _eventSubscription.Dispose();
         Logs.Dispose();
@@ -231,6 +256,39 @@ public sealed class EditorBackendHost : IDisposable
         var openSucceeded = false;
         try
         {
+            // A pending navigation target canonicalized against the OLD project
+            // root must never navigate the new one.
+            _navigationTarget.Clear();
+
+            // Load an already-built gameplay assembly before scene reconstruction
+            // so user script types (managers/systems/components in the scene file)
+            // resolve from the collectible context (A29). A corrupt or in-flight
+            // DLL must not block opening the project — degrade to a warning and
+            // open without script types.
+            try
+            {
+                if (_gameplayScripts.EnsureAssemblyLoaded(project.RootPath, project.Name))
+                {
+                    Log.Info(
+                        "[EditorBackendHost] Gameplay script assembly loaded for type discovery.",
+                        source: "EditorBackendHost",
+                        category: "Scripts",
+                        data: new Dictionary<string, object?> { ["rootPath"] = project.RootPath });
+                }
+            }
+            catch (Exception assemblyEx)
+            {
+                Log.Warning(
+                    $"[EditorBackendHost] Gameplay assembly load failed; the project opens without script types: {assemblyEx.Message}",
+                    source: "EditorBackendHost",
+                    category: "Scripts",
+                    data: new Dictionary<string, object?>
+                    {
+                        ["rootPath"] = project.RootPath,
+                        ["error"] = assemblyEx.Message,
+                    });
+            }
+
             SceneSession.OpenProject(project);
             openSucceeded = true;
         }
@@ -250,7 +308,58 @@ public sealed class EditorBackendHost : IDisposable
         }
 
         if (openSucceeded)
+        {
             RequestContentBuild(project.RootPath);
+            _scriptWatcher.OnProjectOpened(project.RootPath, project.Name);
+
+            // A34: scripts added while the editor was closed leave a missing or
+            // stale gameplay assembly; the watcher only sees live changes. Kick
+            // the same reload command the watcher uses so the types appear
+            // (and the scene re-loads with them) a few seconds after open.
+            try
+            {
+                if (_gameplayScripts.NeedsRebuild(project.RootPath, project.Name))
+                {
+                    Log.Info(
+                        "[EditorBackendHost] Gameplay scripts newer than the built assembly; rebuilding in background.",
+                        source: "EditorBackendHost",
+                        category: "Scripts",
+                        data: new Dictionary<string, object?> { ["rootPath"] = project.RootPath });
+                    // On a worker thread: the reload handler blocks through the
+                    // whole dotnet build, and running it on the launcher thread
+                    // would freeze the shell before the editor even loads. A
+                    // short delay lets the editor finish navigating first, so
+                    // the build's CPU/disk load does not compete with the first
+                    // paint.
+                    _ = Task.Run(async () =>
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(2));
+                        if (_disposed)
+                            return;
+                        try
+                        {
+                            await Dispatcher.DispatchAsync(new CommandRequest(
+                                "scripts.reloadTypes",
+                                JsonSerializer.SerializeToElement(new { })));
+                        }
+                        catch (Exception dispatchEx)
+                        {
+                            Log.Warning(
+                                $"[EditorBackendHost] Background gameplay rebuild failed: {dispatchEx.Message}",
+                                source: "EditorBackendHost",
+                                category: "Scripts");
+                        }
+                    });
+                }
+            }
+            catch (Exception rebuildEx)
+            {
+                Log.Warning(
+                    $"[EditorBackendHost] Gameplay rebuild check failed: {rebuildEx.Message}",
+                    source: "EditorBackendHost",
+                    category: "Scripts");
+            }
+        }
 
         PublishHierarchyChanged();
         NotifyShell(project);
@@ -331,6 +440,10 @@ public sealed class EditorBackendHost : IDisposable
         try
         {
             SceneSession.Clear();
+            _navigationTarget.Clear();
+            // The deleted project's gameplay assembly must not satisfy the next
+            // project's type resolution through the preferred-assembly preference.
+            _gameplayScripts.UnloadCurrentAssembly();
         }
         catch (Exception ex)
         {

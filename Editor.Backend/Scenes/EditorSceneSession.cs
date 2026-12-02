@@ -5,6 +5,7 @@ using Editor.Backend.Settings;
 using Editor.Backend.Viewport;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
+using Engine.Core.ECS.Systems;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
 using Engine.Core.Utilities;
@@ -527,6 +528,78 @@ public sealed class EditorSceneSession
     }
 
     /// <summary>
+    /// The open project's name, resolved from the open <see cref="ProjectInfoDto"/>.
+    /// Used by gameplay-script consumers that compose manifest-aware paths
+    /// (<see cref="ProjectPaths.GetGameplayProjectPath"/>).
+    /// </summary>
+    public string RequireProjectName()
+    {
+        EnsureProjectOpen();
+        return _project!.Name;
+    }
+
+    /// <summary>
+    /// True when an active engine scene is loaded (and therefore saveable/reloadable).
+    /// </summary>
+    public bool HasActiveScene
+        => _host?.Scene is not null && !string.IsNullOrWhiteSpace(_activeScenePath);
+
+    /// <summary>
+    /// Saves the canonical active scene, then loads it fresh into a new host — the
+    /// automatic scene refresh after a gameplay-assembly hot reload (author
+    /// decision, 2026-12-01): live instances always come from the currently loaded
+    /// script assembly. Selection is preserved because entity GUIDs survive the
+    /// save/reload round trip. Callers must not be inside play mode; script reload
+    /// commands carry RequiresEditorMode and are dispatcher-gated.
+    /// While the swap runs, <see cref="IsSceneSwapInProgress"/> is true and the
+    /// dispatcher rejects other mutating commands, so an edit cannot mutate the
+    /// outgoing host and be silently lost. Accepted residual (A12 plain-collection
+    /// model): a mutating command whose handler already passed the dispatcher's
+    /// gate check before the flag was set can still run its body during the swap.
+    /// </summary>
+    public void SaveAndReloadScene(string source)
+    {
+        EnsureProjectOpen();
+        if (_host!.Scene is null || string.IsNullOrWhiteSpace(_activeScenePath))
+        {
+            throw new InvalidOperationException("[SceneSession] No active scene to reload.");
+        }
+
+        lock (_swapGate)
+        {
+            _sceneSwapInProgress = true;
+        }
+
+        try
+        {
+            SaveScene(source);
+            var host = LoadHost(_rootPath!, _activeScenePath!, _project!.Name);
+            var preserveSelection = _selectedId;
+            Commit(_rootPath!, _project!, _catalog!, host, _activeScenePath!);
+            _selectedId = preserveSelection;
+        }
+        finally
+        {
+            lock (_swapGate)
+            {
+                _sceneSwapInProgress = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// True while a scene host swap (save + reload) is in progress; observed by
+    /// the dispatcher through <see cref="EditorModeGuard"/>.
+    /// </summary>
+    public bool IsSceneSwapInProgress
+    {
+        get { lock (_swapGate) return _sceneSwapInProgress; }
+    }
+
+    private readonly object _swapGate = new();
+    private bool _sceneSwapInProgress;
+
+    /// <summary>
     /// Suspends play-only systems without changing the live scene or baseline path.
     /// </summary>
     public SimulationStateDto Pause()
@@ -727,6 +800,220 @@ public sealed class EditorSceneSession
 
     internal void SetViewportRenderer(Action<GameScene, SessionGlobals> handler)
         => _viewportRenderer.SetHandler(handler);
+
+    /// <summary>
+    /// Lists the managers and systems registered in the active scene plus the
+    /// available (addable) types. Mirrors the frozen WinForms Managers/Systems
+    /// tabs: core systems cannot be removed, and the available lists exclude
+    /// already-registered types.
+    /// </summary>
+    public SceneLifecycleListDto ListLifecycle()
+    {
+        if (_host?.Scene is not GameScene scene)
+        {
+            return new SceneLifecycleListDto(
+                null,
+                Array.Empty<LifecycleManagerDto>(),
+                Array.Empty<LifecycleSystemDto>(),
+                Array.Empty<LifecycleTypeDto>(),
+                Array.Empty<LifecycleTypeDto>(),
+                "No scene open");
+        }
+
+        var managers = scene.Managers.GetRegisteredManagers()
+            .Where(manager => manager is not null)
+            .Select(manager => new LifecycleManagerDto(
+                manager.GetType().Name,
+                manager.GetType().FullName ?? manager.GetType().Name,
+                manager.GetType().Assembly.GetName().Name ?? string.Empty))
+            .OrderBy(manager => manager.Name, StringComparer.Ordinal)
+            .ToList();
+
+        var systems = scene.Systems.GetRegisteredSystems()
+            .Where(system => system is not null)
+            .Select(system => new LifecycleSystemDto(
+                system.GetType().Name,
+                system.GetType().FullName ?? system.GetType().Name,
+                system.UpdatePolicy.ToString(),
+                IsRemovableSystemType(system.GetType())))
+            .OrderBy(system => system.Name, StringComparer.Ordinal)
+            .ToList();
+
+        var availableManagers = AppDomain.CurrentDomain.GetAssemblies()
+            .SelectMany(GetLoadableTypes)
+            .Where(type => IsInstantiableSubclass(type, typeof(GameManager)))
+            .GroupBy(type => type.FullName ?? type.Name, StringComparer.Ordinal)
+            .Select(group => group.First())
+            .Select(type => new LifecycleTypeDto(
+                type.Name,
+                type.FullName ?? type.Name,
+                managers.Any(registered => registered.FullName == (type.FullName ?? type.Name))))
+            .OrderBy(type => type.Name, StringComparer.Ordinal)
+            .ToList();
+
+        var availableSystems = AppDomain.CurrentDomain.GetAssemblies()
+            .SelectMany(GetLoadableTypes)
+            .Where(type => IsInstantiableSubclass(type, typeof(GameSystem)) && !IsCoreSystemType(type))
+            .GroupBy(type => type.FullName ?? type.Name, StringComparer.Ordinal)
+            .Select(group => group.First())
+            .Select(type => new LifecycleTypeDto(
+                type.Name,
+                type.FullName ?? type.Name,
+                systems.Any(registered => registered.FullName == (type.FullName ?? type.Name))))
+            .OrderBy(type => type.Name, StringComparer.Ordinal)
+            .ToList();
+
+        return new SceneLifecycleListDto(
+            _activeScenePath,
+            managers,
+            systems,
+            availableManagers,
+            availableSystems,
+            null);
+    }
+
+    /// <summary>
+    /// Instantiates a <see cref="GameManager"/> subclass by type name and registers
+    /// it with the active scene. Rejects unknown, abstract, or duplicate types —
+    /// the React equivalent of the WinForms "Add Manager" dropdown.
+    /// </summary>
+    public SceneLifecycleListDto AddManager(string typeName)
+    {
+        var scene = RequireActiveScene();
+        var type = ResolveLifecycleType(typeName, typeof(GameManager));
+        if (scene.Managers.GetRegisteredManagers().Any(manager => manager.GetType() == type))
+        {
+            throw new InvalidOperationException($"Manager '{type.Name}' is already registered in the scene.");
+        }
+
+        if (Activator.CreateInstance(type) is not GameManager manager)
+        {
+            throw new InvalidOperationException($"Manager type '{type.FullName}' could not be instantiated.");
+        }
+
+        // Set the context eagerly like the serializer's load path does
+        // (SceneSerializer reconstructs managers the same way); the scene registry
+        // also rebinds it during InitializeSceneManagers, so this is symmetry, not
+        // a required initialization step.
+        manager.ContextScene = scene;
+        scene.Managers.AddManager(manager);
+        return ListLifecycle();
+    }
+
+    /// <summary>
+    /// Removes a registered <see cref="GameManager"/> from the active scene by
+    /// type name. The engine registry itself rejects unknown instances.
+    /// </summary>
+    public SceneLifecycleListDto RemoveManager(string typeName)
+    {
+        var scene = RequireActiveScene();
+        var type = ResolveLifecycleType(typeName, typeof(GameManager));
+        var registered = scene.Managers.GetRegisteredManagers()
+            .FirstOrDefault(manager => manager is not null && manager.GetType() == type)
+            ?? throw new InvalidOperationException($"Manager '{type.Name}' is not registered in the scene.");
+
+        scene.Managers.RemoveManager(registered);
+        return ListLifecycle();
+    }
+
+    /// <summary>
+    /// Instantiates a <see cref="GameSystem"/> subclass by type name and registers
+    /// it with the active scene. The seven built-in core systems cannot be added
+    /// (they are created by <see cref="SystemsManager"/>'s constructor) and
+    /// duplicates are rejected, mirroring the WinForms "Add System" dropdown.
+    /// </summary>
+    public SceneLifecycleListDto AddSystem(string typeName)
+    {
+        var scene = RequireActiveScene();
+        var type = ResolveLifecycleType(typeName, typeof(GameSystem));
+        if (IsCoreSystemType(type))
+        {
+            throw new InvalidOperationException(
+                $"System '{type.Name}' is a core system; core systems cannot be added or removed.");
+        }
+
+        if (scene.Systems.GetRegisteredSystems().Any(system => system.GetType() == type))
+        {
+            throw new InvalidOperationException($"System '{type.Name}' is already registered in the scene.");
+        }
+
+        if (Activator.CreateInstance(type) is not GameSystem system)
+        {
+            throw new InvalidOperationException($"System type '{type.FullName}' could not be instantiated.");
+        }
+
+        scene.Systems.AddSystem(system);
+        return ListLifecycle();
+    }
+
+    /// <summary>
+    /// Removes a registered non-core <see cref="GameSystem"/> from the active scene
+    /// by type name. Core systems (Transform, SpriteRender, Physics, ScriptComponent,
+    /// UIInput, UILayout, UIRender) are protected, matching the WinForms tabs and
+    /// the scene serializer's custom-system list.
+    /// </summary>
+    public SceneLifecycleListDto RemoveSystem(string typeName)
+    {
+        var scene = RequireActiveScene();
+        var type = ResolveLifecycleType(typeName, typeof(GameSystem));
+        if (IsCoreSystemType(type))
+        {
+            throw new InvalidOperationException(
+                $"System '{type.Name}' is a core system; core systems cannot be added or removed.");
+        }
+
+        var registered = scene.Systems.GetRegisteredSystems()
+            .FirstOrDefault(system => system is not null && system.GetType() == type)
+            ?? throw new InvalidOperationException($"System '{type.Name}' is not registered in the scene.");
+
+        scene.Systems.RemoveSystem(registered);
+        return ListLifecycle();
+    }
+
+    private static bool IsInstantiableSubclass(Type? type, Type baseType)
+        => type is not null &&
+           type.IsClass &&
+           !type.IsAbstract &&
+           !type.IsGenericTypeDefinition &&
+           type.IsSubclassOf(baseType) &&
+           type.GetConstructor(Type.EmptyTypes) is not null;
+
+    private static Type ResolveLifecycleType(string typeName, Type baseType)
+    {
+        if (string.IsNullOrWhiteSpace(typeName))
+        {
+            throw new ArgumentException("A type name is required.", nameof(typeName));
+        }
+
+        var type = TypeResolver.FindType(typeName, baseType);
+        if (!IsInstantiableSubclass(type, baseType))
+        {
+            throw new InvalidOperationException($"Unknown or unsupported type '{typeName}'.");
+        }
+
+        return type!;
+    }
+
+    private static readonly Type[] CoreSystemTypes =
+    {
+        typeof(TransformSystem),
+        typeof(SpriteRenderSystem),
+        typeof(PhysicsSystem),
+        typeof(ScriptComponentSystem),
+        typeof(UIInputSystem),
+        typeof(UILayoutSystem),
+        typeof(UIRenderSystem),
+        typeof(AudioSystem),
+        typeof(CameraSystem),
+        typeof(AnimationSystem),
+        typeof(InputActionSystem),
+    };
+
+    private static bool IsCoreSystemType(Type type)
+        => CoreSystemTypes.Any(coreType => coreType == type);
+
+    private static bool IsRemovableSystemType(Type type)
+        => !IsCoreSystemType(type);
 
     /// <summary>
     /// Resolves a live entity for backend property commands. The engine instance

@@ -27,16 +27,16 @@ public sealed class ProjectFileCommandsTests
         "files.createFolder",
         "files.createFile",
         "files.delete",
+        "files.import",
         "files.rename",
         "files.open",
         "files.reveal",
-        "files.createTemplate",
     };
 
     private static readonly string[] ForbiddenCommandIds =
     {
         "files.move",
-        "files.import",
+        "files.createTemplate",
     };
 
     private static readonly string[] MgcbCommandFragments =
@@ -132,6 +132,323 @@ public sealed class ProjectFileCommandsTests
         Assert.DoesNotContain(fixture.Root, result.Output.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.Single(result.Events, item => item.Type == EditorEventTypes.ProjectFilesChanged);
         Assert.DoesNotContain(result.Events, item => item.Type == EditorEventTypes.DirtyStateChanged);
+    }
+
+    [Fact]
+    public async Task FilesPreviewReturnsImageDataUrlForPngAndJpeg()
+    {
+        using var fixture = new FileFixture();
+        var pngBytes = new byte[]
+        {
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4,
+        };
+        var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3 };
+        File.WriteAllBytes(Path.Combine(fixture.Root, "Content", "Assets", "Textures", "logo.png"), pngBytes);
+        File.WriteAllBytes(Path.Combine(fixture.Root, "Content", "Assets", "Textures", "photo.jpg"), jpegBytes);
+
+        var png = await fixture.DispatchAsync("files.preview", new { relativePath = "Content/Assets/Textures/logo.png" });
+        var jpeg = await fixture.DispatchAsync("files.preview", new { relativePath = "Content/Assets/Textures/photo.jpg" });
+
+        Assert.True(png.Success, FailureMessage(png));
+        var pngDto = Deserialize<FilePreviewDto>(png.Output);
+        Assert.Equal("image", pngDto.Kind);
+        Assert.Equal("data:image/png;base64," + Convert.ToBase64String(pngBytes), pngDto.Content);
+        Assert.Null(pngDto.Issue);
+
+        Assert.True(jpeg.Success, FailureMessage(jpeg));
+        var jpegDto = Deserialize<FilePreviewDto>(jpeg.Output);
+        Assert.Equal("image", jpegDto.Kind);
+        Assert.Equal("data:image/jpeg;base64," + Convert.ToBase64String(jpegBytes), jpegDto.Content);
+    }
+
+    [Fact]
+    public async Task FilesPreviewReturnsTextContentWithSizeCap()
+    {
+        using var fixture = new FileFixture();
+        fixture.Write("Content/Assets/Scripts/Hero.cs", "public class Hero { }");
+
+        var result = await fixture.DispatchAsync("files.preview", new { relativePath = "Content/Assets/Scripts/Hero.cs" });
+
+        Assert.True(result.Success, FailureMessage(result));
+        var dto = Deserialize<FilePreviewDto>(result.Output);
+        Assert.Equal("text", dto.Kind);
+        Assert.Equal("public class Hero { }", dto.Content);
+        Assert.Null(dto.Issue);
+    }
+
+    [Fact]
+    public async Task FilesPreviewReportsUnsupportedAndMissingFiles()
+    {
+        using var fixture = new FileFixture();
+        fixture.Write("Content/Assets/Audio/beep.wav", "audio-bytes");
+
+        var unsupported = await fixture.DispatchAsync("files.preview", new { relativePath = "Content/Assets/Audio/beep.wav" });
+        var missing = await fixture.DispatchAsync("files.preview", new { relativePath = "Content/Assets/Textures/Missing.png" });
+
+        Assert.True(unsupported.Success, FailureMessage(unsupported));
+        var unsupportedDto = Deserialize<FilePreviewDto>(unsupported.Output);
+        Assert.Equal("unsupported", unsupportedDto.Kind);
+        Assert.Null(unsupportedDto.Content);
+
+        Assert.False(missing.Success);
+        Assert.Equal(CommandErrors.CommandFailed, missing.Error);
+        Assert.DoesNotContain(fixture.Published, item => item.Type == EditorEventTypes.ProjectFilesChanged);
+    }
+
+    [Fact]
+    public async Task FilesPreviewRejectsOverCapFilesWithoutReadingThem()
+    {
+        using var fixture = new FileFixture();
+        var oversized = new string('a', 256 * 1024 + 1);
+        fixture.Write("Content/Assets/Textures/big.png", oversized);
+        fixture.Write("Content/Assets/Scripts/big.cs", oversized);
+
+        var overCapImage = await fixture.DispatchAsync("files.preview", new { relativePath = "Content/Assets/Textures/big.png" });
+        var overCapText = await fixture.DispatchAsync("files.preview", new { relativePath = "Content/Assets/Scripts/big.cs" });
+
+        Assert.True(overCapImage.Success, FailureMessage(overCapImage));
+        var imageDto = Deserialize<FilePreviewDto>(overCapImage.Output);
+        Assert.Equal("image", imageDto.Kind);
+        Assert.Null(imageDto.Content);
+        Assert.Equal("file-exceeds-256KB", imageDto.Issue);
+
+        Assert.True(overCapText.Success, FailureMessage(overCapText));
+        var textDto = Deserialize<FilePreviewDto>(overCapText.Output);
+        Assert.Equal("text", textDto.Kind);
+        Assert.Null(textDto.Content);
+        Assert.Equal("file-exceeds-256KB", textDto.Issue);
+    }
+
+    [Fact]
+    public async Task ProjectOpenCodeLaunchesTheSolutionWhenPresent()
+    {
+        using var fixture = new FileFixture();
+        var slnPath = Path.Combine(fixture.Root, "FilesFixture.sln");
+        File.WriteAllText(slnPath, "Microsoft Visual Studio Solution File");
+
+        var result = await fixture.DispatchAsync("project.openCode", new { });
+
+        Assert.True(result.Success, FailureMessage(result));
+        var launch = Assert.Single(fixture.Launches);
+        Assert.Equal(slnPath, launch.FileName);
+        Assert.True(launch.UseShellExecute);
+        var dto = Deserialize<ProjectFileMutationDto>(result.Output);
+        Assert.Equal("FilesFixture.sln", dto.Path);
+        Assert.DoesNotContain(fixture.Root, result.Output.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ProjectOpenCodeFallsBackToTheGameplayCsproj()
+    {
+        using var fixture = new FileFixture();
+        var csprojPath = Path.Combine(
+            fixture.Root, "Source", "FilesFixture.Gameplay", "FilesFixture.Gameplay.csproj");
+        Directory.CreateDirectory(Path.GetDirectoryName(csprojPath)!);
+        File.WriteAllText(csprojPath, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+
+        var result = await fixture.DispatchAsync("project.openCode", new { });
+
+        Assert.True(result.Success, FailureMessage(result));
+        var launch = Assert.Single(fixture.Launches);
+        Assert.Equal(csprojPath, launch.FileName);
+        var dto = Deserialize<ProjectFileMutationDto>(result.Output);
+        Assert.Equal("Source/FilesFixture.Gameplay/FilesFixture.Gameplay.csproj", dto.Path);
+    }
+
+    [Fact]
+    public async Task ProjectOpenCodeFailsHonestlyWithoutAnyCodeProject()
+    {
+        using var fixture = new FileFixture();
+
+        var result = await fixture.DispatchAsync("project.openCode", new { });
+
+        Assert.False(result.Success);
+        Assert.Equal(CommandErrors.CommandFailed, result.Error);
+        Assert.Empty(fixture.Launches);
+    }
+
+    [Fact]
+    public async Task FilesOpenFallsBackToExplorerRevealWhenNoAssociationExists()
+    {
+        using var fixture = new FileFixture();
+        fixture.Write("Content/Assets/Scripts/Hero.cs", "public class Hero { }");
+        fixture.LaunchFailure = request =>
+            request.UseShellExecute
+                ? new InvalidOperationException("No application is associated with '.cs'")
+                : null;
+
+        var result = await fixture.DispatchAsync("files.open", new { relativePath = "Content/Assets/Scripts/Hero.cs" });
+
+        Assert.True(result.Success, FailureMessage(result));
+        var launch = Assert.Single(fixture.Launches);
+        Assert.Equal("explorer.exe", launch.FileName, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("/select,", launch.Arguments, StringComparison.Ordinal);
+        Assert.False(launch.UseShellExecute);
+
+        var dto = Deserialize<ProjectFileMutationDto>(result.Output);
+        Assert.Contains("Could not open", dto.Message, StringComparison.Ordinal);
+        Assert.Contains("revealed it in File Explorer instead", dto.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AssetsNavigatePublishesPayloadEventWithCanonicalPath()
+    {
+        using var fixture = new FileFixture();
+        fixture.Write("Content/Assets/Scripts/Hero.cs", "public class Hero { }");
+
+        var result = await fixture.DispatchAsync("assets.navigate", new { relativePath = "Content/Assets/Scripts/Hero.cs" });
+
+        Assert.True(result.Success, FailureMessage(result));
+        var published = Assert.Single(fixture.Published, item => item.Type == EditorEventTypes.ProjectFilesChanged);
+        Assert.Equal("Content/Assets/Scripts/Hero.cs", published.Payload.GetProperty("path").GetString());
+        Assert.Equal("navigate", published.Payload.GetProperty("action").GetString());
+        Assert.Equal("Content/Assets/Scripts/Hero.cs", result.Output.GetProperty("relativePath").GetString());
+        Assert.DoesNotContain(fixture.Published, item => item.Type == EditorEventTypes.DirtyStateChanged);
+
+        var traversal = await fixture.DispatchAsync("assets.navigate", new { relativePath = "../../outside" });
+        Assert.False(traversal.Success);
+    }
+
+    [Fact]
+    public async Task PendingNavigateReturnsTheLastTargetOnceAndThenClears()
+    {
+        using var fixture = new FileFixture();
+        fixture.Write("Content/Assets/Scripts/Hero.cs", "public class Hero { }");
+        fixture.Write("Content/Assets/Textures/logo.png", "png");
+
+        // No navigation yet: the mount fetch is a clean no-op.
+        var empty = await fixture.DispatchAsync("assets.pendingNavigate", new { });
+        Assert.True(empty.Success, FailureMessage(empty));
+        Assert.Equal(JsonValueKind.Null, empty.Output.GetProperty("relativePath").ValueKind);
+
+        var first = await fixture.DispatchAsync("assets.navigate", new { relativePath = "Content/Assets/Scripts/Hero.cs" });
+        var second = await fixture.DispatchAsync("assets.navigate", new { relativePath = "Content/Assets/Textures/logo.png" });
+        Assert.True(first.Success, FailureMessage(first));
+        Assert.True(second.Success, FailureMessage(second));
+
+        // The browser consumes the latest target on mount, exactly once.
+        var pending = await fixture.DispatchAsync("assets.pendingNavigate", new { });
+        Assert.True(pending.Success, FailureMessage(pending));
+        Assert.Equal("Content/Assets/Textures/logo.png", pending.Output.GetProperty("relativePath").GetString());
+
+        var cleared = await fixture.DispatchAsync("assets.pendingNavigate", new { });
+        Assert.Equal(JsonValueKind.Null, cleared.Output.GetProperty("relativePath").ValueKind);
+    }
+
+    [Fact]
+    public async Task CreateScriptWritesTemplateWithClassNameSubstituted()
+    {
+        using var fixture = new FileFixture();
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Tesseract2D.sln")))
+        {
+            root = root.Parent;
+        }
+        Assert.NotNull(root);
+        var template = File.ReadAllText(
+            Path.Combine(root!.FullName, "Editor", "Templates", ".cs", "Script.tmpl"));
+
+        var result = await fixture.DispatchAsync("files.createScript", new
+        {
+            relativePath = "Content/Assets/Scripts",
+            kind = "Script",
+            className = "HeroBehaviour",
+        });
+
+        Assert.True(result.Success, FailureMessage(result));
+        var written = File.ReadAllText(
+            Path.Combine(fixture.Root, "Content", "Assets", "Scripts", "HeroBehaviour.cs"));
+        Assert.Contains("class HeroBehaviour : ScriptComponent", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("{ClassName}", written, StringComparison.Ordinal);
+        Assert.Equal(
+            template.Replace("{ClassName}", "HeroBehaviour").Replace("\r\n", "\n"),
+            written.Replace("\r\n", "\n"));
+        var mutation = Deserialize<ProjectFileMutationDto>(result.Output);
+        Assert.Equal("Content/Assets/Scripts/HeroBehaviour.cs", mutation.Path);
+        Assert.Single(result.Events, item => item.Type == EditorEventTypes.ProjectFilesChanged);
+    }
+
+    [Fact]
+    public async Task CreateScriptSupportsAllKindsAndFont()
+    {
+        using var fixture = new FileFixture();
+        var folder = await fixture.DispatchAsync("files.createFolder", new { relativePath = "Content/Assets/Generated" });
+        Assert.True(folder.Success, FailureMessage(folder));
+        var cases = new (string Kind, string ClassName, string ExpectedFile, string ExpectedToken)[]
+        {
+            ("Component", "SpinComponent", "SpinComponent.cs", "class SpinComponent"),
+            ("DataComponent", "StatsData", "StatsData.cs", "class StatsData"),
+            ("SystemComponent", "SpinSystem", "SpinSystem.cs", "Query.Has<TransformComponent>()"),
+            ("Manager", "LevelManager", "LevelManager.cs", "class LevelManager"),
+            ("Font", "HudFont", "HudFont.spritefont", "FontDescription"),
+        };
+
+        foreach (var (kind, className, expectedFile, expectedToken) in cases)
+        {
+            var result = await fixture.DispatchAsync("files.createScript", new
+            {
+                relativePath = "Content/Assets/Generated",
+                kind,
+                className,
+            });
+
+            Assert.True(result.Success, $"{kind}: {FailureMessage(result)}");
+            var written = File.ReadAllText(
+                Path.Combine(fixture.Root, "Content", "Assets", "Generated", expectedFile));
+            Assert.Contains(expectedToken, written, StringComparison.Ordinal);
+            Assert.DoesNotContain("{ClassName}", written, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task CreateScriptRejectsBadKindsInvalidNamesAndDuplicates()
+    {
+        using var fixture = new FileFixture();
+        // The project scaffold pre-creates Content/Assets/Scripts, so no folder
+        // setup is required here.
+
+        var badKind = await fixture.DispatchAsync("files.createScript", new
+        {
+            relativePath = "Content/Assets/Scripts",
+            kind = "Lua",
+            className = "Hero",
+        });
+        Assert.False(badKind.Success);
+
+        var badName = await fixture.DispatchAsync("files.createScript", new
+        {
+            relativePath = "Content/Assets/Scripts",
+            kind = "Script",
+            className = "Bad/Name",
+        });
+        Assert.False(badName.Success);
+
+        var emptyName = await fixture.DispatchAsync("files.createScript", new
+        {
+            relativePath = "Content/Assets/Scripts",
+            kind = "Script",
+            className = "  ",
+        });
+        Assert.False(emptyName.Success);
+        Assert.DoesNotContain(fixture.Published, item => item.Type == EditorEventTypes.ProjectFilesChanged);
+
+        var first = await fixture.DispatchAsync("files.createScript", new
+        {
+            relativePath = "Content/Assets/Scripts",
+            kind = "Script",
+            className = "Hero",
+        });
+        Assert.True(first.Success, FailureMessage(first));
+        Assert.Single(fixture.Published, item => item.Type == EditorEventTypes.ProjectFilesChanged);
+
+        var duplicate = await fixture.DispatchAsync("files.createScript", new
+        {
+            relativePath = "Content/Assets/Scripts",
+            kind = "Script",
+            className = "Hero",
+        });
+        Assert.False(duplicate.Success);
+        Assert.Single(fixture.Published, item => item.Type == EditorEventTypes.ProjectFilesChanged);
     }
 
     [Fact]
@@ -619,143 +936,91 @@ public sealed class ProjectFileCommandsTests
     }
 
     [Theory]
-    [InlineData("Component", ": GameComponent")]
-    [InlineData("DataComponent", ": DataComponent")]
-    [InlineData("SystemComponent", ": GameSystem")]
-    [InlineData("Manager", ": GameManager")]
-    [InlineData("Script", ": ScriptComponent")]
-    public async Task FilesCreateTemplateWritesEachApprovedKind(string kind, string baseType)
+    [InlineData("hello", "hello.txt")]
+    [InlineData("", "empty.bin")]
+    public async Task FilesImportWritesDecodedBytes(string content, string fileName)
     {
         using var fixture = new FileFixture();
-        fixture.Write("Source/FilesFixture.Gameplay/.keep", "keep");
 
-        var result = await fixture.DispatchAsync("files.createTemplate", new
+        var base64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(content));
+        var result = await fixture.DispatchAsync("files.import", new
         {
-            relativePath = "Source/FilesFixture.Gameplay",
-            kind,
-            className = "Smoke" + kind,
+            relativePath = $"Content/Assets/Textures/{fileName}",
+            contentBase64 = base64,
         });
 
         Assert.True(result.Success, FailureMessage(result));
-        var fileName = $"Smoke{kind}.cs";
-        var fullPath = Path.Combine(fixture.Root, "Source", "FilesFixture.Gameplay", fileName);
+        var fullPath = Path.Combine(fixture.Root, "Content", "Assets", "Textures", fileName);
         Assert.True(File.Exists(fullPath));
-        var body = await File.ReadAllTextAsync(fullPath);
-        Assert.Contains($"public class Smoke{kind} {baseType}", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("{ClassName}", body, StringComparison.Ordinal);
+        Assert.Equal(content, File.ReadAllText(fullPath));
         var mutation = Deserialize<ProjectFileMutationDto>(result.Output);
-        Assert.Equal($"Source/FilesFixture.Gameplay/{fileName}", mutation.Path);
+        Assert.Equal($"Content/Assets/Textures/{fileName}", mutation.Path);
         Assert.Equal("file", mutation.Kind);
-        Assert.Equal("Source", mutation.ContentRoot);
+        Assert.Equal("Assets", mutation.ContentRoot);
         Assert.DoesNotContain(fixture.Root, result.Output.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.Single(result.Events, item => item.Type == EditorEventTypes.ProjectFilesChanged);
     }
 
-    [Theory]
-    [InlineData("Component")]
-    [InlineData("DataComponent")]
-    public async Task FilesCreateTemplateSerializationCommentsNamePublicFieldsAndProperties(string kind)
+    [Fact]
+    public async Task FilesImportAutoRenamesCollisionsAndReturnsTheFinalPath()
     {
         using var fixture = new FileFixture();
-        fixture.Write("Source/FilesFixture.Gameplay/.keep", "keep");
+        fixture.Write("Content/Assets/Textures/logo.png", "original");
 
-        var result = await fixture.DispatchAsync("files.createTemplate", new
+        var base64 = Convert.ToBase64String(new byte[] { 1, 2, 3 });
+        var result = await fixture.DispatchAsync("files.import", new
         {
-            relativePath = "Source/FilesFixture.Gameplay",
-            kind,
-            className = "Smoke" + kind,
+            relativePath = "Content/Assets/Textures/logo.png",
+            contentBase64 = base64,
         });
 
         Assert.True(result.Success, FailureMessage(result));
-        var body = await File.ReadAllTextAsync(Path.Combine(
-            fixture.Root, "Source", "FilesFixture.Gameplay", $"Smoke{kind}.cs"));
-        Assert.Contains("public instance fields or public read/write properties", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("only the private backing fields are serialized", body, StringComparison.Ordinal);
+        Assert.Equal("original", File.ReadAllText(
+            Path.Combine(fixture.Root, "Content", "Assets", "Textures", "logo.png")));
+        Assert.True(File.Exists(Path.Combine(
+            fixture.Root, "Content", "Assets", "Textures", "logo (2).png")));
+        var mutation = Deserialize<ProjectFileMutationDto>(result.Output);
+        Assert.Equal("Content/Assets/Textures/logo (2).png", mutation.Path);
+        Assert.Single(result.Events, item => item.Type == EditorEventTypes.ProjectFilesChanged);
     }
 
     [Fact]
-    public async Task FilesCreateTemplateManagerCommentStatesIsPersistentIsMetadataOnly()
+    public async Task FilesImportCreatesMissingParentFolders()
     {
         using var fixture = new FileFixture();
-        fixture.Write("Source/FilesFixture.Gameplay/.keep", "keep");
 
-        var result = await fixture.DispatchAsync("files.createTemplate", new
+        var base64 = Convert.ToBase64String(new byte[] { 9, 8, 7 });
+        var result = await fixture.DispatchAsync("files.import", new
         {
-            relativePath = "Source/FilesFixture.Gameplay",
-            kind = "Manager",
-            className = "SmokeManager",
+            relativePath = "Content/Assets/Audio/newfolder/beep.wav",
+            contentBase64 = base64,
         });
 
         Assert.True(result.Success, FailureMessage(result));
-        var body = await File.ReadAllTextAsync(Path.Combine(
-            fixture.Root, "Source", "FilesFixture.Gameplay", "SmokeManager.cs"));
-        Assert.Contains("IsPersistent is metadata only", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("IsPersistant", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("passed to the next scene", body, StringComparison.Ordinal);
+        Assert.Equal(
+            new byte[] { 9, 8, 7 },
+            File.ReadAllBytes(Path.Combine(fixture.Root, "Content", "Assets", "Audio", "newfolder", "beep.wav")));
     }
 
     [Fact]
-    public async Task FilesCreateTemplateRejectsUnknownKindsAndInvalidClassNames()
+    public async Task FilesImportRejectsInvalidBase64AndEscapingPaths()
     {
         using var fixture = new FileFixture();
-        fixture.Write("Source/FilesFixture.Gameplay/.keep", "keep");
-        var unknownKind = await fixture.DispatchAsync("files.createTemplate", new
+
+        var invalid = await fixture.DispatchAsync("files.import", new
         {
-            relativePath = "Source/FilesFixture.Gameplay",
-            kind = "Exploit",
-            className = "Bad",
+            relativePath = "Content/Assets/Textures/bad.png",
+            contentBase64 = "not-base64!!",
         });
-        var rootedClassName = await fixture.DispatchAsync("files.createTemplate", new
+        var escaping = await fixture.DispatchAsync("files.import", new
         {
-            relativePath = "Source/FilesFixture.Gameplay",
-            kind = "Component",
-            className = "..\\Escaped",
-        });
-        var numericClassName = await fixture.DispatchAsync("files.createTemplate", new
-        {
-            relativePath = "Source/FilesFixture.Gameplay",
-            kind = "Component",
-            className = "123Bad",
+            relativePath = "../../Outside/stolen.png",
+            contentBase64 = Convert.ToBase64String(new byte[] { 1 }),
         });
 
-        Assert.False(unknownKind.Success);
-        Assert.False(rootedClassName.Success);
-        Assert.False(numericClassName.Success);
-        Assert.Empty(Directory.GetFiles(
-            Path.Combine(fixture.Root, "Source", "FilesFixture.Gameplay"), "*.cs", SearchOption.AllDirectories));
-        Assert.DoesNotContain(fixture.Published, item => item.Type == EditorEventTypes.ProjectFilesChanged);
-    }
-
-    [Fact]
-    public async Task FilesCreateTemplateRejectsDuplicateAndUnsafeDestinations()
-    {
-        using var fixture = new FileFixture();
-        fixture.Write("Source/FilesFixture.Gameplay/Existing.cs", "class Existing {}");
-
-        var duplicate = await fixture.DispatchAsync("files.createTemplate", new
-        {
-            relativePath = "Source/FilesFixture.Gameplay",
-            kind = "Component",
-            className = "Existing",
-        });
-        var rooted = await fixture.DispatchAsync("files.createTemplate", new
-        {
-            relativePath = fixture.Root,
-            kind = "Component",
-            className = "Rooted",
-        });
-        var traversal = await fixture.DispatchAsync("files.createTemplate", new
-        {
-            relativePath = "Source/../..",
-            kind = "Component",
-            className = "Escaped",
-        });
-
-        Assert.False(duplicate.Success);
-        Assert.False(rooted.Success);
-        Assert.False(traversal.Success);
-        Assert.Equal("class Existing {}", File.ReadAllText(
-            Path.Combine(fixture.Root, "Source", "FilesFixture.Gameplay", "Existing.cs")));
+        Assert.False(invalid.Success);
+        Assert.False(escaping.Success);
+        Assert.Empty(Directory.GetFiles(fixture.Root, "*.png", SearchOption.AllDirectories));
         Assert.DoesNotContain(fixture.Published, item => item.Type == EditorEventTypes.ProjectFilesChanged);
     }
 
@@ -917,10 +1182,23 @@ public sealed class ProjectFileCommandsTests
                 path => _linkTargets.TryGetValue(path, out var target)
                     ? target
                     : ProjectFileCommands.ResolveLinkTargetDefault(path),
-                request => Launches.Add(request));
+                request =>
+                {
+                    if (LaunchFailure is not null)
+                    {
+                        var failure = LaunchFailure(request);
+                        if (failure is not null)
+                        {
+                            throw failure;
+                        }
+                    }
+
+                    Launches.Add(request);
+                });
             _catalog = new CommandCatalog();
             commands.Register(_catalog);
             var eventBus = new EventBus();
+            AssetsNavigationCommands.Register(_catalog, commands, eventBus, new AssetNavigationTarget());
             _subscription = eventBus.Subscribe(Published.Add);
             _dispatcher = new CommandDispatcher(
                 _catalog,
@@ -936,6 +1214,13 @@ public sealed class ProjectFileCommandsTests
         public FakeRecycleBinDeleter RecycleBin { get; }
 
         public List<ProcessLaunchRequest> Launches { get; } = new();
+
+        /// <summary>
+        /// Optional launch-failure injection for shell-open fallback tests:
+        /// returns the exception the seam should throw for a given request, or
+        /// null to record the launch normally.
+        /// </summary>
+        public Func<ProcessLaunchRequest, Exception?>? LaunchFailure { get; set; }
 
         public List<EditorEvent> Published { get; } = new();
 

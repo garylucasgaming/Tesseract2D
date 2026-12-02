@@ -370,6 +370,66 @@ public class CommandDispatcherTests
     }
 
     [Fact]
+    public async Task DispatcherRejectsMutatingCommandsWhileASceneSwapIsInProgress()
+    {
+        var invoked = false;
+        const string mutatingId = "mutating.command";
+        const string readOnlyId = "read.only.command";
+        var catalog = new CommandCatalog();
+        var mutatingMetadata = new CommandMetadata(
+            Id: mutatingId,
+            Title: mutatingId,
+            InputSchema: JsonSerializer.SerializeToElement(new { type = "object" }),
+            OutputShape: JsonSerializer.SerializeToElement(new { type = "object" }),
+            EmittedEvents: Array.Empty<string>(),
+            Permissions: new[] { "commands:execute" },
+            Undoable: false,
+            MutatesScene: true);
+        catalog.Register(mutatingMetadata, (input, context) =>
+        {
+            invoked = true;
+            return JsonSerializer.SerializeToElement(new { applied = true });
+        });
+        catalog.Register(CreateReadOnlyMetadata(readOnlyId), (input, context) =>
+            JsonSerializer.SerializeToElement(new { ok = true }));
+
+        var swapping = false;
+        var eventBus = new EventBus();
+        var (dispatcher, dirtyState, _) = (
+            new CommandDispatcher(
+                catalog,
+                eventBus,
+                new DirtyState(eventBus),
+                new UndoStack(),
+                modeGuard: new EditorModeGuard(
+                    () => SimulationModes.Editor,
+                    () => swapping)),
+            new DirtyState(eventBus),
+            eventBus);
+
+        swapping = true;
+        var mutating = await dispatcher.DispatchAsync(
+            new CommandRequest(mutatingId, JsonSerializer.SerializeToElement(new { })));
+
+        Assert.False(mutating.Success);
+        Assert.Equal(CommandErrors.EditorCommandBlocked, mutating.Error);
+        Assert.False(invoked);
+
+        var readOnly = await dispatcher.DispatchAsync(
+            new CommandRequest(readOnlyId, JsonSerializer.SerializeToElement(new { })));
+
+        // Read-only commands keep working during the swap window.
+        Assert.True(readOnly.Success);
+
+        swapping = false;
+        var afterSwap = await dispatcher.DispatchAsync(
+            new CommandRequest(mutatingId, JsonSerializer.SerializeToElement(new { })));
+
+        Assert.True(afterSwap.Success);
+        Assert.True(invoked);
+    }
+
+    [Fact]
     public async Task DispatcherAllowsReadOnlyCommandsWhilePlayingAndEditorOnlyCommandsWhilePaused()
     {
         const string readOnlyId = "read.only.command";

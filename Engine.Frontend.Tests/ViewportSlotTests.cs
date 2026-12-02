@@ -65,4 +65,42 @@ public class ViewportSlotTests
         Assert.Equal(828, placement.Width);
         Assert.Equal(601, placement.Height);
     }
+
+    [Fact]
+    public void ClampToLeavesAPlacementThatFitsUnchanged()
+    {
+        var placement = new ViewportPlacement(120, 140, 800, 500);
+
+        Assert.Equal(placement, placement.ClampTo(new Rectangle(0, 0, 1440, 900)));
+    }
+
+    [Fact]
+    public void ClampToCropsAStaleSlotToTheShrunkShell()
+    {
+        // The slot was reported at its pre-shrink size: the viewport would keep
+        // 1280x720 and paint outside an editor window that is now 800x600.
+        var placement = new ViewportPlacement(100, 120, 1280, 720);
+
+        var clamped = placement.ClampTo(new Rectangle(0, 0, 800, 600));
+
+        Assert.Equal(new ViewportPlacement(100, 120, 700, 480), clamped);
+    }
+
+    [Fact]
+    public void ClampToUsesAbsoluteShellBounds()
+    {
+        var placement = new ViewportPlacement(80, 60, 1280, 720);
+
+        var clamped = placement.ClampTo(new Rectangle(80, 60, 600, 500));
+
+        Assert.Equal(new ViewportPlacement(80, 60, 600, 500), clamped);
+    }
+
+    [Fact]
+    public void ClampToIgnoresAnEmptyShell()
+    {
+        var placement = new ViewportPlacement(100, 120, 1280, 720);
+
+        Assert.Equal(placement, placement.ClampTo(new Rectangle(0, 0, 0, 0)));
+    }
 }

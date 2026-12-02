@@ -89,6 +89,28 @@ internal static class Win32Window
             true);
     }
 
+    /// <summary>
+    /// Reads the window's client rectangle in screen coordinates (origin plus
+    /// size). The viewport is an owned top-level window, so this is the shell
+    /// rectangle it must never paint outside of.
+    /// </summary>
+    public static bool TryGetClientRect(IntPtr window, out int x, out int y, out int width, out int height)
+    {
+        x = y = width = height = 0;
+        if (!IsWindow(window) || !GetClientRect(window, out var client))
+            return false;
+
+        var origin = new Point();
+        if (!ClientToScreen(window, ref origin))
+            return false;
+
+        x = origin.X;
+        y = origin.Y;
+        width = Math.Max(0, client.Right - client.Left);
+        height = Math.Max(0, client.Bottom - client.Top);
+        return width > 0 && height > 0;
+    }
+
     internal static bool TryGetClientOrigin(IntPtr window, out System.Drawing.Point origin)
     {
         var nativeOrigin = new Point();

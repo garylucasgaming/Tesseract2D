@@ -19,19 +19,21 @@ public sealed class ToolHeaderAndCommandContractTests
         ("hierarchy", "HierarchyTool", "HierarchyTool.jsx"),
         ("input-actions", "InputActionsTool", "InputActionsTool.jsx"),
         ("inspector", "InspectorTool", "InspectorTool.jsx"),
+        ("managers-systems", "ManagersSystemsTool", "ManagersSystemsTool.jsx"),
         ("preferences", "PreferencesTool", "PreferencesTool.jsx"),
+        ("scripts", "ScriptsTool", "ScriptsTool.jsx"),
         ("sprite-editor", "SpriteEditorTool", "SpriteEditorTool.jsx"),
         ("tilemap", "TilemapTool", "TilemapTool.jsx"),
     };
 
     [Fact]
-    public void AllNineRealToolBodiesDropTheSecondaryInlinePanelHeader()
+    public void AllRealToolBodiesDropTheSecondaryInlinePanelHeader()
     {
         var host = ReadComponent("ToolHost.jsx");
         var map = SliceBetween(host, "const REAL_TOOL_BODIES = {", "};");
 
         Assert.Equal(
-            9,
+            RealToolBodies.Length,
             Regex.Matches(map, @"^\s*(?:'[^']+'|[A-Za-z-]+):", RegexOptions.Multiline).Count);
 
         foreach (var (_, component, file) in RealToolBodies)
@@ -110,14 +112,17 @@ public sealed class ToolHeaderAndCommandContractTests
     }
 
     [Fact]
-    public void OpenContainingFolderButtonRevealsTheSelectedEntry()
+    public void OpenContainingFolderButtonIsRemovedInFavorOfContextItems()
     {
-        var button = FindElementBlock(ReadComponent("AssetsBrowserTool.jsx"), "open-containing-folder");
+        // A22 approved scope: the toolbar reveal button was removed; the context
+        // menu owns reveal ("Open folder location" for the containing folder and
+        // "Reveal in Explorer" for the entry itself).
+        var source = ReadComponent("AssetsBrowserTool.jsx");
 
-        Assert.Contains("aria-label=\"Open containing folder\"", button, StringComparison.Ordinal);
-        Assert.Contains("Open containing folder", button, StringComparison.Ordinal);
-        Assert.Contains("sendCommand('files.reveal', { relativePath: selectedEntry.path })", button, StringComparison.Ordinal);
-        Assert.DoesNotContain("navigate(", button, StringComparison.Ordinal);
+        Assert.DoesNotContain("open-containing-folder", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("aria-label=\"Open containing folder\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Open folder location\"", source, StringComparison.Ordinal);
+        Assert.Contains("'files.reveal'", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -193,16 +198,6 @@ public sealed class ToolHeaderAndCommandContractTests
 
         Assert.Fail($"Unclosed '{{' after '{marker}'.");
         return string.Empty;
-    }
-
-    private static string FindElementBlock(string source, string marker)
-    {
-        var markerIndex = source.IndexOf(marker, StringComparison.Ordinal);
-        Assert.True(markerIndex >= 0, $"Missing '{marker}'.");
-        var start = source.LastIndexOf("<button", markerIndex, StringComparison.Ordinal);
-        var end = source.IndexOf("</button>", markerIndex, StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start, $"Unclosed button containing '{marker}'.");
-        return source.Substring(start, end + "</button>".Length - start);
     }
 
     private static string RepositoryRoot

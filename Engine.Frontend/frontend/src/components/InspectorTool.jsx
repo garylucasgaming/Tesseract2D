@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
 
-const REFRESH_EVENTS = new Set(['SelectionChanged', 'SceneHierarchyChanged']);
+const REFRESH_EVENTS = new Set(['SelectionChanged', 'SceneHierarchyChanged', 'ScriptTypesReloaded']);
+// TransformChanged is deliberately NOT a full-refresh event: gizmo drags emit it
+// every frame, and the targeted transform-card patch handles it live.
 // hierarchy.refresh emits SceneHierarchyChanged; ignoring that one source prevents
 // the inspector's own read from re-arming itself. SelectionChanged from the
-// hierarchy tool remains a real refresh signal.
+// hierarchy tool remains a real refresh signal. Viewport gizmo moves dispatch
+// under the "viewport.gizmo" source and must live-refresh the Transform card.
 const OWN_REFRESH_SOURCES = new Set([
   'hierarchy.refresh',
   'component.add',
   'component.remove',
   'entity.rename',
 ]);
+
+// A38: live transforms track the drag itself. This is a throttle (leading +
+// trailing), not a debounce: a continuous drag patches the Transform card about
+// eleven times per second instead of once after the drag ends.
+const TRANSFORM_PATCH_INTERVAL_MS = 90;
 
 function failureMessage(failure, fallback) {
   return failure?.message || fallback;
@@ -282,7 +290,20 @@ export default function InspectorTool() {
   const [saving, setSaving] = useState(false);
   const [assetKeys, setAssetKeys] = useState(null);
   const mountedRef = useRef(true);
+  const transformRefreshTimerRef = useRef(null);
+  const lastTransformPatchAtRef = useRef(0);
+  const transformPatchSeqRef = useRef(0);
   const requestRef = useRef(0);
+  const cardsRef = useRef([]);
+  const hierarchyRef = useRef(null);
+
+  useEffect(() => {
+    cardsRef.current = cards;
+  }, [cards]);
+
+  useEffect(() => {
+    hierarchyRef.current = hierarchy;
+  }, [hierarchy]);
 
   // Discovered asset keys for SoundPath/TexturePath/SpriteSheetPath pickers.
   // Reloaded per scene so a different project's assets never leak in; failures
@@ -373,12 +394,91 @@ export default function InspectorTool() {
     }
   }, [loadCards]);
 
+  // A38: live transform display — patches ONLY the Transform card's values
+  // (cheap property.get calls) so dragging a gizmo shows live coordinates
+  // without a full hierarchy reload. Runs for the selected entity only; other
+  // entities' transforms are irrelevant to the Inspector.
+  const refreshTransformCard = useCallback(async (entityId) => {
+    const selectedId = hierarchyRef.current?.selectedId
+      ? String(hierarchyRef.current.selectedId)
+      : '';
+    if (!selectedId || selectedId !== String(entityId)) return;
+
+    const card = cardsRef.current.find((candidate) => candidate.typeName === 'TransformComponent');
+    const fieldNames = Array.isArray(card?.schema?.fields)
+      ? card.schema.fields.map((field) => field.name)
+      : [];
+    if (fieldNames.length === 0) return;
+
+    // Stale patches must not overwrite newer ones: gizmo drags can have several
+    // reads in flight at once.
+    const sequence = ++transformPatchSeqRef.current;
+    const values = { ...card.values };
+    await Promise.all(fieldNames.map(async (fieldName) => {
+      try {
+        values[fieldName] = await sendCommand('property.get', {
+          entityId,
+          componentTypeName: 'TransformComponent',
+          propertyName: fieldName,
+        });
+      } catch {
+        // Keep the previously displayed value on a failed read.
+      }
+    }));
+
+    if (!mountedRef.current || sequence !== transformPatchSeqRef.current) return;
+    if (String(hierarchyRef.current?.selectedId ?? '') !== String(entityId)) return;
+    setCards((previous) => previous.map((candidate) => candidate.typeName === 'TransformComponent'
+      ? { ...candidate, values }
+      : candidate));
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     const stop = subscribe((envelope) => {
+      if (envelope?.name === 'TransformChanged') {
+        // Live transform display: only when the moved entity is the one the
+        // Inspector is showing, and patched card-local (see refreshTransformCard).
+        const movedId = envelope?.payload?.entityId ? String(envelope.payload.entityId) : '';
+        const selectedId = hierarchyRef.current?.selectedId
+          ? String(hierarchyRef.current.selectedId)
+          : '';
+        if (!movedId || !selectedId || movedId !== selectedId) return;
+
+        const now = Date.now();
+        const sinceLastPatch = now - lastTransformPatchAtRef.current;
+        if (sinceLastPatch >= TRANSFORM_PATCH_INTERVAL_MS) {
+          if (transformRefreshTimerRef.current) {
+            clearTimeout(transformRefreshTimerRef.current);
+            transformRefreshTimerRef.current = null;
+          }
+          lastTransformPatchAtRef.current = now;
+          void refreshTransformCard(movedId);
+        } else if (!transformRefreshTimerRef.current) {
+          // Trailing patch: the last event of a burst still lands, so the final
+          // position is exact even if the drag ends between ticks.
+          transformRefreshTimerRef.current = setTimeout(() => {
+            transformRefreshTimerRef.current = null;
+            lastTransformPatchAtRef.current = Date.now();
+            if (mountedRef.current) void refreshTransformCard(movedId);
+          }, TRANSFORM_PATCH_INTERVAL_MS - sinceLastPatch);
+        }
+        return;
+      }
+
       if (!REFRESH_EVENTS.has(envelope?.name)) return;
       if (OWN_REFRESH_SOURCES.has(envelope?.source)) return;
+
       loadInspector();
+      // A29: fresh gameplay types arrive with ScriptTypesReloaded, so the
+      // Add-Component picker must refetch its list alongside the scene read.
+      sendCommand('component.types.list')
+        .then((dto) => {
+          if (mountedRef.current) {
+            setComponentTypes(Array.isArray(dto?.types) ? dto.types : []);
+          }
+        })
+        .catch(() => { });
     });
 
     loadInspector();
@@ -396,8 +496,12 @@ export default function InspectorTool() {
     return () => {
       mountedRef.current = false;
       stop();
+      if (transformRefreshTimerRef.current) {
+        clearTimeout(transformRefreshTimerRef.current);
+        transformRefreshTimerRef.current = null;
+      }
     };
-  }, [loadInspector]);
+  }, [loadInspector, refreshTransformCard]);
 
   const applyValue = useCallback(async (typeName, field, rawValue) => {
     const selectedId = hierarchy?.selectedId ?? null;
@@ -606,18 +710,20 @@ export default function InspectorTool() {
                   onBlur={commitName}
                 />
               </label>
-              <label className="inspector-field">
+              <div className="inspector-gameobject-id-row">
                 <span className="inspector-label">Id</span>
-                <input
-                  type="text"
-                  aria-label="GameObject Id"
-                  value={selectedEntity.id || ''}
-                  readOnly
-                  disabled
-                />
-              </label>
-              <label className="inspector-field">
-                <span className="inspector-label">Active</span>
+                <button
+                  type="button"
+                  className="inspector-id-copy"
+                  aria-label={`Copy GameObject Id ${selectedEntity.id || ''}`}
+                  title="Copy Id"
+                  onClick={() => navigator.clipboard?.writeText(selectedEntity.id || '').catch(() => {})}
+                >
+                  <span className="inspector-id-value">{selectedEntity.id || ''}</span>
+                  <span aria-hidden="true">⧉</span>
+                </button>
+              </div>
+              <label className="inspector-toggle-row">
                 <input
                   type="checkbox"
                   aria-label="GameObject Active"
@@ -625,6 +731,7 @@ export default function InspectorTool() {
                   readOnly
                   disabled
                 />
+                <span className="inspector-label">Active</span>
               </label>
               <span className="inspector-hint">Press Enter or blur to commit the name; hierarchy edits use entity commands.</span>
             </div>

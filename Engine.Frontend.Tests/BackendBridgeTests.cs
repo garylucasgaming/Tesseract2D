@@ -222,6 +222,7 @@ public class BackendBridgeTests
         using var bridge = new BackendBridge(dispatcher, eventBus, sent.Add);
 
         Log.Info("bridge replay sentinel", source: "backend-bridge-tests", category: "Replay");
+        await bridge.WaitForIdleDeliveryAsync();
         sent.Clear(); // The log entry itself is a real event; replay must add no new one.
 
         await bridge.HandleAsync("""

@@ -47,6 +47,14 @@ public sealed class FrontendViewportRenderer : IDisposable
 
     public int OverlayDrawsLastFrame { get; private set; }
 
+    /// <summary>
+    /// Project-authored render target (0,0 when the manifest has none). The
+    /// camera FOV gizmo uses this instead of the live letterbox rect: zoom 1 on a
+    /// 1280x720 project always means a 1280x720 world view, even while the
+    /// editor window is smaller or larger than the target.
+    /// </summary>
+    public (int Width, int Height) TargetResolution { get; set; }
+
     public void Render(GameScene scene, SessionGlobals session)
         => Render(scene, session, new EditorViewportFrame(null!, session, scene, _simulationState.PlayModeActive, string.Empty, null, ViewportToolModes.Translate));
 
@@ -101,6 +109,9 @@ public sealed class FrontendViewportRenderer : IDisposable
 
                 if (!frame.PlayModeActive)
                     DrawSelectionOverlay(scene, frame);
+
+                if (!frame.PlayModeActive)
+                    DrawCameraFovOverlays(scene, frame, gameViewport);
 
                 if (!frame.PlayModeActive)
                     scene.Systems.RenderUI(_spriteBatch, _content, UISpace.Screen);
@@ -224,9 +235,64 @@ public sealed class FrontendViewportRenderer : IDisposable
         }
     }
 
-    private void DrawHandle(Vector2 center)
+    /// <summary>
+    /// A36 camera FOV gizmo: draws the authored world-space view rectangle
+    /// (the project target resolution divided by the camera zoom, centered on the
+    /// transform + Offset) — but only for the SELECTED camera entity. An always-on
+    /// dim rect around unselected cameras read as belonging to whatever entity was
+    /// selected (author report, 2026-12-02), so unselected cameras draw nothing.
+    /// Editor mode only. Honest limitations: axis-aligned (camera Rotation is
+    /// not reflected — the overlay line primitives are axis-aligned) and camera
+    /// limits/follow are not applied — this shows the authored view, not the
+    /// play-session view.
+    /// </summary>
+    private void DrawCameraFovOverlays(GameScene scene, EditorViewportFrame frame, XnaViewport gameViewport)
     {
-        var rect = new Rectangle((int)MathF.Round(center.X - HandleSize / 2f), (int)MathF.Round(center.Y - HandleSize / 2f), HandleSize, HandleSize);
+        if (!ViewportOverlayPolicy.ShouldDraw(frame) || string.IsNullOrWhiteSpace(frame.SelectedId))
+            return;
+
+        var selectedId = frame.SelectedId;
+        foreach (var entity in scene.Entities.GetSerializableEntities())
+        {
+            if (entity is null ||
+                !string.Equals(entity.Id.ToString("D"), selectedId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var camera = entity.GetComponent<GameCameraComponent>();
+            if (camera is null)
+                continue;
+
+            var transform = entity.GetComponent<TransformComponent>();
+            if (transform is null)
+                continue;
+
+            var zoom = MathF.Max(0.01f, camera.Zoom);
+            // The authored view is the project target divided by zoom. Falling
+            // back to the fit rect keeps free-aspect projects working (and the
+            // legacy no-manifest path honest).
+            var (targetWidth, targetHeight) = TargetResolution;
+            var viewWidth = targetWidth > 0 ? targetWidth : gameViewport.Width;
+            var viewHeight = targetHeight > 0 ? targetHeight : gameViewport.Height;
+            var halfWidth = viewWidth / 2f / zoom;
+            var halfHeight = viewHeight / 2f / zoom;
+            var center = transform.WorldPosition + camera.Offset;
+            var rect = new Rectangle(
+                (int)MathF.Round(center.X - halfWidth),
+                (int)MathF.Round(center.Y - halfHeight),
+                (int)MathF.Round(halfWidth * 2f),
+                (int)MathF.Round(halfHeight * 2f));
+            if (rect.Width <= 0 || rect.Height <= 0)
+                continue;
+
+            DrawOutline(rect, _theme.Current.Colors["cyan"], 2);
+            OverlayDrawsLastFrame++;
+        }
+    }
+
+    private void DrawHandle(Vector2 center)
+    {        var rect = new Rectangle((int)MathF.Round(center.X - HandleSize / 2f), (int)MathF.Round(center.Y - HandleSize / 2f), HandleSize, HandleSize);
         FillRect(rect, _theme.Current.Colors["pink"]);
     }
 

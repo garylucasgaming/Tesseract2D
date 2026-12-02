@@ -2034,9 +2034,9 @@ input[type="text"]:focus {
 .inspector-card-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   min-width: 0;
-  padding: 9px;
+  padding: 10px;
 }
 
 .inspector-field {
@@ -2046,11 +2046,53 @@ input[type="text"]:focus {
   min-width: 0;
 }
 
+.inspector-gameobject-id-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inspector-id-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 7px;
+  color: var(--t2d-text-muted);
+  border: 1px solid var(--t2d-border-panel);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: copy;
+  font-family: Consolas, "SFMono-Regular", monospace;
+  font-size: 9px;
+}
+
+.inspector-id-copy:hover {
+  color: var(--t2d-text-primary);
+  border-color: var(--t2d-cyan);
+}
+
+.inspector-id-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspector-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  cursor: default;
+}
+
 .inspector-label {
   color: var(--t2d-text-muted);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.04em;
 }
 
 .inspector-field input,
@@ -2675,25 +2717,6 @@ input[type="text"]:focus {
   font: inherit;
 }
 
-.assets-browser-tool .open-containing-folder {
-  min-height: 28px;
-  padding: 5px 10px;
-  color: var(--t2d-text-primary);
-  border: 1px solid var(--t2d-border-active);
-  border-radius: 6px;
-  background: rgba(36, 230, 255, 0.12);
-  cursor: pointer;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.assets-browser-tool .open-containing-folder:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 .assets-browser-tool .assets-browser-controls > .muted {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2712,7 +2735,7 @@ input[type="text"]:focus {
 
 .assets-browser-tool .assets-browser-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.9fr);
+  grid-template-columns: minmax(0, 2.2fr) minmax(240px, 0.8fr);
   gap: 10px;
   min-width: 0;
   min-height: 0;
@@ -2739,6 +2762,237 @@ input[type="text"]:focus {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.assets-browser-tool .asset-preview-image-wrap {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 1px solid var(--t2d-border-panel);
+  border-radius: 7px;
+  background: rgba(8, 4, 22, 0.62);
+}
+
+.assets-browser-tool .asset-preview-image {
+  max-width: 100%;
+  max-height: 260px;
+  image-rendering: pixelated;
+}
+
+.assets-browser-tool .asset-preview-text {
+  margin: 0;
+  padding: 8px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--t2d-border-panel);
+  border-radius: 7px;
+  background: rgba(8, 4, 22, 0.62);
+  font-family: Consolas, "SFMono-Regular", monospace;
+  font-size: 10px;
+  line-height: 1.45;
+  overflow: auto;
+  max-height: 300px;
+  white-space: pre-wrap;
+}
+
+.scripts-tool .scripts-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 14px;
+  min-width: 0;
+  align-items: start;
+}
+
+.scripts-tool .scripts-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.scripts-tool .scripts-side-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.scripts-tool .scripts-open-code {
+  min-height: 28px;
+  padding: 5px 10px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 6px;
+  background: rgba(36, 230, 255, 0.12);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.scripts-tool .scripts-open-code:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.scripts-tool .scripts-created-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  max-height: 180px;
+}
+
+.scripts-tool .scripts-created-path {
+  display: block;
+  width: 100%;
+  padding: 4px 7px;
+  color: var(--t2d-cyan);
+  border: 1px solid var(--t2d-border-panel);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+  font-family: Consolas, "SFMono-Regular", monospace;
+  font-size: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.scripts-tool .scripts-created-path:hover {
+  border-color: var(--t2d-cyan);
+  color: var(--t2d-text-primary);
+}
+
+.context-menu-heading[aria-label="C# templates"] {
+  color: var(--t2d-cyan);
+}
+
+.managers-systems-tool .managers-systems-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.managers-systems-tool .lifecycle-reload-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 10px;
+  min-width: 0;
+}
+
+.managers-systems-tool .lifecycle-reload-types {
+  min-height: 26px;
+  padding: 4px 10px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 6px;
+  background: rgba(36, 230, 255, 0.12);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.managers-systems-tool .lifecycle-reload-types:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.managers-systems-tool .lifecycle-reload-row > .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.managers-systems-tool .lifecycle-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.managers-systems-tool .lifecycle-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  max-height: 300px;
+  min-height: 0;
+  border-top: 1px solid var(--t2d-border-panel);
+}
+
+/* Dense table rows (A30): no per-row boxes — a hairline list with group
+   headers by update policy and quiet remove controls. */
+.managers-systems-tool .lifecycle-group {
+  padding: 4px 6px;
+  color: var(--t2d-cyan);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--t2d-border-panel);
+}
+
+.managers-systems-tool .lifecycle-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.managers-systems-tool .lifecycle-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--t2d-text-primary);
+  font-size: 11px;
+}
+
+.managers-systems-tool .lifecycle-detail {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.managers-systems-tool .lifecycle-remove {
+  padding: 1px 7px;
+  color: var(--t2d-text-muted);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.managers-systems-tool .lifecycle-remove:hover:not(:disabled) {
+  color: var(--t2d-text-primary);
+  border-color: var(--t2d-cyan);
+}
+
+.managers-systems-tool .lifecycle-remove:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.managers-systems-tool .lifecycle-core-tag {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .assets-browser-tool .asset-name {

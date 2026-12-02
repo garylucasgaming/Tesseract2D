@@ -62,6 +62,15 @@ public sealed class CommandDispatcher
                 $"Command '{request.Id}' is unavailable while the simulation is playing.");
         }
 
+        if (_modeGuard.IsSceneSwapInProgress && metadata.MutatesScene)
+        {
+            transaction.Abort();
+            return Fail(
+                request.Id,
+                CommandErrors.EditorCommandBlocked,
+                $"Command '{request.Id}' is unavailable while the scene is being reloaded; try again in a moment.");
+        }
+
         if (!TryValidate(request.Input, metadata.InputSchema, out var errorCode))
         {
             transaction.Abort();
@@ -89,7 +98,7 @@ public sealed class CommandDispatcher
             return Fail(request.Id, CommandErrors.CommandFailed, ex.Message);
         }
 
-        var source = request.Id;
+        var source = request.Source ?? request.Id;
         var events = new List<EditorEvent>(metadata.EmittedEvents.Count + 1);
         foreach (var eventType in context.SuppressEmittedEvents
                      ? Array.Empty<string>()

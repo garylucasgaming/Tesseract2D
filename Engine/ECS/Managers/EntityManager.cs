@@ -213,6 +213,22 @@ namespace Engine.Core.ECS.Managers
 
         public IReadOnlyList<GameObject> GetQuery(IComponentQuery query)
         {
+            // A17 query planner: single Has<T> queries and And-of-Has chains
+            // resolve straight from the maintained component buckets instead of
+            // scanning every entity; everything else falls back to the scan.
+            // Semantics are identical to the scan: active entities whose
+            // components satisfy the (polymorphic) query.
+            if (query is HasComponentQuery hasQuery)
+            {
+                return GetBucketSnapshot(hasQuery.ComponentType);
+            }
+
+            if (query is AndQuery andQuery && andQuery.Children.All(child => child is HasComponentQuery))
+            {
+                return GetIntersectedBucketSnapshot(
+                    andQuery.Children.Cast<HasComponentQuery>().Select(child => child.ComponentType));
+            }
+
             List<GameObject> matchingEntities = new();
 
             // Iterate through your master O(1) dictionary values
@@ -225,6 +241,87 @@ namespace Engine.Core.ECS.Managers
             }
 
             return matchingEntities;
+        }
+
+        /// <summary>
+        /// Snapshot of the active entities in the queried bucket plus every
+        /// derived component bucket (HasComponentQuery is polymorphic via
+        /// <c>IsAssignableFrom</c>).
+        /// </summary>
+        private IReadOnlyList<GameObject> GetBucketSnapshot(Type componentType)
+        {
+            var seen = new HashSet<GameObject>();
+            var result = new List<GameObject>();
+            AppendActiveBucketMembers(componentType, seen, result);
+            foreach(var pair in _componentTypeBuckets)
+            {
+                if(pair.Key != componentType && componentType.IsAssignableFrom(pair.Key))
+                {
+                    AppendActiveBucketMembers(pair.Value, seen, result);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>Active entities matching every (polymorphically expanded) bucket.</summary>
+        private IReadOnlyList<GameObject> GetIntersectedBucketSnapshot(IEnumerable<Type> componentTypes)
+        {
+            var expansions = componentTypes
+                .Select(componentType =>
+                {
+                    var members = GetBucketSnapshot(componentType);
+                    var membership = new HashSet<GameObject>(members);
+                    return (Members: members, Membership: membership);
+                })
+                .ToList();
+            var smallest = expansions.OrderBy(expansion => expansion.Members.Count).First();
+
+            var result = new List<GameObject>();
+            foreach(var entity in smallest.Members)
+            {
+                if(!entity.isActive)
+                    continue;
+
+                var matchesAll = true;
+                foreach(var expansion in expansions)
+                {
+                    if(ReferenceEquals(expansion.Members, smallest.Members))
+                        continue;
+
+                    if(!expansion.Membership.Contains(entity))
+                    {
+                        matchesAll = false;
+                        break;
+                    }
+                }
+
+                if(matchesAll)
+                {
+                    result.Add(entity);
+                }
+            }
+
+            return result;
+        }
+
+        private void AppendActiveBucketMembers(Type componentType, HashSet<GameObject> seen, List<GameObject> result)
+        {
+            if(_componentTypeBuckets.TryGetValue(componentType, out var bucket))
+            {
+                AppendActiveBucketMembers(bucket, seen, result);
+            }
+        }
+
+        private void AppendActiveBucketMembers(IEnumerable<GameObject> bucket, HashSet<GameObject> seen, List<GameObject> result)
+        {
+            foreach(var entity in bucket)
+            {
+                if(entity.isActive && seen.Add(entity))
+                {
+                    result.Add(entity);
+                }
+            }
         }
     }
 }

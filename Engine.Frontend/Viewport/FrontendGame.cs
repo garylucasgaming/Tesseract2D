@@ -36,6 +36,11 @@ public sealed class FrontendGame : Game
     private InputManager? _activeInput;
     private float _physicsAccumulator;
     private (int X, int Y)? _lastPaintedCell;
+    private ViewportPlacement? _desiredPlacement;
+    private ViewportPlacement? _lastAppliedPlacement;
+    private ViewportPlacement? _lastClampedPlacement;
+    private int _geometryRetryFrames;
+    private bool _win32HandleResolved;
 
     public FrontendGame(
         IEditorViewportFrameSource frameSource,
@@ -123,19 +128,15 @@ public sealed class FrontendGame : Game
     protected override void Update(GameTime gameTime)
     {
         if (_coordinator.ApplyPending() is { } applied)
-        {
-            if (_graphics.PreferredBackBufferWidth != applied.Width ||
-                _graphics.PreferredBackBufferHeight != applied.Height)
-            {
-                _graphics.PreferredBackBufferWidth = applied.Width;
-                _graphics.PreferredBackBufferHeight = applied.Height;
-                _graphics.ApplyChanges();
-            }
+            _desiredPlacement = applied;
 
-            SdlWindow.SetSize(Window.Handle, applied.Width, applied.Height);
-            if (_win32Handle != IntPtr.Zero)
-                Win32Window.MoveClientTo(_win32Handle, applied.X, applied.Y, applied.Width, applied.Height);
-        }
+        // A38: the shell slot is the source of truth, but the viewport is an
+        // owned top-level window: nothing in Win32 keeps it inside the editor.
+        // Re-assert the last placement every frame (self-healing against a
+        // dropped SDL/back-buffer resize) and clamp it to the shell's client
+        // rectangle so a stale slot report can never paint outside the window.
+        if (_desiredPlacement is { } desired)
+            EnsureViewportGeometry(desired);
 
         if (_state.ShutdownRequested)
         {
@@ -206,6 +207,115 @@ public sealed class FrontendGame : Game
         base.Update(gameTime);
     }
 
+    /// <summary>
+    /// Keeps the native viewport window on the shell-owned slot. The window is
+    /// owned, not a child, so Win32 does not clip or resize it with the editor:
+    /// this re-asserts the target rectangle whenever the live client rectangle
+    /// drifts (a dropped resize, a DPI event, or a back-buffer reset) and clamps
+    /// it to the shell client rect first, so a stale slot report cannot leave the
+    /// viewport painting over the desktop.
+    /// </summary>
+    private void EnsureViewportGeometry(ViewportPlacement desired)
+    {
+        var viewportHandle = ResolveViewportHandle();
+        if (viewportHandle == IntPtr.Zero)
+            return;
+
+        var target = desired;
+        if (_coordinator.TryGetShellHandle(out var shellHandle) &&
+            Win32Window.TryGetClientRect(shellHandle, out var shellX, out var shellY, out var shellWidth, out var shellHeight))
+        {
+            var shell = new System.Drawing.Rectangle(shellX, shellY, shellWidth, shellHeight);
+            target = desired.ClampTo(shell);
+            if (target != desired && target != _lastClampedPlacement)
+            {
+                _lastClampedPlacement = target;
+                Log.Info(
+                    $"[ViewportResize] clamped slot {desired.Width}x{desired.Height} at {desired.X},{desired.Y} "
+                    + $"to the shell client {shellWidth}x{shellHeight} at {shellX},{shellY} "
+                    + $"(now {target.Width}x{target.Height} at {target.X},{target.Y})",
+                    source: "ViewportResize",
+                    category: "Viewport",
+                    data: new Dictionary<string, object?>
+                    {
+                        ["desiredWidth"] = desired.Width,
+                        ["desiredHeight"] = desired.Height,
+                        ["shellWidth"] = shellWidth,
+                        ["shellHeight"] = shellHeight,
+                        ["appliedWidth"] = target.Width,
+                        ["appliedHeight"] = target.Height,
+                    });
+            }
+        }
+
+        var clientMatches = Win32Window.TryGetClientRect(viewportHandle, out var actualX, out var actualY, out var actualWidth, out var actualHeight) &&
+            actualX == target.X && actualY == target.Y &&
+            actualWidth == target.Width && actualHeight == target.Height;
+        var backBufferMatches =
+            _graphics.PreferredBackBufferWidth == target.Width &&
+            _graphics.PreferredBackBufferHeight == target.Height;
+        if (clientMatches && backBufferMatches)
+            return;
+
+        // Retry at most twice a second when the window refuses a target: avoid
+        // hammering SetWindowPos/ApplyChanges from the game loop.
+        if (_lastAppliedPlacement == target && ++_geometryRetryFrames < 30)
+            return;
+
+        _geometryRetryFrames = 0;
+
+        if (!backBufferMatches)
+        {
+            _graphics.PreferredBackBufferWidth = target.Width;
+            _graphics.PreferredBackBufferHeight = target.Height;
+            _graphics.ApplyChanges();
+        }
+
+        if (!clientMatches)
+        {
+            SdlWindow.SetSize(Window.Handle, target.Width, target.Height);
+            Win32Window.MoveClientTo(viewportHandle, target.X, target.Y, target.Width, target.Height);
+        }
+
+        if (_lastAppliedPlacement == target)
+            return;
+
+        _lastAppliedPlacement = target;
+        Log.Info(
+            $"[ViewportResize] applied slot {target.Width}x{target.Height} at {target.X},{target.Y}",
+            source: "ViewportResize",
+            category: "Viewport",
+            data: new Dictionary<string, object?>
+            {
+                ["width"] = target.Width,
+                ["height"] = target.Height,
+            });
+    }
+
+    /// <summary>
+    /// Re-resolves the MonoGame Win32 handle when the cached one is gone (for
+    /// example after a device/window reset) and re-registers it with the
+    /// coordinator so viewport tooling and the shell keep their target.
+    /// </summary>
+    private IntPtr ResolveViewportHandle()
+    {
+        if (_win32Handle != IntPtr.Zero && Win32Window.IsWindow(_win32Handle))
+            return _win32Handle;
+
+        if (_win32HandleResolved && _win32Handle == IntPtr.Zero)
+            return IntPtr.Zero;
+
+        _win32HandleResolved = true;
+        var resolved = SdlWindow.GetWin32Handle(Window.Handle);
+        if (resolved == IntPtr.Zero)
+            return IntPtr.Zero;
+
+        _win32Handle = resolved;
+        _viewportHandleReady(resolved);
+        _coordinator.SetViewportHandle(resolved);
+        return resolved;
+    }
+
     private bool HandleGizmoInput(EditorViewportFrame frame)
     {
         if (_simulationState.PlayModeActive)
@@ -267,6 +377,10 @@ public sealed class FrontendGame : Game
     {
         var (targetWidth, targetHeight) = ViewportLayout.GetTargetResolution(
             frame.Host.Context.CurrentProjectManifest);
+        // A36: the camera FOV gizmo describes the authored game view, which is
+        // defined by the project target resolution — not by the editor window.
+        if (_renderer is not null)
+            _renderer.TargetResolution = (targetWidth, targetHeight);
         var backBuffer = GraphicsDevice.PresentationParameters;
         var fit = ViewportLayout.Fit(
             backBuffer.BackBufferWidth,

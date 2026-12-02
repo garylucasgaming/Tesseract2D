@@ -102,11 +102,11 @@ public sealed class DocumentationSyncTests
     }
 
     [Fact]
-    public void AlphaTodoKeepsA12BlockedByManualGates()
+    public void AlphaTodoRecordsA12Accepted()
     {
         var alpha = ReadDoc("docs/14-alpha-todo.md");
-        Assert.Contains("[ ] A12 — Content and Alpha v1 acceptance gate", alpha, StringComparison.Ordinal);
-        Assert.Contains("A12 remains blocked by manual", alpha, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("[x] A12", alpha, StringComparison.Ordinal);
+        Assert.Contains("accepted 2026-12-01", alpha, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ReadDoc(string relativePath)

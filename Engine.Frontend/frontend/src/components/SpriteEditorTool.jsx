@@ -219,6 +219,41 @@ export default function SpriteEditorTool() {
     });
   }, [edit, selectedCell, updateEdit]);
 
+  // A35: fill the slice list with every grid cell in row-major order — the
+  // one-click setup for sequential animation sheets. Replaces existing slices
+  // only after an explicit confirm.
+  const autoGenerateSlices = useCallback(() => {
+    if (!edit || !texturePreview) {
+      setError('Load a texture before auto-generating slices.');
+      return;
+    }
+
+    const grid = computeGrid(
+      numberValue(edit.cellWidth, 0),
+      numberValue(edit.cellHeight, 0),
+      numberValue(edit.spacing, 0),
+      numberValue(edit.margin, 0),
+      texturePreview.width,
+      texturePreview.height);
+    const total = grid.columns * grid.rows;
+    if (total <= 0) {
+      setError('No grid cells fit in the texture with the current cell size, spacing, and margin.');
+      return;
+    }
+
+    if (edit.slices.length > 0 &&
+        !window.confirm(`Replace all ${edit.slices.length} existing slice(s) with ${total} auto-generated cells?`)) {
+      return;
+    }
+
+    const generated = [];
+    for (let index = 0; index < total; index++) {
+      generated.push({ name: `slice_${index}`, index });
+    }
+    updateEdit({ slices: generated });
+    setStatus(`Auto-generated ${total} slices.`);
+  }, [edit, texturePreview, updateEdit]);
+
   const removeSlice = useCallback((index) => {
     if (!edit) return;
     updateEdit({ slices: edit.slices.filter((slice) => Number(slice.index) !== index) });
@@ -419,6 +454,16 @@ export default function SpriteEditorTool() {
                   disabled={selectedCell < 0 || busy}
                 >
                   Add Selected Cell
+                </button>
+                <button
+                  type="button"
+                  className="hierarchy-button"
+                  onClick={autoGenerateSlices}
+                  disabled={busy || !texturePreview}
+                  aria-label="Auto-generate slices"
+                  title="Fill the slice list with every grid cell in order (row-major) — for sequential animation sheets"
+                >
+                  Auto-Generate
                 </button>
               </div>
               {edit.slices.length === 0 ? (

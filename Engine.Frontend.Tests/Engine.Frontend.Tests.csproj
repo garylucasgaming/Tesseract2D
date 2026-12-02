@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <None Include="..\Engine.Frontend\wwwroot\index.html" Link="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Engine.Frontend\frontend\src\components\EditorShell.jsx" Link="frontend/EditorShell.jsx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Engine.Frontend\theme\theme.json" Link="theme/theme.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Engine.Frontend\frontend\src\generated\theme.css" Link="theme/theme.css" CopyToOutputDirectory="PreserveNewest" />
