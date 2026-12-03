@@ -29,6 +29,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Editor.Backend", "Editor.Ba
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Editor.Backend.Tests", "Editor.Backend.Tests\Editor.Backend.Tests.csproj", "{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Desktop.Host", "Engine.Desktop.Host\Engine.Desktop.Host.csproj", "{2DDDE1E4-D66A-4E16-A420-7B54BE4CA727}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -87,6 +89,10 @@ Global
 		{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{58B79C7B-C60A-2FEB-0E4E-5D503F2BDA5B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2DDDE1E4-D66A-4E16-A420-7B54BE4CA727}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2DDDE1E4-D66A-4E16-A420-7B54BE4CA727}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2DDDE1E4-D66A-4E16-A420-7B54BE4CA727}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2DDDE1E4-D66A-4E16-A420-7B54BE4CA727}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

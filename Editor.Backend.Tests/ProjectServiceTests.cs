@@ -38,6 +38,21 @@ public class ProjectServiceTests
     }
 
     [Fact]
+    public async Task CreateAsyncGeneratesGameplayAndDesktopProjects()
+    {
+        var root = CreateTempRoot();
+        var parent = Path.Combine(root, "parent");
+        Directory.CreateDirectory(parent);
+        var service = CreateService(root);
+
+        var info = await service.CreateAsync(parent, "BackendHostProject", new List<string> { "Desktop" });
+
+        Assert.True(File.Exists(Path.Combine(info.RootPath, "BackendHostProject.sln")));
+        Assert.True(File.Exists(ProjectPaths.GetGameplayProjectPath(info.RootPath, info.Name)));
+        Assert.True(File.Exists(ProjectPaths.GetDesktopProjectPath(info.RootPath, info.Name)));
+    }
+
+    [Fact]
     public async Task OpenAsyncReadsEngineVersionAndManifestVersion()
     {
         var root = CreateTempRoot();

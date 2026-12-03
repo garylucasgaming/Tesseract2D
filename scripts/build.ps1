@@ -26,6 +26,7 @@ $projects = @(
     'Editor/Engine.Editor.csproj',
     'Editor.Backend/Editor.Backend.csproj',
     'Editor.Backend.Tests/Editor.Backend.Tests.csproj',
+    'Engine.Desktop.Host/Engine.Desktop.Host.csproj',
     'Engine.Desktop/Engine.Desktop.csproj',
     'Engine.Frontend/Engine.Frontend.csproj',
     'Engine.Frontend.Tests/Engine.Frontend.Tests.csproj'

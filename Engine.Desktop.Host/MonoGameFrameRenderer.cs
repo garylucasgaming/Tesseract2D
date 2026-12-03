@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using System;
 
-namespace Engine.Desktop
+namespace Engine.Desktop.Host
 {
     /// <summary>
     /// Presents a host scene through the real MonoGame DesktopGL window. Renders

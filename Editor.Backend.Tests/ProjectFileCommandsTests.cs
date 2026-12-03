@@ -241,6 +241,8 @@ public sealed class ProjectFileCommandsTests
     public async Task ProjectOpenCodeFallsBackToTheGameplayCsproj()
     {
         using var fixture = new FileFixture();
+        // Project creation now generates a solution; remove it so the fallback is exercised.
+        File.Delete(Path.Combine(fixture.Root, "FilesFixture.sln"));
         var csprojPath = Path.Combine(
             fixture.Root, "Source", "FilesFixture.Gameplay", "FilesFixture.Gameplay.csproj");
         Directory.CreateDirectory(Path.GetDirectoryName(csprojPath)!);
@@ -259,6 +261,10 @@ public sealed class ProjectFileCommandsTests
     public async Task ProjectOpenCodeFailsHonestlyWithoutAnyCodeProject()
     {
         using var fixture = new FileFixture();
+        // Project creation now generates a solution and projects; remove them so there
+        // is genuinely no code project to open.
+        File.Delete(Path.Combine(fixture.Root, "FilesFixture.sln"));
+        Directory.Delete(Path.Combine(fixture.Root, "Source"), recursive: true);
 
         var result = await fixture.DispatchAsync("project.openCode", new { });
 

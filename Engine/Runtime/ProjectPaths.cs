@@ -26,6 +26,22 @@ namespace Engine.Core.Runtime
                 $"{projectName}.Gameplay.csproj");
         }
 
+        /// <summary>
+        /// Directory of the project-owned DesktopGL host. The generated executable
+        /// links the gameplay project at compile time and is the ship target.
+        /// </summary>
+        public static string GetDesktopProjectDirectory(string projectRoot, string projectName)
+        {
+            return Path.Combine(projectRoot, "Source", $"{projectName}.Desktop");
+        }
+
+        public static string GetDesktopProjectPath(string projectRoot, string projectName)
+        {
+            return Path.Combine(
+                GetDesktopProjectDirectory(projectRoot, projectName),
+                $"{projectName}.Desktop.csproj");
+        }
+
         public static string GetGameplayOutputDirectory(string projectRoot, string projectName)
         {
             return Path.Combine(

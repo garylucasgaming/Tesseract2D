@@ -2,6 +2,7 @@ using System.Reflection;
 using Editor.Backend.Settings;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
+using Engine.Core.Utilities;
 
 namespace Editor.Backend.Projects;
 
@@ -76,6 +77,18 @@ public sealed class ProjectService
 
         var platforms = targetPlatforms?.ToList() ?? new List<string> { "Desktop" };
         ProjectDirectoryFactory.CreateNewProject(parent, projectName, platforms);
+
+        // The project-owned solution and gameplay/Desktop projects are what the game
+        // builds from; the folder layout alone is not a buildable project.
+        try
+        {
+            SolutionGenerator.GenerateUserSolution(projectRoot, projectName, platforms);
+        }
+        catch(Exception ex)
+        {
+            Log.Warning($"[ProjectService] Solution generation failed for '{projectName}': {ex.Message}");
+        }
+
         return await OpenAsync(projectRoot).ConfigureAwait(false);
     }
 
