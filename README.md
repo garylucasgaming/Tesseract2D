@@ -37,7 +37,8 @@ Engine/                  Engine.Core — the actual engine (class library, net8.
 Engine.Content/          MonoGame content builder tool
 Editor/                  WinForms editor (net8.0-windows, MonoGame.Forms.DX)
 Engine.Gameplay/         Placeholder game project (nearly empty)
-Engine.Desktop/          DesktopGL host that can boot the shared GameHost from a manifest (GUI check open)
+Engine.Desktop.Host/     Reusable DesktopGL game shell (project/content/gameplay/manifest boot)
+Engine.Desktop/          Checked-in sample DesktopGL exe wrapping Engine.Desktop.Host
 Engine.Frontend/         Experimental Photino/React shell + native MonoGame viewport foundation (no new engine-to-editor coupling or Engine/ source change; uses Engine.Core types through Editor.Backend for the staged gate, cameras, and DTO resolution)
 Engine.Frontend.Tests/   xUnit tests for the frontend foundation theme, slot messages, and render state
 Engine.Web/              Web host experiment (KNI/nkast BlazorGL)

@@ -142,7 +142,7 @@ DataComponent? sword = weapons?.GetComponent(assetId);
 DataComponent? named = weapons?.GetComponent("Iron Sword");
 ```
 
-Database loading is driven by the host context, not by WinForms: DesktopGL sets `CurrentProjectRoot` and mounts `ProjectManifest.db` before creating the scene (`Engine.Desktop/Game1.cs:39-77`), so a manifest-backed standalone run resolves `DatabasePath` from `ProjectManifest.Content.DatabasesRoot` (`Engine/Runtime/EngineContext.cs:89-91`, `Engine/Runtime/ProjectLayout.cs:88-94`). An injected `DatabaseManager` is used as-is; a context with no project root resolves to an empty path and `Directory.Exists` skips loading (`Engine/Runtime/DatabaseManager.cs:48-58`).
+Database loading is driven by the host context, not by WinForms: `DesktopGame` loads `ProjectManifest.db` whenever a project root is known and sets `CurrentProjectRoot` before the shared `GameHost` loads scenes (`Engine.Desktop.Host/DesktopGame.cs:57-112`, `:165-203`), so a manifest-backed standalone run resolves `DatabasePath` from `ProjectManifest.Content.DatabasesRoot` (`Engine/Runtime/EngineContext.cs:89-91`, `Engine/Runtime/ProjectLayout.cs:88-94`). An injected `DatabaseManager` is used as-is; a context with no project root resolves to an empty path and `Directory.Exists` skips loading (`Engine/Runtime/DatabaseManager.cs:48-58`).
 
 ## 4. Authoring in the editor
 

@@ -2,11 +2,11 @@
 
 This is a reference for writing game code against the current engine, not a tutorial. It records the real base classes, constructor and reflection constraints, registration points, editor templates, and YAML authoring surface as they exist in source; aspirational comments in templates are called out where they disagree with the serializer. For runtime consequences see [05-runtime.md](05-runtime.md), for scene/DTO details see [03-projects-and-serialization.md](03-projects-and-serialization.md), and for surprising behaviour see [10-known-issues.md](10-known-issues.md).
 
-**Status:** Partial (components, scripts, systems, manager registration/lifecycle, and editor-driven authoring work with caveats) · Unused/WIP (generated-solution helper only)
+**Status:** Partial (components, scripts, systems, manager registration/lifecycle, and editor-driven authoring work with caveats) · Working for project scaffolding (`SolutionGenerator` runs on project creation)
 
 ## 1. Where game code lives
 
-The real engine is `Engine.Core` under `Engine/`; the `Engine.Gameplay/` folder in this repository is only a placeholder containing one empty `testSystem` (`Engine.Gameplay/testSystem.cs:10-22`). Actual game code for a user project is expected in a **generated gameplay project** at `Source/<ProjectName>.Gameplay/<ProjectName>.Gameplay.csproj`, created by `SolutionGenerator.GenerateUserSolution` (`Editor/Utilities/SolutionGenerator.cs:10-44`). That project targets `net8.0`, references `Engine.Core.csproj`, and compiles the project's asset `.cs` files:
+The real engine is `Engine.Core` under `Engine/`; the `Engine.Gameplay/` folder in this repository is only a placeholder containing one empty `testSystem` (`Engine.Gameplay/testSystem.cs:10-22`). Actual game code for a user project is expected in a **generated gameplay project** at `Source/<ProjectName>.Gameplay/<ProjectName>.Gameplay.csproj`, created by `SolutionGenerator.GenerateUserSolution` (`Engine/Serialization/SolutionGenerator.cs:23-120`). That project targets `net8.0`, references `Engine.Core.csproj`, and compiles the project's asset `.cs` files:
 
 ```xml
 <ItemGroup>
@@ -18,9 +18,9 @@ The real engine is `Engine.Core` under `Engine/`; the `Engine.Gameplay/` folder 
   <Compile Include="{relativeAssetsPath}\**\*.cs" />
 </ItemGroup>
 ```
-— `Editor/Utilities/SolutionGenerator.cs:33-40`
+— `Engine/Serialization/SolutionGenerator.cs:50-80`
 
-The generator also writes a master `.sln` containing `Engine.Core`, `Engine.Content`, the local gameplay project, and whichever platform projects were selected (`Editor/Utilities/SolutionGenerator.cs:83-100`). This is a generation path, **not** the checked-in `Tesseract2D.sln`; see [09-build-and-content.md](09-build-and-content.md).
+The generator also writes a master `.sln` containing `Engine.Core`, `Engine.Content`, the local gameplay project, `Engine.Desktop.Host` plus the project-owned `Source/<ProjectName>.Desktop` host, and whichever other platform projects were selected (`Engine/Serialization/SolutionGenerator.cs:23-120`). The React `project.create` command calls the same generator, so a project made from either front end gets the gameplay and Desktop projects. This is a generation path, **not** the checked-in `Tesseract2D.sln`; see [09-build-and-content.md](09-build-and-content.md).
 
 ```mermaid
 flowchart LR

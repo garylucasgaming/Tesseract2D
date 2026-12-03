@@ -25,8 +25,9 @@ Tool authoring is layered, not game-specific: the engine provides noise, curves,
 **Criterion:** Alpha v1 accepted and clean. **Status:** open.
 
 - [x] Commit the landed Alpha cycle (everything since `2e177bd`: A19 → A38 + the AI command bridge) — commit `6a9dfc5`, three-suite gate **201/201 Engine.Tests, 369/369 Engine.Frontend.Tests, 376/376 Editor.Backend.Tests**, render smoke PASS, link check PASS, diff-check clean.
-- Author GUI smoke of A27–A38 (the A21–A26 smoke drove A27–A32; the A33–A38 fixes still need a pass: created-script navigation into the Assets tree, `project.openCode`, hot-reload adding a fresh system via Managers & Systems, AI bridge via a pipe client, editor-window resizing below the target resolution, camera FOV gizmo, live Transform drag, launcher open speed).
-- Deferred DesktopGL verification (author decision recorded at A12: deferred to end of Alpha v1).
+- [x] DesktopGL standalone verification (A39, 2026-12-02): `Engine.Desktop.Host` + generated `Source/<Name>.Desktop` built and launched on a copy of the `Fonts` project; discovery, `<content>/Bin/Content`, gameplay assembly, manifest scene, tile database/map, UI font, and custom script types all loaded (`<project>/Temp/desktop.log`). Post-A39 gate: **212/212 Engine.Tests, 369/369 Engine.Frontend.Tests, 377/377 Editor.Backend.Tests**, render smoke PASS. Pixel acceptance and packaging stay Beta.
+- [ ] Author GUI smoke of A27–A38 (the A21–A26 smoke drove A27–A32; the A33–A38 fixes still need a pass: created-script navigation into the Assets tree, `project.openCode`, hot-reload adding a fresh system via Managers & Systems, AI bridge via a pipe client, editor-window resizing below the target resolution, camera FOV gizmo, live Transform drag, launcher open speed).
+- [ ] End-to-end Alpha acceptance run: create/open/edit/save a project from the editor, build its generated Desktop host, and launch outside the editor; author visual acceptance.
 - Fold this B-series into [12-future-roadmap.md §5](12-future-roadmap.md) at acceptance; when the target flips, [14-alpha-todo.md](14-alpha-todo.md) is archived/replaced per the planning-document convention.
 
 ### [ ] B1 — Inspector display attributes, Timeline MVP, Curve editor

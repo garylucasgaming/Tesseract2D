@@ -19,8 +19,13 @@ This is a reference for the on-disk project layout and the formats actually emit
     ProjectManifest.db          # JSON manifest written by CreateInitialManifest
   ProjectSettings/
     ProjectConfig.json          # ProjectName, AssetDirectory, ScriptDirectory, TargetPlatform
+  Source/
+    <ProjectName>.Gameplay/     # generated gameplay project (compiles Content/Assets/**/*.cs)
+    <ProjectName>.Desktop/      # generated DesktopGL host when Desktop is selected
   Temp/
 ```
+
+`ProjectDirectoryFactory` itself creates the `Content`/`ProjectSettings`/`Temp` tree; `Source/<Name>.Gameplay` and `Source/<Name>.Desktop` are written by `SolutionGenerator.GenerateUserSolution`, which both the WinForms launcher and the React `project.create` command call (`Engine/Serialization/SolutionGenerator.cs:23-120`, `:126-190`). The Desktop project references `Engine.Desktop.Host` and `<Name>.Gameplay` at compile time and builds no content of its own; run the project once in the editor first so `<content>/Bin/Content` exists (`Engine.Desktop.Host/DesktopGame.cs:46-162`).
 
 A `globalSystemsGo` object is also created here but is never added to the scene, so it is not serialized (`Engine/Serialization/ProjectDirectoryFactory.cs:103-106`).
 

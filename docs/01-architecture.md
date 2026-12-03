@@ -29,7 +29,8 @@ The API style deliberately borrows Unity's *ergonomics* without using Unity: ric
 | `Engine.Content/` | Standalone content builder executable + editor-facing `DynamicBuilder` | Partial |
 | `Editor/` | WinForms editor, MonoGame.Forms viewport, inspector, script compiler | Partial but most complete front end |
 | `Engine.Gameplay/` | Placeholder for a game project | Stub |
-| `Engine.Desktop/` | DesktopGL host booting the shared `GameHost` | Partial |
+| `Engine.Desktop.Host/` | Reusable DesktopGL game shell (`DesktopGame`, `MonoGameFrameRenderer`, launch options, file log) | Working for project boot/content/scripts; Partial for packaging |
+| `Engine.Desktop/` | Checked-in sample/CLI DesktopGL host wrapping `DesktopGame` | Working as a sample; generated projects own `Source/<Name>.Desktop` |
 | `Engine.Frontend/` | Experimental Photino/React shell + native MonoGame viewport foundation; no direct engine reference, scene/session work goes through `Editor.Backend` | Experimental |
 | `Engine.Frontend.Tests/` | xUnit tests for the isolated frontend foundation | Working |
 | `Engine.Ios/`, `Engine.Android/` | Mobile hosts | Stub |
@@ -39,7 +40,7 @@ The API style deliberately borrows Unity's *ergonomics* without using Unity: ric
 | `SavedGameProjectData/` | Hardcoded development sandbox (`Engine/Utilities/AssetPathProvider.cs:20-38`) | Dev-only |
 | `docs/` | This documentation | — |
 
-`Tesseract2D.sln` contains nine projects: `Engine.Editor`, `Engine.Core`, `Engine.Content`, `Engine.Desktop`, `Engine.Web`, `Engine.Ios`, `Engine.Android`, `Engine.Gameplay`, and `Engine.Tests` (`Tesseract2D.sln:6-23`). Multiplatform, GISM, `Engine.Frontend`, and `Engine.Frontend.Tests` are deliberately outside it; the frontend pair is built by `scripts/build.ps1:23-32` only. See [09-build-and-content.md](09-build-and-content.md).
+`Tesseract2D.sln` contains fourteen projects: `Engine.Editor`, `Engine.Core`, `Engine.Content`, `Engine.Desktop`, `Engine.Desktop.Host`, `Engine.Web`, `Engine.Ios`, `Engine.Android`, `Engine.Gameplay`, `Engine.Tests`, `Engine.Frontend`, `Engine.Frontend.Tests`, `Editor.Backend`, and `Editor.Backend.Tests` (`Tesseract2D.sln:6-33`). Multiplatform and GISM are deliberately outside it. See [09-build-and-content.md](09-build-and-content.md).
 
 ## 3. Dependency picture
 
@@ -47,7 +48,7 @@ The API style deliberately borrows Unity's *ergonomics* without using Unity: ric
 flowchart TB
     subgraph FrontEnds["Front ends / hosts (consumers)"]
         Editor["Editor (WinForms + MonoGame.Forms.DX)"]
-        Desktop["Engine.Desktop (partial GameHost boot)"]
+        Desktop["Engine.Desktop / Engine.Desktop.Host (DesktopGL game shell)"]
         Mobile["Engine.Ios / Engine.Android (stubs)"]
         Web["Engine.Web (KNI, no Core ref)"]
         Multi["Engine.Multiplatform (KNI, no Core ref)"]
