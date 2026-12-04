@@ -18,6 +18,7 @@ public sealed class LauncherWindow : IDisposable
     private readonly ViewportWindowCoordinator _coordinator;
     private readonly EditorShellController _controller;
     private readonly PhotinoWindow _window;
+    private IntPtr _handle;
     private int _activated;
     private bool _disposed;
 
@@ -47,6 +48,10 @@ public sealed class LauncherWindow : IDisposable
 
         _window = window = new PhotinoWindow()
             .SetTitle("Tesseract2D — Launcher")
+            // The React header is the title bar: a chromeless window has no OS
+            // frame, and the page reports drag/controls/resize through
+            // window-control messages.
+            .SetChromeless(true)
             // Silence Photino's per-message trace: Log() reads Title through a
             // blocking cross-thread Invoke on every SendWebMessage, which both
             // spams stdout and can deadlock during window teardown.
@@ -64,6 +69,8 @@ public sealed class LauncherWindow : IDisposable
             .RegisterSizeChangedHandler((_, _) => OnSizeChanged())
             .RegisterMinimizedHandler((_, _) => _controller.SetMinimized(true))
             .RegisterRestoredHandler((_, _) => _controller.SetMinimized(false));
+
+        _window.WindowCreated += (_, _) => OnWindowCreated();
     }
 
     public void Run()
@@ -97,6 +104,9 @@ public sealed class LauncherWindow : IDisposable
         {
             _controller.Activate();
             TrySetShellHandle();
+            // The launcher and editor reuse this native window; drop any custom
+            // maximize/restore snapshot before applying the editor geometry.
+            Win32Window.ClearFrameState(ResolveHandle());
             _window.Title = _options.Title;
             _window.MinSize = new Point(ShellOptions.EditorMinSize.Width, ShellOptions.EditorMinSize.Height);
             _window.Location = _options.Location;
@@ -127,10 +137,59 @@ public sealed class LauncherWindow : IDisposable
 
     private void OnWebMessage(object? sender, string message)
     {
+        if (WindowControl.TryHandle(
+                message,
+                ResolveHandle(),
+                ShellOptions.EditorMinSize.Width,
+                ShellOptions.EditorMinSize.Height,
+                SendMessage))
+        {
+            return;
+        }
+
         if (_controller.TryHandleViewportSlot(message))
             return;
 
         _ = _bridge.HandleAsync(message);
+    }
+
+    private void OnWindowCreated()
+    {
+        try
+        {
+            _handle = _window.WindowHandle;
+            // A chromeless top-level window is a WS_POPUP; without APPWINDOW it
+            // would vanish from the taskbar and Alt+Tab while minimized.
+            Win32Window.ShowInTaskbar(_handle, show: true);
+            _coordinator.SetShellHandle(_handle);
+        }
+        catch (ApplicationException)
+        {
+            // The handle becomes available once the native window is created.
+        }
+        catch (PlatformNotSupportedException)
+        {
+            // Only Windows has a Win32 viewport handle.
+        }
+    }
+
+    private IntPtr ResolveHandle()
+    {
+        if (_handle != IntPtr.Zero)
+            return _handle;
+
+        try
+        {
+            return _window.WindowHandle;
+        }
+        catch (ApplicationException)
+        {
+            return IntPtr.Zero;
+        }
+        catch (PlatformNotSupportedException)
+        {
+            return IntPtr.Zero;
+        }
     }
 
     private bool OnWindowClosing(object? sender, EventArgs e)

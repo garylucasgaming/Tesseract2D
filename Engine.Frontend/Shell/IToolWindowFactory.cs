@@ -52,4 +52,11 @@ public interface IToolWindowHandle
     void Close();
 
     void SendWebMessage(string message);
+
+    /// <summary>
+    /// Consumes an in-app window-chrome gesture (drag/minimize/maximize/close/
+    /// resize) for this surface. Returns false for ordinary backend messages so
+    /// the manager can dispatch them normally.
+    /// </summary>
+    bool HandleWindowControl(string message);
 }

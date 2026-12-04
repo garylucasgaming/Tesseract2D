@@ -25,6 +25,14 @@ function csharpNumber(value) {
   return Number.isInteger(value) ? String(value) : `${value}f`;
 }
 
+function rgba(hex, alpha) {
+  const value = hex.replace('#', '');
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 const cssLines = [':root {'];
 for (const [key, hex] of Object.entries(primitives)) {
   cssLines.push(`  --t2d-${kebab(key)}: ${hex};`);
@@ -36,9 +44,12 @@ for (const [key, primitive] of Object.entries(theme.semantic)) {
 cssLines.push(
   '  --t2d-surface: linear-gradient(135deg, var(--t2d-surface-start), var(--t2d-surface-end));',
   '  --t2d-meter-gradient: linear-gradient(90deg, var(--t2d-meter-purple), var(--t2d-meter-magenta), var(--t2d-meter-red), var(--t2d-meter-hot));',
-  '  --t2d-glow-cyan: 0 0 12px rgba(36, 230, 255, 0.45);',
-  '  --t2d-glow-magenta: 0 0 14px rgba(217, 56, 255, 0.35);',
-  '  --t2d-glow-pink: 0 0 12px rgba(255, 46, 158, 0.35);',
+  `  --t2d-glow-cyan: 0 0 16px ${rgba(primitives.cyan, 0.55)};`,
+  `  --t2d-glow-magenta: 0 0 18px ${rgba(primitives.violet, 0.5)};`,
+  `  --t2d-glow-pink: 0 0 16px ${rgba(primitives.pink, 0.45)};`,
+  `  --t2d-bloom-cyan: 0 0 3px ${rgba(primitives.cyan, 0.85)}, 0 0 12px ${rgba(primitives.cyan, 0.55)}, 0 0 28px ${rgba(primitives.cyan, 0.3)}, 0 0 56px ${rgba(primitives.cyan, 0.14)};`,
+  `  --t2d-bloom-magenta: 0 0 3px ${rgba(primitives.violet, 0.85)}, 0 0 12px ${rgba(primitives.violet, 0.55)}, 0 0 28px ${rgba(primitives.violet, 0.3)}, 0 0 56px ${rgba(primitives.violet, 0.14)};`,
+  `  --t2d-bloom-pink: 0 0 3px ${rgba(primitives.pink, 0.85)}, 0 0 12px ${rgba(primitives.pink, 0.55)}, 0 0 28px ${rgba(primitives.pink, 0.3)}, 0 0 56px ${rgba(primitives.pink, 0.14)};`,
   '',
   '  /* Component tokens */',
 );

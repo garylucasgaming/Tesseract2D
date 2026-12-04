@@ -46,9 +46,9 @@ public class ThemeTests
             Assert.Contains(hex, csharp, StringComparison.OrdinalIgnoreCase);
         }
 
-        Assert.Contains("--t2d-panel-radius: 12px", css, StringComparison.Ordinal);
-        Assert.Contains("--t2d-panel-stroke: 1.5px", css, StringComparison.Ordinal);
-        Assert.Contains("PanelRadius = 12", csharp, StringComparison.Ordinal);
-        Assert.Contains("PanelStroke = 1.5f", csharp, StringComparison.Ordinal);
+        Assert.Contains("--t2d-panel-radius: 10px", css, StringComparison.Ordinal);
+        Assert.Contains("--t2d-panel-stroke: 1px", css, StringComparison.Ordinal);
+        Assert.Contains("PanelRadius = 10", csharp, StringComparison.Ordinal);
+        Assert.Contains("PanelStroke = 1", csharp, StringComparison.Ordinal);
     }
 }

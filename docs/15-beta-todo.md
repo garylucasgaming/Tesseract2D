@@ -62,6 +62,14 @@ Tool authoring is layered, not game-specific: the engine provides noise, curves,
 - Prerequisites are substantial: `.fx` → `mgfx` compilation through the Content Pipeline, shader-preview viewport, and pipeline registration — **shader builds go through the author's dev-branch pipeline** (the same workflow that owns `.mgcb`/content; the editor never spawns mgfxc itself — author default).
 - The tool itself is a node graph on the mature B2 framework (Shader-Forge-style: output-shape nodes, sampler/texture inputs, math nodes), compiling to effects consumed by the pipeline. Sits last so the framework and the pipeline relationship are both proven.
 
+### [ ] B5 — 2D lighting (falloff map + normal-mapped)
+
+**Criterion:** runtime lighting for tilemaps and sprites in two deliberately separate tiers — a simple falloff-map pass and a normal-map-aware pass. **Status:** planned, late Beta; tier 2 depends on B4's `.fx`/`mgfx` pipeline, tier 1 does not.
+
+- **Tier 1 — falloff map (B5.1).** Accumulate authored 2D lights into a render target: each light contributes a radial/spot falloff (color, radius, intensity, falloff curve), composited additively and multiplied over the scene. Configurable ambient/darkness level, camera-relative light list, and light culling. No shader authoring required — this tier runs on plain render targets and fits the explicit render order in both hosts (clear → tilemaps → entities → systems → UI).
+- **Tier 2 — normal-mapped (B5.2).** Per-pixel lighting that samples a normal map alongside the albedo and evaluates N·L against the same light set, with optional specular/rim terms. Depends on B4's effect pipeline; if B4 slips, this tier slips and tier 1 still ships. Normal-map textures are an authoring concern (companion texture key/asset) — the engine consumes them, it does not generate them.
+- **Scope boundary:** these are runtime lights plus a minimal `Light2D` component/Inspector path; a full lighting editor (light placement/painting, occlusion or shadow authoring) remains the Full Release "2D lighting editor" in [12-future-roadmap.md §6](12-future-roadmap.md). Occlusion/shadows are not part of either B5 tier.
+
 ## Explicitly not in Beta (unchanged from the roadmap)
 
 3D rendering, networking, Lua, Vulkan/other backends, localization-as-a-new-feature ([12-future-roadmap.md](12-future-roadmap.md) scope boundaries). Pathfinding, particles, pixel-art editor, atlas packer, bitmap font generator, sound editor, localization tooling, and YAML diff/merge stay in [12-future-roadmap.md §5](12-future-roadmap.md), interleaved by author priority. The AI bridge hardening (allowlist/auth token + MCP SDK wrapper) is recorded in [14-alpha-todo.md](14-alpha-todo.md)'s Beta backlog.
@@ -76,6 +84,7 @@ Tool authoring is layered, not game-specific: the engine provides noise, curves,
 - 2026-12-02 — shader builds stay in the author's dev-branch pipeline; the editor does not spawn mgfxc.
 - 2026-12-02 — inspector attributes are real attribute types in `Engine.Core` (not name-string detection like `[Ignore]`).
 - 2026-12-02 — viewport gizmo wizard/creator and per-gizmo toggles added as B1.4 (author request).
+- 2026-12-03 — 2D lighting added as B5 at the author's request, split into two tiers: a basic falloff map and a normal-map-interacting pass. The full "2D lighting editor" stays Full Release scope in [12-future-roadmap.md §6](12-future-roadmap.md).
 
 ## See also
 

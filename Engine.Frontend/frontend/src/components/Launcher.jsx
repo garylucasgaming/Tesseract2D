@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { sendCommand } from '../bridge.js';
+import { beginWindowDrag } from '../windowControls.js';
+import WindowControls from './WindowControls.jsx';
+import WindowResizeGrips from './WindowResizeGrips.jsx';
 
 const EMPTY_FORM = { parentDirectory: '', projectName: '', platforms: 'Desktop' };
 
@@ -86,8 +89,10 @@ export default function Launcher() {
   }
 
   return (
-    <div className="launcher">
-      <header className="header-bar panel-edge">
+    <>
+      <WindowResizeGrips />
+      <div className="launcher">
+      <header className="header-bar panel-edge" onPointerDown={beginWindowDrag}>
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden="true" />
           <div>
@@ -99,6 +104,7 @@ export default function Launcher() {
           <span className="status-dot" />
           <span>{settingsVersion === null ? 'SETTINGS LOADING' : `SETTINGS v${settingsVersion}`}</span>
         </div>
+        <WindowControls />
       </header>
 
       <main className="launcher-grid">
@@ -201,6 +207,7 @@ export default function Launcher() {
         <span className="cyan">{status || 'READY'}</span>
         {error && <span className="launcher-error">{error}</span>}
       </footer>
-    </div>
+      </div>
+    </>
   );
 }

@@ -53,8 +53,8 @@ public static class EditorTheme
     ];
 
     /* Component tokens */
-    public const int PanelRadius = 12;
-    public const float PanelStroke = 1.5f;
+    public const int PanelRadius = 10;
+    public const int PanelStroke = 1;
     public const int PanelPadding = 18;
     public const int DialTrackWidth = 2;
     public const int MeterGap = 6;

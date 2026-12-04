@@ -27,8 +27,8 @@
     "waveform": "cyan"
   },
   "component": {
-    "panelRadiusPx": 12,
-    "panelStrokePx": 1.5,
+    "panelRadiusPx": 10,
+    "panelStrokePx": 1,
     "panelPaddingPx": 18,
     "dialTrackWidthPx": 2,
     "meterGapPx": 6,

@@ -1,0 +1,71 @@
+/* Theme Variables */
+:root {
+  --theme-bg: #000000;
+  --theme-border: #222222;
+  --theme-accent: #ff69b4;
+  --theme-text: #ffffff;
+  --theme-contrast: #000000;
+}
+
+/* Apply to all elements */
+* {
+  color: var(--theme-text);
+  background-color: var(--theme-bg);
+  border-color: var(--theme-border);
+  box-sizing: border-box;
+}
+
+/* Floating window styles */
+.float-window {
+  border: 2px solid var(--theme-border);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  width: 80%;
+  max-width: 800px;
+  margin: 20px auto;
+  transition: all 0.3s ease;
+}
+
+.float-window:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+/* Meter and waveform indicators */
+.meter {
+  background: var(--theme-bg);
+  border: 2px solid var(--theme-border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100px;
+  width: 100px;
+  overflow: hidden;
+}
+
+.meter-waveform {
+  width: 100%;
+  height: 20px;
+  background: var(--theme-accent);
+  border-radius: 50%;
+  position: relative;
+}
+
+.meter-waveform::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  background: var(--theme-accent);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: all 0.3s ease;
+}
+
+.meter-waveform.animate {
+  transform: translate(-50%, -50%) scale(1.2);
+}

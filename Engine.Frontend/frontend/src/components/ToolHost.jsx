@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { sendCommand } from '../bridge.js';
+import { beginWindowDrag } from '../windowControls.js';
+import WindowControls from './WindowControls.jsx';
+import WindowResizeGrips from './WindowResizeGrips.jsx';
 import AssetsBrowserTool from './AssetsBrowserTool.jsx';
 import ConsoleTool from './ConsoleTool.jsx';
 import DatabaseTool from './DatabaseTool.jsx';
@@ -95,13 +98,17 @@ export default function ToolHost() {
   const ToolBody = REAL_TOOL_BODIES[toolId];
 
   return (
-    <div className="tool-window">
+    <>
+      <WindowResizeGrips />
+      <div className="tool-window">
       <header className="tool-header panel-edge">
+        <div className="window-drag-region" onPointerDown={beginWindowDrag} aria-hidden="true" />
         <span className="brand-mark" aria-hidden="true" />
         <div>
           <span className="micro-label cyan">TOOL WINDOW</span>
           <h2>{manifest?.title || toolId || 'Unknown tool'}</h2>
         </div>
+        <WindowControls />
       </header>
       <main className="tool-content">
         {!toolId ? (
@@ -123,6 +130,7 @@ export default function ToolHost() {
         )}
       </main>
       {error && <footer className="launcher-error">{error}</footer>}
-    </div>
+      </div>
+    </>
   );
 }

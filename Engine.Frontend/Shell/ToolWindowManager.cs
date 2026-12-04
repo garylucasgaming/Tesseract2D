@@ -371,13 +371,20 @@ public sealed class ToolWindowManager
 
     private void OnMessage(PendingOpen open, string message)
     {
+        IToolWindowHandle? native;
         lock (_gate)
         {
             if (IsCancelledOrReplaced(open))
                 return;
 
             open.Ready = true;
+            native = open.Native;
         }
+
+        // In-app window chrome (drag/minimize/maximize/close/resize) is handled by
+        // the surface itself; it never reaches the backend command catalog.
+        if (native is not null && native.HandleWindowControl(message))
+            return;
 
         if (!BridgeMessages.IsViewportSlotMessage(message))
             _ = _bridge.HandleAsync(message);

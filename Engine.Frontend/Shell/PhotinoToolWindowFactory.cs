@@ -26,10 +26,18 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
     {
         var closeSignal = new ManualResetEventSlim(false);
         var nativeWindow = new PhotinoWindow();
-        var handle = new PhotinoToolWindowHandle(nativeWindow, closeSignal);
+        var handle = new PhotinoToolWindowHandle(
+            nativeWindow,
+            closeSignal,
+            window.MinWidth,
+            window.MinHeight);
 
         nativeWindow
             .SetTitle($"{window.Title} — Tesseract2D")
+            // Every window ships chromeless: the React header owns the title bar
+            // and reports drag/minimize/maximize/close/resize through window-control
+            // messages handled by PhotinoToolWindowHandle.
+            .SetChromeless(true)
             // Photino traces every SendWebMessage/Load through Log(), which reads
             // Title via a blocking cross-thread Invoke. During window teardown
             // that Invoke can never complete and froze the whole app. Verbosity 0
@@ -48,6 +56,23 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
             // reads must never call WindowHandle again (another blocking Invoke).
             handle.CaptureHandle();
             TrySetOwner(nativeWindow);
+
+            // Owned tool windows stay out of the taskbar; only the shell window is
+            // an app window.
+            Win32Window.ShowInTaskbar(handle.NativeHandle, show: false);
+
+            if (window.Geometry is { IsMaximized: true } maximized)
+            {
+                // Photino's chromeless frame cannot be OS-zoomed, so restore the
+                // saved floating rectangle and expand over the monitor work area
+                // through the same path the in-app maximize button uses.
+                _ = Win32Window.Maximize(
+                    handle.NativeHandle,
+                    maximized.X,
+                    maximized.Y,
+                    maximized.Width,
+                    maximized.Height);
+            }
         };
 
         nativeWindow
@@ -72,7 +97,6 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
         {
             nativeWindow.SetLocation(new Point(geometry.X, geometry.Y));
             nativeWindow.SetSize(new Size(geometry.Width, geometry.Height));
-            nativeWindow.SetMaximized(geometry.IsMaximized);
         }
 
         return handle;
@@ -99,7 +123,11 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
         }
     }
 
-    private sealed class PhotinoToolWindowHandle(PhotinoWindow window, ManualResetEventSlim closeSignal) : IToolWindowHandle
+    private sealed class PhotinoToolWindowHandle(
+        PhotinoWindow window,
+        ManualResetEventSlim closeSignal,
+        int minWidth,
+        int minHeight) : IToolWindowHandle
     {
         // Cached once in WindowCreated. Photino's WindowHandle getter is a
         // blocking cross-thread Invoke; reading it during teardown deadlocks.
@@ -109,7 +137,7 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
 
         public Size Size => window.Size;
 
-        public bool Maximized => window.Maximized;
+        public bool Maximized => Win32Window.GetIsZoomed(_nativeHandle);
 
         public WindowGeometryDto? CapturedGeometry { get; private set; }
 
@@ -139,7 +167,7 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
         /// </summary>
         public void CaptureGeometry()
         {
-            if (Win32Window.TryGetWindowRect(_nativeHandle, out var x, out var y, out var width, out var height))
+            if (Win32Window.TryGetRestoreBounds(_nativeHandle, out var x, out var y, out var width, out var height))
             {
                 CapturedGeometry = new WindowGeometryDto(
                     x,
@@ -153,6 +181,8 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
                 // A window already being torn down has no geometry worth saving.
                 CapturedGeometry = null;
             }
+
+            Win32Window.ClearFrameState(_nativeHandle);
         }
 
         public void Load(Uri uri) => window.Load(uri);
@@ -170,5 +200,27 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
         public void Close() => window.Close();
 
         public void SendWebMessage(string message) => window.SendWebMessage(message);
+
+        public bool HandleWindowControl(string message)
+        {
+            // WindowControl already consumes the gesture and replies to a state
+            // query when the native handle is not cached yet.
+            return WindowControl.TryHandle(
+                message,
+                _nativeHandle,
+                minWidth,
+                minHeight,
+                reply =>
+                {
+                    try
+                    {
+                        SendWebMessage(reply);
+                    }
+                    catch (ApplicationException)
+                    {
+                        // The webview can vanish between the gesture and the reply.
+                    }
+                });
+        }
     }
 }

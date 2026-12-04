@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendCommand, sendMessage, subscribe, subscribeMessages } from '../bridge.js';
 import { applyThemeOverrides, readThemeOverrides, themePayloadObject } from '../theme.js';
+import { beginWindowDrag } from '../windowControls.js';
 import FpsCounter from './FpsCounter.jsx';
+import WindowControls from './WindowControls.jsx';
+import WindowResizeGrips from './WindowResizeGrips.jsx';
 
 function simulationAvailability(mode) {
   return {
@@ -254,8 +257,13 @@ export default function EditorShell() {
   }
 
   return (
-    <div className="app-shell">
-      <header className="header-bar panel-edge">
+    <>
+      <WindowResizeGrips />
+      <div className="window-compact-chrome">
+        <WindowControls />
+      </div>
+      <div className="app-shell">
+      <header className="header-bar panel-edge" onPointerDown={beginWindowDrag}>
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden="true" />
           <div>
@@ -273,6 +281,7 @@ export default function EditorShell() {
           <span>NATIVE VIEWPORT ONLINE</span>
           <FpsCounter />
         </div>
+        <WindowControls />
       </header>
 
       <div className="filebar panel-edge">
@@ -281,19 +290,15 @@ export default function EditorShell() {
           <div className="tool-buttons">
             {tools.map((tool) => (
               <span className="tool-chip" key={tool.id}>
-                <button type="button" onClick={() => openTool(tool.id)}>
+                <button
+                  type="button"
+                  className={tool.isOpen ? 'is-open' : undefined}
+                  aria-pressed={Boolean(tool.isOpen)}
+                  aria-label={`${tool.title || tool.id}${tool.isOpen ? ' (open, click to close)' : ''}`}
+                  onClick={() => (tool.isOpen ? closeTool(tool.id) : openTool(tool.id))}
+                >
                   {tool.title || tool.id}
                 </button>
-                {tool.isOpen && (
-                  <button
-                    type="button"
-                    className="tool-close"
-                    aria-label={`Close ${tool.title || tool.id}`}
-                    onClick={() => closeTool(tool.id)}
-                  >
-                    ×
-                  </button>
-                )}
               </span>
             ))}
           </div>
@@ -394,19 +399,19 @@ export default function EditorShell() {
             <span className="micro-label cyan">SIMULATION</span>
             <button
               type="button"
-              className="simulation-button"
+              className={`simulation-button simulation-play${simulationMode === 'Playing' ? ' is-active' : ''}`}
               aria-label="Play simulation"
               disabled={!canPlay}
               onClick={playSimulation}>Play</button>
             <button
               type="button"
-              className="simulation-button"
+              className={`simulation-button simulation-pause${simulationMode === 'Paused' ? ' is-active' : ''}`}
               aria-label="Pause simulation"
               disabled={!canPause}
               onClick={pauseSimulation}>Pause</button>
             <button
               type="button"
-              className="simulation-button"
+              className={`simulation-button simulation-stop${simulationMode !== 'Editor' ? ' is-active' : ''}`}
               aria-label="Stop simulation"
               disabled={!canStop}
               onClick={stopSimulation}>Stop</button>
@@ -436,6 +441,7 @@ export default function EditorShell() {
         <span className="cyan">EDITOR SHELL READY</span>
         {error && <span className="launcher-error">{error}</span>}
       </footer>
-    </div>
+      </div>
+    </>
   );
 }

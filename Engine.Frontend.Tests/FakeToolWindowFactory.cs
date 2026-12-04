@@ -133,6 +133,19 @@ internal sealed class FakeToolWindowHandle : IToolWindowHandle
     public void SendWebMessage(string message)
         => MessageList.Add(message);
 
+    public IReadOnlyList<string> WindowControlMessages => WindowControlList;
+
+    private List<string> WindowControlList { get; } = new();
+
+    public bool HandleWindowControl(string message)
+    {
+        if (!WindowControlMessage.TryParse(message, out _))
+            return false;
+
+        WindowControlList.Add(message);
+        return true;
+    }
+
     public void DeliverMessage(string message)
         => _onMessage(message);
 }

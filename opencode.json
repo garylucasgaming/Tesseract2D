@@ -1,0 +1,75 @@
+﻿{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    {
+      "action": "skill",
+      "resource": "ui-ux-pro-max",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "ui-styling",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "design",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "design-system",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "brand",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "banner-design",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "slides",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "impeccable",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "skill-miner",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "skill-personalizer",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "skill-generalizer",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "using-superpowers",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "subagent-driven-development",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "dispatching-parallel-agents",
+      "effect": "deny"
+    }
+  ]
+}

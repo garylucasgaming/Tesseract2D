@@ -1,28 +1,15 @@
 ---
 name: Tesseract2D doc sync
-description: Use after any Tesseract2D code change to update affected docs with exact path:line citations, honest status badges, and cross-links
+description: Use ONLY when explicitly asked to update Tesseract2D documentation after a code change
 ---
 
 # Tesseract2D doc sync
 
-Use this after a code change, not before. The goal is documentation that matches the source exactly.
+Run this skill **only when the user explicitly asks to update docs**—never automatically after code edits.
 
 ## Workflow
 
-1. Identify which of `docs/00`–`docs/14` and `README.md` are affected by the change.
-2. Re-open the changed source and record exact `path:line` anchors. Search by symbol if lines moved.
-3. Update status badges using `Working` / `Partial` / `Stub` / `Experimental` / `Unused/WIP`. Split a row if one part works and another does not — for example, scene activation works while serialized loading does not.
-4. Replace aspirational wording with the actual behaviour. Comments that claim a hook is "called automatically" are not evidence it is called.
-5. Add or fix cross-links instead of duplicating explanations. Active Alpha work goes in `docs/14-alpha-todo.md`; features and scope go in `docs/12-future-roadmap.md`; approved design specs go in `docs/superpowers/specs/`; the closed hardening pass is archived at `docs/11-health-todo.md`.
-6. Validate all Markdown links resolve before reporting done.
-
-## Style rules
-
-- Repo-root-relative paths with line numbers, e.g. `Engine/ECS/GameScene.cs:222-225`.
-- Real snippets from source, not paraphrased intent.
-- Explicitly call out gaps: todo methods, missing call sites, stale configs, stub hosts.
-- Never present a design or manifest as implemented.
-
-## Related
-
-Load `t2d-engine-context` when the status claim concerns engine code, and `t2d-serialization-verify` when it concerns file formats.
+1. Target **only** the single doc directly affected by the change (e.g., `docs/00-status-and-scope.md`, `docs/10-known-issues.md`, or `docs/14-alpha-todo.md`). Do not sweep unrelated docs.
+2. Check exact `path:line` anchors in the touched source files and cite repo-root-relative paths (e.g., `Engine/ECS/GameScene.cs:222-225`).
+3. Use accurate status badges (`Working` / `Partial` / `Stub` / `Experimental` / `Unused/WIP`) and describe actual implemented behavior rather than aspirational comments or designs.
+4. Prefer concise cross-links over duplicating sections, and verify any modified links resolve.
