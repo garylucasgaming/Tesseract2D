@@ -69,6 +69,10 @@ public class InspectorAudioBundleTests
         var css = File.ReadAllText(Path.Combine(
             RepositoryRoot, "Engine.Frontend", "frontend", "src", "styles.css"));
 
+        // The selector search below depends on line endings, and local/CI
+        // checkouts disagree (core.autocrlf); normalize to LF before matching.
+        css = css.Replace("\r\n", "\n");
+
         Assert.Contains(".inspector-card-audio-preview,", css, StringComparison.Ordinal);
         Assert.Contains(".inspector-card-audio-stop {", css, StringComparison.Ordinal);
         Assert.Contains(
