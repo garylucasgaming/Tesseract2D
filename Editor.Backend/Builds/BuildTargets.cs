@@ -54,3 +54,14 @@ public sealed record ProjectBuildResultDto(
     string ExecutablePath,
     string Message,
     string OutputLog);
+
+/// <summary>
+/// Outcome of a "reveal the package" request. The backend re-derives the path
+/// from the project root and target id (the frontend never supplies an absolute
+/// path); <see cref="RevealedPath"/> is what File Explorer was pointed at.
+/// </summary>
+public sealed record BuildRevealResultDto(
+    string TargetId,
+    bool ExecutableFound,
+    string RevealedPath,
+    string Message);

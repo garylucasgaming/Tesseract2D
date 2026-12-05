@@ -6,8 +6,9 @@ using Xunit;
 namespace Engine.Frontend.Tests;
 
 /// <summary>
-/// Guards the Build tool wiring: the React body talks to the two build commands,
-/// the tool host routes its id, and the shipped manifest stays a built-in.
+/// Guards the Build tool wiring: the React body talks to the three build
+/// commands, the tool host routes its id, and the shipped manifest stays a
+/// built-in.
 /// </summary>
 public class BuildToolContractTests : IDisposable
 {
@@ -32,6 +33,7 @@ public class BuildToolContractTests : IDisposable
 
         Assert.Contains("sendCommand('build.targets.list')", source, StringComparison.Ordinal);
         Assert.Contains("sendCommand('build.run', { target: selectedId })", source, StringComparison.Ordinal);
+        Assert.Contains("sendCommand('build.reveal', { target: result.targetId })", source, StringComparison.Ordinal);
         Assert.Contains("disabled={!canBuild}", source, StringComparison.Ordinal);
     }
 
@@ -56,6 +58,7 @@ public class BuildToolContractTests : IDisposable
         Assert.Equal("react", manifest.Surface);
         Assert.Contains("build.targets.list", manifest.Commands);
         Assert.Contains("build.run", manifest.Commands);
+        Assert.Contains("build.reveal", manifest.Commands);
     }
 
     [Fact]
@@ -66,6 +69,7 @@ public class BuildToolContractTests : IDisposable
         var described = await host.Catalog.DescribeAsync();
         var list = described.Single(item => item.Id == "build.targets.list");
         var run = described.Single(item => item.Id == "build.run");
+        var reveal = described.Single(item => item.Id == "build.reveal");
 
         Assert.Equal(new[] { "project:read" }, list.Permissions);
         Assert.Equal(new[] { "project:manage" }, run.Permissions);
@@ -73,6 +77,11 @@ public class BuildToolContractTests : IDisposable
         Assert.False(run.Undoable);
         Assert.True(run.RequiresEditorMode);
         Assert.Empty(run.EmittedEvents);
+        Assert.Equal(new[] { "project:read" }, reveal.Permissions);
+        Assert.False(reveal.MutatesScene);
+        Assert.False(reveal.Undoable);
+        Assert.False(reveal.RequiresEditorMode);
+        Assert.Empty(reveal.EmittedEvents);
     }
 
     private static string ReadFrontend(params string[] parts)

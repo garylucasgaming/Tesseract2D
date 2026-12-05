@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendCommand, sendMessage, subscribe, subscribeMessages } from '../bridge.js';
 import { applyThemeOverrides, readThemeOverrides, themePayloadObject } from '../theme.js';
 import { beginWindowDrag } from '../windowControls.js';
-import FpsCounter from './FpsCounter.jsx';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
 
@@ -271,18 +270,12 @@ export default function EditorShell() {
           <span className="brand-mark" aria-hidden="true" />
           <div>
             <div className="brand-title">TESSERACT<span>2D</span></div>
-            <div className="brand-subtitle">PHOTINO EDITOR</div>
+            <div className="brand-subtitle">ALPHA V1.0</div>
           </div>
         </div>
         <div className="project-context">
           <span className="micro-label">PROJECT</span>
           <strong>{project?.name || 'No project context'}</strong>
-          <span className="muted">{project?.rootPath || 'Open a project from the launcher'}</span>
-        </div>
-        <div className="header-status">
-          <span className="status-dot" />
-          <span>NATIVE VIEWPORT ONLINE</span>
-          <FpsCounter />
         </div>
         <WindowControls />
       </header>

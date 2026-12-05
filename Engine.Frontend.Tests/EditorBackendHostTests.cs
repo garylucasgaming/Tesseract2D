@@ -45,6 +45,7 @@ public class EditorBackendHostTests : IDisposable
 
         var expected = new[]
         {
+            "build.reveal",
             "build.run",
             "build.targets.list",
             "command.describe",
@@ -142,7 +143,7 @@ public class EditorBackendHostTests : IDisposable
             "log.client.append",
         };
 
-        Assert.Equal(95, host.RegisteredCommandIds.Count);
+        Assert.Equal(96, host.RegisteredCommandIds.Count);
         Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal));
 
         var descriptions = await host.Catalog.DescribeAsync();

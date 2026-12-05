@@ -51,6 +51,19 @@ export default function BuildTool() {
     }
   }, [selectedId]);
 
+  // The packaged exe path is a button, like the Scripts tool's "Created" paths:
+  // it asks the backend to reveal the package in File Explorer. The backend
+  // re-derives the path from the open project and the target id.
+  const reveal = useCallback(async () => {
+    if (!result?.success) return;
+    try {
+      await sendCommand('build.reveal', { target: result.targetId });
+      setError('');
+    } catch (failure) {
+      setError(failureMessage(failure, 'Could not open the package in File Explorer.'));
+    }
+  }, [result?.success, result?.targetId]);
+
   return (
     <section className="panel build-tool" aria-label="Build tool">
       <span className="micro-label cyan">PACKAGE PROJECT</span>
@@ -99,7 +112,18 @@ export default function BuildTool() {
       {result && (
         <div className="build-result" role="status" aria-label="Build result">
           <span className="micro-label">{result.success ? 'PACKAGE READY' : 'PACKAGE FAILED'}</span>
-          <code className="build-exe">{result.success ? result.executablePath : result.outputDirectory}</code>
+          {result.success ? (
+            <button
+              type="button"
+              className="build-exe-link"
+              aria-label="Show the package in File Explorer"
+              onClick={() => void reveal()}
+            >
+              <code className="build-exe">{result.executablePath}</code>
+            </button>
+          ) : (
+            <code className="build-exe">{result.outputDirectory}</code>
+          )}
           {result.outputLog && <pre className="build-log">{result.outputLog}</pre>}
         </div>
       )}

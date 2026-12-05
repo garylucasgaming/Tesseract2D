@@ -2999,6 +2999,25 @@ input[type="text"]:focus {
   overflow-wrap: anywhere;
 }
 
+/* The packaged exe path is a button: clicking it reveals the package in
+   File Explorer (same interaction as the Scripts tool's created paths). */
+.build-tool .build-exe-link {
+  display: block;
+  width: 100%;
+  padding: 4px 7px;
+  color: var(--t2d-cyan);
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+  text-align: left;
+}
+
+.build-tool .build-exe-link:hover {
+  border-color: var(--t2d-cyan);
+  color: var(--t2d-text-primary);
+}
+
 .build-tool .build-log {
   margin: 0;
   padding: 8px 10px;

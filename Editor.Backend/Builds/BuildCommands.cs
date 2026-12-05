@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Editor.Backend.Commands;
 using Editor.Backend.Scenes;
@@ -66,6 +67,55 @@ public static class BuildCommands
                     .GetAwaiter()
                     .GetResult();
                 return Serialize(result);
+            });
+
+        // Reveals the packaged exe in File Explorer (selecting the exe when it
+        // exists, opening the output folder otherwise). The path is re-derived
+        // from the project root and target id so the frontend never supplies an
+        // absolute path. explorer.exe is launched with UseShellExecute=false:
+        // ShellExecuteEx's nested message pump can re-enter WebView2 and fail
+        // fast (see ProjectFileCommands.LaunchProcessDefault crash evidence).
+        catalog.Register(
+            CreateMetadata(
+                "build.reveal",
+                "Reveal Build Package",
+                new[] { "target" },
+                "project:read"),
+            (input, _) =>
+            {
+                var request = Deserialize<RunBuildRequest>(input);
+                if (string.IsNullOrWhiteSpace(request.Target))
+                {
+                    throw new ArgumentException("A build target is required.", nameof(request.Target));
+                }
+
+                var target = BuildTargets.Find(request.Target)
+                    ?? throw new InvalidOperationException($"Unknown build target '{request.Target}'.");
+                var outputDirectory = ProjectBuildService.GetOutputDirectory(
+                    session.RequireProjectRootPath(),
+                    target.Id);
+                var executablePath = Path.Combine(
+                    outputDirectory,
+                    $"{session.RequireProjectName()}.Desktop.exe");
+
+                var executableFound = File.Exists(executablePath);
+                var arguments = executableFound
+                    ? $"/select,\"{executablePath}\""
+                    : $"\"{outputDirectory}\"";
+                using var explorer = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = arguments,
+                    UseShellExecute = false,
+                }) ?? throw new InvalidOperationException("Unable to launch 'explorer.exe'.");
+
+                return Serialize(new BuildRevealResultDto(
+                    target.Id,
+                    executableFound,
+                    executableFound ? executablePath : outputDirectory,
+                    executableFound
+                        ? $"Revealed '{Path.GetFileName(executablePath)}' in File Explorer."
+                        : $"No package executable was found; opened '{outputDirectory}' in File Explorer instead."));
             });
     }
 

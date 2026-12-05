@@ -15,13 +15,17 @@ to make a project-local variant.
   `Build/desktopgl`. The package contains `<Name>.Desktop.exe`, its dependencies,
   and the gameplay assembly.
 - The window shows the publish log tail on failure and the executable path on
-  success. Building writes only under `Build/`; it does not touch the scene,
+  success. The success path is a button: it calls `build.reveal`, which re-derives
+  the package path from the open project and target id and reveals it in File
+  Explorer (selecting the exe, or opening `Build/<target>` if no exe was
+  produced). Building writes only under `Build/`; it does not touch the scene,
   undo stack, or dirty flag.
 
 ## Commands used
 
 - `build.targets.list` — accepted targets plus per-project availability.
 - `build.run` — content build + `dotnet publish` for one target.
+- `build.reveal` — reveal the packaged exe in File Explorer.
 
 ## Events
 

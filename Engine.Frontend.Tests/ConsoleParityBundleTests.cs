@@ -125,28 +125,15 @@ public sealed class ConsoleParityBundleTests
     }
 
     [Fact]
-    public void ShippedBundleContainsEditorOnlyFpsReadout()
+    public void FpsCounterIsKeptUnwiredUntilTheDebugTool()
     {
-        var bundle = NormalizeQuotes(ReadGeneratedBundle());
+        // The FPS readout was removed from the main header; the component stays
+        // in the tree so the planned debug tool can adopt it (docs/15-beta-todo.md).
+        Assert.True(File.Exists(Path.Combine(
+            RepositoryRoot, "Engine.Frontend", "frontend", "src", "components", "FpsCounter.jsx")));
 
-        Assert.Contains(".fps-counter", bundle, StringComparison.Ordinal);
-        Assert.Contains("\"aria-live\":\"polite\"", bundle, StringComparison.Ordinal);
-        Assert.Contains("FPS", bundle, StringComparison.Ordinal);
-        Assert.Contains("requestAnimationFrame", bundle, StringComparison.Ordinal);
-
-        var counter = ReadComponentSource("FpsCounter.jsx");
-        Assert.Contains("requestAnimationFrame(", counter, StringComparison.Ordinal);
-        Assert.Contains("cancelAnimationFrame(", counter, StringComparison.Ordinal);
-        Assert.Contains("Math.round(", counter, StringComparison.Ordinal);
-        Assert.Contains("aria-live=\"polite\"", counter, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void FpsCounterIsWiredOnlyIntoEditorShell()
-    {
         var shell = ReadComponentSource("EditorShell.jsx");
-        Assert.Contains("import FpsCounter from './FpsCounter.jsx'", shell, StringComparison.Ordinal);
-        Assert.Contains("<FpsCounter />", shell, StringComparison.Ordinal);
+        Assert.DoesNotContain("FpsCounter", shell, StringComparison.Ordinal);
 
         foreach (var file in new[] { "Launcher.jsx", "ToolHost.jsx" })
         {
