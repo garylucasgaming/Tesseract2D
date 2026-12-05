@@ -4,27 +4,20 @@ using Xunit;
 namespace Engine.Frontend.Tests;
 
 /// <summary>
-/// Source-contract guard for the 2026-11-29 viewport gizmos/tools-bar docs sync.
-/// These read the docs as source of truth because no Markdown renderer is available
-/// in this test project; they fail until each documented contract is corrected.
+/// Source-contract guard for the canonical docs. Status lives in one place
+/// (docs/00-status-and-scope.md); the Alpha queue owns A12 acceptance.
 /// </summary>
 public sealed class DocumentationSyncTests
 {
-    private const string SpecPath = "docs/superpowers/specs/2026-11-29-viewport-gizmos-and-tools-bar-design.md";
-    private const string PlanPath = "docs/superpowers/plans/2026-11-29-viewport-gizmos-and-tools-bar.md";
+    private const string CanonicalStatusPath = "docs/00-status-and-scope.md";
+    private const string AlphaTodoPath = "docs/archive/14-alpha-todo.md";
 
-    private const string PlayStopContract = "Play saves the canonical scene and Stop reloads it";
-    private const string TilePaintGateContract =
-        "Tile painting requires Tile Paint mode, an open Tilemap tool, and the paint toggle on";
-    private const string GizmoContract = "selection overlays and draggable gizmos";
-
-    private static readonly string[] SyncedDocs =
+    private static readonly string[] StatusDocs =
     {
-        "docs/00-status-and-scope.md",
+        CanonicalStatusPath,
         "docs/08-react-editor-boundary.md",
         "docs/10-known-issues.md",
-        "docs/12-future-roadmap.md",
-        "docs/14-alpha-todo.md",
+        AlphaTodoPath,
     };
 
     private static readonly string[] StaleGizmoClaims =
@@ -39,77 +32,100 @@ public sealed class DocumentationSyncTests
     };
 
     [Fact]
-    public void SpecStatusRecordsApprovedAndImplemented()
+    public void CanonicalStatusDocRecordsLandedViewportContracts()
     {
-        Assert.Contains("**Status:** Approved · Implemented", ReadDoc(SpecPath), StringComparison.Ordinal);
+        var doc = ReadDoc(CanonicalStatusPath);
+
+        Assert.Contains("Viewport Tools bar", doc, StringComparison.Ordinal);
+        Assert.Contains("selection gizmos", doc, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("`Play()` saves the canonical scene", doc, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("`Stop()` reloads it", doc, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "Requires `TilePaint` mode + open `Tilemap` tool + paint toggle on",
+            doc,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("react-dom/server` smoke", doc, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("C# `Engine.Frontend.Tests` is source-contract only", doc, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void EveryPlanTaskCheckboxIsChecked()
+    public void AlphaTodoRecordsA12Accepted()
     {
-        var plan = ReadDoc(PlanPath);
-        var uncheckedSteps = Regex.Matches(plan, @"^- \[ \] \*\*Step", RegexOptions.Multiline);
-        var checkedSteps = Regex.Matches(plan, @"^- \[x\] \*\*Step", RegexOptions.Multiline);
+        var alpha = ReadDoc(AlphaTodoPath);
 
-        Assert.Empty(uncheckedSteps.Select(match => match.Value));
-        Assert.Equal(30, checkedSteps.Count);
+        Assert.Contains("Content Gate (`A12`", alpha, StringComparison.Ordinal);
+        Assert.Contains("accepted 2026-12-01", alpha, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("concurrency check accepted 2026-12-04", alpha, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void DocsNoLongerClaimViewportGizmosOrToolsAreAbsent()
+    public void StatusDocsDoNotClaimViewportGizmosOrToolsAreAbsent()
     {
-        foreach (var relativePath in SyncedDocs)
+        foreach (var relativePath in StatusDocs)
         {
             var text = ReadDoc(relativePath);
             foreach (var staleClaim in StaleGizmoClaims)
             {
                 Assert.DoesNotContain(staleClaim, text, StringComparison.OrdinalIgnoreCase);
             }
-
-            Assert.Contains("Viewport Tools bar", text, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains(GizmoContract, text, StringComparison.OrdinalIgnoreCase);
         }
     }
 
     [Fact]
-    public void DocsStateCanonicalSaveOnPlayAndReloadOnStop()
+    public void RelativeDocumentationLinksResolve()
     {
-        foreach (var relativePath in SyncedDocs)
+        var root = RepoRoot();
+
+        foreach (var relativePath in DocumentationFiles(root))
         {
             var text = ReadDoc(relativePath);
-            Assert.Contains(PlayStopContract, text, StringComparison.OrdinalIgnoreCase);
+            var directory = Path.GetDirectoryName(relativePath.Replace('/', Path.DirectorySeparatorChar)) ?? string.Empty;
+
+            foreach (Match match in Regex.Matches(text, @"\]\(([^)]+)\)"))
+            {
+                var link = match.Groups[1].Value.Trim();
+                if (link.StartsWith("http:", StringComparison.OrdinalIgnoreCase) ||
+                    link.StartsWith("https:", StringComparison.OrdinalIgnoreCase) ||
+                    link.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ||
+                    link.StartsWith("#", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var target = Uri.UnescapeDataString(link.Split('#')[0]);
+                if (target.Length == 0)
+                {
+                    continue;
+                }
+
+                var full = Path.GetFullPath(
+                    Path.Combine(root, directory, target.Replace('/', Path.DirectorySeparatorChar)));
+
+                Assert.True(
+                    File.Exists(full) || Directory.Exists(full),
+                    $"{relativePath} has a broken link: {link}");
+            }
         }
     }
 
-    [Fact]
-    public void DocsStateTheThreeTermTilePaintGate()
+    private static IEnumerable<string> DocumentationFiles(string root)
     {
-        foreach (var relativePath in SyncedDocs)
+        yield return "README.md";
+
+        foreach (var file in Directory.EnumerateFiles(
+                     Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories))
         {
-            Assert.Contains(TilePaintGateContract, ReadDoc(relativePath), StringComparison.OrdinalIgnoreCase);
+            yield return Path.GetRelativePath(root, file).Replace('\\', '/');
         }
-    }
-
-    [Fact]
-    public void DocsDocumentAutomatedRenderSmokeAndSourceContractOnlySuite()
-    {
-        foreach (var relativePath in SyncedDocs)
-        {
-            var text = ReadDoc(relativePath);
-            Assert.Contains("automated render smoke", text, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("C# frontend suite is source-contract only", text, StringComparison.OrdinalIgnoreCase);
-        }
-    }
-
-    [Fact]
-    public void AlphaTodoRecordsA12Accepted()
-    {
-        var alpha = ReadDoc("docs/14-alpha-todo.md");
-        Assert.Contains("[x] A12", alpha, StringComparison.Ordinal);
-        Assert.Contains("accepted 2026-12-01", alpha, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ReadDoc(string relativePath)
+    {
+        var root = RepoRoot();
+        return File.ReadAllText(Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+    }
+
+    private static string RepoRoot()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Tesseract2D.sln")))
@@ -118,6 +134,6 @@ public sealed class DocumentationSyncTests
         }
 
         Assert.NotNull(root);
-        return File.ReadAllText(Path.Combine(root!.FullName, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        return root!.FullName;
     }
 }

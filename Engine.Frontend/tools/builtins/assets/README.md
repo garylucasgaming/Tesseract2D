@@ -70,8 +70,7 @@ points are rejected before any filesystem write or process launch.
 
 This tool is **Alpha closeout, not WinForms parity**. The frozen WinForms project
 explorer is a generic project file tree; there is no true WinForms assets browser
-with content-root filtering and metadata preview. The study is recorded in
-`.superpowers/sdd/phase5-6-alpha-completion/task-11-winforms-study.md`.
+with content-root filtering and metadata preview.
 
 The preview pane renders **images** (PNG/JPEG via magic-byte-verified data
 URLs) and **text-family** files (`.cs`, `.scene`, `.data`, `.json`, `.yml`,

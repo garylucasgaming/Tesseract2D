@@ -1,6 +1,6 @@
 # Tesseract2D
 
-A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** for physics, a Unity-flavoured ECS, YAML-based serialization, and a data/database system inspired by Unity ScriptableObjects. The editor is currently a separate WinForms application that hosts a MonoGame viewport; an isolated Photino/React host with a DTO/command/event bridge and eight built-in tools (Hierarchy, Inspector, Database, Tilemap, Console/FPS, Input Actions, Assets, Preferences) now exists in `Engine.Frontend/`. The long-term goal remains a framework-agnostic editor talking to the engine through a real API boundary. The native viewport renders the backend's live scene when a frame resolves and keeps themed placeholders only as the no-frame/failed-frame fallback (`Engine.Frontend/Viewport/FrontendGame.cs:258-283`, `:286-317`); Alpha A12 acceptance remains open because manual GUI/content/saved-project/pixel checks are outstanding. See [Engine.Frontend/README.md](Engine.Frontend/README.md) and [docs/08-react-editor-boundary.md](docs/08-react-editor-boundary.md) for the landed QoL paths and remaining gaps.
+A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** for physics, a Unity-flavoured ECS, YAML-based serialization, and a data/database system inspired by Unity ScriptableObjects. The editor is currently a separate WinForms application that hosts a MonoGame viewport; an isolated Photino/React host with a DTO/command/event bridge and twelve built-in tools (Hierarchy, Inspector, Database, Tilemap, Console/FPS, Input Actions, Assets, Preferences, Scripts, Managers & Systems, SpriteEditor, Build) now exists in `Engine.Frontend/`. The long-term goal remains a framework-agnostic editor talking to the engine through a real API boundary. The native viewport renders the backend's live scene when a frame resolves and keeps themed placeholders only as the no-frame/failed-frame fallback (`Engine.Frontend/Viewport/FrontendGame.cs:458-484`, `:486-517`). The A12 content gate was accepted 2026-12-01; A14–A17 still carry DesktopGL/scratch/pixel verification, so Alpha v1 is not released. See [Engine.Frontend/README.md](Engine.Frontend/README.md) and [docs/08-react-editor-boundary.md](docs/08-react-editor-boundary.md) for the landed paths and remaining gaps.
 
 > **Important:** This engine is **unfinished**. Core ECS, serialization, databases, physics, the shared host loop, manifest-backed configuration, additive scene runtime, and the editor work to varying degrees; DesktopGL can boot from a project manifest but has not been visually re-verified, the other platform hosts are template stubs, and the Multiplatform tree is an isolated experiment. Read [docs/00-status-and-scope.md](docs/00-status-and-scope.md) before assuming any given subsystem or build target is production-ready.
 
@@ -19,16 +19,12 @@ A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** f
 | [08 — React Editor Boundary](docs/08-react-editor-boundary.md) | What a non-WinForms editor would need from the engine |
 | [09 — Build & Content](docs/09-build-and-content.md) | Solutions, build targets, prerequisites, content pipeline |
 | [10 — Known Issues](docs/10-known-issues.md) | Consolidated gotchas with source citations |
-| [11 — Engine Health TODO](docs/11-health-todo.md) | Archived hardening pass; no active work |
-| [12 — Target Roadmap](docs/12-future-roadmap.md) | Major features and exit criteria for Alpha v1, Beta v1, and Full Release v1 |
+| [11 — Engine Health TODO](docs/archive/11-health-todo.md) | Archived hardening pass; no active work |
 | [13 — Refactor Backlog](docs/13-refactor-todo.md) | Non-scheduled engine/runtime refactor inventory, not a target checklist |
-| [14 — Current TODO](docs/14-alpha-todo.md) | Active task list for the current target: Alpha v1 |
+| [14 — Alpha TODO (archived)](docs/archive/14-alpha-todo.md) | Archived task list for Alpha v1 — realized 2026-12-04 |
+| [15 — Beta TODO](docs/15-beta-todo.md) | Beta v1 planning queue; starts only after Alpha acceptance |
 
 [AGENTS.md](AGENTS.md) contains concise rules for AI agents working in this repository.
-
-### Approved design specs
-
-- [React Editor Tool Framework](docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md) — approved design for built-in, project-local, and shareable dockable tools. The registry, eight built-in manifests, and React bodies are landed, including Preferences; the declarative view wizard and tier-3 contributed handlers remain design. See [docs/08-react-editor-boundary.md](docs/08-react-editor-boundary.md) for the landed QoL paths and [docs/10-known-issues.md](docs/10-known-issues.md) for the remaining manual/WebView gaps.
 
 ## Repository at a glance
 
@@ -64,7 +60,7 @@ The real engine code lives in `Engine/`. The platform folders are mostly wrapper
 3. Read [02-ecs.md](docs/02-ecs.md) and [04-databases.md](docs/04-databases.md) — the two central systems.
 4. Use [06-authoring-guide.md](docs/06-authoring-guide.md) when writing game code.
 5. Consult [10-known-issues.md](docs/10-known-issues.md) when something behaves surprisingly.
-6. Read [12-future-roadmap.md](docs/12-future-roadmap.md) for target definitions and the 2D-only / DesktopGL-only scope boundaries.
-7. Use [14-alpha-todo.md](docs/14-alpha-todo.md) as the only active work queue; the old health checklist is archived.
-8. When planning the React editor, read the [approved tool framework design](docs/superpowers/specs/2026-11-25-react-editor-tool-framework-design.md); portions of the tool API are landed and the rest remains design.
+6. Read [15-beta-todo.md](docs/15-beta-todo.md) for target definitions and the 2D-only / DesktopGL-only scope boundaries.
+7. Use [15-beta-todo.md](docs/15-beta-todo.md) as the only active work queue; the Alpha and health checklists are archived.
+8. When planning the React editor, read [08-react-editor-boundary.md](docs/08-react-editor-boundary.md); the registry, twelve built-in manifests, and React bodies are landed, while contributed tool handlers remain design.
 9. To see the experimental host foundation, run `dotnet run --project Engine.Frontend/Engine.Frontend.csproj` and read [Engine.Frontend/README.md](Engine.Frontend/README.md); it has a landed host/tool bridge but not full editor parity.

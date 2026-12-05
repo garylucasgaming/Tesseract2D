@@ -30,7 +30,7 @@ Both deny `edit` and `shell`[cite: 1]. Do not run them automatically after routi
 | `t2d-content-build` | Building projects, adding content, touching `.mgcb`, `MockGame`, or platform targets[cite: 1] |
 | `t2d-serialization-verify` | Changing YAML serialization, DTOs, scenes, databases, or manifests[cite: 1] |
 | `t2d-doc-sync` | Updating docs after a code change **only when explicitly requested**[cite: 1] |
-| `t2d-health-task` | Historical workflow for the archived hardening checklist (`docs/archive/11-health-todo.md`); active work is `docs/14-alpha-todo.md`[cite: 1] |
+| `t2d-health-task` | Historical workflow for the archived hardening checklist (`docs/archive/11-health-todo.md`); active work is `docs/15-beta-todo.md`[cite: 1] |
 
 ## Token & workflow guardrails
 

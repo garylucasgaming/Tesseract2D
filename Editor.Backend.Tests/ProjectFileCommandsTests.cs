@@ -436,6 +436,15 @@ public sealed class ProjectFileCommandsTests
             className = "  ",
         });
         Assert.False(emptyName.Success);
+
+        var numericName = await fixture.DispatchAsync("files.createScript", new
+        {
+            relativePath = "Content/Assets/Scripts",
+            kind = "Script",
+            className = "12",
+        });
+        Assert.False(numericName.Success);
+
         Assert.DoesNotContain(fixture.Published, item => item.Type == EditorEventTypes.ProjectFilesChanged);
 
         var first = await fixture.DispatchAsync("files.createScript", new

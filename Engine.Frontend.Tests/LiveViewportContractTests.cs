@@ -230,21 +230,15 @@ public sealed class LiveViewportContractTests
     }
 
     [Fact]
-    public void A12RecordsWinFormsEquivalentViewportConcurrencySmoke()
+    public void AlphaTodoRecordsViewportConcurrencyCheck()
     {
-        var doc = RepoSource("docs", "14-alpha-todo.md");
+        var doc = RepoSource("docs", "archive", "14-alpha-todo.md");
 
-        Assert.Contains("A12 smoke", doc, StringComparison.Ordinal);
-        Assert.Contains("Engine.Frontend/Program.cs:54-70", doc, StringComparison.Ordinal);
-        Assert.Contains("Engine.Frontend/Viewport/FrontendGame.cs:113-190", doc, StringComparison.Ordinal);
-        Assert.Contains("Engine.Frontend/Viewport/FrontendGame.cs:168-178", doc, StringComparison.Ordinal);
-        Assert.Contains("CommandDispatcher.DispatchAsync", doc, StringComparison.Ordinal);
-        Assert.Contains("Editor.Backend/Commands/CommandDispatcher.cs:61", doc, StringComparison.Ordinal);
-        Assert.Contains("Engine/ECS/Managers/EntityManager.cs:14", doc, StringComparison.Ordinal);
-        Assert.Contains("Engine/ECS/Managers/SystemsManager.cs:18", doc, StringComparison.Ordinal);
-        Assert.Contains("Engine/ECS/Managers/SystemsManager.cs:21", doc, StringComparison.Ordinal);
-        Assert.Contains("Engine/ECS/GameObject.cs:42", doc, StringComparison.Ordinal);
-        Assert.Contains("Engine/ECS/GameObject.cs:69", doc, StringComparison.Ordinal);
+        Assert.Contains("accepted 2026-12-01", doc, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "Residual background-viewport vs main-thread command concurrency check accepted 2026-12-04",
+            doc,
+            StringComparison.Ordinal);
     }
 
     [Fact]

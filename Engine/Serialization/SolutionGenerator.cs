@@ -15,6 +15,11 @@ namespace Engine.Core.Serialization
     /// <c>Engine.Desktop</c> sample host is intentionally not part of generated
     /// solutions.
     /// </para>
+    /// <para>
+    /// <see cref="EnsureDesktopProject"/> repairs legacy projects that predate the
+    /// Desktop host layout by generating the missing <c>Source/&lt;Name&gt;.Desktop</c>
+    /// project and (when present) appending it to the existing solution file.
+    /// </para>
     /// </summary>
     public static class SolutionGenerator
     {
@@ -58,7 +63,7 @@ namespace Engine.Core.Serialization
 
             // 3. Create Source/<Name>.Desktop when the Desktop platform is selected
             string? desktopCsprojPath = null;
-            if(selectedPlatforms.Contains("Desktop"))
+            if(selectedPlatforms.Contains("Desktop", StringComparer.OrdinalIgnoreCase))
             {
                 desktopCsprojPath = GenerateDesktopHost(
                     projectRoot,
@@ -111,16 +116,151 @@ namespace Engine.Core.Serialization
                 AddLocalProjectToSln($"{projectName}.Desktop", desktopCsprojPath, Guid.NewGuid().ToString());
             }
 
-            if(selectedPlatforms.Contains("Android"))
+            if(selectedPlatforms.Contains("Android", StringComparer.OrdinalIgnoreCase))
                 AddProjectToSln("Engine.Android", "Engine.Android.csproj", Guid.NewGuid().ToString());
 
-            if(selectedPlatforms.Contains("iOS"))
+            if(selectedPlatforms.Contains("iOS", StringComparer.OrdinalIgnoreCase))
                 AddProjectToSln("Engine.Ios", "Engine.Ios.csproj", Guid.NewGuid().ToString());
 
-            if(selectedPlatforms.Contains("Web"))
+            if(selectedPlatforms.Contains("Web", StringComparer.OrdinalIgnoreCase))
                 AddProjectToSln("Engine.Web", "Engine.Web.csproj", Guid.NewGuid().ToString());
 
             File.WriteAllText(slnPath, slnBuilder.ToString());
+        }
+
+        /// <summary>
+        /// Repairs a legacy project that predates the Desktop host layout: generates
+        /// the missing <c>Source/&lt;Name&gt;.Desktop</c> project (csproj + Program.cs,
+        /// same templates as <see cref="GenerateUserSolution"/>) and, if the
+        /// <c>&lt;Name&gt;.sln</c> file exists and does not yet reference the Desktop
+        /// project, appends it there. Idempotent: returns the existing Desktop csproj
+        /// path unchanged when the project is already present.
+        /// </summary>
+        /// <param name="projectRoot">Root folder of the user project.</param>
+        /// <param name="projectName">Name of the user project.</param>
+        /// <returns>Absolute path of the Desktop csproj, existing or newly generated.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// The gameplay project is missing (the project cannot be repaired) or an IO
+        /// error prevented generation.
+        /// </exception>
+        public static string EnsureDesktopProject(string projectRoot, string projectName)
+        {
+            string desktopCsprojPath = ProjectPaths.GetDesktopProjectPath(projectRoot, projectName);
+            if(File.Exists(desktopCsprojPath))
+            {
+                return desktopCsprojPath;
+            }
+
+            string gameplayCsprojPath = ProjectPaths.GetGameplayProjectPath(projectRoot, projectName);
+            if(!File.Exists(gameplayCsprojPath))
+            {
+                throw new InvalidOperationException(
+                    $"Cannot generate {projectName}.Desktop because {gameplayCsprojPath} is missing. Recreate the project from the launcher.");
+            }
+
+            try
+            {
+                string engineInstallDir = GetEngineSourceRoot();
+
+                string hostCsprojPath = FindProjectFile(engineInstallDir, DesktopHostProjectFileName);
+                if(!File.Exists(hostCsprojPath))
+                {
+                    throw new InvalidOperationException(
+                        $"Could not locate '{DesktopHostProjectFileName}' under: {engineInstallDir}. The engine installation looks incomplete; reinstall the engine or recreate the project from the launcher.");
+                }
+
+                string generatedCsprojPath = GenerateDesktopHost(
+                    projectRoot,
+                    projectName,
+                    engineInstallDir,
+                    gameplayCsprojPath);
+
+                AppendDesktopProjectToSolution(projectRoot, projectName, generatedCsprojPath);
+
+                Console.WriteLine($"[SolutionGenerator] Generated missing {projectName}.Desktop project at: {generatedCsprojPath}");
+                return generatedCsprojPath;
+            }
+            catch(Exception ex) when (
+                ex is IOException or
+                UnauthorizedAccessException or
+                NotSupportedException or
+                System.Security.SecurityException)
+            {
+                throw new InvalidOperationException(
+                    $"Could not generate {projectName}.Desktop under {projectRoot}: {ex.GetType().Name}: {ex.Message}",
+                    ex);
+            }
+        }
+
+        /// <summary>
+        /// Appends the generated Desktop project to an existing solution file. A simple
+        /// text insert before the Global section: Visual Studio tolerates missing
+        /// per-project configuration sections, and dotnet publish never reads the sln.
+        /// Skipped silently when no solution file exists or it already references the
+        /// Desktop project.
+        /// </summary>
+        private static void AppendDesktopProjectToSolution(
+            string projectRoot,
+            string projectName,
+            string desktopCsprojPath)
+        {
+            string slnPath = Path.Combine(projectRoot, $"{projectName}.sln");
+            if(!File.Exists(slnPath))
+            {
+                return;
+            }
+
+            string content = File.ReadAllText(slnPath);
+            string relativePath = Path.GetRelativePath(projectRoot, desktopCsprojPath);
+            if(content.Contains(relativePath, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            string projectBlock =
+                $"Project(\"{{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}}\") = \"{projectName}.Desktop\", \"{relativePath}\", \"{{{Guid.NewGuid().ToString().ToUpperInvariant()}}}\""
+                + Environment.NewLine
+                + "EndProject"
+                + Environment.NewLine
+                + Environment.NewLine;
+
+            int insertionIndex = FindGlobalSectionIndex(content);
+            string updated = insertionIndex < 0
+                ? content + projectBlock
+                : string.Concat(content.AsSpan(0, insertionIndex), projectBlock, content.AsSpan(insertionIndex));
+
+            File.WriteAllText(slnPath, updated);
+        }
+
+        /// <summary>
+        /// Index of the line that opens the Global section ("Global" on its own line),
+        /// or -1 when the file has no Global section.
+        /// </summary>
+        private static int FindGlobalSectionIndex(string content)
+        {
+            int lineStart = 0;
+            while(lineStart <= content.Length)
+            {
+                int lineEnd = content.IndexOf('\n', lineStart);
+                if(lineEnd < 0)
+                {
+                    lineEnd = content.Length;
+                }
+
+                if(string.Equals(content[lineStart..lineEnd].Trim(), "Global", StringComparison.Ordinal))
+                {
+                    return lineStart;
+                }
+
+                if(lineEnd >= content.Length)
+                {
+                    break;
+                }
+
+                lineStart = lineEnd + 1;
+            }
+
+            return -1;
         }
 
         private static string GenerateDesktopHost(

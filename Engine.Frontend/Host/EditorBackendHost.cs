@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Editor.Backend.Ai;using Editor.Backend.Audio;
 using Editor.Backend.Assets;
+using Editor.Backend.Builds;
 using Editor.Backend.Commands;
 using Editor.Backend.Content;
 using Editor.Backend.Databases;
@@ -145,6 +146,7 @@ public sealed class EditorBackendHost : IDisposable
             SceneSession);
         InputActionCommands.Register(Catalog, SceneSession);
         ToolCommands.Register(Catalog, Tools, ToolSession);
+        BuildCommands.Register(Catalog, SceneSession, new ProjectBuildService(_contentBuildService));
         LogCommands.Register(Catalog, Logs);
         Dispatcher = new CommandDispatcher(
             Catalog,

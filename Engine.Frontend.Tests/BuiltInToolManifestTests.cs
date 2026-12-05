@@ -14,7 +14,7 @@ public class BuiltInToolManifestTests
     private static readonly string[] BuiltInIds =
     {
         "hierarchy", "database", "tilemap", "inspector", "console", "input-actions", "assets",
-        "preferences", "sprite-editor", "scripts", "managers-systems",
+        "preferences", "sprite-editor", "scripts", "managers-systems", "build",
     };
 
     [Fact]
@@ -36,6 +36,7 @@ public class BuiltInToolManifestTests
     [InlineData("preferences")]
     [InlineData("scripts")]
     [InlineData("managers-systems")]
+    [InlineData("build")]
     public void BuiltInManifestLoadsWithValidApiVersion(string id)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -57,6 +58,8 @@ public class BuiltInToolManifestTests
     [InlineData("sprite-editor", 900, 520)]
     [InlineData("scripts", 680, 440)]
     [InlineData("managers-systems", 720, 560)]
+    [InlineData("build", 560, 420)]
+    [InlineData("input-actions", 720, 520)]
     public void SizedBuiltInsDeclareTheirPracticalDefaultGeometry(string id, int width, int height)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -65,11 +68,18 @@ public class BuiltInToolManifestTests
     }
 
     [Fact]
-    public void InputActionsKeepsHostDefaultBecauseNoPracticalSizeWasApproved()
+    public void InputActionsHasUsableGeometryAndMinimumSize()
     {
+        // input-actions used to ship with no default geometry, so its window
+        // opened at OS-default size (1440x759 in practice) and gave the shell
+        // no minimum-size floor. It now declares the same practical footprint
+        // as the other center-docked tools.
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, "input-actions", "tool.json"));
 
-        Assert.Null(manifest.DefaultGeometry);
+        Assert.Equal(480, manifest.MinWidth);
+        Assert.Equal(320, manifest.MinHeight);
+        Assert.True(manifest.DefaultGeometry!.Width >= manifest.MinWidth);
+        Assert.True(manifest.DefaultGeometry.Height >= manifest.MinHeight);
     }
 
     [Fact]

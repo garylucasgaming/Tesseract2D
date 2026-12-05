@@ -86,7 +86,7 @@ public sealed class ProjectService
         }
         catch(Exception ex)
         {
-            Log.Warning($"[ProjectService] Solution generation failed for '{projectName}': {ex.Message}");
+            Log.Error($"[ProjectService] Solution generation failed for '{projectName}': {ex.GetType().Name}: {ex.Message}");
         }
 
         return await OpenAsync(projectRoot).ConfigureAwait(false);

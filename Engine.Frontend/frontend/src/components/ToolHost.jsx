@@ -4,6 +4,7 @@ import { beginWindowDrag } from '../windowControls.js';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
 import AssetsBrowserTool from './AssetsBrowserTool.jsx';
+import BuildTool from './BuildTool.jsx';
 import ConsoleTool from './ConsoleTool.jsx';
 import DatabaseTool from './DatabaseTool.jsx';
 import HierarchyTool from './HierarchyTool.jsx';
@@ -18,6 +19,7 @@ import ToolPlaceholder from './ToolPlaceholder.jsx';
 
 const REAL_TOOL_BODIES = {
   assets: AssetsBrowserTool,
+  build: BuildTool,
   console: ConsoleTool,
   database: DatabaseTool,
   hierarchy: HierarchyTool,

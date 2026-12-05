@@ -12,5 +12,8 @@
   ],
   "events": ["CommandFailed"],
   "menu": "Window/Input Actions",
-  "defaultVisible": false
+  "defaultVisible": false,
+  "minWidth": 480,
+  "minHeight": 320,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 720, "height": 520 }
 }

@@ -11,8 +11,8 @@ namespace Engine.Tests;
 
 /// <summary>
 /// A17 (AX4) baseline + planner measurements. The planner must resolve the same
-/// entity sets as the scan; the timings recorded here go into
-/// `docs/14-alpha-todo.md` (measure first, no blind refactor).
+/// entity sets as the scan; the timings recorded here went into
+/// `docs/archive/14-alpha-todo.md` (measure first, no blind refactor).
 /// </summary>
 public sealed class QueryPlannerTests
 {

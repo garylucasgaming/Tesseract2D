@@ -23,7 +23,7 @@ Look for:
 - Wrong `path:line` citations, broken links, and references to deleted or renamed symbols.
 - Aspirational or stale claims presented as implemented behaviour — particularly `GameManager.Initialize/Update/Shutdown` and its caller, removed `SceneManager.LoadScene`/`PreLoadScene` methods, literal `{}` saved manifests, the standalone boot path, and platform hosts.
 - Contradictions between docs, especially around scene switching, the Photino transport, the frozen WinForms editor, and the dev-branch content pipeline.
-- Missing cross-links to `docs/14-alpha-todo.md` (active Alpha work), `docs/12-future-roadmap.md` (features/scope), `docs/superpowers/specs/` (approved designs), and `docs/11-health-todo.md` (archived hardening pass).
+- Missing cross-links to `docs/00-status-and-scope.md` (canonical status), `docs/15-beta-todo.md` (active work), `docs/archive/14-alpha-todo.md` (archived Alpha v1 queue), and `docs/archive/11-health-todo.md` (archived hardening pass).
 - Scope drift: 3D, networking, Lua, Vulkan, or a separate localization system described as current work.
 
 Report findings in severity order with the doc location, the contradicting source location, and the exact replacement text. If a section is accurate, say so briefly rather than repeating its content.

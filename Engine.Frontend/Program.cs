@@ -3,7 +3,9 @@ using Editor.Backend.Commands;
 using Editor.Backend.Events;
 using Editor.Backend.Tools;
 using Engine.Core.Runtime;
+using Engine.Core.Utilities;
 using Engine.Frontend.Bridge;
+using Engine.Frontend.Diagnostics;
 using Engine.Frontend.Host;
 using Engine.Frontend.Shell;
 using Engine.Frontend.Theme;
@@ -36,6 +38,46 @@ internal static class Program
             WriteCrashLog("UnobservedTask", args.Exception);
             args.SetObserved();
         };
+
+        // Crash evidence for native WebView2 fail-fasts (0xC000041D /
+        // 0x80000003 inside EmbeddedBrowserWebView.dll): WER LocalDumps
+        // (scripts/enable-crash-dumps.ps1) captures a full minidump of the
+        // dying process. A managed vectored-exception handler was tried here
+        // first (removed 2026-12-04): it must transition into managed code for
+        // every exception raised on any thread, and on WebView2/Chromium
+        // threads the CLR fatal-errors with "attempted to call a
+        // UnmanagedCallersOnly method from managed code" — turning caught or
+        // unrelated exceptions into editor-killing crashes while never
+        // producing its own evidence file.
+        var diagnosticsRoot = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Tesseract2D");
+        using var logSink = SessionLogSink.Start(diagnosticsRoot);
+
+        // WebView2 stability: pin one deterministic, shared user-data folder so
+        // every Photino window joins a single browser process instead of racing
+        // default-folder discovery, and route Chromium-side crash dumps next to
+        // the session log so the real faulting component leaves evidence.
+        Environment.SetEnvironmentVariable(
+            "WEBVIEW2_USER_DATA_FOLDER",
+            Path.Combine(diagnosticsRoot, "WebView2"));
+        Environment.SetEnvironmentVariable(
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            $"--crash-dumps-dir={Path.Combine(diagnosticsRoot, "WebView2CrashDumps")}");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(diagnosticsRoot, "WebView2CrashDumps"));
+        }
+        catch
+        {
+            // A read-only profile must not block startup; dumps then land in
+            // WebView2's default location.
+        }
+
+        Log.Info(
+            $"[Shell] Frontend host starting (pid {Environment.ProcessId}).",
+            "frontend",
+            "lifecycle");
 
         var options = ShellOptions.CreateDefault();
         using var host = new EditorBackendHost(() => new MonoGameInputSource());
@@ -205,7 +247,22 @@ internal static class Program
             StartViewport,
             () =>
             {
-                tools?.CloseAllForShutdown();
+                // A WM_CLOSE reaching the shell window quits the whole process;
+                // record the intent so a future silent close can be separated
+                // from a user-initiated exit in the session log.
+                Log.Info(
+                    "[Shell] Shell window close requested; tearing down viewport and tool windows.",
+                    "frontend",
+                    "lifecycle");
+                try
+                {
+                    tools?.CloseAllForShutdown();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"[Shell] Failed to close tool windows: {ex.Message}", "frontend", "lifecycle");
+                }
+
                 session.OnShellClosing();
             });
         windows.SetLauncher(launcher.SendMessage);
@@ -232,7 +289,11 @@ internal static class Program
         tools = manager;
         windows.SetTools(manager.Broadcast);
 
-        host.EditorShellRequested = _ => launcher.ActivateEditor();
+        host.EditorShellRequested = _ =>
+        {
+            RestorePersistedTools(manager, host.ToolSession);
+            launcher.ActivateEditor();
+        };
 
         try
         {
@@ -246,6 +307,38 @@ internal static class Program
 
         session.OnHostRunReturned();
         viewportThread?.Join(TimeSpan.FromSeconds(2));
+    }
+
+    /// <summary>
+    /// Recreates native tool windows for the tools persisted open by the
+    /// previous run. ToolSession.InitializeAsync seeds the backend session from
+    /// settings, but native windows are only ever created by ToolOpened events
+    /// — which nothing emits at startup, so a restored tool (e.g. input-actions)
+    /// reported isOpen while owning no window and clicking its chip closed
+    /// instead of opened. Runs on the first editor-shell activation so the
+    /// launcher stays clean and tools.open/tools.close paths behave normally.
+    /// </summary>
+    private static void RestorePersistedTools(ToolWindowManager manager, ToolSession toolSession)
+    {
+        try
+        {
+            var windows = toolSession.ListWindows();
+            if (windows.Count == 0)
+                return;
+
+            manager.OpenAll(windows);
+            Log.Info(
+                $"[Shell] Restored {windows.Count} open tool window(s) from the previous session.",
+                "frontend",
+                "lifecycle");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(
+                $"[Shell] Failed to restore persisted tool windows: {ex.GetType().Name}: {ex.Message}",
+                "frontend",
+                "lifecycle");
+        }
     }
 
     /// <summary>

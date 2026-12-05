@@ -2907,6 +2907,112 @@ input[type="text"]:focus {
   color: var(--t2d-text-primary);
 }
 
+.build-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.build-tool .build-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.build-tool .build-target {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+}
+
+.build-tool .build-target.is-selected {
+  border-color: var(--t2d-border-active);
+  background: rgba(36, 230, 255, 0.08);
+}
+
+.build-tool .build-target input {
+  margin: 2px 0 0;
+}
+
+.build-tool .build-target-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.build-tool .build-target-title {
+  color: var(--t2d-text-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.build-tool .build-meta {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.build-tool .build-unavailable {
+  color: #ff8d8d;
+}
+
+.build-tool .build-run {
+  min-height: 30px;
+  padding: 6px 12px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 6px;
+  background: rgba(36, 230, 255, 0.12);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.build-tool .build-run:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.build-tool .build-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.build-tool .build-exe {
+  color: var(--t2d-cyan);
+  font-family: Consolas, "SFMono-Regular", monospace;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.build-tool .build-log {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 150px;
+  overflow: auto;
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: rgba(8, 4, 22, 0.55);
+  font-family: Consolas, "SFMono-Regular", monospace;
+  font-size: 9px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
 .context-menu-heading[aria-label="C# templates"] {
   color: var(--t2d-cyan);
 }

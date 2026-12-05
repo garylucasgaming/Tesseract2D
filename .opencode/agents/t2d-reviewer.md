@@ -22,7 +22,7 @@ Check specifically for:
 1. New engine→editor coupling (`EditorContextManager` is the known violation to remove, not copy).
 2. Edits under `GISM/` or reliance on stale `HierarchyTest.scene` as a format reference.
 3. Claims in comments/docs that exceed what the code does — especially scene switching, `GameManager` lifecycle, platform hosts, and Lua.
-4. Changes that assume 3D, networking, Vulkan, or a new localization system (all out of scope per `docs/12-future-roadmap.md`).
+4. Changes that assume 3D, networking, Vulkan, or a new localization system (all out of scope per `docs/15-beta-todo.md`).
 5. Features added to WinForms, or edits to `MockGame`.
 6. Content/build changes that bypass the author's dev-branch pipeline or hardcode `.mgcb` bookkeeping.
 7. Serialization changes that break the three saved test projects or `{}` manifest defaults.

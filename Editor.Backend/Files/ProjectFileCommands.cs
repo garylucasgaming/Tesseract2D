@@ -737,6 +737,16 @@ public sealed class ProjectFileCommands
                 $"Name '{name}' contains invalid file-name characters.", nameof(className));
         }
 
+        // The name becomes the template's class name, so for C# kinds it must
+        // also be a valid C# identifier — a numeric file name like "12" would
+        // otherwise write uncompilable code ("public class 12 : ...").
+        if (template.Extension == ".cs" && !IsValidCSharpIdentifier(name))
+        {
+            throw new ArgumentException(
+                $"Name '{name}' is not a valid C# class name; use letters, digits, or underscores and do not start with a digit.",
+                nameof(className));
+        }
+
         var fileName = Path.GetFileNameWithoutExtension(name) + template.Extension;
         var targetRelative = string.IsNullOrEmpty(directory.RelativePath)
             ? fileName
@@ -813,6 +823,28 @@ public sealed class ProjectFileCommands
             .Replace("{ClassName}", Path.GetFileNameWithoutExtension(className));
     }
 
+    /// <summary>
+    /// True when <paramref name="name"/> can serve as a C# class name: a letter
+    /// or underscore followed by letters, digits, or underscores.
+    /// </summary>
+    private static bool IsValidCSharpIdentifier(string name)
+    {
+        if (name.Length == 0 || !(char.IsLetter(name[0]) || name[0] == '_'))
+        {
+            return false;
+        }
+
+        for (var i = 1; i < name.Length; i++)
+        {
+            if (!(char.IsLetterOrDigit(name[i]) || name[i] == '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static bool TryBuildImageDataUrl(byte[] bytes, string extension, out string? dataUrl, out string? error)
     {        dataUrl = null;
         error = null;
@@ -869,8 +901,42 @@ public sealed class ProjectFileCommands
             Arguments = request.Arguments,
             UseShellExecute = request.UseShellExecute,
         };
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"Unable to launch '{request.FileName}'.");
+
+        if (!request.UseShellExecute)
+        {
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException($"Unable to launch '{request.FileName}'.");
+            return;
+        }
+
+        // Crash evidence (2026-12-04, WER dump Engine.Frontend.exe.1792.dmp):
+        // ShellExecuteEx pumps Windows messages while it waits for the shell
+        // to launch the target. When the caller is a Photino tool-window or
+        // launcher thread that also services WebView2, that nested pump
+        // re-enters the browser window procedure in the middle of a webview
+        // callback and Chromium fail-fasts (0x80000003 in
+        // EmbeddedBrowserWebView.dll), killing the whole editor. Run the
+        // shell launch on a dedicated STA thread so the shell's message pump
+        // can never re-enter a WebView2 message loop.
+        Exception? failure = null;
+        var shellThread = new Thread(() =>
+        {
+            try
+            {
+                using var process = Process.Start(startInfo)
+                    ?? throw new InvalidOperationException($"Unable to launch '{request.FileName}'.");
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        if (OperatingSystem.IsWindows())
+            shellThread.SetApartmentState(ApartmentState.STA);
+        shellThread.Start();
+        shellThread.Join();
+        if (failure is not null)
+            throw failure;
     }
 
     private ProjectFileDto ToDto(string root, string fullPath, string kind)

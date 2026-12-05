@@ -14,6 +14,9 @@ function simulationAvailability(mode) {
   };
 }
 
+// Tools that open from the EDITOR actions strip instead of the TOOLS strip.
+const TOOLS_STRIP_EXCLUDED = new Set(['preferences', 'build']);
+
 const VIEWPORT_MODES = [
   { mode: 'Translate', label: 'Translate' },
   { mode: 'Scale', label: 'Scale' },
@@ -288,7 +291,7 @@ export default function EditorShell() {
         <div className="filebar-row filebar-main-row">
           <span className="micro-label cyan">TOOLS</span>
           <div className="tool-buttons">
-            {tools.map((tool) => (
+            {tools.filter((tool) => !TOOLS_STRIP_EXCLUDED.has(tool.id)).map((tool) => (
               <span className="tool-chip" key={tool.id}>
                 <button
                   type="button"
@@ -362,6 +365,14 @@ export default function EditorShell() {
               onClick={() => openTool('preferences')}
             >
               Preferences
+            </button>
+            <button
+              type="button"
+              className="simulation-button build-button"
+              data-testid="build-open"
+              onClick={() => openTool('build')}
+            >
+              Build
             </button>
           </div>
           <div className="filebar-actions resolution-group" role="group" aria-label="Viewport resolution">

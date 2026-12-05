@@ -1,0 +1,15 @@
+{
+  "id": "build",
+  "title": "Build",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "right",
+  "permissions": ["project:read", "project:manage"],
+  "commands": ["build.targets.list", "build.run"],
+  "events": [],
+  "menu": "Window/Build",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 560, "height": 420 },
+  "minWidth": 480,
+  "minHeight": 340
+}
