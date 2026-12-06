@@ -62,7 +62,7 @@ public static class PropertyCommands
             (input, _) =>
             {
                 var request = Deserialize<PropertyRequest>(input);
-                var target = ResolveTarget(targetResolver, request);
+                var target = ResolveTarget(targetResolver, entityResolver, request);
                 RequirePropertyName(request.PropertyName);
 
                 var value = service.GetValue(target, request.PropertyName!, ToContext(request))
@@ -82,7 +82,7 @@ public static class PropertyCommands
             (input, _) =>
             {
                 var request = Deserialize<PropertyRequest>(input);
-                var target = ResolveTarget(targetResolver, request);
+                var target = ResolveTarget(targetResolver, entityResolver, request);
                 RequirePropertyName(request.PropertyName);
 
                 if (!service.TrySetValue(target, request.PropertyName!, request.RawValue ?? string.Empty, out var error))
@@ -121,6 +121,7 @@ public static class PropertyCommands
 
     private static object ResolveTarget(
         Func<string, string, object?> targetResolver,
+        Func<string, GameObject?>? entityResolver,
         PropertyRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.EntityId) || string.IsNullOrWhiteSpace(request.ComponentTypeName))
@@ -128,10 +129,23 @@ public static class PropertyCommands
             throw new ArgumentException("An entity id and component type name are required.");
         }
 
+        // The entity card describes GameObject itself; its "target" is the
+        // entity rather than an attached component.
+        if (IsGameObjectTypeName(request.ComponentTypeName!))
+        {
+            return entityResolver?.Invoke(request.EntityId!)
+                ?? throw new InvalidOperationException(
+                    $"No live entity '{request.EntityId}' was found.");
+        }
+
         return targetResolver(request.EntityId!, request.ComponentTypeName!)
             ?? throw new InvalidOperationException(
                 $"No live component '{request.ComponentTypeName}' was found on entity '{request.EntityId}'.");
     }
+
+    private static bool IsGameObjectTypeName(string typeName)
+        => string.Equals(typeName, typeof(GameObject).FullName, StringComparison.OrdinalIgnoreCase)
+           || string.Equals(typeName, nameof(GameObject), StringComparison.OrdinalIgnoreCase);
 
     private static void RequirePropertyName(string? propertyName)
     {

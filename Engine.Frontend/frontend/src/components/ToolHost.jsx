@@ -6,6 +6,7 @@ import WindowResizeGrips from './WindowResizeGrips.jsx';
 import AssetsBrowserTool from './AssetsBrowserTool.jsx';
 import BuildTool from './BuildTool.jsx';
 import ConsoleTool from './ConsoleTool.jsx';
+import CurveEditorTool from './CurveEditorTool.jsx';
 import DatabaseTool from './DatabaseTool.jsx';
 import HierarchyTool from './HierarchyTool.jsx';
 import InputActionsTool from './InputActionsTool.jsx';
@@ -15,12 +16,14 @@ import PreferencesTool from './PreferencesTool.jsx';
 import ScriptsTool from './ScriptsTool.jsx';
 import SpriteEditorTool from './SpriteEditorTool.jsx';
 import TilemapTool from './TilemapTool.jsx';
+import TimelineEditorTool from './TimelineEditorTool.jsx';
 import ToolPlaceholder from './ToolPlaceholder.jsx';
 
 const REAL_TOOL_BODIES = {
   assets: AssetsBrowserTool,
   build: BuildTool,
   console: ConsoleTool,
+  'curve-editor': CurveEditorTool,
   database: DatabaseTool,
   hierarchy: HierarchyTool,
   'input-actions': InputActionsTool,
@@ -30,6 +33,7 @@ const REAL_TOOL_BODIES = {
   scripts: ScriptsTool,
   'sprite-editor': SpriteEditorTool,
   tilemap: TilemapTool,
+  'timeline-editor': TimelineEditorTool,
 };
 
 function DeclarativeViews({ manifest, onError }) {

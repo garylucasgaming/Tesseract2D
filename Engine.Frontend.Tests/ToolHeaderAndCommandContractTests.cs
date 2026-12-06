@@ -16,6 +16,8 @@ public sealed class ToolHeaderAndCommandContractTests
         ("assets", "AssetsBrowserTool", "AssetsBrowserTool.jsx"),
         ("build", "BuildTool", "BuildTool.jsx"),
         ("console", "ConsoleTool", "ConsoleTool.jsx"),
+        ("curve-editor", "CurveEditorTool", "CurveEditorTool.jsx"),
+        ("timeline-editor", "TimelineEditorTool", "TimelineEditorTool.jsx"),
         ("database", "DatabaseTool", "DatabaseTool.jsx"),
         ("hierarchy", "HierarchyTool", "HierarchyTool.jsx"),
         ("input-actions", "InputActionsTool", "InputActionsTool.jsx"),

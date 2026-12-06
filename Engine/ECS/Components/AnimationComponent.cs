@@ -1,5 +1,5 @@
+using Engine.Core.ECS.Attributes;
 using Engine.Core.Runtime;
-using System.ComponentModel;
 
 namespace Engine.Core.ECS.Components
 {
@@ -21,6 +21,7 @@ namespace Engine.Core.ECS.Components
         private int _currentFrame;
 
         /// <summary>Asset key of the .sprsheet (relative to the Spritesheets folder).</summary>
+        [AssetRef(typeof(Spritesheet))]
         public string SpriteSheetPath
         {
             get => _spriteSheetPath;
@@ -35,6 +36,8 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Frames per second at Speed 1.</summary>
+        [Range(0, 60, 1)]
+        [Unit("fps")]
         public float Fps
         {
             get => _fps;
@@ -49,6 +52,8 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Playback-rate multiplier; 0 freezes.</summary>
+        [Range(0, 4, 0.05f)]
+        [Precision(2)]
         public float Speed
         {
             get => _speed;
@@ -56,6 +61,7 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Whether this animation advances (play-on-start is authored here).</summary>
+        [ToggleButton]
         public bool Playing
         {
             get => _playing;
@@ -63,6 +69,7 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>0-based index into <see cref="Frames"/>; settable as a start frame.</summary>
+        [Min(0)]
         public int CurrentFrame
         {
             get => _currentFrame;
@@ -70,7 +77,6 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>The sibling sprite this animation drives (resolved or auto-added).</summary>
-        [Browsable(false)]
         [IgnoreAttribute]
         public SpriteComponent? Sprite { get; private set; }
 

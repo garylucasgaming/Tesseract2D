@@ -3,16 +3,16 @@ using nkast.Aether.Physics2D.Common;
 using nkast.Aether.Physics2D.Dynamics;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Engine.Core.ECS.Attributes;
 
 namespace Engine.Core.ECS.Components
 {
     public class PhysicsBodyComponent : GameComponent
     {
-        [Browsable(false)]
+        [HideInInspector]
         public Body physicsBody;
 
         // Backing fields for Editor / Serialization
@@ -22,6 +22,7 @@ namespace Engine.Core.ECS.Components
         private bool _fixedRotation = false;
         private float _mass = 1.0f;
 
+        [EnumButtons]
         public BodyType bodyType
         {
             get => (physicsBody != null && physicsBody.World != null) ? physicsBody.BodyType : _bodyType;
@@ -66,6 +67,9 @@ namespace Engine.Core.ECS.Components
             }
         }
 
+        [Min(0)]
+        [Step(0.1)]
+        [Precision(2)]
         public float Mass
         {
             get => (physicsBody != null && physicsBody.World != null) ? physicsBody.Mass : _mass;

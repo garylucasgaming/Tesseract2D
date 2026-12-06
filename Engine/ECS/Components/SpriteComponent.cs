@@ -1,5 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
+using Engine.Core.ECS.Attributes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System.Reflection;
@@ -22,6 +23,7 @@ namespace Engine.Core.ECS.Components
 
     public class SpriteComponent : GameComponent
     {
+        [DisplayName("Is UI")]
          public bool isUI
         {
             get; set;
@@ -32,14 +34,15 @@ namespace Engine.Core.ECS.Components
         // TRAP: Texture2D is a volatile GPU resource. Trying to serialize it deep-scans 
         // XNA internal graphics state and breaks. We ignore this completely and rely 
         // on TexturePath to reconstruct it during asset loading.
-        [Browsable(false)]
+        [HideInInspector]
         
         public Texture2D? Texture
         {
             get; set;
         }
 
-        [Browsable(true)]
+        [Header("Texture")]
+        [AssetRef(typeof(Texture2D))]
         [TypeConverter(typeof(TexturePathConverter))]
         public string? TexturePath
         {
@@ -51,25 +54,26 @@ namespace Engine.Core.ECS.Components
             }
         }
 
-        [Browsable(false)]
         [IgnoreAttribute]
         public bool isSpriteLoaded { get; set; } = false;
 
         // The serializer naturally skips MulticastDelegates, but explicitly tagging it keeps intent clear.
         
+        [HideInInspector]
         public Action<SpriteComponent>? onSpriteChanged;
 
         // Allows using a single master spritesheet for tiles/items/creatures
-        [Browsable(false)]
+        [HideInInspector]
         public Rectangle? SourceRectangle { get; set; } = null;
-        [Browsable(true)]
+
+        [AssetRef(typeof(Spritesheet))]
         public string ? SpriteSheetPath { get; set; }
 
         /// <summary>
         /// Authored slice into the bound <see cref="SpriteSheetPath"/> sheet
         /// (row-major, 0-based); -1 draws the whole texture.
         /// </summary>
-        [Browsable(true)]
+        [Min(-1)]
         public int SliceIndex { get; set; } = -1;
 
         /// <summary>
@@ -77,11 +81,9 @@ namespace Engine.Core.ECS.Components
         /// the authored texture/slice without touching serialized state. Cleared
         /// by <see cref="ResetToDefault"/>.
         /// </summary>
-        [Browsable(false)]
         [IgnoreAttribute]
         public Texture2D? OverrideTexture { get; set; }
 
-        [Browsable(false)]
         [IgnoreAttribute]
         public Rectangle? OverrideSourceRectangle { get; set; }
 
@@ -93,7 +95,8 @@ namespace Engine.Core.ECS.Components
         }
 
       
-        [Browsable(true)]
+        [Range(0, 255, 1)]
+        [VectorLabels("R", "G", "B")]
         public Vector3 Colour {
             get
             {
@@ -113,20 +116,20 @@ namespace Engine.Core.ECS.Components
         
 
         
+        [EnumButtons]
         public DrawLayer SortingLayer { get; set; } = DrawLayer.Default;
 
         //  MonoGame depth sorting requires a float between 0.0f and 1.0f
-        [Browsable(true)]
+        [Range(0, 1, 0.01f)]
+        [Precision(2)]
         public float LayerDepth { get; set; } = 0.0f;
 
-        [Browsable(true)]
+        [FlagsMask]
         public SpriteEffects Effects { get; set; } = SpriteEffects.None;
 
         //Custom pivot overrides for precise tile/grid placement
-        [Browsable(true)]
         public bool UseSpriteOrigin { get; set; } = false;
 
-        [Browsable(true)]
         public Vector2 SprteOrigin { get; set; } = Vector2.Zero;
 
 

@@ -1,23 +1,23 @@
-﻿using Engine.Core.ECS.Components;
+﻿using Engine.Core.ECS.Attributes;
+using Engine.Core.ECS.Components;
 using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using nkast.Aether.Physics2D.Collision.Shapes;
 using nkast.Aether.Physics2D.Dynamics;
 using nkast.Aether.Physics2D.Dynamics.Contacts;
 using System;
-using System.ComponentModel;
 
 namespace Engine.Core.ECS
 {
     public abstract class ColliderComponent : GameComponent
     {
-        [Browsable(false)]
+        [HideInInspector]
         public Fixture collider;
 
-        [Browsable(false)]
+        [HideInInspector]
         public Shape shape;
 
-        [Browsable(false)]
+        [HideInInspector]
         public Body physicsBody;
 
         private Category _collisionCategory = Category.All;
@@ -28,12 +28,14 @@ namespace Engine.Core.ECS
         private float _density = 1.0f;
         private Vector2 _offset;
 
+        [Unit("px")]
         public Vector2 Offset
         {
             get => _offset;
             set => _offset = value;
         }
 
+        [FlagsMask]
         public Category collisionCategory
         {
             get => collider != null ? collider.CollisionCategories : _collisionCategory;
@@ -45,6 +47,7 @@ namespace Engine.Core.ECS
             }
         }
 
+        [FlagsMask]
         public Category collisionMask
         {
             get => collider != null ? collider.CollidesWith : _collisionMask;
@@ -67,6 +70,8 @@ namespace Engine.Core.ECS
             }
         }
 
+        [Range(0, 1, 0.01f)]
+        [Precision(2)]
         public float friction
         {
             get => collider != null ? collider.Friction : _friction;
@@ -78,6 +83,8 @@ namespace Engine.Core.ECS
             }
         }
 
+        [Range(0, 1, 0.01f)]
+        [Precision(2)]
         public float restitution
         {
             get => collider != null ? collider.Restitution : _restitution;
@@ -89,15 +96,22 @@ namespace Engine.Core.ECS
             }
         }
 
+        [Min(0)]
+        [Step(0.1)]
+        [Precision(2)]
         public float Density
         {
             get => _density;
             set => _density = value;
         }
 
+        [HideInInspector]
         public Action<GameObject>? OnCollisionEnterEvent;
+        [HideInInspector]
         public Action<GameObject>? OnCollisionExitEvent;
+        [HideInInspector]
         public Action<GameObject>? BeforeCollisionEvent;
+        [HideInInspector]
         public Action<GameObject>? AfterCollisionEvent;
 
         /// <summary>

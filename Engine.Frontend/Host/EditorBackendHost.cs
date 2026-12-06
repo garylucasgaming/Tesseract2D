@@ -18,6 +18,8 @@ using Editor.Backend.Scenes;
 using Editor.Backend.Session;
 using Editor.Backend.Settings;
 using Editor.Backend.Scripts;
+using Editor.Backend.Curves;
+using Editor.Backend.Timelines;
 using Editor.Backend.Spritesheets;
 using Editor.Backend.Tools;
 using Editor.Backend.Viewport;
@@ -133,6 +135,8 @@ public sealed class EditorBackendHost : IDisposable
             _ = Dispatcher.DispatchAsync(new CommandRequest(id, JsonSerializer.SerializeToElement(new { })));
         });
         SpritesheetCommands.Register(Catalog, new SpritesheetToolService(SceneSession));
+        CurveCommands.Register(Catalog, new CurveToolService(SceneSession));
+        TimelineCommands.Register(Catalog, new TimelineToolService(SceneSession));
         PropertyCommands.Register(Catalog, Properties, (entityId, componentTypeName) =>
             SceneSession.TryGetComponent(entityId, componentTypeName, out var component) ? component : null,
             resolveEntity);

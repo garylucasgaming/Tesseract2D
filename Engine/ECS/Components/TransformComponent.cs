@@ -1,5 +1,5 @@
 ﻿using System;
-using System.ComponentModel;
+using Engine.Core.ECS.Attributes;
 using Vector2 = Microsoft.Xna.Framework.Vector2;
 
 namespace Engine.Core.ECS.Components
@@ -17,7 +17,7 @@ namespace Engine.Core.ECS.Components
 
   
 
-        [Browsable(false)]
+        [HideInInspector]
       
     
         public bool IsSettingOffset => _isSettingOffset;
@@ -58,7 +58,7 @@ namespace Engine.Core.ECS.Components
             }
         }
 
-        [Browsable(false)]
+        [HideInInspector]
       
         public float X
         {
@@ -70,7 +70,7 @@ namespace Engine.Core.ECS.Components
             }
         }
 
-        [Browsable(false)]
+        [HideInInspector]
 
         public float Y
         {
@@ -83,7 +83,7 @@ namespace Engine.Core.ECS.Components
         }
 
       
-        [Browsable(false)]
+        [HideInInspector]
         public float XOffset
         {
             get => _xOFF;
@@ -103,7 +103,7 @@ namespace Engine.Core.ECS.Components
         }
 
         
-        [Browsable(false)]
+        [HideInInspector]
         public float YOffset
         {
             get => _yOFF;
@@ -123,7 +123,7 @@ namespace Engine.Core.ECS.Components
         }
 
     
-        [Browsable(false)]
+        [HideInInspector]
         public float SizeX
         {
             get => _sizeX;
@@ -135,7 +135,7 @@ namespace Engine.Core.ECS.Components
         }
 
        
-        [Browsable(false)]
+        [HideInInspector]
         public float SizeY
         {
             get => _sizeY;
@@ -147,7 +147,7 @@ namespace Engine.Core.ECS.Components
         }
 
      
-        [Browsable(false)]
+        [HideInInspector]
         public float ScaleX
         {
             get => _scaleX;
@@ -158,7 +158,7 @@ namespace Engine.Core.ECS.Components
             }
         }
 
-        [Browsable(false)]
+        [HideInInspector]
         public float ScaleY
         {
             get => _scaleY;
@@ -169,7 +169,6 @@ namespace Engine.Core.ECS.Components
             }
         }
 
-        [Browsable(false)]
         public Vector2 GetScreenSpacePosition()
         {
             Vector2 accumulatedPos = Vector2.Zero;
@@ -200,6 +199,7 @@ namespace Engine.Core.ECS.Components
         }
 
 
+        [Angle(radians: true)]
         public float Rotation
         {
             get => _rotation;
@@ -213,6 +213,8 @@ namespace Engine.Core.ECS.Components
         // IGNORE COMPOUND PROPERTIES: These generate completely fresh MonoGame Vector2 structs. 
         // Deserializing into these properties would crash or double-assign values over your raw scalar floats.
      
+        [Header("Transform")]
+        [Unit("px")]
         public Vector2 WorldPosition
         {
             get => new Vector2(_x, _y);
@@ -225,6 +227,7 @@ namespace Engine.Core.ECS.Components
         }
 
      
+        [Unit("px")]
         public Vector2 LocalPosition
         {
             get => new Vector2(_xOFF, _yOFF);
@@ -245,6 +248,8 @@ namespace Engine.Core.ECS.Components
         }
 
         
+        [VectorLabels("W", "H")]
+        [Min(0)]
         public Vector2 Size
         {
             get => new Vector2(_sizeX, _sizeY);
@@ -257,6 +262,10 @@ namespace Engine.Core.ECS.Components
         }
 
         
+        [VectorLabels("X", "Y")]
+        [Min(0)]
+        [Step(0.1)]
+        [Precision(2)]
         public Vector2 Scale
         {
             get => new Vector2(_scaleX, _scaleY);
@@ -268,7 +277,6 @@ namespace Engine.Core.ECS.Components
             }
         }
 
-        [Browsable(false)]
         public Vector2 GetOriginOffset()
         {
             float x = 0f;
@@ -308,14 +316,14 @@ namespace Engine.Core.ECS.Components
         }
 
         // IGNORE READ-ONLY VALUE PROPERTIES
-        [Browsable(false)]
+        [HideInInspector]
      
         public Vector2 OriginVector
         {
             get => GetOriginOffset();
         }
 
-        [Browsable(false)]
+        [HideInInspector]
       
         public Vector2 RenderTopLeft
         {

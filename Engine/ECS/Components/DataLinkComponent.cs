@@ -1,7 +1,7 @@
-﻿using Engine.Core.Runtime;
+﻿using Engine.Core.ECS.Attributes;
+using Engine.Core.Runtime;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -11,7 +11,7 @@ namespace Engine.Core.ECS.Components
     public class DataLinkComponent : GameComponent
     {
 
-        [Browsable(false)]
+        [HideInInspector]
         public Guid AssetID
         {
             get;
@@ -20,7 +20,7 @@ namespace Engine.Core.ECS.Components
 
         public string DatabaseName { get; set; }
 
-        [Browsable(false)]
+        [HideInInspector]
         public DataComponent CachedData
         {
             get

@@ -101,6 +101,12 @@ public class EditorBackendHostTests : IDisposable
             "assets.keys",
             "audio.preview",
             "audio.stopPreview",
+            "curve.get",
+            "curve.list",
+            "curve.save",
+            "timeline.get",
+            "timeline.list",
+            "timeline.save",
             "prefab.create",
             "prefab.instantiate",
             "prefab.list",
@@ -143,7 +149,7 @@ public class EditorBackendHostTests : IDisposable
             "log.client.append",
         };
 
-        Assert.Equal(96, host.RegisteredCommandIds.Count);
+        Assert.Equal(102, host.RegisteredCommandIds.Count);
         Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal));
 
         var descriptions = await host.Catalog.DescribeAsync();

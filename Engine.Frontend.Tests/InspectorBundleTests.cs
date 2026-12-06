@@ -99,6 +99,45 @@ public class InspectorBundleTests
     }
 
     [Fact]
+    public void ShippedBundleContainsAttributeDrivenInspectorWidgets()
+    {
+        var bundle = ReadGeneratedBundle();
+        var source = ReadInspectorSource();
+        var tokens = new[]
+        {
+            "inspector-slider",
+            "inspector-foldout",
+            "inspector-helpbox",
+            "inspector-enumbuttons",
+            "inspector-flags",
+            "inspector-toggle-button",
+            "inspector-angle",
+            "inspector-vector-labels",
+            "inspector-unit",
+            "inspector-entityref",
+            "inspector-divider",
+        };
+
+        foreach (var token in tokens)
+        {
+            Assert.Contains(token, bundle, StringComparison.Ordinal);
+            Assert.Contains(token, source, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void InspectorSourceLoadsSchemaDrivenGameObjectEntityCard()
+    {
+        var source = ReadInspectorSource();
+
+        Assert.Contains("Engine.Core.ECS.GameObject", source, StringComparison.Ordinal);
+        Assert.Contains("entityCard", source, StringComparison.Ordinal);
+        Assert.Contains("componentTypeName: GAMEOBJECT_TYPE_NAME", source, StringComparison.Ordinal);
+        Assert.Contains("renderFieldBlocks", source, StringComparison.Ordinal);
+        Assert.Contains("field.name !== 'Name'", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ShippedBundleRoutesInspectorManifestIdAndUsesPublicCommands()
     {
         var bundle = NormalizeQuotes(ReadGeneratedBundle());

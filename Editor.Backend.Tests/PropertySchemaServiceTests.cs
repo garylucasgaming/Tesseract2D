@@ -6,6 +6,7 @@ using Editor.Backend.Properties;
 using Editor.Backend.Session;
 using Engine.Core.Collections;
 using Engine.Core.ECS;
+using Engine.Core.ECS.Attributes;
 using Engine.Core.ECS.Components;
 using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
@@ -183,6 +184,78 @@ public sealed class PropertySchemaServiceTests
     }
 
     [Fact]
+    public void DescribeMergesSliderWidgetAndConstraintsFromRange()
+    {
+        var schema = _service.GetSchema(typeof(Engine.Core.ECS.Components.GameCameraComponent).FullName!);
+        var zoom = schema.Fields.Single(field => field.Name == nameof(Engine.Core.ECS.Components.GameCameraComponent.Zoom));
+
+        Assert.Equal("slider", zoom.Widget);
+        Assert.NotNull(zoom.Constraints);
+        Assert.Equal(0.1d, zoom.Constraints!.Min!.Value, 5);
+        Assert.Equal(8d, zoom.Constraints.Max!.Value, 5);
+        Assert.Equal(0.05d, zoom.Constraints.Step!.Value, 5);
+        Assert.Equal(2, zoom.Constraints.Precision);
+    }
+
+    [Fact]
+    public void DescribeMergesEntityHeaderAndShowIfFromAnnotations()
+    {
+        var entitySchema = _service.GetSchema(typeof(GameObject).FullName!);
+        var name = entitySchema.Fields.Single(field => field.Name == nameof(GameObject.Name));
+        Assert.Equal("Entity", name.Layout?.Header);
+
+        var camera = _service.GetSchema(typeof(Engine.Core.ECS.Components.GameCameraComponent).FullName!);
+        var limitLeft = camera.Fields.Single(field => field.Name == "LimitLeft");
+        Assert.NotNull(limitLeft.ShowIf);
+        Assert.Contains(
+            limitLeft.ShowIf!,
+            condition => condition.MemberName == nameof(Engine.Core.ECS.Components.GameCameraComponent.LimitEnabled));
+    }
+
+    [Fact]
+    public void DescribeMergesAssetReferenceAndHelpBoxFromAnnotations()
+    {
+        var audio = _service.GetSchema(typeof(Engine.Core.ECS.Components.AudioComponent).FullName!);
+        var soundPath = audio.Fields.Single(field => field.Name == nameof(Engine.Core.ECS.Components.AudioComponent.SoundPath));
+
+        Assert.NotNull(soundPath.References);
+        Assert.Contains("SoundEffect", soundPath.References!.AssetType, StringComparison.Ordinal);
+        Assert.NotEmpty(soundPath.Layout?.HelpBoxes ?? Array.Empty<PropertyHelpBoxDto>());
+    }
+
+    [Fact]
+    public void DescribeMergesReadOnlyLayoutFromAnnotations()
+    {
+        var prefab = _service.GetSchema(typeof(Engine.Core.ECS.Components.PrefabInstanceComponent).FullName!);
+        var prefabId = prefab.Fields.Single(field => field.Name == nameof(Engine.Core.ECS.Components.PrefabInstanceComponent.PrefabId));
+
+        Assert.True(prefabId.Layout?.ReadOnly);
+        Assert.NotEmpty(prefabId.Layout!.HelpBoxes ?? Array.Empty<PropertyHelpBoxDto>());
+    }
+
+    [Fact]
+    public void DescribeExcludesMembersMarkedOnlyHideInInspector()
+    {
+        var schema = _service.GetSchema(typeof(PropertySchemaFixtureComponent).FullName!);
+
+        Assert.DoesNotContain(schema.Fields, field => field.Name == "HiddenByInspector");
+    }
+
+    [Fact]
+    public void FlagsEnumRoundTripsAsANumericBitmask()
+    {
+        var target = new FlagsSchemaFixtureComponent();
+        var schema = _service.GetSchema(typeof(FlagsSchemaFixtureComponent).FullName!);
+        var layers = schema.Fields.Single(field => field.Name == nameof(FlagsSchemaFixtureComponent.Layers));
+
+        Assert.Equal(new[] { "None", "First", "Second" }, layers.AllowedValues);
+        Assert.Equal(new long[] { 0, 1, 2 }, layers.AllowedValueFlags);
+        Assert.True(_service.TrySetValue(target, nameof(FlagsSchemaFixtureComponent.Layers), "3", out _));
+        Assert.Equal(PropertySchemaFixtureFlags.First | PropertySchemaFixtureFlags.Second, target.Layers);
+        Assert.Equal("3", _service.GetValue(target, nameof(FlagsSchemaFixtureComponent.Layers))!.Value);
+    }
+
+    [Fact]
     public async Task PropertyDescribeCommandReturnsTheComponentSchema()
     {
         var (dispatcher, _) = CreateDispatcher(new PropertySchemaFixtureComponent());
@@ -218,6 +291,25 @@ public sealed class PropertySchemaServiceTests
         Assert.Equal("number", result.Output.GetProperty("kind").GetString());
         Assert.Equal("7", result.Output.GetProperty("value").GetString());
         Assert.Empty(result.Events);
+    }
+
+    [Fact]
+    public async Task PropertyGetCommandResolvesTheEntityTargetForGameObject()
+    {
+        var entity = new GameObject { Name = "Entity Card" };
+        var (dispatcher, _) = CreateDispatcher(null, entity);
+
+        var result = await dispatcher.DispatchAsync(new CommandRequest(
+            "property.get",
+            JsonSerializer.SerializeToElement(new
+            {
+                entityId = EntityId,
+                componentTypeName = typeof(GameObject).FullName,
+                propertyName = nameof(GameObject.Name),
+            })));
+
+        Assert.True(result.Success);
+        Assert.Equal("Entity Card", result.Output.GetProperty("value").GetString());
     }
 
     [Fact]
@@ -271,7 +363,9 @@ public sealed class PropertySchemaServiceTests
             StringComparison.Ordinal);
     }
 
-    private (CommandDispatcher Dispatcher, List<EditorEvent> Published) CreateDispatcher(object? target)
+    private (CommandDispatcher Dispatcher, List<EditorEvent> Published) CreateDispatcher(
+        object? target,
+        GameObject? entity = null)
     {
         var catalog = new CommandCatalog();
         var eventBus = new EventBus();
@@ -283,7 +377,8 @@ public sealed class PropertySchemaServiceTests
                 nameof(PropertySchemaFixtureComponent),
                 StringComparison.OrdinalIgnoreCase)
                 ? target
-                : null);
+                : null,
+            _ => entity);
 
         var published = new List<EditorEvent>();
         eventBus.Subscribe(published.Add);
@@ -326,5 +421,21 @@ public sealed class PropertySchemaFixtureComponent : GameComponent
     [DatabaseIgnore]
     public string HiddenByDatabaseIgnore { get; set; } = "hidden";
 
+    [HideInInspector]
+    public int HiddenByInspector { get; set; }
+
     public int ReadOnlyValue => 3;
+}
+
+[Flags]
+public enum PropertySchemaFixtureFlags
+{
+    None = 0,
+    First = 1,
+    Second = 2,
+}
+
+public sealed class FlagsSchemaFixtureComponent : GameComponent
+{
+    public PropertySchemaFixtureFlags Layers { get; set; } = PropertySchemaFixtureFlags.None;
 }

@@ -37,6 +37,8 @@ namespace Engine.Core.Runtime
         string MaterialsPath { get; }
         string TexturesPath { get; }
         string SpritesheetsPath { get; }
+        string CurvesPath { get; }
+        string TimelinesPath { get; }
 
         string ResolveToAbsolutePath(string relativePath);
         string GetRelativePath(string absolutePath);
@@ -93,6 +95,8 @@ namespace Engine.Core.Runtime
         public string MaterialsPath => ResolveFromAssets("Materials", "Content/Assets/Materials");
         public string TexturesPath => ResolveFromAssets("Textures", "Content/Assets/Textures");
         public string SpritesheetsPath => ResolveFromAssets("Spritesheets", "Content/Assets/Spritesheets");
+        public string CurvesPath => ResolveFromAssets("Curves", "Content/Assets/Curves");
+        public string TimelinesPath => ResolveFromAssets("Timelines", "Content/Assets/Timelines");
 
         public string ResolveToAbsolutePath(string relativePath)
         {

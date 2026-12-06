@@ -15,7 +15,8 @@
     "audio.preview",
     "audio.stopPreview",
     "assets.keys",
-    "spritesheet.keys"
+    "spritesheet.keys",
+    "tools.open"
   ],
   "events": ["SelectionChanged", "SceneHierarchyChanged", "PropertyChanged", "CommandFailed"],
   "menu": "Window/Inspector",

@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Text.Json.Serialization; // Essential for protecting our hierarchy from JSON loops!
+using Engine.Core.ECS.Attributes;
 using Engine.Core.ECS.Components;
 using Engine.Core.Utilities;
 
@@ -12,11 +12,15 @@ namespace Engine.Core.ECS
     public class GameObject
     {
 
-        [Browsable(false)]
+        [ReadOnly]
         public bool IsRuntimeCreated { get; set; } = false;
 
         private bool _isActive = true;
+
+        [Header("Entity")]
         public string Name { get; set; } = "Game Object";
+
+        [ToggleButton]
         public bool isActive { 
             get => _isActive;
             set 
@@ -38,10 +42,11 @@ namespace Engine.Core.ECS
 
         public List<String> tags { get; set; } = new List<String>();
        
-        [Browsable(true)]
+        [HideInInspector]
         public Dictionary<Type, GameComponent> Components { get; set; } = new Dictionary<Type, GameComponent>();
         //public List<GameComponent> Components { get; set; } = new List<GameComponent>();
-      
+
+        [HideInInspector]
         public GameScene ContextScene { get; set; } = null!;
 
         public event Action<GameObject, GameComponent>? OnComponentAdded;
@@ -54,18 +59,20 @@ namespace Engine.Core.ECS
 
         // CRITICAL: Prevent circular reference crashes when saving scenes 
 
-        [Browsable(false)]
+        [HideInInspector]
         public Guid Id { get; set; } = Guid.NewGuid();
-        [Browsable(false)]
+
+        [HideInInspector]
         public GameObject? Parent
         {
             get; set;
         }
-        [Browsable(false)]
+
+        [HideInInspector]
         public Guid ParentId { get; set; } = Guid.Empty;
 
 
-        [Browsable(true)]
+        [HideInInspector]
         public List<GameObject> Children { get; set; } = new List<GameObject>();
 
 

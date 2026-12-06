@@ -1,4 +1,5 @@
 ﻿using Engine.Core.Collections;
+using Engine.Core.ECS.Attributes;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -17,7 +18,7 @@ namespace Engine.Core.ECS.Components
             get; set;
         }
 
-        [Browsable(false)]
+        [HideInInspector]
         public Guid AssetID
         {
             get; set;

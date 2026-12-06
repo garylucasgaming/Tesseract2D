@@ -2,8 +2,10 @@ using System.Collections;
 using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
+using System.Text.Json;
 using Engine.Core.Collections;
 using Engine.Core.ECS;
+using Engine.Core.ECS.Attributes;
 using Engine.Core.ECS.Components;
 using Engine.Core.Runtime;
 using Engine.Core.Utilities;
@@ -37,13 +39,125 @@ public sealed class PropertySchemaService
         }
 
         var type = TypeResolver.FindType(typeName, typeof(GameComponent))
+            ?? TypeResolver.FindType(typeName, typeof(GameObject))
             ?? throw new InvalidOperationException($"Unknown component type '{typeName}'.");
 
+        var annotated = TryBuildAnnotatedSchema(type);
         var fields = GetMembers(type)
-            .Select(member => CreateField(member))
+            .Select(member => MergeAnnotations(CreateField(member), annotated))
             .ToArray();
 
         return new PropertySchemaDto(type.FullName ?? type.Name, DisplayNameFor(type), fields);
+    }
+
+    /// <summary>
+    /// Builds the attribute-driven schema once per describe call. A type the
+    /// builder does not accept (for example an abstract base that reached the
+    /// live path) simply keeps kind-based rendering.
+    /// </summary>
+    private static ComponentSchema? TryBuildAnnotatedSchema(Type type)
+    {
+        try
+        {
+            return ComponentInspectorSchemaBuilder.GetSchema(type);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static PropertyFieldDto MergeAnnotations(
+        PropertyFieldDto field,
+        ComponentSchema? annotated)
+    {
+        var schema = annotated?.Fields.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, field.Name, StringComparison.Ordinal));
+        if (schema is null)
+        {
+            return field;
+        }
+
+        return field with
+        {
+            Widget = schema.Widget,
+            Constraints = MapConstraints(schema.Constraints),
+            Layout = MapLayout(schema.Layout),
+            ShowIf = MapConditions(schema.ShowIf),
+            References = MapReferences(schema.References),
+            WidgetOptions = MapWidgetOptions(schema.WidgetOptions),
+        };
+    }
+
+    private static PropertyConstraintsDto? MapConstraints(FieldConstraints? constraints)
+        => constraints is null
+            ? null
+            : new PropertyConstraintsDto(
+                constraints.Min,
+                constraints.Max,
+                constraints.Step,
+                constraints.Precision,
+                constraints.Unit);
+
+    private static PropertyLayoutDto? MapLayout(FieldLayout? layout)
+        => layout is null
+            ? null
+            : new PropertyLayoutDto(
+                layout.Header,
+                layout.Group,
+                layout.GroupExpanded,
+                layout.Space,
+                layout.HelpBoxes is null
+                    ? null
+                    : layout.HelpBoxes
+                        .Select(box => new PropertyHelpBoxDto(box.Message, box.Severity))
+                        .ToArray(),
+                layout.ReadOnly);
+
+    private static IReadOnlyList<PropertyVisibilityConditionDto>? MapConditions(
+        IReadOnlyList<VisibilityCondition>? conditions)
+        => conditions is null
+            ? null
+            : conditions
+                .Select(condition => new PropertyVisibilityConditionDto(
+                    condition.MemberName,
+                    condition.ExpectedValue))
+                .ToArray();
+
+    private static PropertyReferencesDto? MapReferences(ReferenceFilter? references)
+        => references is null
+            ? null
+            : new PropertyReferencesDto(references.EntityComponentType, references.AssetType);
+
+    private static PropertyWidgetOptionsDto? MapWidgetOptions(
+        IReadOnlyDictionary<string, JsonElement>? options)
+    {
+        if (options is null)
+        {
+            return null;
+        }
+
+        IReadOnlyList<string>? labels = null;
+        if (options.TryGetValue("labels", out var labelsElement) &&
+            labelsElement.ValueKind == JsonValueKind.Array)
+        {
+            labels = labelsElement
+                .EnumerateArray()
+                .Where(item => item.ValueKind == JsonValueKind.String)
+                .Select(item => item.GetString() ?? string.Empty)
+                .ToArray();
+        }
+
+        bool? radians = null;
+        if (options.TryGetValue("radians", out var radiansElement) &&
+            radiansElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            radians = radiansElement.GetBoolean();
+        }
+
+        return labels is null && radians is null
+            ? null
+            : new PropertyWidgetOptionsDto(labels, radians);
     }
 
     public PropertyValueDto? GetValue(object target, string propertyName, PropertyValueContext? context = null)
@@ -230,6 +344,12 @@ public sealed class PropertySchemaService
                 return false;
             }
 
+            // Inspector-only exclusion; matches ComponentInspectorSchemaBuilder.
+            if (attribute is HideInInspectorAttribute)
+            {
+                return false;
+            }
+
             // Engine.Core defines [Ignore] internally; ComponentSerializer detects it
             // by attribute name, so the backend uses the same rule.
             if (attribute.GetType().Name == "IgnoreAttribute")
@@ -247,8 +367,16 @@ public sealed class PropertySchemaService
         var displayName = member.Info.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName ?? member.Name;
         var typeName = member.MemberType.FullName ?? member.MemberType.Name;
         var kind = GetKind(member.MemberType, member.Name, out var referenceKind, out var elementType);
+        var isFlags = kind == PropertySchemaKinds.Enum &&
+            member.MemberType.IsDefined(typeof(FlagsAttribute), inherit: false);
         var allowedValues = kind == PropertySchemaKinds.Enum
             ? Enum.GetNames(member.MemberType)
+            : null;
+        var allowedValueFlags = isFlags
+            ? Enum.GetValues(member.MemberType)
+                .Cast<object>()
+                .Select(value => Convert.ToInt64(value, CultureInfo.InvariantCulture))
+                .ToArray()
             : null;
 
         return new PropertyFieldDto(
@@ -262,7 +390,8 @@ public sealed class PropertySchemaService
             elementType,
             Count: null,
             referenceKind,
-            allowedValues);
+            allowedValues,
+            AllowedValueFlags: allowedValueFlags);
     }
 
     private static string GetKind(
@@ -302,6 +431,11 @@ public sealed class PropertySchemaService
         if (type == typeof(Vector2))
         {
             return PropertySchemaKinds.Vector2;
+        }
+
+        if (type == typeof(Vector3))
+        {
+            return PropertySchemaKinds.Vector3;
         }
 
         if (typeof(GameObject).IsAssignableFrom(type))
@@ -403,6 +537,14 @@ public sealed class PropertySchemaService
                     vector.X.ToString(CultureInfo.InvariantCulture),
                     ",",
                     vector.Y.ToString(CultureInfo.InvariantCulture));
+            case PropertySchemaKinds.Vector3:
+                var vector3 = (Vector3)value;
+                return string.Concat(
+                    vector3.X.ToString(CultureInfo.InvariantCulture),
+                    ",",
+                    vector3.Y.ToString(CultureInfo.InvariantCulture),
+                    ",",
+                    vector3.Z.ToString(CultureInfo.InvariantCulture));
             case PropertySchemaKinds.GameObject:
                 return ((GameObject)value).Id.ToString("D");
             case PropertySchemaKinds.Component:
@@ -418,9 +560,22 @@ public sealed class PropertySchemaService
                     gameEvent.MethodName);
             case PropertySchemaKinds.Collection:
                 return ((IList)value).Count.ToString(CultureInfo.InvariantCulture);
+            case PropertySchemaKinds.Enum when value.GetType().IsDefined(typeof(FlagsAttribute), inherit: false):
+                return EnumNumericToken(value);
             default:
                 return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
         }
+    }
+
+    /// <summary>
+    /// Flags enums round-trip as a numeric bitmask so the frontend checkbox list
+    /// can test bits without knowing every named combination.
+    /// </summary>
+    private static string EnumNumericToken(object value)
+    {
+        var underlying = Enum.GetUnderlyingType(value.GetType());
+        var numeric = Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
+        return Convert.ToString(numeric, CultureInfo.InvariantCulture) ?? "0";
     }
 
     private bool TryConvert(
@@ -474,8 +629,9 @@ public sealed class PropertySchemaService
                     converted = Convert.ChangeType(rawValue, memberType, CultureInfo.InvariantCulture);
                     return true;
                 case PropertySchemaKinds.Enum:
+                    var isFlags = memberType.IsDefined(typeof(FlagsAttribute), inherit: false);
                     if (Enum.TryParse(memberType, rawValue, ignoreCase: true, out var enumeration)
-                        && Enum.IsDefined(memberType, enumeration))
+                        && (isFlags || Enum.IsDefined(memberType, enumeration)))
                     {
                         converted = enumeration;
                         return true;
@@ -494,6 +650,19 @@ public sealed class PropertySchemaService
                     }
 
                     error = $"Cannot convert '{rawValue}' to Vector2 for '{field.Name}'; expected 'x,y'.";
+                    return false;
+                case PropertySchemaKinds.Vector3:
+                    var parts3 = rawValue.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts3.Length == 3
+                        && float.TryParse(parts3[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x3)
+                        && float.TryParse(parts3[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y3)
+                        && float.TryParse(parts3[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var z3))
+                    {
+                        converted = new Vector3(x3, y3, z3);
+                        return true;
+                    }
+
+                    error = $"Cannot convert '{rawValue}' to Vector3 for '{field.Name}'; expected 'x,y,z'.";
                     return false;
                 case PropertySchemaKinds.GameEvent:
                     return TryConvertGameEvent(rawValue, current, out converted, out error);

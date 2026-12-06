@@ -38,6 +38,8 @@ namespace Engine.Core.ECS.Managers
 
         public ScriptComponentSystem scriptComponentSystem { get; private set; } = null!;
 
+        public TimelineSystem timelineSystem { get; private set; } = null!;
+
         public UIRenderSystem uiRenderSystem { get; private set; } = null!;
 
         public UILayoutSystem uiLayoutSystem { get; private set; } = null!;
@@ -96,6 +98,11 @@ namespace Engine.Core.ECS.Managers
             {
                 scriptComponentSystem = new ScriptComponentSystem() { ContextScene = ContextScene };
                 AddSystem(scriptComponentSystem);
+            }
+            if(timelineSystem == null)
+            {
+                timelineSystem = new TimelineSystem() { ContextScene = ContextScene };
+                AddSystem(timelineSystem);
             }
             if(uiRenderSystem == null)
             {

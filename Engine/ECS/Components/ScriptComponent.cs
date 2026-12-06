@@ -1,7 +1,7 @@
-﻿using Engine.Core.Utilities;
+﻿using Engine.Core.ECS.Attributes;
+using Engine.Core.Utilities;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -13,7 +13,7 @@ namespace Engine.Core.ECS.Components
       
         private bool _isActive = false;
 
-        [Browsable(false)]
+        [HideInInspector]
         public bool hasStarted = false;
 
         public bool IsActive { 

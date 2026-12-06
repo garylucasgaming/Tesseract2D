@@ -1,6 +1,6 @@
+using Engine.Core.ECS.Attributes;
 using Engine.Core.ECS.Systems;
 using Microsoft.Xna.Framework;
-using System.ComponentModel;
 
 namespace Engine.Core.ECS.Components
 {
@@ -38,6 +38,8 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Multiplier, matching the editor camera (1 = 100%).</summary>
+        [Range(0.1f, 8f, 0.05f)]
+        [Precision(2)]
         public float Zoom
         {
             get => _zoom;
@@ -45,6 +47,7 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>View rotation in radians, matching Camera2D.Rotation.</summary>
+        [Angle(radians: true)]
         public float Rotation
         {
             get => _rotation;
@@ -59,6 +62,8 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Optional entity to follow; its transform anchors the camera (plus FollowOffset).</summary>
+        [FoldoutGroup("Follow", defaultExpanded: false)]
+        [EntityRef]
         public GameObject? FollowTarget
         {
             get => _followTarget;
@@ -66,6 +71,8 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Follow anchor offset from the target's transform position.</summary>
+        [FoldoutGroup("Follow", defaultExpanded: false)]
+        [Unit("px")]
         public Vector2 FollowOffset
         {
             get => _followOffset;
@@ -76,6 +83,7 @@ namespace Engine.Core.ECS.Components
         /// Exponential follow damping in per-second units: 0 snaps to the target,
         /// larger values trail further behind.
         /// </summary>
+        [FoldoutGroup("Follow", defaultExpanded: false)]
         public float FollowSmoothing
         {
             get => _followSmoothing;
@@ -89,24 +97,32 @@ namespace Engine.Core.ECS.Components
             set => _limitEnabled = value;
         }
 
+        [ShowIf(nameof(LimitEnabled))]
+        [FoldoutGroup("Limits", false)]
         public int LimitLeft
         {
             get => _limitLeft;
             set => _limitLeft = value;
         }
 
+        [ShowIf(nameof(LimitEnabled))]
+        [FoldoutGroup("Limits", false)]
         public int LimitTop
         {
             get => _limitTop;
             set => _limitTop = value;
         }
 
+        [ShowIf(nameof(LimitEnabled))]
+        [FoldoutGroup("Limits", false)]
         public int LimitRight
         {
             get => _limitRight;
             set => _limitRight = value;
         }
 
+        [ShowIf(nameof(LimitEnabled))]
+        [FoldoutGroup("Limits", false)]
         public int LimitBottom
         {
             get => _limitBottom;
@@ -117,6 +133,8 @@ namespace Engine.Core.ECS.Components
         /// False eases the camera to a stop at the limit boundary (the target is
         /// clamped before smoothing); true hard-clamps the smoothed position.
         /// </summary>
+        [ShowIf(nameof(LimitEnabled))]
+        [FoldoutGroup("Limits", false)]
         public bool LimitSmoothed
         {
             get => _limitSmoothed;
@@ -124,6 +142,9 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Follow anchor radius in pixels inside which the camera does not move.</summary>
+        [FoldoutGroup("Follow", defaultExpanded: false)]
+        [Range(0, 500, 1)]
+        [Unit("px")]
         public float DeadZone
         {
             get => _deadZone;
@@ -131,6 +152,7 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Extra world-space offset applied on top of the transform or follow anchor.</summary>
+        [Unit("px")]
         public Vector2 Offset
         {
             get => _offset;
@@ -145,12 +167,12 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>The anchor position this frame, before smoothing and limits (diagnostics only).</summary>
-        [Browsable(false)]
+        [HideInInspector]
         [IgnoreAttribute]
         public Vector2 TargetPosition { get; internal set; }
 
         /// <summary>The position actually written to the scene camera (diagnostics only).</summary>
-        [Browsable(false)]
+        [HideInInspector]
         [IgnoreAttribute]
         public Vector2 Position { get; internal set; }
     }

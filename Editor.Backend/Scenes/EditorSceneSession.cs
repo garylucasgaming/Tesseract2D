@@ -713,6 +713,26 @@ public sealed class EditorSceneSession
     }
 
     /// <summary>
+    /// Resolves the open project's Curves assets folder through the host
+    /// context (<see cref="EngineContext.CurvesPath"/>).
+    /// </summary>
+    public string RequireCurvesRootPath()
+    {
+        EnsureProjectOpen();
+        return _host!.Context.CurvesPath;
+    }
+
+    /// <summary>
+    /// Resolves the open project's Timelines assets folder through the host
+    /// context (<see cref="EngineContext.TimelinesPath"/>).
+    /// </summary>
+    public string RequireTimelinesRootPath()
+    {
+        EnsureProjectOpen();
+        return _host!.Context.TimelinesPath;
+    }
+
+    /// <summary>
     /// Resolves the manifest for the open project from the host-owned context,
     /// falling back to the canonical on-disk manifest when the headless host was
     /// loaded through a direct scene path. The manifest instance stays in the

@@ -1,3 +1,5 @@
+using Engine.Core.ECS.Attributes;
+
 namespace Engine.Core.ECS.Components
 {
     /// <summary>
@@ -12,6 +14,8 @@ namespace Engine.Core.ECS.Components
         private string _sourcePath = string.Empty;
 
         /// <summary>Stable GUID of the prefab asset this root was instantiated from.</summary>
+        [ReadOnly]
+        [HelpBox("Alpha prefabs have no override or revert support; prefab identity is informational only.", HelpSeverity.Warning)]
         public string PrefabId
         {
             get => _prefabId;
@@ -19,6 +23,7 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>Project-relative path of the <c>.prefab</c> file (absolute when no project is loaded).</summary>
+        [ReadOnly]
         public string SourcePath
         {
             get => _sourcePath;

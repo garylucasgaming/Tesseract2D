@@ -1,7 +1,8 @@
+using Engine.Core.ECS.Attributes;
 using Engine.Core.ECS.Managers;
 using Engine.Core.ECS.Systems;
 using Engine.Core.Runtime;
-using System.ComponentModel;
+using Microsoft.Xna.Framework.Audio;
 
 namespace Engine.Core.ECS.Components
 {
@@ -22,6 +23,8 @@ namespace Engine.Core.ECS.Components
         private bool _playOnStart = true;
 
         /// <summary>Asset key of the clip; empty disables this component.</summary>
+        [AssetRef(typeof(SoundEffect))]
+        [HelpBox("Asset key relative to the project's Audio folder, e.g. \"music/theme\".")]
         public string SoundPath
         {
             get => _soundPath;
@@ -29,6 +32,10 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>0 (silent) to 1 (full).</summary>
+        //[Range(0, 1, 0.01f)]
+        //[Precision(2)]
+        [Radial(0,1,.01f)]
+        [Precision(2)]
         public float Volume
         {
             get => _volume;
@@ -36,6 +43,8 @@ namespace Engine.Core.ECS.Components
         }
 
         /// <summary>-1 (down one octave) to 1 (up one octave).</summary>
+        [Range(-1, 1, 0.05f)]
+        [Precision(2)]
         public float Pitch
         {
             get => _pitch;
@@ -58,7 +67,7 @@ namespace Engine.Core.ECS.Components
             set => _playOnStart = value;
         }
 
-        [Browsable(false)]
+        [HideInInspector]
         public AudioSystem? Audio => gameObject?.ContextScene?.Systems?.GetSystem<AudioSystem>();
 
         /// <summary>Restarts the clip from its beginning. No-op without a scene system.</summary>

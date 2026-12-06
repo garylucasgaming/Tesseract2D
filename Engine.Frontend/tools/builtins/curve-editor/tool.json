@@ -1,0 +1,19 @@
+{
+  "id": "curve-editor",
+  "title": "CurveEditor",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write"],
+  "commands": [
+    "curve.list",
+    "curve.get",
+    "curve.save",
+    "command.describe",
+    "tools.reload"
+  ],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/CurveEditor",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 860, "height": 520 }
+}

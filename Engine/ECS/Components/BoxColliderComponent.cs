@@ -1,7 +1,7 @@
 ﻿using Microsoft.Xna.Framework;
 using nkast.Aether.Physics2D.Collision.Shapes;
 using nkast.Aether.Physics2D.Common;
-using System.ComponentModel;
+using Engine.Core.ECS.Attributes;
 
 namespace Engine.Core.ECS.Components
 {
@@ -9,7 +9,10 @@ namespace Engine.Core.ECS.Components
     {
         private Vector2 _size = new Vector2(20, 20);
 
-        [Browsable(true)]
+        [Header("Shape")]
+        [VectorLabels("W", "H")]
+        [Min(1)]
+        [Unit("px")]
         public Vector2 Size
         {
             get => _size;

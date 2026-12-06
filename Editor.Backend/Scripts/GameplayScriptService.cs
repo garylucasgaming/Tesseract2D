@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Editor.Backend.Events;
 using Editor.Backend.Scenes;
+using Engine.Core.ECS.Attributes;
 using Engine.Core.Runtime;
 using Engine.Core.Utilities;
 
@@ -253,6 +254,9 @@ public sealed class GameplayScriptService
             _currentAssembly = null;
             _loadedProjectKey = null;
             TypeResolver.SetPreferredAssembly(null);
+            // Attribute schemas cache per type; drop them with the assembly so a
+            // reload re-reflects the new gameplay types.
+            ComponentInspectorSchemaBuilder.ClearCache();
         }
 
         AssemblyLoadContext? context;
@@ -424,6 +428,7 @@ public sealed class GameplayScriptService
             // different assemblies; TypeResolver._cacheLock is a leaf lock that
             // never calls back into _gate, so the ordering stays one-directional.
             TypeResolver.SetPreferredAssembly(assembly);
+            ComponentInspectorSchemaBuilder.ClearCache();
         }
         return assembly;
     }

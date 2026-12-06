@@ -22,6 +22,7 @@ directory, change `id` and `title`, then run `tools.reload`.
 - `audio.stopPreview`
 - `assets.keys`
 - `spritesheet.keys`
+- `tools.open`
 
 ## Events consumed
 

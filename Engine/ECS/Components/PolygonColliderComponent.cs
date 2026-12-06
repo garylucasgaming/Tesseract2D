@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+﻿using Engine.Core.ECS.Attributes;
+using Microsoft.Xna.Framework;
 using nkast.Aether.Physics2D.Collision.Shapes;
 using nkast.Aether.Physics2D.Common;
 using System.Collections.Generic;
@@ -9,6 +10,7 @@ namespace Engine.Core.ECS.Components
     {
         private List<Vector2> _vertices = new List<Vector2>();
 
+        [Header("Shape")]
         public List<Vector2> Vertices
         {
             get => _vertices;

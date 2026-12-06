@@ -19,6 +19,8 @@ public static class AssetKeyCommands
         {
             ["texture"] = ("Textures", new[] { ".png", ".jpg", ".jpeg", ".tga", ".bmp" }),
             ["audio"] = ("Audio", new[] { ".wav", ".mp3", ".ogg", ".wma" }),
+            ["curve"] = ("Curves", new[] { ".curve" }),
+            ["timeline"] = ("Timelines", new[] { ".timeline" }),
         };
 
     private static readonly JsonSerializerOptions InputOptions = new()

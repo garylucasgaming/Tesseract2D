@@ -2085,6 +2085,212 @@ input[type="text"]:focus {
   min-width: 0;
 }
 
+.inspector-field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.inspector-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  color: var(--t2d-cyan);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.inspector-divider::after {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--border-muted);
+  content: '';
+}
+
+.inspector-helpbox {
+  padding: 5px 7px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(36, 230, 255, 0.06);
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.inspector-helpbox-warning {
+  border-color: rgba(255, 196, 0, 0.45);
+  background: rgba(255, 196, 0, 0.08);
+  color: var(--t2d-text-primary);
+}
+
+.inspector-helpbox-error {
+  border-color: var(--border-danger);
+  background: rgba(255, 42, 85, 0.08);
+  color: #ffb4b4;
+}
+
+.inspector-foldout {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.inspector-foldout-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  color: var(--t2d-text-primary);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.inspector-foldout-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-muted);
+}
+
+.inspector-slider-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.inspector-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--t2d-cyan);
+}
+
+.inspector-unit {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.inspector-toggle-field {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.inspector-toggle-button {
+  min-width: 46px;
+  padding: 4px 9px;
+  color: var(--t2d-text-muted);
+  border: 1px solid var(--border-muted);
+  border-radius: 999px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.inspector-toggle-button.is-on {
+  color: var(--t2d-cyan);
+  border-color: var(--t2d-cyan);
+  box-shadow: 0 0 8px rgba(36, 230, 255, 0.25);
+}
+
+.inspector-enumbuttons-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.inspector-enumbuttons-row button {
+  padding: 4px 8px;
+  color: var(--t2d-text-muted);
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+
+.inspector-enumbuttons-row button.is-active {
+  color: var(--t2d-cyan);
+  border-color: var(--t2d-cyan);
+  background: rgba(36, 230, 255, 0.12);
+}
+
+.inspector-flags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.inspector-flag-option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+
+.inspector-vector-labels {
+  display: flex;
+  gap: 8px;
+  color: var(--t2d-text-muted);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.inspector-vector-labels span {
+  flex: 1 1 0;
+}
+
+.inspector-vector-row {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inspector-vector-part {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.inspector-vector-axis {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.inspector-vector-part input {
+  min-width: 0;
+  width: 100%;
+}
+
+.inspector-entityref select,
+.inspector-angle input,
+.inspector-slider-row input {
+  min-width: 0;
+}
+
 .inspector-gameobject-id-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -4634,4 +4840,445 @@ input[type="number"] {
     min-width: 30px;
     height: 24px;
   }
+}
+
+/* ============================================================
+   CurveEditor controls
+   Standard control convention: black fill with white text at
+   rest; cyan wash + bloom on hover/active only. Overrides the
+   translucent-cyan .tool-buttons fill, which reads as dark
+   cyan on black text in this tool.
+   ============================================================ */
+.curve-editor button,
+.curve-editor .tool-buttons button {
+  --chamfer-cut: 7px;
+  --chamfer-fill: var(--bg-input);
+  --chamfer-edge: var(--border-subtle);
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: var(--chamfer-fill);
+  color: var(--t2d-text-primary);
+  clip-path: polygon(
+    var(--chamfer-cut) 0,
+    100% 0,
+    100% calc(100% - var(--chamfer-cut)),
+    calc(100% - var(--chamfer-cut)) 100%,
+    0 100%,
+    0 var(--chamfer-cut)
+  );
+}
+
+.curve-editor button::before,
+.curve-editor .tool-buttons button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  background: var(--chamfer-edge);
+  clip-path: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.curve-editor button:hover:not(:disabled),
+.curve-editor .tool-buttons button:hover:not(:disabled) {
+  --chamfer-fill: rgba(36, 230, 255, 0.12);
+  filter: drop-shadow(var(--glow-cyan));
+}
+
+.curve-editor button:active:not(:disabled),
+.curve-editor .tool-buttons button:active:not(:disabled) {
+  --chamfer-fill: rgba(36, 230, 255, 0.18);
+}
+
+.curve-editor button:focus-visible,
+.curve-editor .tool-buttons button:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 1px var(--neon-cyan)) drop-shadow(var(--glow-cyan));
+}
+
+.curve-editor button:disabled,
+.curve-editor .tool-buttons button:disabled {
+  opacity: 0.45;
+}
+
+/* ============================================================
+   TimelineEditor controls
+   Standard control convention (matches CurveEditor): black fill
+   with white text at rest; cyan wash + bloom on hover/active
+   only. Overrides the translucent-cyan .tool-buttons fill, which
+   reads as dark cyan on black text in this tool.
+   ============================================================ */
+.timeline-editor button,
+.timeline-editor .tool-buttons button {
+  --chamfer-cut: 7px;
+  --chamfer-fill: var(--bg-input);
+  --chamfer-edge: var(--border-subtle);
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: var(--chamfer-fill);
+  color: var(--t2d-text-primary);
+  clip-path: polygon(
+    var(--chamfer-cut) 0,
+    100% 0,
+    100% calc(100% - var(--chamfer-cut)),
+    calc(100% - var(--chamfer-cut)) 100%,
+    0 100%,
+    0 var(--chamfer-cut)
+  );
+}
+
+.timeline-editor button::before,
+.timeline-editor .tool-buttons button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  background: var(--chamfer-edge);
+  clip-path: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.timeline-editor button:hover:not(:disabled),
+.timeline-editor .tool-buttons button:hover:not(:disabled) {
+  --chamfer-fill: rgba(36, 230, 255, 0.12);
+  filter: drop-shadow(var(--glow-cyan));
+}
+
+.timeline-editor button:active:not(:disabled),
+.timeline-editor .tool-buttons button:active:not(:disabled) {
+  --chamfer-fill: rgba(36, 230, 255, 0.18);
+}
+
+.timeline-editor button:focus-visible,
+.timeline-editor .tool-buttons button:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 1px var(--neon-cyan)) drop-shadow(var(--glow-cyan));
+}
+
+.timeline-editor button:disabled,
+.timeline-editor .tool-buttons button:disabled {
+  opacity: 0.45;
+}
+
+/* Selection state: cyan edge + bloom. Shared by the file list,
+   chain selectors, and lane blocks. Wins over the hover wash. */
+.timeline-editor .is-selected,
+.timeline-editor .is-selected:hover:not(:disabled) {
+  --chamfer-edge: var(--neon-cyan);
+  filter: var(--bloom-cyan-filter);
+}
+
+/* Sidebar asset list. */
+.timeline-editor .timeline-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timeline-editor .timeline-list .timeline-file {
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Layout: file sidebar, editor column with top toolbar, workspace below. */
+.timeline-editor .timeline-editor-layout {
+  display: flex;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.timeline-editor .timeline-sidebar {
+  width: 210px;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+.timeline-editor .timeline-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+/* Top toolbar: timeline-level and action-level controls live together. */
+.timeline-editor .timeline-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.timeline-editor .timeline-toolbar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background: var(--border-subtle);
+}
+
+/* Shared field convention across the tool: muted fill at rest, cyan
+   bloom on focus — same as the inspector and other tool windows. */
+.timeline-editor .timeline-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--t2d-text-muted);
+}
+
+.timeline-editor input[type="text"],
+.timeline-editor input[type="number"],
+.timeline-editor select {
+  padding: 6px 8px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: var(--bg-input);
+  font: inherit;
+  outline: none;
+}
+
+.timeline-editor input[type="text"]:focus,
+.timeline-editor input[type="number"]:focus,
+.timeline-editor select:focus {
+  border-color: var(--neon-cyan);
+  box-shadow: var(--bloom-cyan);
+}
+
+.timeline-editor input[type="text"]:disabled,
+.timeline-editor input[type="number"]:disabled,
+.timeline-editor select:disabled {
+  opacity: 0.45;
+}
+
+/* Action bar: add steps plus one move/delete set, consistent spacing. */
+.timeline-editor .timeline-actionbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeline-editor .timeline-actionbar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background: var(--border-subtle);
+}
+
+/* Workspace: the step list scrolls; the step editor is a side panel. */
+.timeline-editor .timeline-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.timeline-editor .timeline-steps {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+}
+
+/* Sequential step rows: compact, scannable, execution order top-down.
+   Same chamfered control treatment as the tool's buttons so selection
+   can follow the hierarchy's active-row convention (cyan chamfer edge,
+   no rectangular halo). */
+.timeline-editor .timeline-step {
+  --chamfer-cut: 5px;
+  --chamfer-fill: var(--bg-input);
+  --chamfer-edge: var(--border-subtle);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--chamfer-fill);
+  clip-path: polygon(
+    var(--chamfer-cut) 0,
+    100% 0,
+    100% calc(100% - var(--chamfer-cut)),
+    calc(100% - var(--chamfer-cut)) 100%,
+    0 100%,
+    0 var(--chamfer-cut)
+  );
+  cursor: pointer;
+  user-select: none;
+}
+
+.timeline-editor .timeline-step::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  background: var(--chamfer-edge);
+  clip-path: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.timeline-editor .timeline-step:hover:not(.is-selected) {
+  --chamfer-fill: rgba(36, 230, 255, 0.06);
+}
+
+.timeline-editor .timeline-step-index {
+  min-width: 22px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--t2d-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-editor .timeline-step-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--t2d-text-primary);
+}
+
+/* Selected step: same fill as the hierarchy's active row — chamfered
+   surface with a cyan left stripe; bloom clips to the chamfer. The edge
+   is restated here because the base row rule sits later in this file
+   than the shared .timeline-editor .is-selected edge rule. */
+.timeline-editor .timeline-step.is-selected {
+  --chamfer-fill:
+    linear-gradient(90deg, var(--neon-cyan) 0 3px, transparent 3px),
+    rgba(36, 230, 255, 0.12);
+  --chamfer-edge: var(--neon-cyan);
+}
+
+/* Drop indicators while dragging rows to reorder. */
+.timeline-editor .timeline-step.is-drop-before {
+  box-shadow: inset 0 2px 0 var(--neon-cyan);
+}
+
+.timeline-editor .timeline-step.is-drop-after {
+  box-shadow: inset 0 -2px 0 var(--neon-cyan);
+}
+
+.timeline-editor .timeline-steps-empty {
+  padding: 8px 4px;
+}
+
+/* Side panel: edits the selected chain or action next to the tracks. */
+.timeline-editor .timeline-inspector {
+  width: 250px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.timeline-editor .timeline-step-editor {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.timeline-editor .timeline-step-editor legend {
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+  padding: 0 4px;
+}
+
+.timeline-editor .timeline-step-editor select {
+  width: 100%;
+}
+
+/* Wait Seconds input stays compact in the side panel. */
+.timeline-editor .timeline-step-editor input[type="number"] {
+  width: 90px;
+}
+
+/* Radial inspector widget: dial + numeric entry side by side. */
+.inspector-radial-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspector-radial-row input[type="number"] {
+  width: 84px;
+}
+
+/* Curve preview: sparkline box under a [Curve] field's key input; the whole
+   box is a button that opens the CurveEditor tool. */
+.inspector-curve-preview {
+  display: block;
+  width: 100%;
+  padding: 4px 6px;
+  background: rgba(13, 17, 24, 0.85);
+  border: 1px solid var(--border-neutral);
+  border-radius: 3px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.inspector-curve-preview:hover {
+  border-color: var(--neon-cyan, #3fd0c9);
+  filter: drop-shadow(var(--glow-cyan));
+}
+
+.inspector-curve-preview svg {
+  display: block;
+  width: 100%;
+}
+
+.inspector-curve-preview-message {
+  display: block;
+  padding: 14px 4px;
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+  text-align: center;
 }

@@ -1,0 +1,20 @@
+{
+  "id": "timeline-editor",
+  "title": "TimelineEditor",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write"],
+  "commands": [
+    "timeline.list",
+    "timeline.get",
+    "timeline.save",
+    "hierarchy.refresh",
+    "command.describe",
+    "tools.reload"
+  ],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/TimelineEditor",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 900, "height": 560 }
+}

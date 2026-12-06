@@ -1,5 +1,5 @@
+using Engine.Core.ECS.Attributes;
 using Engine.Core.Runtime;
-using System.ComponentModel;
 
 namespace Engine.Core.ECS.Components
 {
@@ -13,6 +13,7 @@ namespace Engine.Core.ECS.Components
     {
         private string _actionName = string.Empty;
 
+        [Header("Input")]
         public string ActionName
         {
             get => _actionName;
@@ -22,7 +23,6 @@ namespace Engine.Core.ECS.Components
         public GameEvent OnPressed { get; set; } = new GameEvent();
         public GameEvent OnReleased { get; set; } = new GameEvent();
 
-        [Browsable(false)]
         [IgnoreAttribute]
         public bool IsDown { get; private set; }
 
