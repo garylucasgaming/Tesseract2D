@@ -33,6 +33,19 @@ public sealed record ToolManifestDto
 
     public string? Menu { get; init; }
 
+    /// <summary>
+    /// Optional default position in the pinned tools strip from tool.json. Absent
+    /// means the tool is not pinned by default.
+    /// </summary>
+    public int? PinOrder { get; init; }
+
+    /// <summary>
+    /// Palette grouping category from tool.json. The loader defaults absent
+    /// values to <c>General</c>; loaders that build manifests directly may leave
+    /// it null and consumers fall back to <c>General</c>.
+    /// </summary>
+    public string? Category { get; init; }
+
     public bool DefaultVisible { get; init; }
 
     /// <summary>

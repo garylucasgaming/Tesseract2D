@@ -63,13 +63,16 @@ The React tool receives a **flat, ordered** DTO — `id`, `parentId`, `order`, `
 ## Input Actions surface
 
 `input-actions` is a built-in React tool routed by stable id in `frontend/src/components/ToolHost.jsx`
-and manifested at `tools/builtins/input-actions/tool.json`. It uses only
-`input.actions.list`, `input.action.set`, and `input.actions.save`; all payloads are
-DTO strings/lists, and no engine input object crosses the bridge. Configuration is
-editor-owned project metadata at `Content/InputActions.json`, with four `Editor`
-defaults (`Translate=D1`, `Scale=D2`, `Size=D3`, `TilePaint=D4`) and no gameplay
-defaults. Binding names are validated against MonoGame `Keys` enum names. This tool
-does not change `InputManager`, gizmo modes, or gameplay behavior.
+and manifested at `tools/builtins/input-actions/tool.json`. It edits the engine's runtime
+binding file `Content/GameplayInput.inputactions` (YAML v2) through the
+`GameplayInputActionMapSerializer`: eleven `input.*` commands (`input.actions.list`,
+`input.action.add/remove/rename/setType/setProperties`, `input.binding.add/remove`,
+`input.overrides.get/clear`, `input.monitor.poll`); all payloads are DTO
+strings/lists, and no engine input object crosses the bridge. The old editor-owned
+`Content/InputActions.json` flow is retired. The tool has Actions and Monitor tabs,
+keyboard/mouse listen mode in the webview, gamepad listen via backend poll, conflict
+warnings, and reads/clears the user override profile `Config/InputActionOverrides.yaml`.
+This tool does not change gizmo modes or gameplay behavior.
 
 ## Built-in tools (all landed)
 

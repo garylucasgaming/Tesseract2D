@@ -1,0 +1,18 @@
+Id: noise.curve
+DisplayName: Curve
+Category: Noise
+Description: Evaluates a .curve asset at the input value, so a curve can transfer the noise signal (curve time is the input, curve value is the output). Falls back to passing the input through when the asset key is empty or unresolvable.
+Inputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: curve
+    Name: Curve Asset
+    Type: string
+    Default: ""

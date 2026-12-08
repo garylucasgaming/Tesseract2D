@@ -103,6 +103,7 @@ public class ToolSessionGeometryTests : IDisposable
         // icons, hierarchy order) persists user data between tool writes.
         var dto = await _settings.LoadAsync();
         dto.ThemeColors["cyan"] = "#FF0000";
+        dto.ThemeFx["bloom"] = false;
         dto.EntityIconsByScene["Content/Assets/Scenes/Level1.scene"] = new Dictionary<string, EntityIconAssignmentDto>(
             StringComparer.Ordinal)
         {
@@ -114,6 +115,9 @@ public class ToolSessionGeometryTests : IDisposable
 
         var saved = await _settings.LoadAsync();
         Assert.Equal("#FF0000", saved.ThemeColors["cyan"]);
+        Assert.False(saved.ThemeFx["bloom"]);
+        Assert.True(saved.ThemeFx["glow"]);
+        Assert.True(saved.ThemeFx["viewportAmbientGlow"]);
         Assert.Equal(
             "#a78bfa",
             saved.EntityIconsByScene["Content/Assets/Scenes/Level1.scene"]["entity-1"].Color);

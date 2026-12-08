@@ -1,0 +1,8 @@
+Id: dialogue.end
+DisplayName: End
+Category: Dialogue
+Description: Terminal dialogue node; stops the runner when entered.
+Inputs:
+  - Id: exec
+    Name: Exec
+    Type: flow

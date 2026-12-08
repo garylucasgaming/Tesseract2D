@@ -3,9 +3,9 @@ using Xunit;
 namespace Engine.Frontend.Tests;
 
 /// <summary>
-/// Guards the Alpha decision that Preferences and Build open from the EDITOR
-/// actions strip only. They stay registered built-in tool windows, but the TOOLS
-/// strip must not render a second chip for them.
+/// Guards the pinned tools strip: Preferences and Build open from the EDITOR
+/// actions strip only, and the strip renders only pinned tools (saved pins or
+/// manifest pinOrder defaults) plus the ALL TOOLS palette chip.
 /// </summary>
 public class EditorShellToolsStripTests
 {
@@ -19,9 +19,43 @@ public class EditorShellToolsStripTests
             source,
             StringComparison.Ordinal);
         Assert.Contains(
-            "tools.filter((tool) => !TOOLS_STRIP_EXCLUDED.has(tool.id)).map((tool) => (",
+            "!TOOLS_STRIP_EXCLUDED.has(tool.id)",
             source,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "import ToolsStrip from './ToolsStrip.jsx';",
+            source,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StripRendersOnlyPinnedTools()
+    {
+        var source = ReadToolsStrip();
+
+        Assert.Contains(
+            "pinnedTools.map((tool) => (",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("TOOLS_STRIP_EXCLUDED", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AllToolsChipCarriesTheOpenCountBadge()
+    {
+        var source = ReadToolsStrip();
+
+        Assert.Contains("className=\"tools-open-badge\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-expanded={Boolean(paletteOpen)}", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PinnedChipRightClickOffersUnpin()
+    {
+        var source = ReadToolsStrip();
+
+        Assert.Contains("onContextMenu={(event) => {", source, StringComparison.Ordinal);
+        Assert.Contains("onUnpin(menu.id);", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -47,6 +81,10 @@ public class EditorShellToolsStripTests
     private static string ReadEditorShell()
         => File.ReadAllText(Path.Combine(
             RepositoryRoot, "Engine.Frontend", "frontend", "src", "components", "EditorShell.jsx"));
+
+    private static string ReadToolsStrip()
+        => File.ReadAllText(Path.Combine(
+            RepositoryRoot, "Engine.Frontend", "frontend", "src", "components", "ToolsStrip.jsx"));
 
     private static string RepositoryRoot
     {

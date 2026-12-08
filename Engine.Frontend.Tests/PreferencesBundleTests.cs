@@ -81,6 +81,24 @@ public class PreferencesBundleTests
     }
 
     [Fact]
+    public void PreferencesBundleCarriesTabsUserCssAndPresets()
+    {
+        var bundle = ReadGeneratedBundle();
+
+        // Tab bar plus the file-backed css and preset flows from Phase 3.
+        Assert.Contains("preference-tabs", bundle, StringComparison.Ordinal);
+        Assert.Contains("theme.usercss.get", bundle, StringComparison.Ordinal);
+        Assert.Contains("theme.usercss.set", bundle, StringComparison.Ordinal);
+        Assert.Contains("theme.usercss.clear", bundle, StringComparison.Ordinal);
+        Assert.Contains("t2d-user-css", bundle, StringComparison.Ordinal);
+        Assert.Contains("theme.cssinfo.get", bundle, StringComparison.Ordinal);
+        Assert.Contains("theme.preset.list", bundle, StringComparison.Ordinal);
+        Assert.Contains("theme.preset.apply", bundle, StringComparison.Ordinal);
+        Assert.Contains("theme.preset.import", bundle, StringComparison.Ordinal);
+        Assert.Contains("Inspect default CSS", bundle, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PreferencesSaveReloadsFullSettingsBeforePatchingThemeColors()
     {
         var tool = ReadFrontendSource("components/PreferencesTool.jsx");

@@ -29,6 +29,8 @@ namespace Engine.Core.ECS.Managers
 
         public  TransformSystem transformSystem { get; private set; } = null!;
         public  InputActionSystem inputActionSystem { get; private set; } = null!;
+        public  PlayerControllerSystem playerControllerSystem { get; private set; } = null!;
+        public  CharacterControllerSystem characterControllerSystem { get; private set; } = null!;
         public  AudioSystem audioSystem { get; private set; } = null!;
         public  CameraSystem cameraSystem { get; private set; } = null!;
         public  AnimationSystem animationSystem { get; private set; } = null!;
@@ -39,6 +41,10 @@ namespace Engine.Core.ECS.Managers
         public ScriptComponentSystem scriptComponentSystem { get; private set; } = null!;
 
         public TimelineSystem timelineSystem { get; private set; } = null!;
+
+        public AnimTreeSystem animTreeSystem { get; private set; } = null!;
+
+        public GraphSystem graphSystem { get; private set; } = null!;
 
         public UIRenderSystem uiRenderSystem { get; private set; } = null!;
 
@@ -68,6 +74,16 @@ namespace Engine.Core.ECS.Managers
                 inputActionSystem = new InputActionSystem(Session.InputManager) { ContextScene = ContextScene };
                 AddSystem(inputActionSystem);
             }
+            if(playerControllerSystem == null)
+            {
+                playerControllerSystem = new PlayerControllerSystem(Session.InputManager) { ContextScene = ContextScene };
+                AddSystem(playerControllerSystem);
+            }
+            if(characterControllerSystem == null)
+            {
+                characterControllerSystem = new CharacterControllerSystem() { ContextScene = ContextScene };
+                AddSystem(characterControllerSystem);
+            }
             if(audioSystem == null)
             {
                 audioSystem = new AudioSystem() { ContextScene = ContextScene };
@@ -82,6 +98,13 @@ namespace Engine.Core.ECS.Managers
             {
                 animationSystem = new AnimationSystem() { ContextScene = ContextScene };
                 AddSystem(animationSystem);
+            }
+            if(animTreeSystem == null)
+            {
+                // Registered directly after AnimationSystem so state entry runs
+                // behind this tick's animation step.
+                animTreeSystem = new AnimTreeSystem() { ContextScene = ContextScene };
+                AddSystem(animTreeSystem);
             }
             if(spriteRenderSystem == null)
             {
@@ -103,6 +126,11 @@ namespace Engine.Core.ECS.Managers
             {
                 timelineSystem = new TimelineSystem() { ContextScene = ContextScene };
                 AddSystem(timelineSystem);
+            }
+            if(graphSystem == null)
+            {
+                graphSystem = new GraphSystem() { ContextScene = ContextScene };
+                AddSystem(graphSystem);
             }
             if(uiRenderSystem == null)
             {
@@ -279,6 +307,9 @@ namespace Engine.Core.ECS.Managers
 
                 if (system is AnimationSystem animationSystem)
                     animationSystem.SetContentManager(cm);
+
+                if (system is AnimTreeSystem animTreeSystem)
+                    animTreeSystem.SetContentManager(cm);
 
                 system.Render(cachedEntities, spriteBatch);
             }

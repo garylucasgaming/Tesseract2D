@@ -1,0 +1,30 @@
+Id: anim.state
+DisplayName: State
+Category: Animation
+Description: One animation state bound to a .sprsheet asset; its flow ports are the transitions in and out, and cells that carry GameEvents can be exposed as typed output ports.
+Inputs:
+  - Id: in
+    Name: In
+    Type: flow
+Outputs:
+  - Id: out
+    Name: Out
+    Type: flow
+Properties:
+  - Id: sheetPath
+    Name: Sprite Sheet
+    Type: string
+    Default: ""
+  - Id: fps
+    Name: Fps Override
+    Type: number
+  - Id: loop
+    Name: Loop Override
+    Type: bool
+  - Id: speed
+    Name: Speed Override
+    Type: number
+  - Id: exposeCellPorts
+    Name: Expose Cell Ports
+    Type: bool
+    Default: false

@@ -12,6 +12,8 @@ public static class EditorTheme
     public const string CyanHex = "#24E6FF";
     public const string VioletHex = "#D938FF";
     public const string PinkHex = "#FF2E9E";
+    public const string GreenHex = "#00FF9D";
+    public const string AmberHex = "#FFB800";
     public const string TextHex = "#F4F6FF";
     public const string MutedHex = "#9BA3C7";
     public const string MeterPurpleHex = "#9D4EDD";
@@ -26,6 +28,8 @@ public static class EditorTheme
     public static readonly Color Cyan = FromHex(CyanHex);
     public static readonly Color Violet = FromHex(VioletHex);
     public static readonly Color Pink = FromHex(PinkHex);
+    public static readonly Color Green = FromHex(GreenHex);
+    public static readonly Color Amber = FromHex(AmberHex);
     public static readonly Color Text = FromHex(TextHex);
     public static readonly Color Muted = FromHex(MutedHex);
     public static readonly Color MeterPurple = FromHex(MeterPurpleHex);

@@ -1,0 +1,14 @@
+{
+  "name": "Mint Terminal",
+  "themeColors": {
+    "ambient": "#062018",
+    "panel0": "#04160f",
+    "panel1": "#062016",
+    "cyan": "#00ff9d",
+    "violet": "#00d9a8",
+    "pink": "#7dffb2",
+    "amber": "#b8ff00",
+    "text": "#eafff4",
+    "muted": "#7fbf9f"
+  }
+}

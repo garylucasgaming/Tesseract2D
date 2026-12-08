@@ -6,57 +6,61 @@ namespace Engine.Frontend.Tests;
 
 /// <summary>
 /// Guards the shipped React input-actions artifact. The tool is routed by its
-/// stable manifest id and must expose scoped, accessible table/editor/save
-/// controls, exactly three approved command ids, and no direct engine or file
-/// access. Assertions use exact selector/literal tokens, not generic substrings.
+/// stable manifest id and must expose the runtime action-map editor surface
+/// (action list, binding chips, listen mode, monitor tab), exactly the approved
+/// command ids, and no direct engine or file access. Assertions use exact
+/// selector/literal tokens, not generic substrings.
 /// </summary>
 public sealed class InputActionsBundleTests
 {
     private static readonly string[] CommandIds =
     {
         "input.actions.list",
-        "input.action.set",
-        "input.actions.save",
+        "input.action.add",
+        "input.action.remove",
+        "input.action.rename",
+        "input.action.setType",
+        "input.action.setProperties",
+        "input.binding.add",
+        "input.binding.remove",
+        "input.overrides.get",
+        "input.overrides.clear",
+        "input.monitor.poll",
     };
 
     private static readonly string[] ScopedSelectors =
     {
         ".input-actions-tool .actions-table",
         ".input-actions-tool .binding-cell",
-        ".input-actions-tool .binding-cell-editor",
+        ".input-actions-tool .binding-chip",
         ".input-actions-tool .input-actions-status",
         ".input-actions-tool .input-actions-save",
         ".input-actions-tool .input-actions-error",
+        ".input-actions-tool .input-monitor",
     };
 
     private static readonly Dictionary<string, string> AccessibleControlPatterns = new(StringComparer.Ordinal)
     {
         ["Input Actions"] = "\"aria-label\":\"Input Actions\"",
-        ["Edit binding"] = "\"aria-label\":\"Edit binding for",
-        ["Binding for"] = "\"aria-label\":\"Binding for",
-        ["Action scope"] = "children:\"Action scope\"",
-        ["Save actions"] = "children:\"Save actions\"",
+        ["Select action"] = "\"aria-label\":\"Select action",
+        ["Type for"] = "\"aria-label\":\"Type for",
+        ["Listen"] = "\"aria-label\":\"Listen for a binding on",
+        ["Remove binding"] = "\"aria-label\":\"Remove binding",
+        ["Invert"] = "\"aria-label\":\"Invert",
+        ["Deadzone"] = "\"aria-label\":\"Deadzone for",
+        ["Sensitivity"] = "\"aria-label\":\"Sensitivity for",
+        ["Clear all user overrides"] = "children:\"Clear all user overrides\"",
     };
 
-    private static readonly string[] InlineEditSourceTokens =
+    private static readonly string[] ListenModeSourceTokens =
     {
-        "beginEdit",
-        "commitBinding",
-        "onBlur={commitBinding}",
-        "onKeyDown",
-        "input.action.set",
-        "scope: current.scope",
-        "binding-cell-editor",
-        "Action scope",
-    };
-
-    private static readonly string[] RemovedBottomEditorTokens =
-    {
-        "binding-editor",
-        "Apply binding",
-        "aria-label=\"Action\"",
-        "aria-label=\"Scope\"",
-        "scope-select",
+        "keyNameFromEvent",
+        "modifiersFromEvent",
+        "onMouseDown",
+        "Escape",
+        "input.monitor.poll",
+        "activity",
+        "input.binding.add",
     };
 
     [Fact]
@@ -86,8 +90,9 @@ public sealed class InputActionsBundleTests
     public void ReactSourceUsesExactlyApprovedInputCommandIds()
     {
         var source = ReadSource();
-        var ids = Regex.Matches(source, @"sendCommand\(\s*'([^']+)'")
+        var ids = Regex.Matches(source, @"(?:sendCommand|run)\(\s*'([^']+)'")
             .Select(match => match.Groups[1].Value)
+            .Where(id => id.StartsWith("input.", StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
@@ -102,16 +107,13 @@ public sealed class InputActionsBundleTests
     public void ShippedBundleUsesExactlyApprovedInputCommandIds()
     {
         var bundle = NormalizeQuotes(ReadGeneratedBundle());
-        var ids = Regex.Matches(bundle, "\"input\\.actions?\\.[a-z]+\"")
+        var ids = Regex.Matches(bundle, "\"input\\.[a-z]+\\.[A-Za-z]\\w*\"")
             .Select(match => match.Value.Trim('"'))
+            .Where(id => id.StartsWith("input.", StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
         Assert.Equal(CommandIds.OrderBy(id => id, StringComparer.Ordinal), ids.OrderBy(id => id, StringComparer.Ordinal));
-        foreach (var id in CommandIds)
-        {
-            Assert.Contains($"\"{id}\"", bundle, StringComparison.Ordinal);
-        }
     }
 
     [Fact]
@@ -140,25 +142,25 @@ public sealed class InputActionsBundleTests
     }
 
     [Fact]
-    public void ReactSourceUsesInlineBindingCellCommit()
+    public void ReactSourceImplementsListenModeAndMonitorContract()
     {
         var source = ReadSource();
 
-        foreach (var token in InlineEditSourceTokens)
+        foreach (var token in ListenModeSourceTokens)
         {
             Assert.Contains(token, source, StringComparison.Ordinal);
         }
     }
 
     [Fact]
-    public void ReactSourceRemovesAmbiguousBottomBindingEditor()
+    public void ReactSourceDoesNotResurrectTheRetiredJsonFlow()
     {
         var source = ReadSource();
 
-        foreach (var token in RemovedBottomEditorTokens)
-        {
-            Assert.DoesNotContain(token, source, StringComparison.Ordinal);
-        }
+        Assert.DoesNotContain("InputActions.json", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("InputActionScopes", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("'input.action.set'", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("'input.actions.save'", source, StringComparison.Ordinal);
     }
 
     private static string ReadGeneratedBundle()

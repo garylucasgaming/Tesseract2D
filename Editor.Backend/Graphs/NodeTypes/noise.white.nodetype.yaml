@@ -1,0 +1,33 @@
+Id: noise.white
+DisplayName: White Noise
+Category: Noise
+Description: Per-cell white noise from a deterministic integer hash of the seed and coordinates (FastNoiseLite has no white noise type, so this node implements its own). Coordinates are floored to cells. Outputs raw -1..1, or 0..1 when Normalized is on; connect Z for a 3D z-level slice.
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+  - Id: y
+    Name: Y
+    Type: data:number
+    Required: true
+  - Id: z
+    Name: Z
+    Type: data:number
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: seed
+    Name: Seed
+    Type: number
+    Default: 0
+  - Id: amplitude
+    Name: Amplitude
+    Type: number
+    Default: 1
+  - Id: normalized
+    Name: Normalized (0..1)
+    Type: bool
+    Default: false

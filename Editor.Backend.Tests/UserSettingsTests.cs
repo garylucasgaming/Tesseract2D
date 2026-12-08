@@ -17,6 +17,9 @@ public class UserSettingsTests
 
         Assert.Equal(3, settings.SchemaVersion);
         Assert.Empty(settings.ThemeColors);
+        Assert.True(settings.ThemeFx["glow"]);
+        Assert.True(settings.ThemeFx["bloom"]);
+        Assert.True(settings.ThemeFx["viewportAmbientGlow"]);
         Assert.Empty(settings.OpenBuiltInToolIds);
         Assert.Empty(settings.WindowGeometryById);
         Assert.Empty(settings.VisibilityById);
@@ -40,7 +43,75 @@ public class UserSettingsTests
         var settings = await service.LoadAsync();
 
         Assert.Empty(settings.ThemeColors);
+        Assert.True(settings.ThemeFx["glow"]);
+        Assert.True(settings.ThemeFx["bloom"]);
+        Assert.True(settings.ThemeFx["viewportAmbientGlow"]);
         Assert.Equal(BuiltInToolIds.Hierarchy, Assert.Single(settings.OpenBuiltInToolIds));
+    }
+
+    [Fact]
+    public async Task SettingsWithoutThemeFxNormalizeAllTogglesToTrue()
+    {
+        // A settings file written before the effect toggles existed must stay valid.
+        var settingsPath = Path.Combine(Path.GetTempPath(), $"t2d-settings-v2-fx-{Guid.NewGuid():N}.json");
+        File.WriteAllText(settingsPath, """
+            {
+              "schemaVersion": 2,
+              "themeColors": { "cyan": "#123456" },
+              "openBuiltInToolIds": ["hierarchy"]
+            }
+            """);
+        var service = new UserSettingsService(settingsPath);
+
+        var settings = await service.LoadAsync();
+
+        Assert.True(settings.ThemeFx["glow"]);
+        Assert.True(settings.ThemeFx["bloom"]);
+        Assert.True(settings.ThemeFx["viewportAmbientGlow"]);
+    }
+
+    [Fact]
+    public async Task ThemeFxRoundTripsCanonicalKeysAndDropsUnknownKeys()
+    {
+        var settingsPath = Path.Combine(Path.GetTempPath(), $"t2d-settings-fx-{Guid.NewGuid():N}.json");
+        var service = new UserSettingsService(settingsPath);
+        var settings = new UserSettingsDto
+        {
+            ThemeFx = new Dictionary<string, bool>
+            {
+                ["glow"] = false,
+                ["BLOOM"] = true,
+                ["notAFxKey"] = false,
+            },
+        };
+
+        await service.SaveAsync(settings);
+        var loaded = await service.LoadAsync();
+
+        Assert.Equal(3, loaded.ThemeFx.Count);
+        Assert.False(loaded.ThemeFx["glow"]);
+        Assert.True(loaded.ThemeFx["bloom"]);
+        Assert.True(loaded.ThemeFx["viewportAmbientGlow"]);
+        Assert.DoesNotContain("notAFxKey", loaded.ThemeFx.Keys);
+    }
+
+    [Fact]
+    public async Task PartialThemeFxMissingKeysNormalizeToTrue()
+    {
+        var settingsPath = Path.Combine(Path.GetTempPath(), $"t2d-settings-fx-partial-{Guid.NewGuid():N}.json");
+        File.WriteAllText(settingsPath, """
+            {
+              "schemaVersion": 3,
+              "themeFx": { "glow": false }
+            }
+            """);
+        var service = new UserSettingsService(settingsPath);
+
+        var settings = await service.LoadAsync();
+
+        Assert.False(settings.ThemeFx["glow"]);
+        Assert.True(settings.ThemeFx["bloom"]);
+        Assert.True(settings.ThemeFx["viewportAmbientGlow"]);
     }
 
     [Fact]
@@ -165,6 +236,43 @@ public class UserSettingsTests
         Assert.False(geometry.IsMaximized);
         Assert.True(loaded.VisibilityById.TryGetValue(BuiltInToolIds.Inspector, out var visible));
         Assert.False(visible);
+    }
+
+    [Fact]
+    public async Task RoundTripPreservesPinnedToolIds()
+    {
+        var settingsPath = Path.Combine(Path.GetTempPath(), $"t2d-settings-pins-{Guid.NewGuid():N}.json");
+        var service = new UserSettingsService(settingsPath);
+        var expected = new UserSettingsDto
+        {
+            PinnedToolIds = new List<string>
+            {
+                BuiltInToolIds.Console,
+                BuiltInToolIds.Assets,
+                "author.custom-tool",
+            },
+        };
+
+        await service.SaveAsync(expected);
+        var loaded = await service.LoadAsync();
+
+        // Project-local pins survive too: the palette lists every registered tool.
+        Assert.Equal(expected.PinnedToolIds, loaded.PinnedToolIds);
+    }
+
+    [Fact]
+    public async Task EmptyPinnedToolIdsMeansManifestDefaults()
+    {
+        // An absent or empty PinnedToolIds list means "use the manifest pinOrder
+        // defaults", so the shipped defaults can evolve without invalidating
+        // saved profiles. It must round-trip as empty, never as a snapshot.
+        var settingsPath = Path.Combine(Path.GetTempPath(), $"t2d-settings-pins-default-{Guid.NewGuid():N}.json");
+        var service = new UserSettingsService(settingsPath);
+
+        await service.SaveAsync(new UserSettingsDto());
+        var loaded = await service.LoadAsync();
+
+        Assert.Empty(loaded.PinnedToolIds);
     }
 
     [Fact]

@@ -1,0 +1,18 @@
+Id: math.divide
+DisplayName: Divide
+Category: Math
+Description: Divides input A by input B (zero divisor outputs 0 with a runtime warning).
+Inputs:
+  - Id: a
+    Name: A
+    Type: data:number
+    Required: true
+  - Id: b
+    Name: B
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

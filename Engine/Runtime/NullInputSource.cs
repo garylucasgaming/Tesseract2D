@@ -15,6 +15,7 @@ namespace Engine.Core.Runtime
         public int ScrollWheelValue { get; set; }
         public KeyboardState KeyboardState { get; set; } = new KeyboardState();
         public GamePadState GamepadState { get; set; } = default;
+        public bool HasFocus { get; set; } = true;
 
         public InputSnapshot Capture()
         {
@@ -25,7 +26,8 @@ namespace Engine.Core.Runtime
                 IsRightButtonDown,
                 IsMiddleButtonDown,
                 ScrollWheelValue,
-                GamepadState);
+                GamepadState,
+                HasFocus);
         }
     }
 }

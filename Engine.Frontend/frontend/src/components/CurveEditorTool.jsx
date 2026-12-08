@@ -285,23 +285,31 @@ export default function CurveEditorTool() {
               <svg
                 ref={svgRef}
                 viewBox="0 0 1000 520"
-                style={{ width: '100%', flex: 1, background: '#10141a', borderRadius: 6, touchAction: 'none' }}
+                style={{ width: '100%', flex: 1, background: 'var(--t2d-canvas)', borderRadius: 6, touchAction: 'none' }}
                 onPointerMove={onPointerMove}
                 onPointerUp={endDrag}
                 onPointerLeave={endDrag}
                 onDoubleClick={addKeyAt}
               >
-                <rect x={PAD} y={PAD} width={1000 - 2 * PAD} height={520 - 2 * PAD} fill="#0b0e13" stroke="#2a3242" />
-                {previewPath && <path d={previewPath} fill="none" stroke="#3fd0c9" strokeWidth={2} />}
+                <rect
+                  x={PAD}
+                  y={PAD}
+                  width={1000 - 2 * PAD}
+                  height={520 - 2 * PAD}
+                  style={{ fill: 'var(--bg-input)', stroke: 'var(--border-subtle)' }}
+                />
+                {previewPath && <path d={previewPath} fill="none" strokeWidth={2} style={{ stroke: 'var(--neon-cyan)' }} />}
                 {edit.keys.map((key, index) => (
                   <circle
                     key={index}
                     cx={toX(key.time)}
                     cy={toY(key.value)}
                     r={index === selectedKey ? 8 : 6}
-                    fill={index === selectedKey ? '#ffd166' : '#3fd0c9'}
-                    stroke="#0b0e13"
-                    style={{ cursor: 'grab' }}
+                    style={{
+                      fill: index === selectedKey ? 'var(--neon-amber)' : 'var(--neon-cyan)',
+                      stroke: 'var(--bg-input)',
+                      cursor: 'grab',
+                    }}
                     onPointerDown={(event) => {
                       event.preventDefault();
                       setSelectedKey(index);
@@ -389,7 +397,7 @@ export default function CurveEditorTool() {
           )}
 
           {status && <p className="muted">{status}</p>}
-          {error && <p style={{ color: '#ff6b6b' }}>{error}</p>}
+          {error && <p style={{ color: 'var(--danger-text)' }}>{error}</p>}
         </div>
       </div>
     </section>

@@ -44,6 +44,13 @@ public sealed class PreferencesToolManifestTests
         Assert.Contains("settings.save", manifest.Commands);
         Assert.Contains("theme.preview.set", manifest.Commands);
         Assert.Contains("theme.preview.clear", manifest.Commands);
+        Assert.Contains("theme.usercss.get", manifest.Commands);
+        Assert.Contains("theme.usercss.set", manifest.Commands);
+        Assert.Contains("theme.usercss.clear", manifest.Commands);
+        Assert.Contains("theme.cssinfo.get", manifest.Commands);
+        Assert.Contains("theme.preset.list", manifest.Commands);
+        Assert.Contains("theme.preset.apply", manifest.Commands);
+        Assert.Contains("theme.preset.import", manifest.Commands);
         Assert.Contains("SettingsChanged", manifest.Events);
         Assert.Contains("ThemePreviewChanged", manifest.Events);
         Assert.True(manifest.MinWidth > 0);

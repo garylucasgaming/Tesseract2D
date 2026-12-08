@@ -1,0 +1,14 @@
+{
+  "name": "Ember Forge",
+  "themeColors": {
+    "ambient": "#2b0a06",
+    "panel0": "#1a0806",
+    "panel1": "#24100a",
+    "cyan": "#ffb800",
+    "violet": "#ff6a3d",
+    "pink": "#ff2a55",
+    "green": "#ffc24d",
+    "text": "#fff4ec",
+    "muted": "#c79a8a"
+  }
+}

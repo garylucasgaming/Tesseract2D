@@ -8,6 +8,10 @@ using YamlDotNet.Serialization.NamingConventions;
 
 namespace Engine.Core.Serialization
 {
+    /// <summary>
+    /// Legacy Version 1 action entry (keyboard keys + gamepad buttons only). Kept so
+    /// existing v1 files keep loading unchanged; new saves write Version 2.
+    /// </summary>
     public sealed class GameplayInputActionMapDto
     {
         public int Version { get; set; } = SerializationVersion.Current;
@@ -22,12 +26,44 @@ namespace Engine.Core.Serialization
     }
 
     /// <summary>
-    /// Reads and writes the engine-owned gameplay action map. The editor's
-    /// <c>Content/InputActions.json</c> and its own <c>InputActionDto</c> are
-    /// unrelated and stay editor-only.
+    /// Version 2 action map: device-typed bindings, action type and per-action
+    /// deadzone/invert/sensitivity.
+    /// </summary>
+    public sealed class GameplayInputActionMapDtoV2
+    {
+        public int Version { get; set; } = GameplayInputActionMapSerializer.FormatVersion;
+        public List<GameplayInputActionDtoV2> Actions { get; set; } = new();
+    }
+
+    public sealed class GameplayInputActionDtoV2
+    {
+        public string Name { get; set; } = string.Empty;
+        public InputActionType Type { get; set; } = InputActionType.Button;
+        public List<GameplayInputBindingDto> Bindings { get; set; } = new();
+        public float Deadzone { get; set; } = InputActionBinding.DefaultDeadzone;
+        public bool Invert { get; set; }
+        public float Sensitivity { get; set; } = 1f;
+    }
+
+    public sealed class GameplayInputBindingDto
+    {
+        public InputDevice Device { get; set; } = InputDevice.Keyboard;
+        public string Code { get; set; } = string.Empty;
+        public float Sign { get; set; } = 1f;
+        public List<Keys> Modifiers { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Reads and writes the engine-owned gameplay action map. The current format is
+    /// Version 2 (device-typed bindings); Version 1 files still load unchanged, with
+    /// their keyboard entries assumed Keyboard device. The editor's input-actions
+    /// tool reads and writes this same file through these commands.
     /// </summary>
     public static class GameplayInputActionMapSerializer
     {
+        public const int FormatVersion = 2;
+        private const int LegacyFormatVersion = 1;
+
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)
             .Build();
@@ -45,24 +81,85 @@ namespace Engine.Core.Serialization
             if(!File.Exists(absoluteFilePath))
                 throw new FileNotFoundException($"Input action map not found: {absoluteFilePath}", absoluteFilePath);
 
-            GameplayInputActionMapDto? dto;
-            using(var reader = File.OpenText(absoluteFilePath))
+            var text = File.ReadAllText(absoluteFilePath);
+
+            // Probe the version with the legacy DTO first; v2 members are unmatched
+            // and ignored, so only the Version member decides which shape to parse.
+            GameplayInputActionMapDto? probe;
+            using(var probeReader = new StringReader(text))
             {
-                dto = Deserializer.Deserialize<GameplayInputActionMapDto>(reader);
+                probe = Deserializer.Deserialize<GameplayInputActionMapDto>(probeReader);
             }
 
-            if(dto is null)
+            if(probe is null)
                 throw new InvalidOperationException($"[InputActionMap] '{absoluteFilePath}' did not contain an action map.");
 
-            SerializationVersion.Validate(dto.Version, "InputActionMap", absoluteFilePath);
+            if(probe.Version >= FormatVersion)
+                return LoadV2(probe.Version, text, absoluteFilePath);
+
+            SerializationVersion.Validate(probe.Version, "InputActionMap", absoluteFilePath);
 
             var bindings = new List<InputActionBinding>();
-            foreach(var action in dto.Actions ?? new List<GameplayInputActionDto>())
+            foreach(var action in probe.Actions ?? new List<GameplayInputActionDto>())
             {
                 if(string.IsNullOrWhiteSpace(action.Name))
                     continue;
 
                 bindings.Add(new InputActionBinding(action.Name, action.Keys, action.Buttons));
+            }
+
+            return new InputActionMap(bindings);
+        }
+
+        private static InputActionMap LoadV2(int version, string text, string absoluteFilePath)
+        {
+            if(version > FormatVersion)
+            {
+                throw new SerializationVersionException(
+                    $"[Serialization] InputActionMap '{absoluteFilePath}' uses Version {version}; this build supports up to Version {FormatVersion}.");
+            }
+
+            if(version < LegacyFormatVersion)
+            {
+                throw new SerializationVersionException(
+                    $"[Serialization] InputActionMap '{absoluteFilePath}' uses unsupported Version {version}.");
+            }
+
+            GameplayInputActionMapDtoV2 dto;
+            using(var reader = new StringReader(text))
+            {
+                dto = Deserializer.Deserialize<GameplayInputActionMapDtoV2>(reader);
+            }
+
+            if(dto is null)
+                throw new InvalidOperationException($"[InputActionMap] '{absoluteFilePath}' did not contain an action map.");
+
+            var bindings = new List<InputActionBinding>();
+            foreach(var action in dto.Actions ?? new List<GameplayInputActionDtoV2>())
+            {
+                if(string.IsNullOrWhiteSpace(action.Name))
+                    continue;
+
+                var actionBindings = new List<InputBinding>();
+                foreach(var binding in action.Bindings ?? new List<GameplayInputBindingDto>())
+                {
+                    if(string.IsNullOrWhiteSpace(binding.Code))
+                        continue;
+
+                    actionBindings.Add(new InputBinding(
+                        binding.Device,
+                        binding.Code,
+                        binding.Sign,
+                        binding.Modifiers));
+                }
+
+                bindings.Add(new InputActionBinding(
+                    action.Name,
+                    action.Type,
+                    actionBindings,
+                    action.Deadzone,
+                    action.Invert,
+                    action.Sensitivity));
             }
 
             return new InputActionMap(bindings);
@@ -74,18 +171,33 @@ namespace Engine.Core.Serialization
             if(string.IsNullOrWhiteSpace(absoluteFilePath))
                 throw new ArgumentException("An input-action map path is required.", nameof(absoluteFilePath));
 
-            var dto = new GameplayInputActionMapDto
+            var dto = new GameplayInputActionMapDtoV2
             {
-                Version = SerializationVersion.Current,
+                Version = FormatVersion,
             };
 
             foreach(var action in map.Actions)
             {
-                dto.Actions.Add(new GameplayInputActionDto
+                var bindings = new List<GameplayInputBindingDto>();
+                foreach(var binding in action.Bindings)
+                {
+                    bindings.Add(new GameplayInputBindingDto
+                    {
+                        Device = binding.Device,
+                        Code = binding.Code,
+                        Sign = binding.Sign,
+                        Modifiers = new List<Keys>(binding.Modifiers),
+                    });
+                }
+
+                dto.Actions.Add(new GameplayInputActionDtoV2
                 {
                     Name = action.Name,
-                    Keys = new List<Keys>(action.Keys),
-                    Buttons = new List<Buttons>(action.Buttons),
+                    Type = action.Type,
+                    Bindings = bindings,
+                    Deadzone = action.Deadzone,
+                    Invert = action.Invert,
+                    Sensitivity = action.Sensitivity,
                 });
             }
 

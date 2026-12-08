@@ -44,7 +44,8 @@ public sealed class LauncherWindow : IDisposable
             () => GetClientOrigin(window),
             startViewport,
             coordinator.ApplyPlacement,
-            onEditorClosing);
+            onEditorClosing,
+            setViewportOccluded: coordinator.SetOccluded);
 
         _window = window = new PhotinoWindow()
             .SetTitle("Tesseract2D — Launcher")
@@ -148,6 +149,9 @@ public sealed class LauncherWindow : IDisposable
         }
 
         if (_controller.TryHandleViewportSlot(message))
+            return;
+
+        if (_controller.TryHandleViewportOcclusion(message))
             return;
 
         _ = _bridge.HandleAsync(message);

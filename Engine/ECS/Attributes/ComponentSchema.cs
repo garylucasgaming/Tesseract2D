@@ -87,6 +87,7 @@ public static class InspectorWidgets
     public const string ColorPicker = "colorPicker";
     public const string Curve = "curve";
     public const string Timeline = "timeline";
+    public const string Graph = "graph";
     public const string Gradient = "gradient";
     public const string ToggleButton = "toggleButton";
     public const string EnumButtons = "enumButtons";

@@ -1,5 +1,6 @@
 {
   "id": "build",
+  "category": "Utilities",
   "title": "Build",
   "apiVersion": 1,
   "surface": "react",

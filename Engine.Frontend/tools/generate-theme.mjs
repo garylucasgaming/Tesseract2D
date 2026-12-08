@@ -33,6 +33,17 @@ function rgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// Default hex per theme token. Semantic aliases resolve to their primitive hex;
+// viewport tokens carry the runtime alpha suffixes from theme/FrontendThemeState.cs.
+const themeDefaults = {
+  ...primitives,
+  ...Object.fromEntries(Object.entries(theme.semantic).map(([key, primitive]) => [key, primitives[primitive]])),
+  gridMinor: `${primitives.cyan}18`,
+  gridMajor: `${primitives.cyan}18`,
+  axisX: `${primitives.violet}48`,
+  axisY: `${primitives.pink}38`,
+};
+
 const cssLines = [':root {'];
 for (const [key, hex] of Object.entries(primitives)) {
   cssLines.push(`  --t2d-${kebab(key)}: ${hex};`);
@@ -113,8 +124,24 @@ csharpLines.push(
 
 const cssPath = path.join(root, 'frontend', 'src', 'generated', 'theme.css');
 const csharpPath = path.join(root, 'theme', 'EditorTheme.cs');
+const defaultsPath = path.join(root, 'frontend', 'src', 'generated', 'themeDefaults.js');
 fs.mkdirSync(path.dirname(cssPath), { recursive: true });
 fs.mkdirSync(path.dirname(csharpPath), { recursive: true });
+fs.mkdirSync(path.dirname(defaultsPath), { recursive: true });
 fs.writeFileSync(cssPath, cssLines.join('\n'), 'utf8');
 fs.writeFileSync(csharpPath, csharpLines.join('\n'), 'utf8');
-console.log(`Wrote ${path.relative(root, cssPath)} and ${path.relative(root, csharpPath)}`);
+
+const defaultsLines = [
+  '// Generated from theme/theme.json by tools/generate-theme.mjs. Do not edit by hand.',
+  '',
+  '/** Default hex (optionally #RRGGBBAA) for every theme token. */',
+  'export const themeDefaults = {',
+];
+for (const [token, hex] of Object.entries(themeDefaults)) {
+  defaultsLines.push(`  ${token}: '${hex}',`);
+}
+defaultsLines.push('};', '');
+fs.writeFileSync(defaultsPath, defaultsLines.join('\n'), 'utf8');
+console.log(
+  `Wrote ${path.relative(root, cssPath)}, ${path.relative(root, csharpPath)} and ${path.relative(root, defaultsPath)}`,
+);

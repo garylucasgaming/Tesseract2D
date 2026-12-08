@@ -64,7 +64,7 @@ namespace Engine.Desktop.Host
             _context.CurrentProjectManifest = manifest;
             _context.CurrentProjectName = ResolveProjectName(projectRoot, manifest);
 
-            _session = new SessionGlobals(_context, new MonoGameInputSource());
+            _session = new SessionGlobals(_context, new MonoGameInputSource { IsActiveProvider = () => IsActive });
             Globals.Current = _session;
 
             if(!string.IsNullOrWhiteSpace(projectRoot))
@@ -124,6 +124,7 @@ namespace Engine.Desktop.Host
             {
                 AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
                 _host.Shutdown();
+                _session.Dispose();
                 _logFile?.Dispose();
             };
         }

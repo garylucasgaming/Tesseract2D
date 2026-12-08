@@ -472,7 +472,7 @@ export default function TimelineEditorTool() {
           )}
 
           {status && <p className="muted">{status}</p>}
-          {error && <p style={{ color: '#ff6b6b' }}>{error}</p>}
+          {error && <p style={{ color: 'var(--danger-text)' }}>{error}</p>}
         </div>
       </div>
     </section>

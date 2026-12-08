@@ -86,6 +86,47 @@ public static class SettingsCommands
 
                 var current = Run(() => settings.LoadAsync());
                 current.ThemeColors = normalized;
+
+                // themeFx is optional so older tool builds keep previewing colors.
+                // When present it is a full replacement draft, like themeColors:
+                // unknown keys are dropped and missing keys normalize back to
+                // enabled when consumers load the payload.
+                if (input.TryGetProperty("themeFx", out var fxElement))
+                {
+                    if (fxElement.ValueKind != JsonValueKind.Object)
+                    {
+                        throw new ArgumentException(
+                            "Theme fx must be an object when provided.",
+                            nameof(input));
+                    }
+
+                    // The preview payload always carries the full toggle set so
+                    // consumers never see a partial fx map: missing keys in the
+                    // draft normalize back to enabled, unknown keys are dropped.
+                    var normalizedFx = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["glow"] = true,
+                        ["bloom"] = true,
+                        ["viewportAmbientGlow"] = true,
+                    };
+                    foreach (var property in fxElement.EnumerateObject())
+                    {
+                        if (property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        {
+                            throw new ArgumentException(
+                                "Theme fx values must be booleans.",
+                                nameof(input));
+                        }
+
+                        if (ThemeTokenCatalog.KnownFx.Contains(property.Name))
+                        {
+                            normalizedFx[property.Name] = property.Value.GetBoolean();
+                        }
+                    }
+
+                    current.ThemeFx = normalizedFx;
+                }
+
                 return Serialize(current);
             });
 

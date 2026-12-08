@@ -1,0 +1,14 @@
+{
+  "id": "noise-editor",
+  "category": "Graph",
+  "title": "NoiseEditor",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write"],
+  "commands": ["noise.list", "noise.get", "noise.open", "noise.save", "noise.validate", "noise.preview", "graph.nodeTypes", "command.describe", "tools.reload"],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/NoiseEditor",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 960, "height": 600 }
+}

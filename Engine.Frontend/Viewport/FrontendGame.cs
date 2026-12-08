@@ -529,6 +529,13 @@ public sealed class FrontendGame : Game
 
     private void DrawAmbientGlow(int width, int height)
     {
+        // The viewport ambient glow is a global effect toggle; the React-side
+        // glow/bloom tokens are disabled separately via --t2d-glow-*/--t2d-bloom-*.
+        if (!_theme.Current.Fx.TryGetValue("viewportAmbientGlow", out var ambientGlow) || !ambientGlow)
+        {
+            return;
+        }
+
         FillRect(new Rectangle(0, 0, width / 2, height / 2), EditorTheme.WithAlpha(_theme.Current.Colors["ambientGlow"], 34));
         FillRect(new Rectangle(width - 180, height - 120, 180, 120), EditorTheme.WithAlpha(_theme.Current.Colors["accent"], 12));
         FillRect(new Rectangle(0, 0, width, 3), EditorTheme.WithAlpha(_theme.Current.Colors["borderActive"], 110));

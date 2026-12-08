@@ -50,6 +50,8 @@ function assetListIdForField(field) {
   if (assetType.includes('Texture2D')) return 'inspector-texture-keys';
   if (assetType.includes('Curve')) return 'inspector-curve-keys';
   if (assetType.includes('Timeline')) return 'inspector-timeline-keys';
+  if (assetType.includes('NoiseGraph')) return 'inspector-noise-keys';
+  if (assetType.includes('NodeGraph')) return 'inspector-graph-keys';
 
   const name = field?.name;
   if (name === 'SoundPath') return 'inspector-audio-keys';
@@ -57,6 +59,8 @@ function assetListIdForField(field) {
   if (name === 'SpriteSheetPath') return 'inspector-sheet-keys';
   if (name === 'CurvePath') return 'inspector-curve-keys';
   if (name === 'TimelinePath') return 'inspector-timeline-keys';
+  if (name === 'NoisePath') return 'inspector-noise-keys';
+  if (name === 'GraphPath') return 'inspector-graph-keys';
   return null;
 }
 
@@ -220,10 +224,10 @@ function CurvePreview({ path }) {
           y1={baselineY}
           x2={PREVIEW_WIDTH - PAD}
           y2={baselineY}
-          stroke="#2a3242"
+          style={{ stroke: 'var(--border-subtle)' }}
           strokeWidth={1}
         />
-        <path d={linePath} fill="none" stroke="#3fd0c9" strokeWidth={1.5} />
+        <path d={linePath} fill="none" strokeWidth={1.5} style={{ stroke: 'var(--neon-cyan)' }} />
       </svg>
     );
   }
@@ -659,10 +663,21 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
               dialDraggingRef.current = false;
             }}
           >
-            <path d={trackPath} fill="none" stroke="#2a3242" strokeWidth={6} strokeLinecap="round" />
-            {valuePath && <path d={valuePath} fill="none" stroke="#3fd0c9" strokeWidth={6} strokeLinecap="round" />}
-            <circle cx={knobX} cy={knobY} r={5} fill={radialLocked ? '#6b7686' : '#3fd0c9'} stroke="#0b0e13" />
-            <text x={DIAL_CENTER} y={DIAL_CENTER + 4} textAnchor="middle" fontSize={11} fill="#f4f6ff">
+            <path d={trackPath} fill="none" strokeWidth={6} strokeLinecap="round" style={{ stroke: 'var(--border-subtle)' }} />
+            {valuePath && <path d={valuePath} fill="none" strokeWidth={6} strokeLinecap="round" style={{ stroke: 'var(--neon-cyan)' }} />}
+            <circle
+              cx={knobX}
+              cy={knobY}
+              r={5}
+              style={{ fill: radialLocked ? 'var(--t2d-text-muted)' : 'var(--neon-cyan)', stroke: 'var(--bg-input)' }}
+            />
+            <text
+              x={DIAL_CENTER}
+              y={DIAL_CENTER + 4}
+              textAnchor="middle"
+              fontSize={11}
+              style={{ fill: 'var(--t2d-text-primary)' }}
+            >
               {formatRadial(clampRadial(draft) ?? radialMin)}
             </text>
           </svg>
@@ -911,6 +926,61 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
     );
   }
 
+  // [NoiseGraph]/[Graph] fields: a string asset key plus an Edit link into the
+  // GraphEditor (or NoiseEditor) tool; the picker datalist comes from the
+  // generic string branch below via assetListIdForField.
+  if (field.widget === 'graph' && field.kind === 'string') {
+    const assetListId = assetListIdForField(field);
+    const isNoise = assetListId === 'inspector-noise-keys';
+    const openGraphEditor = () => {
+      sendCommand('tools.open', { id: isNoise ? 'noise-editor' : 'graph-editor' }).catch(() => {});
+    };
+    return (
+      <label className="inspector-field inspector-graph">
+        <span className="inspector-label">{label}</span>
+        <span className="inspector-graph-row" style={{ display: 'flex', gap: 6 }}>
+          <input
+            type="text"
+            aria-label={label}
+            list={isNoise ? 'inspector-noise-keys' : 'inspector-graph-keys'}
+            value={draft}
+            readOnly={readOnly}
+            disabled={readOnly}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              commitDraft();
+            }}
+            onBlur={commitDraft}
+          />
+          <button
+            type="button"
+            aria-label={`Open ${label} in ${isNoise ? 'NoiseEditor' : 'GraphEditor'}`}
+            onClick={openGraphEditor}
+          >
+            Edit
+          </button>
+        </span>
+        <datalist id="inspector-graph-keys">
+          {(Array.isArray(assetKeys?.graphs) ? assetKeys.graphs : []).map((key) => (
+            <option key={key} value={key} />
+          ))}
+        </datalist>
+        <datalist id="inspector-noise-keys">
+          {(Array.isArray(assetKeys?.noises) ? assetKeys.noises : []).map((key) => (
+            <option key={key} value={key} />
+          ))}
+        </datalist>
+        <span className="inspector-hint" id={hintId}>
+          {isNoise
+            ? '.noise asset key; Edit opens the graph in the NoiseEditor tool.'
+            : '.graph asset key; Edit opens the graph in the GraphEditor tool.'}
+        </span>
+      </label>
+    );
+  }
+
   const assetListId = assetListIdForField(field);
   if (field.kind === 'string' && assetListId) {
     const keys = assetListId === 'inspector-audio-keys'
@@ -921,7 +991,11 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
           ? assetKeys?.curves
           : assetListId === 'inspector-timeline-keys'
             ? assetKeys?.timelines
-            : assetKeys?.sheets;
+            : assetListId === 'inspector-noise-keys'
+              ? assetKeys?.noises
+              : assetListId === 'inspector-graph-keys'
+                ? assetKeys?.graphs
+                : assetKeys?.sheets;
     return (
       <label className="inspector-field">
         <span className="inspector-label">{label}</span>
@@ -1063,14 +1137,18 @@ export default function InspectorTool() {
       sendCommand('assets.keys', { assetType: 'texture' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'curve' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'timeline' }).catch(() => null),
+      sendCommand('assets.keys', { assetType: 'graph' }).catch(() => null),
+      sendCommand('assets.keys', { assetType: 'noise' }).catch(() => null),
       sendCommand('spritesheet.keys').catch(() => null),
-    ]).then(([audio, texture, curves, timelines, sheets]) => {
+    ]).then(([audio, texture, curves, timelines, graphs, noises, sheets]) => {
       if (!active) return;
       setAssetKeys({
         audio: Array.isArray(audio?.keys) ? audio.keys : [],
         texture: Array.isArray(texture?.keys) ? texture.keys : [],
         curves: Array.isArray(curves?.keys) ? curves.keys : [],
         timelines: Array.isArray(timelines?.keys) ? timelines.keys : [],
+        graphs: Array.isArray(graphs?.keys) ? graphs.keys : [],
+        noises: Array.isArray(noises?.keys) ? noises.keys : [],
         sheets: Array.isArray(sheets?.keys) ? sheets.keys : [],
       });
     });

@@ -1,9 +1,11 @@
 # Input Actions tool
 
-Built-in React tool for editor-owned input-action metadata. It stores project-local
-configuration in `Content/InputActions.json`; it does **not** change engine input
-semantics, gizmo behavior, or gameplay bindings. This is an Alpha closeout tool,
-not WinForms parity: WinForms has no action-mapping UI or config to mirror.
+Built-in React tool for the engine's runtime input system. It edits the engine's
+actual binding file `Content/GameplayInput.inputactions` (YAML v2 device-typed
+bindings, written through the engine serializer; legacy v1 files load and are
+upgraded on first save) and reads/clears the user override profile at
+`Config/InputActionOverrides.yaml`. It does not change editor hotkeys or gizmo
+behavior; those stay hardcoded in the editor shell.
 
 The React body lives in `frontend/src/components/InputActionsTool.jsx` and is routed
 by the stable id `input-actions`. Open it directly with `?id=input-actions` or from
@@ -13,19 +15,31 @@ This folder is a normal tool bundle: copy it with its `tool.json` into a project
 
 ## Commands used
 
-- `input.actions.list` — list DTO actions, bindings, scopes, and the project-relative config path
-- `input.action.set` — update one existing action/binding/scope pair; no add or delete
-- `input.actions.save` — write the stable version-1 JSON config and verify a disk round-trip
+- `input.actions.list` — list the runtime action map: actions (type, deadzone, invert, sensitivity), device-grouped bindings with display labels, and cross-action binding conflicts
+- `input.action.add` — add an empty action (Button by default)
+- `input.action.remove` — remove an action
+- `input.action.rename` — rename an action
+- `input.action.setType` — switch an action between Button and Axis
+- `input.action.setProperties` — set per-action deadzone, invert, and sensitivity
+- `input.binding.add` — append a structured binding (device + code + sign + modifiers) to an action
+- `input.binding.remove` — remove an exact structured binding from an action
+- `input.overrides.get` — read the user override profile
+- `input.overrides.clear` — clear one action's override or the whole profile
+- `input.monitor.poll` — poll gamepad state, pressed actions, and listen-mode activity (gamepads are read backend-side; the webview cannot see them)
+
+Every mutating command writes the map atomically and re-reads it from disk to
+verify the round-trip.
 
 ## Events consumed
 
 - `CommandFailed` — existing failure event; the React surface shows its message in a scoped alert
 
-## Defaults and validation
+## Listen mode and validation
 
-Missing configs seed four editor metadata defaults: `Translate=D1`, `Scale=D2`,
-`Size=D3`, `TilePaint=D4`, all scope `Editor`. There are no gameplay defaults.
-Bindings are validated against MonoGame `Keys` enum names; unknown names and
-unknown scopes fail with readable errors. A duplicate is the same binding in the
-same scope; the same binding may exist in `Editor` and `Gameplay`. Rooted or
-traversal config paths are rejected.
+Keyboard and mouse bindings are captured in the webview via `keydown`/`mousedown`
+and sent as structured DTOs; gamepad listening polls `input.monitor.poll` while
+listen mode is active. Keyboard codes must be MonoGame `Keys` enum names, mouse
+codes are `Left`/`Right`/`Middle`/`DeltaX`/`DeltaY`, and gamepad codes are
+`Buttons` enum names, `Axis0`..`Axis3`, `TriggerLeft`, or `TriggerRight`.
+Duplicate bindings are rejected; conflicts (the same binding on two actions) are
+listed as warnings. Traversal or rooted `configPath` overrides are rejected.

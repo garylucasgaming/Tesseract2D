@@ -1,0 +1,46 @@
+Id: noise.falloff
+DisplayName: Falloff
+Category: Noise
+Description: Blends the input value toward the Edge value by distance from the center, using an elliptical falloff (Linear, Smooth, Quadratic or Circle; None leaves the value unchanged). Same shape math as the sampler falloff; the input and Edge live in the same value space (use 0..1 for tile thresholds).
+Inputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+    Required: true
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+  - Id: y
+    Name: Y
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: shape
+    Name: Shape
+    Type: string
+    Default: linear
+  - Id: centerX
+    Name: Center X
+    Type: number
+    Default: 0
+  - Id: centerY
+    Name: Center Y
+    Type: number
+    Default: 0
+  - Id: extentX
+    Name: Extent X
+    Type: number
+    Default: 64
+  - Id: extentY
+    Name: Extent Y
+    Type: number
+    Default: 64
+  - Id: edge
+    Name: Edge Value
+    Type: number
+    Default: 0

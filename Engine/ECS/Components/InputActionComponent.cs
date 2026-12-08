@@ -26,16 +26,7 @@ namespace Engine.Core.ECS.Components
         [IgnoreAttribute]
         public bool IsDown { get; private set; }
 
-        internal void Evaluate(bool isDown)
-        {
-            if(isDown && !IsDown)
-                OnPressed?.Invoke();
-            else if(!isDown && IsDown)
-                OnReleased?.Invoke();
-
-            IsDown = isDown;
-        }
-
+        /// <summary>Sets held state without firing events; the system re-baselines with this.</summary>
         internal void ResetState(bool isDown)
         {
             IsDown = isDown;

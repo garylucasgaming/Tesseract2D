@@ -39,6 +39,19 @@ public static class ThemeTokenCatalog
         },
         StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Global effect toggle names accepted in the <c>themeFx</c> settings block.
+    /// All toggles default to enabled; a missing key means "on".
+    /// </summary>
+    public static IReadOnlySet<string> KnownFx { get; } = new HashSet<string>(
+        new[]
+        {
+            "glow",
+            "bloom",
+            "viewportAmbientGlow",
+        },
+        StringComparer.OrdinalIgnoreCase);
+
     public static string? NormalizeHex(string? value)
     {
         if (value is null || (value.Length != 7 && value.Length != 9) || value[0] != '#')

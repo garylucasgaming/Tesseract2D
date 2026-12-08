@@ -91,6 +91,76 @@ public class ThemePreviewCommandsTests
     }
 
     [Fact]
+    public async Task ThemePreviewSetCarriesThemeFxAlongsideThemeColorsWithoutWritingDisk()
+    {
+        using var harness = new Harness();
+        await harness.Settings.SaveAsync(new UserSettingsDto
+        {
+            ThemeColors = new Dictionary<string, string> { ["cyan"] = "#010203" },
+        });
+        var before = await File.ReadAllBytesAsync(harness.SettingsPath);
+
+        var result = await harness.Dispatcher.DispatchAsync(new CommandRequest(
+            SetId,
+            JsonSerializer.Deserialize<JsonElement>(
+                """
+                {"themeColors":{"cyan":"#abcdef"},"themeFx":{"glow":false,"bloom":true,"notAFxKey":false}}
+                """)));
+
+        Assert.True(result.Success, result.Error);
+        var emitted = Assert.Single(result.Events);
+        Assert.Equal(PreviewEvent, emitted.Type);
+        // The published payload carries both blocks so the React shell and the
+        // native viewport preview the same draft.
+        Assert.True(emitted.Payload.TryGetProperty("themeColors", out _));
+        Assert.True(emitted.Payload.TryGetProperty("themeFx", out _));
+
+        var output = JsonSerializer.Deserialize<UserSettingsDto>(result.Output.GetRawText(), JsonOptions);
+        Assert.NotNull(output);
+        Assert.False(output!.ThemeFx["glow"]);
+        Assert.True(output.ThemeFx["bloom"]);
+        // A key missing from the draft normalizes back to enabled; unknown keys are dropped.
+        Assert.True(output.ThemeFx["viewportAmbientGlow"]);
+        Assert.DoesNotContain("notAFxKey", output.ThemeFx.Keys);
+        Assert.Equal(before, await File.ReadAllBytesAsync(harness.SettingsPath));
+    }
+
+    [Fact]
+    public async Task ThemePreviewSetWithoutThemeFxKeepsPersistedFx()
+    {
+        using var harness = new Harness();
+        await harness.Settings.SaveAsync(new UserSettingsDto
+        {
+            ThemeFx = new Dictionary<string, bool> { ["glow"] = false },
+        });
+
+        var result = await harness.Dispatcher.DispatchAsync(new CommandRequest(
+            SetId,
+            JsonSerializer.Deserialize<JsonElement>(
+                """{"themeColors":{"cyan":"#abcdef"}}""")));
+
+        Assert.True(result.Success, result.Error);
+        var output = JsonSerializer.Deserialize<UserSettingsDto>(result.Output.GetRawText(), JsonOptions);
+        Assert.NotNull(output);
+        Assert.False(output!.ThemeFx["glow"]);
+        Assert.True(output.ThemeFx["bloom"]);
+        Assert.True(output.ThemeFx["viewportAmbientGlow"]);
+    }
+
+    [Fact]
+    public async Task ThemePreviewSetRejectsNonBooleanFxValues()
+    {
+        using var harness = new Harness();
+
+        var result = await harness.Dispatcher.DispatchAsync(new CommandRequest(
+            SetId,
+            JsonSerializer.Deserialize<JsonElement>(
+                """{"themeColors":{"cyan":"#abcdef"},"themeFx":{"glow":"yes"}}""")));
+
+        Assert.False(result.Success);
+    }
+
+    [Fact]
     public async Task ThemePreviewClearReturnsPersistedSettingsAndDoesNotWriteDisk()
     {
         using var harness = new Harness();

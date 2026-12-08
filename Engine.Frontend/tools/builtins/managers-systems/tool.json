@@ -1,5 +1,6 @@
 {
   "id": "managers-systems",
+  "category": "Systems",
   "title": "Managers & Systems",
   "apiVersion": 1,
   "surface": "react",

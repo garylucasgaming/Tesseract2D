@@ -1,5 +1,7 @@
-﻿{
+{
   "id": "assets",
+  "pinOrder": 1,
+  "category": "Content",
   "title": "Assets",
   "apiVersion": 1,
   "surface": "react",

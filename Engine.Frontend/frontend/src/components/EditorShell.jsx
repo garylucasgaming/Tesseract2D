@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand, sendMessage, subscribe, subscribeMessages } from '../bridge.js';
-import { applyThemeOverrides, readThemeOverrides, themePayloadObject } from '../theme.js';
+import { applyThemeFx, applyThemeOverrides, applyUserCss, loadUserCss, readThemeOverrides, readUserCssPayload, themePayloadObject } from '../theme.js';
 import { beginWindowDrag } from '../windowControls.js';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
+import ToolsStrip from './ToolsStrip.jsx';
 
 function simulationAvailability(mode) {
   return {
@@ -42,6 +43,8 @@ export default function EditorShell() {
   const refreshRequestRef = useRef(0);
   const [project, setProject] = useState(null);
   const [tools, setTools] = useState([]);
+  const [pinnedIds, setPinnedIds] = useState([]);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [error, setError] = useState('');
   const [simulationMode, setSimulationMode] = useState('Editor');
   const [viewportMode, setViewportMode] = useState('Translate');
@@ -49,6 +52,17 @@ export default function EditorShell() {
   const [targetHeight, setTargetHeight] = useState('');
   const tilemapOpen = tools.some((tool) => tool.id === 'tilemap' && tool.isOpen);
   const { canPlay, canPause, canStop } = simulationAvailability(simulationMode);
+
+  // The native viewport is an owned top-level window that covers the slot, so
+  // the ALL TOOLS palette cannot overlay it with CSS. While the palette is open
+  // the shell asks the host to hide the viewport HWND; every close path (Esc,
+  // outside click, tool opened) flips the state and restores it.
+  useEffect(() => {
+    sendMessage({ type: 'viewport-occlusion', occluded: paletteOpen });
+    return () => {
+      if (paletteOpen) sendMessage({ type: 'viewport-occlusion', occluded: false });
+    };
+  }, [paletteOpen]);
 
   const refreshTools = useCallback(async () => {
     const request = ++refreshRequestRef.current;
@@ -64,7 +78,9 @@ export default function EditorShell() {
       .then(([settings, list]) => {
         if (!active || request !== refreshRequestRef.current) return;
         setTools(Array.isArray(list) ? list : []);
+        setPinnedIds(Array.isArray(settings?.pinnedToolIds) ? settings.pinnedToolIds : []);
         applyThemeOverrides(readThemeOverrides(settings?.themeColors));
+        applyThemeFx(settings?.themeFx);
         const recent = settings?.recentProjects ?? [];
         if (recent.length > 0) {
           setProject({ name: recent[0].name, rootPath: recent[0].path });
@@ -72,6 +88,11 @@ export default function EditorShell() {
       })
       .catch((failure) => setError(failure.message));
     return () => { active = false; };
+  }, []);
+
+  // Inject persisted user css once per document (shell and every tool window).
+  useEffect(() => {
+    loadUserCss();
   }, []);
 
   // Load the authored viewport target resolution for the open project; a
@@ -94,6 +115,19 @@ export default function EditorShell() {
       const payload = themePayloadObject(envelope.payload);
       if (payload && Object.prototype.hasOwnProperty.call(payload, 'themeColors')) {
         applyThemeOverrides(readThemeOverrides(payload.themeColors));
+        // Preview payloads carry the fx toggles alongside the colors so both
+        // preview live without touching persisted settings.
+        if (Object.prototype.hasOwnProperty.call(payload, 'themeFx')) {
+          applyThemeFx(payload.themeFx);
+        }
+      }
+      // The usercss commands emit a SettingsChanged payload carrying the css
+      // text and enable flag; re-apply the injected style element here so user
+      // css stays in sync without a reload. Settings saves do not carry a
+      // userCss key, so they leave the injected css untouched.
+      if (envelope.name === 'SettingsChanged') {
+        const userCss = readUserCssPayload(payload);
+        if (userCss) applyUserCss(userCss.css, userCss.enabled);
       }
     }
     if (envelope.name === 'ProjectOpened' || envelope.name === 'ProjectCreated') {
@@ -178,6 +212,45 @@ export default function EditorShell() {
       setError(failure.message);
     }
   }
+
+  // Pin changes persist immediately. The save spreads a freshly loaded settings
+  // payload so only pinnedToolIds differs — other writers (theme colors, tool
+  // windows) keep their state, mirroring the merge pattern in ToolSession.
+  const savePinnedIds = useCallback(async (nextIds) => {
+    setPinnedIds(nextIds);
+    try {
+      const fresh = await sendCommand('settings.load');
+      await sendCommand('settings.save', { settings: { ...fresh, pinnedToolIds: nextIds } });
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }, []);
+
+  const pinTool = useCallback((id) => {
+    if (pinnedIds.includes(id)) return;
+    savePinnedIds([...pinnedIds, id]);
+  }, [pinnedIds, savePinnedIds]);
+
+  const unpinTool = useCallback((id) => {
+    savePinnedIds(pinnedIds.filter((pin) => pin !== id));
+  }, [pinnedIds, savePinnedIds]);
+
+  // Strip contents: the saved pin order wins when non-empty; otherwise the
+  // manifest pinOrder defaults (empty saved list keeps defaults evolvable).
+  // Preferences and Build stay strip-excluded; they live in the palette only.
+  const pinnedTools = useMemo(() => {
+    const byId = new Map(tools.map((tool) => [tool.id, tool]));
+    if (pinnedIds.length > 0) {
+      return pinnedIds
+        .map((id) => byId.get(id))
+        .filter((tool) => tool && !TOOLS_STRIP_EXCLUDED.has(tool.id));
+    }
+    return tools
+      .filter((tool) => Number.isInteger(tool.pinOrder) && !TOOLS_STRIP_EXCLUDED.has(tool.id))
+      .sort((a, b) => a.pinOrder - b.pinOrder);
+  }, [tools, pinnedIds]);
+
+  const openToolCount = tools.filter((tool) => tool.isOpen).length;
 
   async function playSimulation() {
     setError('');
@@ -283,21 +356,18 @@ export default function EditorShell() {
       <div className="filebar panel-edge">
         <div className="filebar-row filebar-main-row">
           <span className="micro-label cyan">TOOLS</span>
-          <div className="tool-buttons">
-            {tools.filter((tool) => !TOOLS_STRIP_EXCLUDED.has(tool.id)).map((tool) => (
-              <span className="tool-chip" key={tool.id}>
-                <button
-                  type="button"
-                  className={tool.isOpen ? 'is-open' : undefined}
-                  aria-pressed={Boolean(tool.isOpen)}
-                  aria-label={`${tool.title || tool.id}${tool.isOpen ? ' (open, click to close)' : ''}`}
-                  onClick={() => (tool.isOpen ? closeTool(tool.id) : openTool(tool.id))}
-                >
-                  {tool.title || tool.id}
-                </button>
-              </span>
-            ))}
-          </div>
+          <ToolsStrip
+            pinnedTools={pinnedTools}
+            allTools={tools}
+            openCount={openToolCount}
+            paletteOpen={paletteOpen}
+            onTogglePalette={() => setPaletteOpen((open) => !open)}
+            onClosePalette={() => setPaletteOpen(false)}
+            openTool={openTool}
+            closeTool={closeTool}
+            onPin={pinTool}
+            onUnpin={unpinTool}
+          />
         </div>
         <div className="filebar-row viewport-tools-row" role="toolbar" aria-label="Viewport tools">
           <span className="micro-label cyan">VIEWPORT</span>

@@ -1,0 +1,23 @@
+Id: sample.echo
+DisplayName: Echo
+Category: Sample
+Description: Reference-pattern exec node — logs its message and echoes the connected value. Mirrors Engine.Core.Runtime.SampleNodeEvaluators.
+Inputs:
+  - Id: exec
+    Name: Exec
+    Type: flow
+  - Id: value
+    Name: Value
+    Type: data:number
+Outputs:
+  - Id: exec
+    Name: Exec
+    Type: flow
+  - Id: out
+    Name: Out
+    Type: data:number
+Properties:
+  - Id: message
+    Name: Message
+    Type: string
+    Default: Hello

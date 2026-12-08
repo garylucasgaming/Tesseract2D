@@ -8,6 +8,12 @@ namespace Engine.Core.Runtime
     /// </summary>
     public sealed class MonoGameInputSource : IInputSource
     {
+        /// <summary>
+        /// Optional focus provider wired by the hosting window; defaults to always
+        /// focused when the host does not supply one.
+        /// </summary>
+        public Func<bool>? IsActiveProvider { get; set; }
+
         public InputSnapshot Capture()
         {
             var mouse = Mouse.GetState();
@@ -18,7 +24,8 @@ namespace Engine.Core.Runtime
                 mouse.RightButton == ButtonState.Pressed,
                 mouse.MiddleButton == ButtonState.Pressed,
                 mouse.ScrollWheelValue,
-                GamePad.GetState(PlayerIndex.One));
+                GamePad.GetState(PlayerIndex.One),
+                IsActiveProvider?.Invoke() ?? true);
         }
     }
 }

@@ -13,17 +13,26 @@ public sealed class FrontendThemeSnapshot
 {
     public FrontendThemeSnapshot(
         IReadOnlyDictionary<string, Color> colors,
-        IReadOnlyDictionary<string, string> cssValues)
+        IReadOnlyDictionary<string, string> cssValues,
+        IReadOnlyDictionary<string, bool> fx)
     {
         Colors = new ReadOnlyDictionary<string, Color>(
             new Dictionary<string, Color>(colors, StringComparer.OrdinalIgnoreCase));
         CssValues = new ReadOnlyDictionary<string, string>(
             new Dictionary<string, string>(cssValues, StringComparer.OrdinalIgnoreCase));
+        Fx = new ReadOnlyDictionary<string, bool>(
+            new Dictionary<string, bool>(fx, StringComparer.OrdinalIgnoreCase));
     }
 
     public IReadOnlyDictionary<string, Color> Colors { get; }
 
     public IReadOnlyDictionary<string, string> CssValues { get; }
+
+    /// <summary>
+    /// Global effect toggles (glow, bloom, viewportAmbientGlow). Keys absent from
+    /// a preview payload stay at the normalized default (<c>true</c>).
+    /// </summary>
+    public IReadOnlyDictionary<string, bool> Fx { get; }
 }
 
 /// <summary>
@@ -72,7 +81,8 @@ public sealed class FrontendThemeState
     /// <summary>
     /// Applies a command/event payload without loading or saving persisted settings.
     /// Payloads without a themeColors object are ignored so unrelated events cannot
-    /// clear a live draft.
+    /// clear a live draft. The themeFx toggles ride along in the same payload;
+    /// missing keys normalize to enabled.
     /// </summary>
     public void ApplyPreview(JsonElement payload)
     {
@@ -120,7 +130,35 @@ public sealed class FrontendThemeState
             }
         }
 
-        return new FrontendThemeSnapshot(colors, cssValues);
+        return new FrontendThemeSnapshot(colors, cssValues, NormalizeFx(settings));
+    }
+
+    /// <summary>
+    /// Normalizes the global effect toggles for the native viewport: missing
+    /// keys are enabled, unknown keys are dropped.
+    /// </summary>
+    private static Dictionary<string, bool> NormalizeFx(UserSettingsDto? settings)
+    {
+        var fx = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["glow"] = true,
+            ["bloom"] = true,
+            ["viewportAmbientGlow"] = true,
+        };
+        if (settings?.ThemeFx is null)
+        {
+            return fx;
+        }
+
+        foreach (var pair in settings.ThemeFx)
+        {
+            if (ThemeTokenCatalog.KnownFx.Contains(pair.Key))
+            {
+                fx[pair.Key] = pair.Value;
+            }
+        }
+
+        return fx;
     }
 
     private static Dictionary<string, (Color Color, string Css)> BuildDefaults()

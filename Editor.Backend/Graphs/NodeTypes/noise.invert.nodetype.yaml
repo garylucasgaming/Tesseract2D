@@ -1,0 +1,14 @@
+Id: noise.invert
+DisplayName: Invert
+Category: Noise
+Description: Negates the input value (raw -1..1 noise inverts directly). Pure value transform.
+Inputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

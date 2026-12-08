@@ -1,0 +1,22 @@
+Id: math.lerp
+DisplayName: Lerp
+Category: Math
+Description: Linearly interpolates from input A to input B by input T (T 0..1; unconnected T reads as 0.5).
+Inputs:
+  - Id: a
+    Name: A
+    Type: data:number
+    Required: true
+  - Id: b
+    Name: B
+    Type: data:number
+    Required: true
+  - Id: t
+    Name: T
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

@@ -17,7 +17,8 @@ namespace Engine.Core.Runtime
             bool rightButtonDown = false,
             bool middleButtonDown = false,
             int scrollWheelValue = 0,
-            GamePadState gamePadState = default)
+            GamePadState gamePadState = default,
+            bool hasFocus = true)
         {
             MousePosition = mousePosition;
             LeftButtonDown = leftButtonDown;
@@ -26,6 +27,7 @@ namespace Engine.Core.Runtime
             MiddleButtonDown = middleButtonDown;
             ScrollWheelValue = scrollWheelValue;
             GamePadState = gamePadState;
+            HasFocus = hasFocus;
         }
 
         public Vector2 MousePosition { get; }
@@ -39,6 +41,12 @@ namespace Engine.Core.Runtime
 
         /// <summary>Player-one gamepad state. One pad is the Alpha contract.</summary>
         public GamePadState GamePadState { get; }
+
+        /// <summary>
+        /// Whether the host window had input focus when this frame was captured.
+        /// The action map clears all held/edge states on focus loss.
+        /// </summary>
+        public bool HasFocus { get; }
     }
 
     /// <summary>

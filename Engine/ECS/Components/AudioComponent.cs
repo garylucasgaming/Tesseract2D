@@ -41,7 +41,7 @@ namespace Engine.Core.ECS.Components
             get => _volume;
             set => _volume = value;
         }
-
+        
         /// <summary>-1 (down one octave) to 1 (up one octave).</summary>
         [Range(-1, 1, 0.05f)]
         [Precision(2)]

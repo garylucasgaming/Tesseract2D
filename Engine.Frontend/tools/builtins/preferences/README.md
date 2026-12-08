@@ -9,6 +9,10 @@ drafts preview without persistence; only `settings.save` persists theme changes.
 registered as a normal built-in tool window so the shell can open it as a separate
 native window above the viewport.
 
+The tool body is tabbed: **Colors** (token editing), **Effects** (global effect
+toggles), **CSS** (user CSS editing/injection and a generated-CSS inspector), and
+**Presets** (built-in and imported token sets).
+
 ## Manifest
 
 - `id`: `preferences`
@@ -24,20 +28,45 @@ directory as a project-local tool; the shell owns this built-in window.
 ## Commands used
 
 - `settings.load` — read the current user settings, including saved theme colors
+  and effect toggles
 - `settings.save` — save the complete settings DTO through the existing settings command
-- `theme.preview.set` — apply a normalized theme draft without writing settings to disk
+- `theme.preview.set` — apply a normalized theme draft (`themeColors` plus the optional
+  `themeFx` toggle block) without writing settings to disk
 - `theme.preview.clear` — return the persisted settings unchanged without writing disk
+- `theme.usercss.get` — read the persisted custom CSS text and enable flag from the
+  file-backed store (`{ css, enabled }`)
+- `theme.usercss.set` — persist custom CSS text and (optionally) the enable flag;
+  emits `SettingsChanged` with a `{ userCss, userCssEnabled }` payload so the shell
+  and tool windows re-apply the injected style element
+- `theme.usercss.clear` — delete the custom CSS file and disable injection; emits the
+  same `SettingsChanged` payload shape
+- `theme.cssinfo.get` — return the generated `theme.css` token source (from
+  `wwwroot/generated/theme.css` in the output directory) for the read-only inspector
+- `theme.preset.list` — list built-in presets shipped in
+  `tools/builtins/preferences/presets/*.json` plus user-imported presets from the
+  app-data `presets/` folder next to `settings.json`
+- `theme.preset.apply` — return one preset's normalized token set (`themeColors`
+  with the same shape as the settings block); the tool copies it into the draft and
+  only `settings.save` persists it
+- `theme.preset.import` — validate pasted/read `.json` preset content and copy it
+  into the user preset folder under app-data
 
-The tool body never reads or writes raw config files directly. All permissions
-(`settings:read`, `settings:manage`) are declared in the manifest and mapped to backend
-commands.
+The user CSS storage lives in `user-theme.css` next to `settings.json` (app-data) and
+never inside the settings JSON; the enable flag lives in a small
+`user-theme.state.json` sidecar owned by the backend, also next to `settings.json`.
+Neither file is part of `UserSettingsDto`. The tool body never reads or writes raw
+config files directly. All permissions (`settings:read`, `settings:manage`) are
+declared in the manifest and mapped to backend commands.
 
 ## Events consumed
 
 - `SettingsChanged` — emitted when preferences are saved; the shell and native viewport
-  reapply the persisted theme
+  reapply the persisted theme. The `theme.usercss.set`/`theme.usercss.clear` commands
+  also emit it, with a guarded `userCss`/`userCssEnabled` payload that the shell and
+  every tool window use to re-apply the injected `<style id="t2d-user-css">` element.
 - `ThemePreviewChanged` — emitted by preview commands; consumed by the React shell with a
-  guarded `themeColors` check and also applied by the native viewport for live preview.
+  guarded `themeColors` check (payloads also carry the `themeFx` toggles) and also applied
+  by the native viewport for live preview.
   Preview commands never persist; only `settings.save` writes settings.
 
 All commands are public backend commands listed by `command.describe`; no private path

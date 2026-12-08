@@ -1,5 +1,7 @@
 {
   "id": "database",
+  "pinOrder": 6,
+  "category": "Content",
   "title": "Database",
   "apiVersion": 1,
   "surface": "react",

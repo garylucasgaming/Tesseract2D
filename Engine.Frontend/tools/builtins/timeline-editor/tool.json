@@ -1,5 +1,6 @@
 {
   "id": "timeline-editor",
+  "category": "Graph",
   "title": "TimelineEditor",
   "apiVersion": 1,
   "surface": "react",

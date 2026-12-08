@@ -322,49 +322,17 @@ public static class DatabaseCommands
         }
 
         private static IReadOnlyList<DatabaseTypeDto> DiscoverTypes()
-            => DiscoverComponentTypes()
+            => DataComponentTypeDiscovery.DiscoverComponentTypes()
                 .Select(type => new DatabaseTypeDto(type.Name, type.FullName ?? type.Name))
                 .ToArray();
 
-        private static IReadOnlyList<Type> DiscoverComponentTypes()
-        {
-            var types = new List<Type>();
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                try
-                {
-                    types.AddRange(assembly.GetTypes());
-                }
-                catch (ReflectionTypeLoadException ex)
-                {
-                    types.AddRange(ex.Types.Where(type => type is not null)!);
-                }
-                catch (Exception)
-                {
-                    // Assemblies that cannot be reflected are not valid row-type choices.
-                }
-            }
-
-            return types
-                .Where(type => type.IsClass && !type.IsAbstract && typeof(DataComponent).IsAssignableFrom(type))
-                .Where(type => type.GetConstructor(Type.EmptyTypes) is not null)
-                .Distinct()
-                .OrderBy(type => type.Name, StringComparer.Ordinal)
-                .ThenBy(type => type.FullName, StringComparer.Ordinal)
-                .ToArray();
-        }
-
         private static Type RequireType(string typeName)
-            => DiscoverComponentTypes().FirstOrDefault(type =>
-                string.Equals(type.Name, typeName, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(type.FullName, typeName, StringComparison.OrdinalIgnoreCase))
+            => DataComponentTypeDiscovery.FindType(typeName)
                 ?? throw new InvalidOperationException($"Unknown data component type '{typeName}'.");
 
         private IReadOnlyList<DatabaseFieldDto> DescribeFields(string databaseType)
         {
-            var type = DiscoverComponentTypes().FirstOrDefault(candidate =>
-                string.Equals(candidate.Name, databaseType, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(candidate.FullName, databaseType, StringComparison.OrdinalIgnoreCase));
+            var type = DataComponentTypeDiscovery.FindType(databaseType);
             var schema = _properties.GetSchema(type?.FullName ?? databaseType);
 
             return schema.Fields

@@ -86,6 +86,8 @@ public static class ToolManifestLoader
             ContributedCommands = contributed,
             Icon = file.Icon,
             Menu = file.Menu,
+            Category = string.IsNullOrWhiteSpace(file.Category) ? "General" : file.Category!.Trim(),
+            PinOrder = ValidatePinOrder(file.PinOrder, path),
             DefaultVisible = file.DefaultVisible ?? false,
             DefaultGeometry = ValidateDefaultGeometry(file.DefaultGeometry, path),
             MinWidth = ValidateOptionalMinimum(file.MinWidth, path, "minWidth"),
@@ -233,6 +235,17 @@ public static class ToolManifestLoader
         return value.Value;
     }
 
+    private static int? ValidatePinOrder(int? value, string path)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        Require(value > 0, path, "pinOrder must be positive.");
+        return value;
+    }
+
     private static void Require(bool condition, string path, string reason)
     {
         if (!condition)
@@ -275,6 +288,10 @@ public static class ToolManifestLoader
         public string? Icon { get; set; }
 
         public string? Menu { get; set; }
+
+        public int? PinOrder { get; set; }
+
+        public string? Category { get; set; }
 
         public bool? DefaultVisible { get; set; }
 

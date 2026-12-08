@@ -166,10 +166,12 @@ public sealed class UserSettingsService
             ? CurrentSchemaVersion
             : settings.SchemaVersion;
         settings.OpenBuiltInToolIds = NormalizeBuiltInIds(settings.OpenBuiltInToolIds);
+        settings.PinnedToolIds ??= new List<string>();
         settings.WindowGeometryById = NormalizeBuiltInMap(settings.WindowGeometryById);
         settings.VisibilityById = NormalizeBuiltInMap(settings.VisibilityById);
         settings.DockStateById ??= new Dictionary<string, string>();
         settings.ThemeColors = NormalizeThemeColors(settings.ThemeColors);
+        settings.ThemeFx = NormalizeThemeFx(settings.ThemeFx);
         settings.RecentProjects = NormalizeRecent(settings.RecentProjects);
         settings.LastUsedSceneByProject = NormalizeLastUsedMap(settings.LastUsedSceneByProject);
         settings.EntityIconsByScene = NormalizeEntityIcons(settings.EntityIconsByScene);
@@ -237,6 +239,35 @@ public sealed class UserSettingsService
             if (normalized is not null)
             {
                 result[pair.Key] = normalized;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Normalizes the global effect toggles. Missing keys become <c>true</c> so
+    /// settings files written before the toggles existed stay valid, unknown keys
+    /// are dropped, and known keys keep their parsed boolean values.
+    /// </summary>
+    private static Dictionary<string, bool> NormalizeThemeFx(Dictionary<string, bool>? source)
+    {
+        var result = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["glow"] = true,
+            ["bloom"] = true,
+            ["viewportAmbientGlow"] = true,
+        };
+        if (source is null)
+        {
+            return result;
+        }
+
+        foreach (var pair in source)
+        {
+            if (ThemeTokenCatalog.KnownFx.Contains(pair.Key))
+            {
+                result[pair.Key] = pair.Value;
             }
         }
 

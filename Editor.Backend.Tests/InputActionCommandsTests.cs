@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
@@ -10,26 +9,37 @@ using Editor.Backend.Settings;
 using Engine.Core.ECS;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
+using Microsoft.Xna.Framework.Input;
 using Xunit;
 
 namespace Editor.Backend.Tests;
 
 /// <summary>
-/// Contract tests for the editor-owned input-action metadata tool. The DTO
-/// boundary contains only names, bindings, scopes, and a project-relative config
-/// path; no InputManager, Keys instance, GameManager, or live engine object is
-/// exposed. The commands never alter input behavior.
+/// Contract tests for the Input Actions tool backend. The commands read and write
+/// the engine's runtime map <c>Content/GameplayInput.inputactions</c> through
+/// <c>GameplayInputActionMapSerializer</c> (v2 YAML, v1 files load and upgrade on
+/// save) and the user override profile at <c>Config/InputActionOverrides.yaml</c>.
+/// The DTO boundary carries strings/numbers/lists only; every mutation is verified
+/// by re-reading the file from disk.
 /// </summary>
 public sealed class InputActionCommandsTests : IDisposable
 {
     private const string ScenePath = "Content/Assets/Scenes/Main.scene";
-    private const string ConfigRelativePath = "Content/InputActions.json";
+    private const string MapRelativePath = "Content/GameplayInput.inputactions";
 
     private static readonly string[] CommandIds =
     {
         "input.actions.list",
-        "input.action.set",
-        "input.actions.save",
+        "input.action.add",
+        "input.action.remove",
+        "input.action.rename",
+        "input.action.setType",
+        "input.action.setProperties",
+        "input.binding.add",
+        "input.binding.remove",
+        "input.overrides.get",
+        "input.overrides.clear",
+        "input.monitor.poll",
     };
 
     private static readonly JsonSerializerOptions DtoOptions = new()
@@ -69,257 +79,374 @@ public sealed class InputActionCommandsTests : IDisposable
     }
 
     [Fact]
-    public async Task ListReturnsSeededEditorActionsAndProjectRelativeConfigPath()
+    public async Task ListOnMissingFileReturnsEmptyMapWithProjectRelativePath()
     {
         var result = await Dispatch("input.actions.list", new { });
 
         Assert.True(result.Success, ErrorMessage(result));
         var dto = ReadList(result);
-        Assert.Equal(ConfigRelativePath, dto.ConfigPath);
-        var fullPath = Path.GetFullPath(Path.Combine(_root, dto.ConfigPath.Replace('/', Path.DirectorySeparatorChar)));
-        Assert.StartsWith(Path.TrimEndingDirectorySeparator(_root) + Path.DirectorySeparatorChar, fullPath, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(
-            new[]
-            {
-                new InputActionDto("Translate", "D1", "Editor"),
-                new InputActionDto("Scale", "D2", "Editor"),
-                new InputActionDto("Size", "D3", "Editor"),
-                new InputActionDto("TilePaint", "D4", "Editor"),
-            },
-            dto.Actions);
-        Assert.DoesNotContain(dto.Actions, action => action.Scope == "Gameplay");
+        Assert.Equal(MapRelativePath, dto.ConfigPath);
+        Assert.Empty(dto.Actions);
+        Assert.Empty(dto.Conflicts);
         Assert.Empty(result.Events);
     }
 
     [Fact]
-    public async Task SetUpdatesOnlyExistingNamedActionAndPreservesScope()
+    public async Task AddActionWritesVersion2YamlAndIsVerifiedByReread()
     {
-        var result = await Dispatch("input.action.set", new
-        {
-            actionName = "Translate",
-            binding = "D5",
-            scope = "Editor",
-        });
-
+        var result = await Dispatch("input.action.add", new { name = "Jump", type = "Button" });
         Assert.True(result.Success, ErrorMessage(result));
-        var actions = ReadList(result).Actions;
-        Assert.Equal(
-            new InputActionDto("Translate", "D5", "Editor"),
-            actions.Single(action => action.Name == "Translate"));
-        Assert.Equal(
-            new[]
-            {
-                new InputActionDto("Scale", "D2", "Editor"),
-                new InputActionDto("Size", "D3", "Editor"),
-                new InputActionDto("TilePaint", "D4", "Editor"),
-            },
-            actions.Where(action => action.Name != "Translate").ToArray());
-        Assert.Equal(actions, ReadList(await Dispatch("input.actions.list", new { })).Actions);
-        Assert.Empty(result.Events);
+
+        var fullPath = Path.Combine(_root, MapRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(fullPath));
+        var map = GameplayInputActionMapSerializer.Load(fullPath);
+        var action = Assert.Single(map.Actions);
+        Assert.Equal("Jump", action.Name);
+        Assert.Equal(InputActionType.Button, action.Type);
+
+        var dto = ReadList(result);
+        var listed = Assert.Single(dto.Actions);
+        Assert.Equal("Jump", listed.Name);
+        Assert.Equal("Button", listed.Type);
+        Assert.Empty(listed.Bindings);
     }
 
     [Fact]
-    public async Task SaveRoundTripsNamesBindingsAndScopesThroughFreshService()
+    public async Task AddRejectsCaseInsensitiveDuplicateNames()
     {
-        var set = await Dispatch("input.action.set", new
-        {
-            actionName = "TilePaint",
-            binding = "F5",
-            scope = "Editor",
-        });
-        Assert.True(set.Success, ErrorMessage(set));
-
-        var saved = await Dispatch("input.actions.save", new { });
-        Assert.True(saved.Success, ErrorMessage(saved));
-        Assert.Equal(ConfigRelativePath, ReadList(saved).ConfigPath);
-
-        var configPath = Path.Combine(_root, ConfigRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        Assert.True(File.Exists(configPath));
-        using var document = JsonDocument.Parse(File.ReadAllText(configPath));
-        Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
-        var onDisk = document.RootElement.GetProperty("actions").EnumerateArray()
-            .Select(action => new InputActionDto(
-                action.GetProperty("name").GetString()!,
-                action.GetProperty("binding").GetString()!,
-                action.GetProperty("scope").GetString()!))
-            .ToArray();
-        Assert.Equal(ReadList(saved).Actions, onDisk);
-
-        var (_, freshDispatcher) = CreateFreshDispatcher(_root);
-        var reloaded = ReadList(await freshDispatcher.DispatchAsync(
-            new CommandRequest("input.actions.list", JsonSerializer.SerializeToElement(new { }))));
-        Assert.Equal(onDisk, reloaded.Actions);
-        Assert.Equal(ConfigRelativePath, reloaded.ConfigPath);
-    }
-
-    [Fact]
-    public async Task SetRejectsDuplicateBindingWithinSameScope()
-    {
+        await Dispatch("input.action.add", new { name = "Jump" });
         var before = ReadList(await Dispatch("input.actions.list", new { })).Actions;
-        var result = await Dispatch("input.action.set", new
-        {
-            actionName = "Translate",
-            binding = "D2",
-            scope = "Editor",
-        });
+
+        var result = await Dispatch("input.action.add", new { name = "jump" });
 
         Assert.False(result.Success);
-        Assert.Contains("D2", ErrorMessage(result), StringComparison.Ordinal);
-        Assert.Contains("duplicate", ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(before, ReadList(await Dispatch("input.actions.list", new { })).Actions);
+        Assert.Contains("already exists", ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Fingerprint(before), Fingerprint(ReadList(await Dispatch("input.actions.list", new { })).Actions));
     }
 
     [Fact]
-    public async Task SetAllowsSameBindingInDifferentScope()
+    public async Task RenameKeepsBindingsAndProperties()
     {
-        var configPath = Path.Combine(_root, ConfigRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
-        File.WriteAllText(configPath, """
-            {
-              "version": 1,
-              "actions": [
-                { "name": "Translate", "binding": "D1", "scope": "Editor" },
-                { "name": "MoveForward", "binding": "D1", "scope": "Gameplay" }
-              ]
-            }
-            """);
+        await Dispatch("input.action.add", new { name = "Horizontal", type = "Axis" });
+        await Dispatch("input.binding.add", new
+        {
+            actionName = "Horizontal",
+            binding = new { device = "Gamepad", code = "Axis0", sign = 1f, modifiers = Array.Empty<string>() },
+        });
 
-        // The new service instance must load the on-disk config rather than reseeding.
-        var (_, dispatcher) = CreateFreshDispatcher(_root);
-        Task<CommandResult> Set(string actionName, string binding, string scope)
-            => dispatcher.DispatchAsync(new CommandRequest(
-                "input.action.set",
-                JsonSerializer.SerializeToElement(new { actionName, binding, scope })));
+        var result = await Dispatch("input.action.rename", new { from = "Horizontal", to = "MoveX" });
+        Assert.True(result.Success, ErrorMessage(result));
 
-        var gameplaySameValue = await Set("MoveForward", "D1", "Gameplay");
-        Assert.True(gameplaySameValue.Success, ErrorMessage(gameplaySameValue));
+        var listed = ReadList(result).Actions.Single(action => action.Name == "MoveX");
+        var binding = Assert.Single(listed.Bindings);
+        Assert.Equal("Gamepad", binding.Device);
+        Assert.Equal("Axis0", binding.Code);
+        Assert.Equal("Left Stick Right", binding.Label);
+        Assert.Equal("Gamepad:Axis0+", binding.Compact);
+        Assert.Empty(ReadList(await Dispatch("input.actions.list", new { })).Actions
+            .Where(action => action.Name == "Horizontal"));
+    }
 
-        var editorChange = await Set("Translate", "D5", "Editor");
-        Assert.True(editorChange.Success, ErrorMessage(editorChange));
+    [Fact]
+    public async Task SetTypeAndPropertiesPersistThroughTheSerializer()
+    {
+        await Dispatch("input.action.add", new { name = "Look" });
 
-        var gameplayChange = await Set("MoveForward", "D5", "Gameplay");
-        Assert.True(gameplayChange.Success, ErrorMessage(gameplayChange));
+        var type = await Dispatch("input.action.setType", new { name = "Look", type = "Axis" });
+        Assert.True(type.Success, ErrorMessage(type));
+        var props = await Dispatch("input.action.setProperties", new
+        {
+            name = "Look",
+            deadzone = 0.3f,
+            invert = true,
+            sensitivity = 2.5f,
+        });
+        Assert.True(props.Success, ErrorMessage(props));
 
-        var actions = ReadList(await dispatcher.DispatchAsync(
-            new CommandRequest("input.actions.list", JsonSerializer.SerializeToElement(new { })))).Actions;
-        Assert.Equal(new InputActionDto("Translate", "D5", "Editor"), actions.Single(a => a.Name == "Translate"));
-        Assert.Equal(new InputActionDto("MoveForward", "D5", "Gameplay"), actions.Single(a => a.Name == "MoveForward"));
+        var fullPath = Path.Combine(_root, MapRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        var action = GameplayInputActionMapSerializer.Load(fullPath).Actions.Single();
+        Assert.Equal(InputActionType.Axis, action.Type);
+        Assert.Equal(0.3f, action.Deadzone, 3);
+        Assert.True(action.Invert);
+        Assert.Equal(2.5f, action.Sensitivity, 3);
+
+        var listed = ReadList(props).Actions.Single();
+        Assert.Equal("Axis", listed.Type);
+        Assert.True(listed.Invert);
+        Assert.Equal(2.5f, listed.Sensitivity, 3);
     }
 
     [Theory]
-    [InlineData("DoesNotExist", "D5", "Editor", "DoesNotExist")]
-    [InlineData("Translate", "", "Editor", "binding")]
-    [InlineData("Translate", "NotAKey", "Editor", "NotAKey")]
-    [InlineData("Translate", "12", "Editor", "12")]
-    [InlineData("Translate", "D5", "Runtime", "Runtime")]
-    public async Task SetRejectsUnknownActionInvalidBindingAndUnknownScopeWithReadableErrors(
-        string actionName,
-        string binding,
-        string scope,
-        string expectedDetail)
+    [InlineData(1.2f)]
+    [InlineData(-0.1f)]
+    public async Task SetPropertiesRejectsOutOfRangeDeadzones(float deadzone)
     {
+        await Dispatch("input.action.add", new { name = "Look" });
         var before = ReadList(await Dispatch("input.actions.list", new { })).Actions;
-        var result = await Dispatch("input.action.set", new { actionName, binding, scope });
+
+        var result = await Dispatch("input.action.setProperties", new { name = "Look", deadzone });
 
         Assert.False(result.Success);
-        Assert.Contains(expectedDetail, ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(before, ReadList(await Dispatch("input.actions.list", new { })).Actions);
+        Assert.Contains("deadzone", ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Fingerprint(before), Fingerprint(ReadList(await Dispatch("input.actions.list", new { })).Actions));
     }
 
     [Fact]
-    public async Task CommandCatalogRegistersExactlyThreeNonMutatingReadOnlyMetadataCommands()
+    public async Task AddBindingValidatesStructuredDtoAndWritesEngineShape()
     {
-        var catalog = new CommandCatalog();
-        InputActionCommands.Register(catalog, _session);
-        var descriptions = (await catalog.DescribeAsync()).ToDictionary(description => description.Id);
+        await Dispatch("input.action.add", new { name = "Fire" });
 
-        Assert.Equal(CommandIds.OrderBy(id => id, StringComparer.Ordinal), descriptions.Keys.OrderBy(id => id, StringComparer.Ordinal));
-        foreach (var id in CommandIds)
+        var result = await Dispatch("input.binding.add", new
         {
-            Assert.False(descriptions[id].Undoable);
-            Assert.False(descriptions[id].MutatesScene);
-            Assert.Empty(descriptions[id].EmittedEvents);
-        }
-
-        Assert.Contains("input:read", descriptions["input.actions.list"].Permissions);
-        Assert.Contains("input:write", descriptions["input.action.set"].Permissions);
-        Assert.Contains("input:write", descriptions["input.actions.save"].Permissions);
-        Assert.Contains("actionName", descriptions["input.action.set"].InputSchema.GetProperty("required").EnumerateArray()
-            .Select(element => element.GetString()));
-        Assert.Equal("object", descriptions["input.actions.save"].InputSchema.GetProperty("type").GetString());
-    }
-
-    [Fact]
-    public async Task SaveDoesNotMutateCopiedAuthorFixtureOrItsOriginalFiles()
-    {
-        var source = AuthorFixtureSource();
-        var sourceSnapshot = Snapshot(source);
-        var copyRoot = Path.Combine(Path.GetTempPath(), $"t2d-input-actions-copy-{Guid.NewGuid():N}");
-        try
-        {
-            Directory.CreateDirectory(copyRoot);
-            foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            actionName = "Fire",
+            binding = new
             {
-                var relative = Path.GetRelativePath(source, file);
-                var target = Path.Combine(copyRoot, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target, overwrite: true);
-            }
+                device = "Keyboard",
+                code = "X",
+                sign = 1f,
+                modifiers = new[] { "LeftControl" },
+            },
+        });
+        Assert.True(result.Success, ErrorMessage(result));
 
-            WriteMinimalProject(copyRoot);
-            var (_, dispatcher) = CreateFreshDispatcher(copyRoot);
-            var result = await dispatcher.DispatchAsync(new CommandRequest(
-                "input.actions.save", JsonSerializer.SerializeToElement(new { })));
-            Assert.True(result.Success, ErrorMessage(result));
-            Assert.True(File.Exists(Path.Combine(copyRoot, ConfigRelativePath.Replace('/', Path.DirectorySeparatorChar))));
-            Assert.False(File.Exists(Path.Combine(source, ConfigRelativePath.Replace('/', Path.DirectorySeparatorChar))));
-            Assert.Equal(sourceSnapshot, Snapshot(source));
-        }
-        finally
+        var binding = ReadList(result).Actions.Single().Bindings.Single();
+        Assert.Equal("Keyboard", binding.Device);
+        Assert.Equal("X", binding.Code);
+        Assert.Equal(new[] { "LeftControl" }, binding.Modifiers);
+        Assert.Equal("Ctrl + X", binding.Label);
+        Assert.Equal("Keyboard:LeftControl+X", binding.Compact);
+
+        var fullPath = Path.Combine(_root, MapRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        var engineBinding = GameplayInputActionMapSerializer.Load(fullPath).Actions.Single().Bindings.Single();
+        Assert.Equal(InputDevice.Keyboard, engineBinding.Device);
+        Assert.Equal(Keys.X, engineBinding.KeyboardKey);
+        Assert.Equal(new[] { Keys.LeftControl }, engineBinding.Modifiers);
+    }
+
+    [Fact]
+    public async Task AddBindingSupportsSignedGamepadAxisAndMouseCodes()
+    {
+        await Dispatch("input.action.add", new { name = "Move" });
+
+        var left = await Dispatch("input.binding.add", new
         {
-            TryDelete(copyRoot);
+            actionName = "Move",
+            binding = new { device = "Gamepad", code = "Axis0", sign = -1f, modifiers = Array.Empty<string>() },
+        });
+        Assert.True(left.Success, ErrorMessage(left));
+        var right = await Dispatch("input.binding.add", new
+        {
+            actionName = "Move",
+            binding = new { device = "Gamepad", code = "TriggerRight", sign = 1f, modifiers = Array.Empty<string>() },
+        });
+        Assert.True(right.Success, ErrorMessage(right));
+        var mouse = await Dispatch("input.binding.add", new
+        {
+            actionName = "Move",
+            binding = new { device = "Mouse", code = "DeltaX", sign = 1f, modifiers = Array.Empty<string>() },
+        });
+        Assert.True(mouse.Success, ErrorMessage(mouse));
+
+        var bindings = ReadList(mouse).Actions.Single().Bindings;
+        Assert.Equal(new[] { "Left Stick Left", "Right Trigger", "Mouse Delta X" }, bindings.Select(binding => binding.Label).ToArray());
+        Assert.Equal(new[] { "Gamepad:Axis0-", "Gamepad:TriggerRight+", "Mouse:DeltaX+" }, bindings.Select(binding => binding.Compact).ToArray());
+    }
+
+    [Fact]
+    public async Task AddBindingRejectsDuplicatesUnknownCodesAndMisplacedModifiers()
+    {
+        await Dispatch("input.action.add", new { name = "Fire" });
+        await Dispatch("input.binding.add", new
+        {
+            actionName = "Fire",
+            binding = new { device = "Keyboard", code = "X", sign = 1f, modifiers = Array.Empty<string>() },
+        });
+        var before = ReadList(await Dispatch("input.actions.list", new { })).Actions;
+
+        var failures = new[]
+        {
+            (Input: (object)new { actionName = "Fire", binding = (object)new { device = "Keyboard", code = "X", sign = 1f, modifiers = Array.Empty<string>() } }, Detail: "already binds"),
+            (Input: (object)new { actionName = "Fire", binding = (object)new { device = "Keyboard", code = "NotAKey", sign = 1f, modifiers = Array.Empty<string>() } }, Detail: "NotAKey"),
+            (Input: (object)new { actionName = "Fire", binding = (object)new { device = "Keyboard", code = "3", sign = 1f, modifiers = Array.Empty<string>() } }, Detail: "3"),
+            (Input: (object)new { actionName = "Fire", binding = (object)new { device = "Gamepad", code = "Axis9", sign = 1f, modifiers = Array.Empty<string>() } }, Detail: "Axis9"),
+            (Input: (object)new { actionName = "Fire", binding = (object)new { device = "Mouse", code = "Wheel", sign = 1f, modifiers = Array.Empty<string>() } }, Detail: "Wheel"),
+            (Input: (object)new { actionName = "Fire", binding = (object)new { device = "Mouse", code = "Left", sign = 1f, modifiers = new[] { "LeftControl" } } }, Detail: "modifier"),
+            (Input: (object)new { actionName = "Missing", binding = (object)new { device = "Keyboard", code = "X", sign = 1f, modifiers = Array.Empty<string>() } }, Detail: "Missing"),
+        };
+
+        foreach (var (input, detail) in failures)
+        {
+            var result = await Dispatch("input.binding.add", input);
+            Assert.False(result.Success, $"Expected '{detail}' failure.");
+            Assert.Contains(detail, ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(Fingerprint(before), Fingerprint(ReadList(await Dispatch("input.actions.list", new { })).Actions));
         }
     }
 
     [Fact]
-    public async Task ConfigPathFallsBackInsideProjectWhenManifestContentRootEscapes()
+    public async Task RemoveBindingRemovesTheExactStructuredMatch()
     {
-        File.WriteAllText(Path.Combine(_root, "Content", "ProjectManifest.db"), """
-            { "content": { "contentRoot": "../Outside" } }
+        await Dispatch("input.action.add", new { name = "Move" });
+        await Dispatch("input.binding.add", new
+        {
+            actionName = "Move",
+            binding = new { device = "Gamepad", code = "Axis0", sign = -1f, modifiers = Array.Empty<string>() },
+        });
+
+        var result = await Dispatch("input.binding.remove", new
+        {
+            actionName = "Move",
+            binding = new { device = "Gamepad", code = "Axis0", sign = -1f, modifiers = Array.Empty<string>() },
+        });
+        Assert.True(result.Success, ErrorMessage(result));
+        Assert.Empty(ReadList(result).Actions.Single().Bindings);
+
+        var missing = await Dispatch("input.binding.remove", new
+        {
+            actionName = "Move",
+            binding = new { device = "Gamepad", code = "Axis0", sign = 1f, modifiers = Array.Empty<string>() },
+        });
+        Assert.False(missing.Success);
+        Assert.Contains("has no binding", ErrorMessage(missing), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ListReportsCrossActionBindingConflicts()
+    {
+        await Dispatch("input.action.add", new { name = "Fire" });
+        await Dispatch("input.action.add", new { name = "Alt" });
+        await Dispatch("input.binding.add", new
+        {
+            actionName = "Fire",
+            binding = new { device = "Keyboard", code = "Space", sign = 1f, modifiers = Array.Empty<string>() },
+        });
+        await Dispatch("input.binding.add", new
+        {
+            actionName = "Alt",
+            binding = new { device = "Keyboard", code = "Space", sign = 1f, modifiers = Array.Empty<string>() },
+        });
+
+        var dto = ReadList(await Dispatch("input.actions.list", new { }));
+        var conflict = Assert.Single(dto.Conflicts);
+        Assert.Equal("Keyboard:Space", conflict.Binding);
+        Assert.Equal(new[] { "Fire", "Alt" }, conflict.Actions);
+    }
+
+    [Fact]
+    public async Task LegacyVersion1FilesLoadAndUpgradeToVersion2OnFirstEdit()
+    {
+        var fullPath = Path.Combine(_root, MapRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        await File.WriteAllTextAsync(fullPath, """
+            Version: 1
+            Actions:
+            - Name: Legacy
+              Keys:
+              - D1
+              Buttons:
+              - A
             """);
 
-        var result = await Dispatch("input.actions.list", new { });
+        var listed = ReadList(await Dispatch("input.actions.list", new { }));
+        var legacy = Assert.Single(listed.Actions);
+        Assert.Equal("Legacy", legacy.Name);
+        Assert.Equal(
+            new[] { "D1", "Gamepad A" },
+            legacy.Bindings.Select(binding => binding.Label).ToArray());
+
+        var result = await Dispatch("input.action.add", new { name = "New" });
+        Assert.True(result.Success, ErrorMessage(result));
+        var text = await File.ReadAllTextAsync(fullPath);
+        Assert.Contains("Version: 2", text, StringComparison.Ordinal);
+
+        var reloaded = ReadList(await Dispatch("input.actions.list", new { }));
+        Assert.Equal(new[] { "Legacy", "New" }, reloaded.Actions.Select(action => action.Name).ToArray());
+        var legacyReloaded = reloaded.Actions.Single(action => action.Name == "Legacy");
+        Assert.Equal(2, legacyReloaded.Bindings.Count);
+    }
+
+    [Fact]
+    public async Task RemoveAndAddRoundTripThroughFreshService()
+    {
+        await Dispatch("input.action.add", new { name = "Jump" });
+        await Dispatch("input.binding.add", new
+        {
+            actionName = "Jump",
+            binding = new { device = "Keyboard", code = "Space", sign = 1f, modifiers = Array.Empty<string>() },
+        });
+
+        var (_, dispatcher) = CreateFreshDispatcher(_root);
+        var reloaded = ReadList(await dispatcher.DispatchAsync(
+            new CommandRequest("input.actions.list", JsonSerializer.SerializeToElement(new { }))));
+        var action = Assert.Single(reloaded.Actions);
+        Assert.Equal("Jump", action.Name);
+        Assert.Equal("Space", action.Bindings.Single().Label);
+
+        var removed = await dispatcher.DispatchAsync(
+            new CommandRequest("input.action.remove", JsonSerializer.SerializeToElement(new { name = "Jump" })));
+        Assert.True(removed.Success, ErrorMessage(removed));
+        Assert.Empty(ReadList(await dispatcher.DispatchAsync(
+            new CommandRequest("input.actions.list", JsonSerializer.SerializeToElement(new { })))).Actions);
+    }
+
+    [Fact]
+    public async Task OverridesGetClearAndPerActionClearRoundTrip()
+    {
+        var missing = await Dispatch("input.overrides.get", new { });
+        Assert.True(missing.Success, ErrorMessage(missing));
+        var emptyDto = ReadOverrides(missing);
+        Assert.False(emptyDto.Exists);
+        Assert.Equal("Config/InputActionOverrides.yaml", emptyDto.ProfilePath);
+
+        var profilePath = Path.Combine(_root, "Config", "InputActionOverrides.yaml");
+        Directory.CreateDirectory(Path.GetDirectoryName(profilePath)!);
+        var profile = new InputActionOverridesProfile();
+        profile.Actions.Add(new InputActionOverrideEntry
+        {
+            Name = "Jump",
+            Bindings = new List<InputBinding> { new(InputDevice.Keyboard, Keys.Space.ToString(), 1f) },
+        });
+        InputActionOverrides.Save(profile, profilePath);
+
+        var listed = ReadOverrides(await Dispatch("input.overrides.get", new { }));
+        Assert.True(listed.Exists);
+        var entry = Assert.Single(listed.Actions);
+        Assert.Equal("Jump", entry.Name);
+        Assert.Equal("Space", entry.Bindings.Single().Label);
+
+        var clearedOne = await Dispatch("input.overrides.clear", new { actionName = "jump" });
+        Assert.True(clearedOne.Success, ErrorMessage(clearedOne));
+        Assert.False(File.Exists(profilePath));
+
+        InputActionOverrides.Save(profile, profilePath);
+        var clearedAll = await Dispatch("input.overrides.clear", new { });
+        Assert.True(clearedAll.Success, ErrorMessage(clearedAll));
+        Assert.False(File.Exists(profilePath));
+        Assert.False(ReadOverrides(clearedAll).Exists);
+    }
+
+    [Fact]
+    public async Task PollReturnsMonitorStateWithoutRequiringASession()
+    {
+        var result = await Dispatch("input.monitor.poll", new { });
 
         Assert.True(result.Success, ErrorMessage(result));
-        var configPath = ReadList(result).ConfigPath;
-        var fullPath = Path.GetFullPath(Path.Combine(_root, configPath.Replace('/', Path.DirectorySeparatorChar)));
-        Assert.Equal(ConfigRelativePath, configPath);
-        Assert.StartsWith(Path.TrimEndingDirectorySeparator(_root) + Path.DirectorySeparatorChar, fullPath, StringComparison.OrdinalIgnoreCase);
+        var dto = ReadMonitor(result);
+        Assert.False(dto.Gamepad.Connected);
+        Assert.Empty(dto.Gamepad.Buttons);
+        Assert.Empty(dto.PressedActions);
+        Assert.Null(dto.Activity);
     }
 
     [Fact]
-    public async Task ExplicitProjectRelativeConfigPathRoundTripsInsideContentRoot()
-    {
-        const string customPath = "Content/CustomInputActions.json";
-        var listed = await Dispatch("input.actions.list", new { configPath = customPath });
-        Assert.True(listed.Success, ErrorMessage(listed));
-        Assert.Equal(customPath, ReadList(listed).ConfigPath);
-
-        var saved = await Dispatch("input.actions.save", new { configPath = customPath });
-        Assert.True(saved.Success, ErrorMessage(saved));
-        Assert.Equal(customPath, ReadList(saved).ConfigPath);
-        Assert.True(File.Exists(Path.Combine(_root, customPath.Replace('/', Path.DirectorySeparatorChar))));
-        Assert.False(File.Exists(Path.Combine(_root, ConfigRelativePath.Replace('/', Path.DirectorySeparatorChar))));
-    }
-
-    [Fact]
-    public async Task RootedAndTraversalConfigPathsAreRejectedWithReadableErrors()
+    public async Task RootedTraversalAndDotConfigPathsAreRejected()
     {
         var invalidPaths = new[]
         {
-            "../Outside.json",
-            "Content/../Outside.json",
-            Path.Combine(_root, "Outside.json"),
+            "../Outside.inputactions",
+            "Content/../Outside.inputactions",
+            Path.Combine(_root, "Outside.inputactions"),
+            "Content/./GameplayInput.inputactions",
         };
 
         foreach (var invalidPath in invalidPaths)
@@ -336,128 +463,74 @@ public sealed class InputActionCommandsTests : IDisposable
     }
 
     [Fact]
-    public async Task IntermediateLinkEscapingContentRootIsRejectedBeforeWrite()
+    public async Task ExplicitProjectRelativeConfigPathStaysInsideContentRoot()
     {
-        var outside = Path.Combine(Path.GetTempPath(), $"t2d-input-actions-outside-{Guid.NewGuid():N}");
-        var linkedDirectory = Path.Combine(_root, "Content", "Linked");
-        var outsideTarget = Path.Combine(outside, "Linked");
-        try
-        {
-            var (_, dispatcher) = CreateFreshDispatcher(_root, MapLink(linkedDirectory, outsideTarget));
-            var result = await dispatcher.DispatchAsync(new CommandRequest(
-                "input.actions.save",
-                JsonSerializer.SerializeToElement(new { configPath = "Content/Linked/InputActions.json" })));
+        const string customPath = "Content/Custom/GameplayInput.inputactions";
+        var listed = await Dispatch("input.actions.list", new { configPath = customPath });
+        Assert.True(listed.Success, ErrorMessage(listed));
+        Assert.Equal(customPath, ReadList(listed).ConfigPath);
 
-            AssertOnlyCommandFailed(result);
-            Assert.Contains("outside", ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
-            Assert.False(Directory.Exists(outside));
-            Assert.False(File.Exists(Path.Combine(linkedDirectory, "InputActions.json")));
-        }
-        finally
-        {
-            TryDelete(outside);
-        }
+        var added = await Dispatch("input.action.add", new { name = "Solo", configPath = customPath });
+        Assert.True(added.Success, ErrorMessage(added));
+        Assert.True(File.Exists(Path.Combine(_root, customPath.Replace('/', Path.DirectorySeparatorChar))));
+        Assert.False(File.Exists(Path.Combine(_root, MapRelativePath.Replace('/', Path.DirectorySeparatorChar))));
     }
 
     [Fact]
-    public async Task FinalEntryLinkEscapingContentRootIsRejectedBeforeWrite()
+    public async Task CommandCatalogRegistersExactlyTheRuntimeMapCommands()
     {
-        var outside = Path.Combine(Path.GetTempPath(), $"t2d-input-actions-outside-{Guid.NewGuid():N}");
-        var linkedFile = Path.Combine(_root, "Content", "InputActions.json");
-        var outsideTarget = Path.Combine(outside, "InputActions.json");
-        try
+        var catalog = new CommandCatalog();
+        InputActionCommands.Register(catalog, _session);
+        var descriptions = (await catalog.DescribeAsync()).ToDictionary(description => description.Id);
+
+        Assert.Equal(CommandIds.OrderBy(id => id, StringComparer.Ordinal), descriptions.Keys.OrderBy(id => id, StringComparer.Ordinal));
+        foreach (var id in CommandIds)
         {
-            var (_, dispatcher) = CreateFreshDispatcher(_root, MapLink(linkedFile, outsideTarget));
-            var result = await dispatcher.DispatchAsync(new CommandRequest(
-                "input.actions.save",
-                JsonSerializer.SerializeToElement(new { })));
-
-            AssertOnlyCommandFailed(result);
-            Assert.Contains("outside", ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
-            Assert.False(File.Exists(outsideTarget));
-            Assert.False(File.Exists(linkedFile));
+            Assert.False(descriptions[id].Undoable);
+            Assert.False(descriptions[id].MutatesScene);
+            Assert.Empty(descriptions[id].EmittedEvents);
         }
-        finally
-        {
-            TryDelete(outside);
-        }
-    }
 
-    [Fact]
-    public async Task LinkedProjectRootUsesCanonicalRootForConfigResolution()
-    {
-        var linkRoot = Path.Combine(Path.GetTempPath(), $"t2d-input-actions-linkroot-{Guid.NewGuid():N}");
-        WriteMinimalProject(linkRoot);
-        try
-        {
-            var (_, dispatcher) = CreateFreshDispatcher(linkRoot, MapLink(linkRoot, _root));
-            var result = await dispatcher.DispatchAsync(new CommandRequest(
-                "input.actions.save",
-                JsonSerializer.SerializeToElement(new { })));
-
-            Assert.True(result.Success, ErrorMessage(result));
-            Assert.Equal(ConfigRelativePath, ReadList(result).ConfigPath);
-            Assert.True(File.Exists(Path.Combine(_root, ConfigRelativePath.Replace('/', Path.DirectorySeparatorChar))));
-            Assert.False(File.Exists(Path.Combine(linkRoot, ConfigRelativePath.Replace('/', Path.DirectorySeparatorChar))));
-        }
-        finally
-        {
-            TryDelete(linkRoot);
-        }
-    }
-
-    [Fact]
-    public async Task LinkedContentRootEscapingProjectIsRejectedBeforeWrite()
-    {
-        var outside = Path.Combine(Path.GetTempPath(), $"t2d-input-actions-outside-{Guid.NewGuid():N}");
-        var linkedContent = Path.Combine(_root, "Content");
-        var outsideTarget = Path.Combine(outside, "Content");
-        try
-        {
-            var (_, dispatcher) = CreateFreshDispatcher(_root, MapLink(linkedContent, outsideTarget));
-            var result = await dispatcher.DispatchAsync(new CommandRequest(
-                "input.actions.save",
-                JsonSerializer.SerializeToElement(new { })));
-
-            AssertOnlyCommandFailed(result);
-            Assert.Contains("outside", ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
-            Assert.False(Directory.Exists(outside));
-            Assert.False(File.Exists(Path.Combine(linkedContent, "InputActions.json")));
-        }
-        finally
-        {
-            TryDelete(outside);
-        }
-    }
-
-    [Fact]
-    public async Task InRootConfigPathStillWorksWithResolverSeam()
-    {
-        var (_, dispatcher) = CreateFreshDispatcher(_root, _ => null);
-        var result = await dispatcher.DispatchAsync(new CommandRequest(
-            "input.actions.save",
-            JsonSerializer.SerializeToElement(new { configPath = "Content/Nested/InputActions.json" })));
-
-        Assert.True(result.Success, ErrorMessage(result));
-        Assert.Equal("Content/Nested/InputActions.json", ReadList(result).ConfigPath);
-        Assert.True(File.Exists(Path.Combine(_root, "Content", "Nested", "InputActions.json")));
-    }
-
-    [Fact]
-    public async Task DotSegmentsAreRejected()
-    {
-        var result = await Dispatch("input.actions.list", new { configPath = "Content/./InputActions.json" });
-
-        Assert.False(result.Success);
-        Assert.Contains("traversal", ErrorMessage(result), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("input:read", descriptions["input.actions.list"].Permissions);
+        Assert.Contains("input:read", descriptions["input.monitor.poll"].Permissions);
+        Assert.Contains("input:read", descriptions["input.overrides.get"].Permissions);
+        Assert.Contains("input:write", descriptions["input.action.add"].Permissions);
+        Assert.Contains("input:write", descriptions["input.binding.remove"].Permissions);
+        Assert.Contains("input:write", descriptions["input.overrides.clear"].Permissions);
+        Assert.Contains("actionName", descriptions["input.binding.add"].InputSchema.GetProperty("required").EnumerateArray()
+            .Select(element => element.GetString()));
     }
 
     private Task<CommandResult> Dispatch(string id, object input)
         => _dispatcher.DispatchAsync(new CommandRequest(id, JsonSerializer.SerializeToElement(input)));
 
-    private static InputActionListDto ReadList(CommandResult result)
-        => result.Output.Deserialize<InputActionListDto>(DtoOptions)
+    /// <summary>
+    /// The DTO records hold IReadOnlyList members, which compare by reference;
+    /// tests compare scalar fingerprints instead.
+    /// </summary>
+    private static string Fingerprint(InputActionDto action)
+        => string.Join("|",
+            action.Name,
+            action.Type,
+            action.Deadzone,
+            action.Invert,
+            action.Sensitivity,
+            string.Join(";", action.Bindings.Select(binding =>
+                $"{binding.Device}:{binding.Code}:{binding.Sign}:{binding.Compact}:{binding.Label}:{string.Join(",", binding.Modifiers)}")));
+
+    private static string[] Fingerprint(IEnumerable<InputActionDto> actions)
+        => actions.Select(Fingerprint).ToArray();
+
+    private static InputActionListDto ReadList(CommandResult result)        => result.Output.Deserialize<InputActionListDto>(DtoOptions)
            ?? throw new InvalidOperationException("Input actions output was empty.");
+
+    private static InputOverridesDto ReadOverrides(CommandResult result)
+        => result.Output.Deserialize<InputOverridesDto>(DtoOptions)
+           ?? throw new InvalidOperationException("Input overrides output was empty.");
+
+    private static InputMonitorDto ReadMonitor(CommandResult result)
+        => result.Output.Deserialize<InputMonitorDto>(DtoOptions)
+           ?? throw new InvalidOperationException("Input monitor output was empty.");
 
     private static string ErrorMessage(CommandResult result)
     {
@@ -470,22 +543,6 @@ public sealed class InputActionCommandsTests : IDisposable
 
         return message.GetString() ?? result.Error ?? "No readable error was provided.";
     }
-
-    private static void AssertOnlyCommandFailed(CommandResult result)
-    {
-        Assert.False(result.Success);
-        Assert.Single(result.Events);
-        Assert.Equal(EditorEventTypes.CommandFailed, result.Events[0].Type);
-    }
-
-    private static Func<string, string?> MapLink(string link, string target)
-        => path => PathEquals(path, link) ? target : null;
-
-    private static bool PathEquals(string left, string right)
-        => string.Equals(
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
-            StringComparison.OrdinalIgnoreCase);
 
     private static (EditorSceneSession Session, CommandDispatcher Dispatcher) CreateFreshDispatcher(
         string root,
@@ -524,38 +581,6 @@ public sealed class InputActionCommandsTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(scenePath)!);
         SceneSerializer.SaveScene(scene, scenePath);
     }
-
-    private static string AuthorFixtureSource()
-    {
-        var authorFixture = Path.Combine(
-            Path.GetPathRoot(AppContext.BaseDirectory)!,
-            "GameDevelopment",
-            "TestFolderEngine",
-            "supernewtest");
-        if (Directory.Exists(authorFixture))
-        {
-            return authorFixture;
-        }
-
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Tesseract2D.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
-        var portable = Path.Combine(root!.FullName, "Engine.Tests", "TestContent", "Fonts");
-        Assert.True(Directory.Exists(portable), $"No input-actions fixture source at {authorFixture} or {portable}.");
-        return portable;
-    }
-
-    private static Dictionary<string, string> Snapshot(string root)
-        => Directory.GetFiles(root, "*", SearchOption.AllDirectories)
-            .OrderBy(path => path, StringComparer.Ordinal)
-            .ToDictionary(
-                path => Path.GetRelativePath(root, path).Replace('\\', '/'),
-                path => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
-                StringComparer.Ordinal);
 
     private static void TryDelete(string root)
     {

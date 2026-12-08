@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { hexToHsv, hsvToHex, normalizeHexInput } from '../color.js';
+import { themeDefaults } from '../generated/themeDefaults.js';
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -12,7 +13,7 @@ function fallbackHsv() {
 export default function ColorPicker({ token, value, onChange }) {
   const id = useId();
   const svRef = useRef(null);
-  const normalized = normalizeHexInput(value) ?? '#080416';
+  const normalized = normalizeHexInput(value) ?? themeDefaults[token] ?? '#080416';
   const hsv = hexToHsv(normalized) ?? fallbackHsv();
   const [hexDraft, setHexDraft] = useState(normalized);
   const [hexFocused, setHexFocused] = useState(false);

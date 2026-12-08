@@ -1,5 +1,6 @@
 {
   "id": "tilemap",
+  "category": "Content",
   "title": "Tilemap",
   "apiVersion": 1,
   "surface": "react",

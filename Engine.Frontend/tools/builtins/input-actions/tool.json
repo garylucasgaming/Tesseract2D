@@ -1,5 +1,6 @@
 {
   "id": "input-actions",
+  "category": "Content",
   "title": "Input Actions",
   "apiVersion": 1,
   "surface": "react",
@@ -7,8 +8,16 @@
   "permissions": ["tools:read", "input:read", "input:write"],
   "commands": [
     "input.actions.list",
-    "input.action.set",
-    "input.actions.save"
+    "input.action.add",
+    "input.action.remove",
+    "input.action.rename",
+    "input.action.setType",
+    "input.action.setProperties",
+    "input.binding.add",
+    "input.binding.remove",
+    "input.overrides.get",
+    "input.overrides.clear",
+    "input.monitor.poll"
   ],
   "events": ["CommandFailed"],
   "menu": "Window/Input Actions",

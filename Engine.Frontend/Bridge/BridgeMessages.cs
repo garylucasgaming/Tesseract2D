@@ -48,7 +48,13 @@ public static class BridgeMessages
             ["output"] = result.Success ? result.Output : null,
             ["error"] = result.Success
                 ? null
-                : new { code = result.Error ?? CommandErrors.CommandFailed, message = DescribeError(result.Error) },
+                : new
+                {
+                    code = result.Error ?? CommandErrors.CommandFailed,
+                    message = string.IsNullOrWhiteSpace(result.Message)
+                        ? DescribeError(result.Error)
+                        : result.Message,
+                },
         };
 
         return JsonSerializer.Serialize(envelope);

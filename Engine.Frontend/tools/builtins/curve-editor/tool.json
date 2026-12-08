@@ -1,5 +1,6 @@
 {
   "id": "curve-editor",
+  "category": "Graph",
   "title": "CurveEditor",
   "apiVersion": 1,
   "surface": "react",

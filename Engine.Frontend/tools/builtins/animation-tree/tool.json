@@ -1,0 +1,27 @@
+{
+  "id": "animation-tree",
+  "category": "Graph",
+  "title": "AnimationTree",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write", "property:read"],
+  "commands": [
+    "animtree.list",
+    "animtree.get",
+    "animtree.open",
+    "animtree.save",
+    "animtree.validate",
+    "graph.nodeTypes",
+    "spritesheet.keys",
+    "spritesheet.get",
+    "component.types.list",
+    "property.describe",
+    "command.describe",
+    "tools.reload"
+  ],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/AnimationTree",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 960, "height": 620 }
+}

@@ -1,7 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -20,7 +20,11 @@
 
   <ItemGroup>
     <None Update="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- theme.cssinfo.get serves the generated token css for the CSS inspector;
+         keep it next to the shell html like index.html. -->
+    <None Include="frontend\src\generated\theme.css" Link="wwwroot\generated\theme.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="tools\builtins\**\*" Link="Tools\builtins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Editor.Backend\Graphs\NodeTypes\*.nodetype.yaml" Link="Graphs\NodeTypes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

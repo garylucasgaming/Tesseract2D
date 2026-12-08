@@ -1,5 +1,6 @@
 {
   "id": "sprite-editor",
+  "category": "Content",
   "title": "SpriteEditor",
   "apiVersion": 1,
   "surface": "react",

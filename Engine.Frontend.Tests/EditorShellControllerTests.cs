@@ -125,6 +125,41 @@ public class EditorShellControllerTests
     private static EditorShellController CreateController(
         Action startViewport,
         Action<ViewportPlacement> applyPlacement,
-        Action onClosing)
-        => new(() => new Point(10, 20), startViewport, applyPlacement, onClosing);
+        Action onClosing,
+        Action<bool>? setViewportOccluded = null)
+        => new(() => new Point(10, 20), startViewport, applyPlacement, onClosing, setViewportOccluded: setViewportOccluded);
+
+    [Fact]
+    public void OcclusionMessagesForwardToTheCoordinatorCallback()
+    {
+        var occludedStates = new List<bool>();
+        var controller = CreateController(() => { }, _ => { }, () => { }, occludedStates.Add);
+
+        Assert.True(controller.TryHandleViewportOcclusion("""{"type":"viewport-occlusion","occluded":true}"""));
+        Assert.True(controller.TryHandleViewportOcclusion("""{"type":"viewport-occlusion","occluded":false}"""));
+
+        Assert.Equal(new[] { true, false }, occludedStates);
+    }
+
+    [Fact]
+    public void InvalidOcclusionMessagesAreNotHandled()
+    {
+        var occludedStates = new List<bool>();
+        var controller = CreateController(() => { }, _ => { }, () => { }, occludedStates.Add);
+
+        Assert.False(controller.TryHandleViewportOcclusion("""{"type":"viewport-slot","x":1,"y":1,"width":1,"height":1}"""));
+        Assert.False(controller.TryHandleViewportOcclusion("""{"type":"viewport-occlusion","occluded":"yes"}"""));
+        Assert.False(controller.TryHandleViewportOcclusion("""{"type":"viewport-occlusion"}"""));
+        Assert.False(controller.TryHandleViewportOcclusion("not json"));
+
+        Assert.Empty(occludedStates);
+    }
+
+    [Fact]
+    public void OcclusionWithoutACallbackIsStillHandled()
+    {
+        var controller = CreateController(() => { }, _ => { }, () => { });
+
+        Assert.True(controller.TryHandleViewportOcclusion("""{"type":"viewport-occlusion","occluded":true}"""));
+    }
 }

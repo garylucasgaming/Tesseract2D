@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
-import { sendCommand } from '../bridge.js';
+import { sendCommand, subscribe } from '../bridge.js';
+import { applyUserCss, loadUserCss, readUserCssPayload, themePayloadObject } from '../theme.js';
 import { beginWindowDrag } from '../windowControls.js';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
 import AssetsBrowserTool from './AssetsBrowserTool.jsx';
+import AnimationTreeTool from './AnimationTreeTool.jsx';
 import BuildTool from './BuildTool.jsx';
 import ConsoleTool from './ConsoleTool.jsx';
 import CurveEditorTool from './CurveEditorTool.jsx';
 import DatabaseTool from './DatabaseTool.jsx';
+import DialogueEditorTool from './DialogueEditorTool.jsx';
+import GraphEditorTool from './GraphEditorTool.jsx';
+import NoiseEditorTool from './NoiseEditorTool.jsx';
 import HierarchyTool from './HierarchyTool.jsx';
 import InputActionsTool from './InputActionsTool.jsx';
 import InspectorTool from './InspectorTool.jsx';
@@ -21,10 +26,14 @@ import ToolPlaceholder from './ToolPlaceholder.jsx';
 
 const REAL_TOOL_BODIES = {
   assets: AssetsBrowserTool,
+  'animation-tree': AnimationTreeTool,
   build: BuildTool,
   console: ConsoleTool,
   'curve-editor': CurveEditorTool,
   database: DatabaseTool,
+  'dialogue-editor': DialogueEditorTool,
+  'graph-editor': GraphEditorTool,
+  'noise-editor': NoiseEditorTool,
   hierarchy: HierarchyTool,
   'input-actions': InputActionsTool,
   inspector: InspectorTool,
@@ -86,6 +95,18 @@ export default function ToolHost() {
   const [manifest, setManifest] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
+
+  // Tool windows are separate documents: inject persisted user css here the
+  // same way the shell does, and re-apply when the usercss commands emit a
+  // SettingsChanged payload carrying userCss/userCssEnabled.
+  useEffect(() => {
+    loadUserCss();
+    return subscribe((envelope) => {
+      if (envelope?.name !== 'SettingsChanged') return;
+      const userCss = readUserCssPayload(themePayloadObject(envelope.payload));
+      if (userCss) applyUserCss(userCss.css, userCss.enabled);
+    });
+  }, []);
 
   useEffect(() => {
     if (!toolId) return;

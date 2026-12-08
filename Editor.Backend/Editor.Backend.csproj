@@ -15,6 +15,7 @@
   <ItemGroup>
     <None Include="..\Editor\Templates\.cs\*.tmpl" Link="Templates\.cs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Editor\Templates\.spritefont\*.spritefont" Link="Templates\.spritefont\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Graphs\NodeTypes\*.nodetype.yaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

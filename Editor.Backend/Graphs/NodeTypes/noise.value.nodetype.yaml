@@ -1,0 +1,62 @@
+Id: noise.value
+DisplayName: Value Noise
+Category: Noise
+Description: Samples seeded value noise at the input coordinates (tile coordinates; frequency is cycles per tile). Outputs raw -1..1, or 0..1 when Normalized is on; connect Z for a 3D z-level slice. Fractal applies FBM/Ridged/Ping-Pong octaves directly on this node (Octaves/Lacunarity/Gain/Weighted Strength, plus Ping-Pong Strength for pingpong); 'none' samples a single octave. Deterministic for a given seed and parameter set.
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+  - Id: y
+    Name: Y
+    Type: data:number
+    Required: true
+  - Id: z
+    Name: Z
+    Type: data:number
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: seed
+    Name: Seed
+    Type: number
+    Default: 0
+  - Id: frequency
+    Name: Frequency
+    Type: number
+    Default: 0.05
+  - Id: fractal
+    Name: Fractal
+    Type: string
+    Default: none
+    Options: [none, fbm, ridged, pingpong]
+  - Id: octaves
+    Name: Octaves
+    Type: number
+    Default: 5
+  - Id: lacunarity
+    Name: Lacunarity
+    Type: number
+    Default: 2
+  - Id: gain
+    Name: Gain
+    Type: number
+    Default: 0.5
+  - Id: weightedStrength
+    Name: Weighted Strength
+    Type: number
+    Default: 0
+  - Id: pingPongStrength
+    Name: Ping-Pong Strength
+    Type: number
+    Default: 2
+  - Id: amplitude
+    Name: Amplitude
+    Type: number
+    Default: 1
+  - Id: normalized
+    Name: Normalized (0..1)
+    Type: bool
+    Default: false

@@ -1,0 +1,8 @@
+Id: anim.entry
+DisplayName: Entry
+Category: Animation
+Description: Implicit entry node of an animation tree; playback starts at the state its flow output points to.
+Outputs:
+  - Id: out
+    Name: Out
+    Type: flow

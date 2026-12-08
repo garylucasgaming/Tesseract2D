@@ -95,10 +95,27 @@ public sealed class CurveAttribute : InspectorWidgetAttribute
 }
 
 /// <summary>
+/// Noise sampler picker backed by a <c>.noise</c> graph asset
+/// (asset key relative to the project's Noises folder).
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+public sealed class NoiseGraphAttribute : InspectorWidgetAttribute
+{
+}
+
+/// <summary>
 /// Event-chain timeline editor backed by a <c>.timeline</c> asset.
 /// </summary>
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
 public sealed class TimelineAttribute : InspectorWidgetAttribute
+{
+}
+
+/// <summary>
+/// Node graph editor backed by a <c>.graph</c> asset.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+public sealed class GraphAttribute : InspectorWidgetAttribute
 {
 }
 

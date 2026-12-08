@@ -1,0 +1,30 @@
+Id: noise.remap
+DisplayName: Remap
+Category: Noise
+Description: Remaps the input value from one range to another (default -1..1 to 0..1, the usual first step after a raw noise source). Pure value transform.
+Inputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: inMin
+    Name: In Min
+    Type: number
+    Default: -1
+  - Id: inMax
+    Name: In Max
+    Type: number
+    Default: 1
+  - Id: outMin
+    Name: Out Min
+    Type: number
+    Default: 0
+  - Id: outMax
+    Name: Out Max
+    Type: number
+    Default: 1

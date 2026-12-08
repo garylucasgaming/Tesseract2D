@@ -9,6 +9,11 @@ namespace Engine.Core.ECS.Systems
     /// an <see cref="InputActionComponent"/> and invokes that component's GameEvents.
     /// It also runs while editing/stopped, but only re-baselines component state; events
     /// fire solely while <see cref="IEngineContext.PlayState"/> is true.
+    /// <para>
+    /// Press/release events come from the manager's own edge sets — the exact flags
+    /// the static <see cref="Input"/> façade reads — so both paths share semantics,
+    /// including the focus-loss guard, action contexts and rebind re-baselining.
+    /// </para>
     /// </summary>
     public class InputActionSystem : GameSystem
     {
@@ -35,16 +40,26 @@ namespace Engine.Core.ECS.Systems
                     continue;
 
                 var actionName = component.ActionName;
-                var isDown = !string.IsNullOrWhiteSpace(actionName) &&
-                    _inputManager.IsActionDown(actionName);
+                var hasAction = !string.IsNullOrWhiteSpace(actionName);
+                var isDown = hasAction && _inputManager.IsActionDown(actionName);
 
+                // While stopped or disabled only mirror held state; a play/stop
+                // transition re-baselines so a held key never fires a new press.
                 if(!playing || !component.isEnabled)
                 {
                     component.ResetState(isDown);
                     continue;
                 }
 
-                component.Evaluate(isDown);
+                component.ResetState(isDown);
+                if(!hasAction)
+                    continue;
+
+                if(_inputManager.WasActionPressed(actionName))
+                    component.OnPressed.Invoke();
+
+                if(_inputManager.WasActionReleased(actionName))
+                    component.OnReleased.Invoke();
             }
         }
     }

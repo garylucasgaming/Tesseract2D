@@ -181,7 +181,9 @@ public static class ComponentInspectorSchemaBuilder
         AngleAttribute => InspectorWidgets.Angle,
         ColorPickerAttribute => InspectorWidgets.ColorPicker,
         CurveAttribute => InspectorWidgets.Curve,
+        NoiseGraphAttribute => InspectorWidgets.Graph,
         TimelineAttribute => InspectorWidgets.Timeline,
+        GraphAttribute => InspectorWidgets.Graph,
         GradientAttribute => InspectorWidgets.Gradient,
         ToggleButtonAttribute => InspectorWidgets.ToggleButton,
         EnumButtonsAttribute => InspectorWidgets.EnumButtons,
@@ -514,8 +516,12 @@ public static class ComponentInspectorSchemaBuilder
             AssetType: assetRef.AssetType.FullName ?? assetRef.AssetType.Name),
         CurveAttribute => new ReferenceFilter(
             AssetType: typeof(Curve).FullName ?? nameof(Curve)),
+        NoiseGraphAttribute => new ReferenceFilter(
+            AssetType: typeof(NoiseGraph).FullName ?? nameof(NoiseGraph)),
         TimelineAttribute => new ReferenceFilter(
             AssetType: typeof(Timeline).FullName ?? nameof(Timeline)),
+        GraphAttribute => new ReferenceFilter(
+            AssetType: typeof(NodeGraph).FullName ?? nameof(NodeGraph)),
         _ => null,
     };
 }

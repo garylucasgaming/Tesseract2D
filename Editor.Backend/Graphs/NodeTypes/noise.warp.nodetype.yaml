@@ -1,0 +1,59 @@
+Id: noise.warp
+DisplayName: Domain Warp
+Category: Noise
+Description: Samples seeded noise with domain warp applied to the input coordinates before sampling (the sampler's dedicated two-instance warp path). Outputs raw -1..1, or 0..1 when Normalized is on; connect Z for a 3D z-level slice.
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+  - Id: y
+    Name: Y
+    Type: data:number
+    Required: true
+  - Id: z
+    Name: Z
+    Type: data:number
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: type
+    Name: Noise Type
+    Type: string
+    Default: perlin
+    Options: [perlin, simplex, opensimplex2, opensimplex2s, value, valuecubic, worley]
+  - Id: seed
+    Name: Seed
+    Type: number
+    Default: 0
+  - Id: frequency
+    Name: Frequency
+    Type: number
+    Default: 0.05
+  - Id: warpType
+    Name: Warp Type
+    Type: string
+    Default: opensimplex2
+    Options: [opensimplex2, opensimplex2reduced, basicgrid]
+  - Id: amplitude
+    Name: Warp Amplitude
+    Type: number
+    Default: 1
+  - Id: warpOctaves
+    Name: Warp Octaves
+    Type: number
+    Default: 3
+  - Id: warpLacunarity
+    Name: Warp Lacunarity
+    Type: number
+    Default: 2
+  - Id: warpGain
+    Name: Warp Gain
+    Type: number
+    Default: 0.5
+  - Id: normalized
+    Name: Normalized (0..1)
+    Type: bool
+    Default: false

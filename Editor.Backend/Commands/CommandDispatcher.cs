@@ -135,7 +135,9 @@ public sealed class CommandDispatcher
     {
         var commandFailed = new EditorEvent(EditorEventTypes.CommandFailed, JsonSerializer.SerializeToElement(new { code = errorCode, message }), commandId);
         _eventBus.Publish(commandFailed);
-        return CommandResult.FromFailure(errorCode, new List<EditorEvent> { commandFailed });
+        // The message rides the result too so the bridge can surface the real
+        // reason to the frontend instead of the generic code description.
+        return CommandResult.FromFailure(errorCode, new List<EditorEvent> { commandFailed }, message);
     }
 
     private static bool TryValidate(JsonElement input, JsonElement schema, out string? errorCode)

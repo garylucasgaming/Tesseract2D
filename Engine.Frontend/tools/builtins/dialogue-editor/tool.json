@@ -1,0 +1,27 @@
+{
+  "id": "dialogue-editor",
+  "category": "Content",
+  "title": "Dialogue",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write", "database:read", "database:write"],
+  "commands": [
+    "dialogue.list",
+    "dialogue.open",
+    "dialogue.save",
+    "dialogue.validate",
+    "dialogue.nodeTypes",
+    "dialogue.databases",
+    "dialogue.rows",
+    "dialogue.rowSchema",
+    "dialogue.row.set",
+    "dialogue.sampleDatabase",
+    "command.describe",
+    "tools.reload"
+  ],
+  "events": ["ProjectFilesChanged", "DatabaseChanged", "CommandFailed"],
+  "menu": "Window/Dialogue",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 960, "height": 620 }
+}

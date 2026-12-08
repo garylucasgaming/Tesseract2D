@@ -16,20 +16,26 @@
   --border-muted: rgba(217, 56, 255, 0.22);
   --border-subtle: rgba(217, 56, 255, 0.38);
   --border-neutral: rgba(155, 163, 199, 0.2);
-  --border-danger: rgba(255, 42, 85, 0.45);
+  --border-danger: color-mix(in srgb, var(--neon-red) 45%, transparent);
 
   --neon-cyan: var(--t2d-cyan);
   --neon-magenta: var(--t2d-pink);
   --neon-purple: var(--t2d-violet);
-  --neon-green: #00ff9d;
-  --neon-amber: #ffb800;
-  --neon-red: #ff2a55;
+  --neon-green: var(--t2d-green);
+  --neon-amber: var(--t2d-amber);
+  --neon-red: var(--t2d-meter-hot);
+
+  /* Danger family: strong color for borders/fills, meter-red tinted toward
+     white for readable text so error text and error edges share one source. */
+  --danger: var(--neon-red);
+  --danger-text: color-mix(in srgb, var(--t2d-meter-red) 65%, white);
+  --danger-text-soft: color-mix(in srgb, var(--t2d-meter-red) 45%, white);
 
   --glow-cyan: var(--t2d-glow-cyan);
   --glow-magenta: var(--t2d-glow-pink);
-  --glow-green: 0 0 12px rgba(0, 255, 157, 0.3);
-  --glow-amber: 0 0 10px rgba(255, 184, 0, 0.2);
-  --glow-red: 0 0 10px rgba(255, 42, 85, 0.22);
+  --glow-green: 0 0 12px color-mix(in srgb, var(--neon-green) 30%, transparent);
+  --glow-amber: 0 0 10px color-mix(in srgb, var(--neon-amber) 20%, transparent);
+  --glow-red: 0 0 10px color-mix(in srgb, var(--neon-red) 22%, transparent);
 
   --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
@@ -514,7 +520,7 @@ button {
 }
 
 .hierarchy-tool .hierarchy-icon-issue {
-  color: #ff8d8d;
+  color: var(--danger-text);
 }
 
 .hierarchy-tool .hierarchy-icon-default {
@@ -540,9 +546,9 @@ button {
 }
 
 .hierarchy-delete {
-  color: #ffb4b4;
+  color: var(--danger-text-soft);
   border-color: var(--border-danger);
-  background: rgba(255, 42, 85, 0.08);
+  background: color-mix(in srgb, var(--neon-red) 8%, transparent);
 }
 
 .hierarchy-status {
@@ -564,10 +570,10 @@ button {
 .hierarchy-error {
   margin-bottom: 10px;
   padding: 8px 10px;
-  color: #ff8d8d;
+  color: var(--danger-text);
   border: 1px solid var(--border-danger);
   border-radius: 7px;
-  background: rgba(255, 42, 85, 0.08);
+  background: color-mix(in srgb, var(--neon-red) 8%, transparent);
   line-height: 1.4;
 }
 
@@ -1230,7 +1236,7 @@ button {
 }
 
 .console-kind.warn {
-  color: #ff4d4d;
+  color: var(--t2d-meter-red);
 }
 
 .waveform {
@@ -1412,7 +1418,7 @@ input[type="text"]:focus {
 
 .launcher .danger-button {
   border-color: var(--border-danger);
-  color: #ff8d8d;
+  color: var(--danger-text);
 }
 
 .launcher-status,
@@ -1427,7 +1433,7 @@ input[type="text"]:focus {
 }
 
 .launcher-error {
-  color: #ff8d8d;
+  color: var(--danger-text);
 }
 
 .empty-note {
@@ -1471,6 +1477,7 @@ input[type="text"]:focus {
   flex-direction: column;
   align-items: stretch;
   padding: 0 12px;
+  overflow: visible;
 }
 
 .filebar-row {
@@ -1478,6 +1485,7 @@ input[type="text"]:focus {
   align-items: center;
   gap: 14px;
   min-height: 38px;
+  overflow: visible;
 }
 
 .filebar-row + .filebar-row {
@@ -1521,12 +1529,136 @@ input[type="text"]:focus {
 
 .tool-buttons {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  overflow: hidden;
 }
 
 .tool-chip {
   display: inline-flex;
+}
+
+/* ALL TOOLS palette chip + popover. The anchor is position:relative so the
+   palette can escape the filebar without clipping; z-index keeps it above the
+   workspace. Surface language mirrors .hierarchy-context-menu. */
+.tools-palette-anchor {
+  position: relative;
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.tools-all-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  color: var(--t2d-cyan);
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.72);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.tools-all-button[aria-expanded='true'] {
+  background: rgba(36, 230, 255, 0.12);
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+.tools-open-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 14px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  color: var(--t2d-cyan);
+  background: rgba(36, 230, 255, 0.16);
+  font-size: 9px;
+}
+
+.tools-palette {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 264px;
+  max-height: 340px;
+  padding: 8px;
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.96);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  text-align: left;
+}
+
+.tools-palette-search {
+  margin-bottom: 6px;
+  padding: 5px 8px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 5px;
+  background: rgba(8, 4, 22, 0.66);
+  font: inherit;
+  font-size: 10px;
+}
+
+.tools-palette-list {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.tools-palette-category {
+  padding: 5px 6px 3px;
+  color: var(--t2d-text-muted);
+}
+
+.tools-palette-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--t2d-text-primary);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.tools-palette-row.is-selected,
+.tools-palette-row:hover {
+  background: rgba(36, 230, 255, 0.14);
+}
+
+.tools-palette-empty {
+  padding: 10px 6px;
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+}
+
+.tools-palette-hint {
+  padding-top: 6px;
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.tools-open-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--t2d-cyan);
+  box-shadow: var(--t2d-glow-cyan);
 }
 
 .editor-workspace {
@@ -1727,7 +1859,7 @@ input[type="text"]:focus {
 
 .console-kind.warning,
 .console-kind.error {
-  color: #ff8d8d;
+  color: var(--danger-text);
 }
 
 .console-message.info {
@@ -1735,11 +1867,11 @@ input[type="text"]:focus {
 }
 
 .console-message.warning {
-  color: #ffc46b;
+  color: var(--neon-amber);
 }
 
 .console-message.error {
-  color: #ff8d8d;
+  color: var(--danger-text);
 }
 
 .console-message.print {
@@ -1807,12 +1939,11 @@ input[type="text"]:focus {
   padding: 0 4px 4px 0;
 }
 
+/* Layout/typography only: fill and edge come from the shared chamfer
+   recipe further down in this file. */
 .console-tool .console-level {
   padding: 5px 8px;
   color: var(--t2d-text-muted);
-  border: 1px solid var(--border-muted);
-  border-radius: 6px;
-  background: rgba(8, 4, 22, 0.72);
   cursor: pointer;
   font-size: 9px;
   font-weight: 700;
@@ -1822,9 +1953,6 @@ input[type="text"]:focus {
 
 .console-tool .console-level.active {
   color: var(--t2d-cyan);
-  border-color: var(--t2d-border-active);
-  background: rgba(36, 230, 255, 0.12);
-  box-shadow: var(--t2d-glow-cyan);
 }
 
 .console-tool .console-count {
@@ -1948,10 +2076,10 @@ input[type="text"]:focus {
 .inspector-error {
   margin: 0;
   padding: 8px 10px;
-  color: #ff8d8d;
+  color: var(--danger-text);
   border: 1px solid var(--border-danger);
   border-radius: 7px;
-  background: rgba(255, 42, 85, 0.08);
+  background: color-mix(in srgb, var(--neon-red) 8%, transparent);
   line-height: 1.4;
 }
 
@@ -2029,10 +2157,10 @@ input[type="text"]:focus {
 
 .inspector-card-remove {
   flex: 0 0 28px;
-  color: #ffb4b4;
+  color: var(--danger-text-soft);
   border: 0;
   border-radius: 0 8px 0 0;
-  background: rgba(255, 42, 85, 0.08);
+  background: color-mix(in srgb, var(--neon-red) 8%, transparent);
   cursor: pointer;
   font-size: 15px;
   line-height: 1;
@@ -2062,7 +2190,7 @@ input[type="text"]:focus {
 }
 
 .inspector-card-remove:hover:not(:disabled) {
-  background: rgba(255, 42, 85, 0.18);
+  background: color-mix(in srgb, var(--neon-red) 18%, transparent);
 }
 
 .inspector-card-remove:disabled {
@@ -2129,8 +2257,8 @@ input[type="text"]:focus {
 
 .inspector-helpbox-error {
   border-color: var(--border-danger);
-  background: rgba(255, 42, 85, 0.08);
-  color: #ffb4b4;
+  background: color-mix(in srgb, var(--neon-red) 8%, transparent);
+  color: var(--danger-text-soft);
 }
 
 .inspector-foldout {
@@ -2536,20 +2664,20 @@ input[type="text"]:focus {
   grid-column: 1 / -1;
   margin: 0;
   padding: 8px 10px;
-  color: #ff8d8d;
+  color: var(--danger-text);
   border: 1px solid var(--border-danger);
   border-radius: 7px;
-  background: rgba(255, 42, 85, 0.08);
+  background: color-mix(in srgb, var(--neon-red) 8%, transparent);
   line-height: 1.4;
 }
 
 .database-tool .database-dismiss-failures {
   margin-left: 8px;
   padding: 2px 8px;
-  color: #ffd0d0;
+  color: var(--danger-text-soft);
   border: 1px solid var(--border-danger);
   border-radius: 5px;
-  background: rgba(255, 42, 85, 0.12);
+  background: color-mix(in srgb, var(--neon-red) 12%, transparent);
   font-size: 10px;
 }
 
@@ -2971,10 +3099,10 @@ input[type="text"]:focus {
 .assets-browser-tool .assets-error {
   margin: 0;
   padding: 8px 10px;
-  color: #ff8d8d;
+  color: var(--danger-text);
   border: 1px solid var(--border-danger);
   border-radius: 7px;
-  background: rgba(255, 42, 85, 0.08);
+  background: color-mix(in srgb, var(--neon-red) 8%, transparent);
   line-height: 1.4;
 }
 
@@ -3169,16 +3297,13 @@ input[type="text"]:focus {
 }
 
 .build-tool .build-unavailable {
-  color: #ff8d8d;
+  color: var(--danger-text);
 }
 
 .build-tool .build-run {
   min-height: 30px;
   padding: 6px 12px;
   color: var(--t2d-text-primary);
-  border: 1px solid var(--t2d-border-active);
-  border-radius: 6px;
-  background: rgba(36, 230, 255, 0.12);
   cursor: pointer;
   font-size: 10px;
   font-weight: 700;
@@ -3449,6 +3574,32 @@ input[type="text"]:focus {
   flex: 0 0 14px;
 }
 
+/* Icon stroke colors route through theme tokens so they follow runtime
+   theme overrides instead of hardcoding palette hexes in JSX. */
+.assets-browser-tool .asset-tree-icon path {
+  stroke: var(--t2d-text-muted);
+}
+
+.assets-browser-tool .asset-tree-icon--folder path {
+  stroke: var(--neon-amber);
+}
+
+.assets-browser-tool .asset-tree-icon--scene path {
+  stroke: var(--neon-cyan);
+}
+
+.assets-browser-tool .asset-tree-icon--script path {
+  stroke: var(--neon-purple);
+}
+
+.assets-browser-tool .asset-tree-icon--data path {
+  stroke: var(--neon-green);
+}
+
+.assets-browser-tool .asset-tree-icon--image path {
+  stroke: var(--neon-magenta);
+}
+
 .assets-browser-tool .asset-tree-chevron {
   padding: 2px;
   color: var(--t2d-cyan);
@@ -3675,6 +3826,30 @@ input[type="text"]:focus {
   overflow-wrap: anywhere;
   color: var(--t2d-text-muted);
   font-size: 10px;
+}
+
+/* Global effect toggles (Phase 2): diamond checkbox rows above the colors. */
+.preference-toggle-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.preference-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.preference-toggle-label .preference-name {
+  font-size: 11px;
+  color: var(--t2d-text-primary);
+}
+
+/* The rotated diamond shifts its visual box; give the label breathing room so
+   the checkbox does not collide with the row edge or the label text. */
+.preference-toggle-row input[type="checkbox"] {
+  margin: 0 4px 0 2px;
 }
 
 .preference-reset {
@@ -3960,35 +4135,35 @@ input[type="text"]:focus {
 
 .simulation-button.simulation-play.is-active {
   --chamfer-edge: var(--neon-green);
-  --chamfer-fill: rgba(0, 255, 157, 0.12);
+  --chamfer-fill: color-mix(in srgb, var(--neon-green) 12%, transparent);
   color: var(--neon-green);
   filter: drop-shadow(var(--glow-green));
 }
 
 .simulation-button.simulation-play.is-active:hover:not(:disabled) {
-  --chamfer-fill: rgba(0, 255, 157, 0.2);
+  --chamfer-fill: color-mix(in srgb, var(--neon-green) 20%, transparent);
 }
 
 .simulation-button.simulation-pause.is-active {
   --chamfer-edge: var(--neon-amber);
-  --chamfer-fill: rgba(255, 184, 0, 0.12);
+  --chamfer-fill: color-mix(in srgb, var(--neon-amber) 12%, transparent);
   color: var(--neon-amber);
   filter: drop-shadow(var(--glow-amber));
 }
 
 .simulation-button.simulation-pause.is-active:hover:not(:disabled) {
-  --chamfer-fill: rgba(255, 184, 0, 0.2);
+  --chamfer-fill: color-mix(in srgb, var(--neon-amber) 20%, transparent);
 }
 
 .simulation-button.simulation-stop.is-active {
   --chamfer-edge: var(--neon-red);
-  --chamfer-fill: rgba(255, 42, 85, 0.12);
+  --chamfer-fill: color-mix(in srgb, var(--neon-red) 12%, transparent);
   color: var(--neon-red);
   filter: drop-shadow(var(--glow-red));
 }
 
 .simulation-button.simulation-stop.is-active:hover:not(:disabled) {
-  --chamfer-fill: rgba(255, 42, 85, 0.2);
+  --chamfer-fill: color-mix(in srgb, var(--neon-red) 20%, transparent);
 }
 
 /* Tiered border hierarchy: inactive chips/inputs stay muted. */
@@ -4091,7 +4266,8 @@ input[type="text"]:focus {
 
 /* Diamond toggles for boolean fields and the read-only Active flag. */
 .inspector-field input[type="checkbox"],
-.inspector-toggle-row input[type="checkbox"] {
+.inspector-toggle-row input[type="checkbox"],
+.preference-toggle-row input[type="checkbox"] {
   width: 13px;
   min-width: 13px;
   height: 13px;
@@ -4108,20 +4284,23 @@ input[type="text"]:focus {
 }
 
 .inspector-field input[type="checkbox"]:checked,
-.inspector-toggle-row input[type="checkbox"]:checked {
+.inspector-toggle-row input[type="checkbox"]:checked,
+.preference-toggle-row input[type="checkbox"]:checked {
   border-color: var(--neon-cyan);
   background: var(--neon-cyan);
   box-shadow: var(--glow-cyan);
 }
 
 .inspector-field input[type="checkbox"]:focus-visible,
-.inspector-toggle-row input[type="checkbox"]:focus-visible {
+.inspector-toggle-row input[type="checkbox"]:focus-visible,
+.preference-toggle-row input[type="checkbox"]:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px rgba(36, 230, 255, 0.35), var(--glow-cyan);
 }
 
 .inspector-field input[type="checkbox"]:disabled,
-.inspector-toggle-row input[type="checkbox"]:disabled {
+.inspector-toggle-row input[type="checkbox"]:disabled,
+.preference-toggle-row input[type="checkbox"]:disabled {
   opacity: 0.75;
   cursor: default;
 }
@@ -4246,7 +4425,9 @@ input[type="number"] {
   box-shadow: var(--bloom-cyan);
 }
 
-/* Chamfered launcher + tool action buttons. */
+/* Chamfered launcher + tool action buttons.
+   Gold-standard convention (matches the shell buttons): black fill with
+   white text at rest; cyan wash + bloom on hover/active only. */
 .launcher .primary-button,
 .launcher .recent-actions button,
 .launcher .menu-button,
@@ -4263,11 +4444,12 @@ input[type="number"] {
 .tilemap-tool .paint-mode-toggle,
 .input-actions-tool .input-actions-save,
 .scripts-tool .scripts-open-code,
+.build-tool .build-run,
 .managers-systems-tool .lifecycle-reload-types,
 .preferences-tool .preference-reset,
 .preferences-tool .preference-save {
   --chamfer-cut: 7px;
-  --chamfer-fill: rgba(36, 230, 255, 0.1);
+  --chamfer-fill: var(--bg-input);
   --chamfer-edge: var(--border-subtle);
   position: relative;
   border: 0;
@@ -4299,6 +4481,7 @@ input[type="number"] {
 .tilemap-tool .paint-mode-toggle::before,
 .input-actions-tool .input-actions-save::before,
 .scripts-tool .scripts-open-code::before,
+.build-tool .build-run::before,
 .managers-systems-tool .lifecycle-reload-types::before,
 .preferences-tool .preference-reset::before,
 .preferences-tool .preference-save::before {
@@ -4331,8 +4514,8 @@ input[type="number"] {
 .launcher .recent-actions .danger-button,
 .database-tool .database-delete-row {
   --chamfer-edge: var(--neon-red);
-  --chamfer-fill: rgba(255, 42, 85, 0.12);
-  color: #ff8d8d;
+  --chamfer-fill: color-mix(in srgb, var(--neon-red) 12%, transparent);
+  color: var(--danger-text);
 }
 
 .database-tool .database-select-row {
@@ -4372,6 +4555,7 @@ input[type="number"] {
 .tilemap-tool .paint-mode-toggle:hover:not(:disabled),
 .input-actions-tool .input-actions-save:hover:not(:disabled),
 .scripts-tool .scripts-open-code:hover:not(:disabled),
+.build-tool .build-run:hover:not(:disabled),
 .managers-systems-tool .lifecycle-reload-types:hover:not(:disabled),
 .preferences-tool .preference-reset:hover:not(:disabled),
 .preferences-tool .preference-save:hover:not(:disabled) {
@@ -4381,7 +4565,7 @@ input[type="number"] {
 
 .launcher .recent-actions .danger-button:hover,
 .database-tool .database-delete-row:hover:not(:disabled) {
-  --chamfer-fill: rgba(255, 42, 85, 0.2);
+  --chamfer-fill: color-mix(in srgb, var(--neon-red) 20%, transparent);
   filter: var(--bloom-pink-filter);
 }
 
@@ -4405,6 +4589,7 @@ input[type="number"] {
 .tilemap-tool .paint-mode-toggle:focus-visible,
 .input-actions-tool .input-actions-save:focus-visible,
 .scripts-tool .scripts-open-code:focus-visible,
+.build-tool .build-run:focus-visible,
 .managers-systems-tool .lifecycle-reload-types:focus-visible,
 .preferences-tool .preference-reset:focus-visible,
 .preferences-tool .preference-save:focus-visible {
@@ -4420,6 +4605,7 @@ input[type="number"] {
 .tilemap-tool button:disabled,
 .input-actions-tool button:disabled,
 .scripts-tool button:disabled,
+.build-tool .build-run:disabled,
 .managers-systems-tool button:disabled,
 .preferences-tool button:disabled {
   filter: none;
@@ -4843,14 +5029,19 @@ input[type="number"] {
 }
 
 /* ============================================================
-   CurveEditor controls
+   CurveEditor / TimelineEditor / GraphEditor controls
    Standard control convention: black fill with white text at
-   rest; cyan wash + bloom on hover/active only. Overrides the
-   translucent-cyan .tool-buttons fill, which reads as dark
-   cyan on black text in this tool.
+   rest; cyan wash + bloom on hover/active only. These editors
+   render buttons outside .tool-buttons, so they are enumerated
+   here instead of the shared tool-action list above. One shared
+   recipe for all three — do not fork it per tool.
    ============================================================ */
 .curve-editor button,
-.curve-editor .tool-buttons button {
+.curve-editor .tool-buttons button,
+.timeline-editor button,
+.timeline-editor .tool-buttons button,
+.graph-editor button,
+.graph-editor .tool-buttons button {
   --chamfer-cut: 7px;
   --chamfer-fill: var(--bg-input);
   --chamfer-edge: var(--border-subtle);
@@ -4870,7 +5061,11 @@ input[type="number"] {
 }
 
 .curve-editor button::before,
-.curve-editor .tool-buttons button::before {
+.curve-editor .tool-buttons button::before,
+.timeline-editor button::before,
+.timeline-editor .tool-buttons button::before,
+.graph-editor button::before,
+.graph-editor .tool-buttons button::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -4889,93 +5084,65 @@ input[type="number"] {
 }
 
 .curve-editor button:hover:not(:disabled),
-.curve-editor .tool-buttons button:hover:not(:disabled) {
+.curve-editor .tool-buttons button:hover:not(:disabled),
+.timeline-editor button:hover:not(:disabled),
+.timeline-editor .tool-buttons button:hover:not(:disabled),
+.graph-editor button:hover:not(:disabled),
+.graph-editor .tool-buttons button:hover:not(:disabled) {
   --chamfer-fill: rgba(36, 230, 255, 0.12);
   filter: drop-shadow(var(--glow-cyan));
 }
 
 .curve-editor button:active:not(:disabled),
-.curve-editor .tool-buttons button:active:not(:disabled) {
+.curve-editor .tool-buttons button:active:not(:disabled),
+.timeline-editor button:active:not(:disabled),
+.timeline-editor .tool-buttons button:active:not(:disabled),
+.graph-editor button:active:not(:disabled),
+.graph-editor .tool-buttons button:active:not(:disabled) {
   --chamfer-fill: rgba(36, 230, 255, 0.18);
 }
 
 .curve-editor button:focus-visible,
-.curve-editor .tool-buttons button:focus-visible {
+.curve-editor .tool-buttons button:focus-visible,
+.timeline-editor button:focus-visible,
+.timeline-editor .tool-buttons button:focus-visible,
+.graph-editor button:focus-visible,
+.graph-editor .tool-buttons button:focus-visible {
   outline: none;
   filter: drop-shadow(0 0 1px var(--neon-cyan)) drop-shadow(var(--glow-cyan));
 }
 
 .curve-editor button:disabled,
-.curve-editor .tool-buttons button:disabled {
-  opacity: 0.45;
-}
-
-/* ============================================================
-   TimelineEditor controls
-   Standard control convention (matches CurveEditor): black fill
-   with white text at rest; cyan wash + bloom on hover/active
-   only. Overrides the translucent-cyan .tool-buttons fill, which
-   reads as dark cyan on black text in this tool.
-   ============================================================ */
-.timeline-editor button,
-.timeline-editor .tool-buttons button {
-  --chamfer-cut: 7px;
-  --chamfer-fill: var(--bg-input);
-  --chamfer-edge: var(--border-subtle);
-  position: relative;
-  border: 0;
-  border-radius: 0;
-  background: var(--chamfer-fill);
-  color: var(--t2d-text-primary);
-  clip-path: polygon(
-    var(--chamfer-cut) 0,
-    100% 0,
-    100% calc(100% - var(--chamfer-cut)),
-    calc(100% - var(--chamfer-cut)) 100%,
-    0 100%,
-    0 var(--chamfer-cut)
-  );
-}
-
-.timeline-editor button::before,
-.timeline-editor .tool-buttons button::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  background: var(--chamfer-edge);
-  clip-path: inherit;
-  pointer-events: none;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-}
-
-.timeline-editor button:hover:not(:disabled),
-.timeline-editor .tool-buttons button:hover:not(:disabled) {
-  --chamfer-fill: rgba(36, 230, 255, 0.12);
-  filter: drop-shadow(var(--glow-cyan));
-}
-
-.timeline-editor button:active:not(:disabled),
-.timeline-editor .tool-buttons button:active:not(:disabled) {
-  --chamfer-fill: rgba(36, 230, 255, 0.18);
-}
-
-.timeline-editor button:focus-visible,
-.timeline-editor .tool-buttons button:focus-visible {
-  outline: none;
-  filter: drop-shadow(0 0 1px var(--neon-cyan)) drop-shadow(var(--glow-cyan));
-}
-
+.curve-editor .tool-buttons button:disabled,
 .timeline-editor button:disabled,
-.timeline-editor .tool-buttons button:disabled {
+.timeline-editor .tool-buttons button:disabled,
+.graph-editor button:disabled,
+.graph-editor .tool-buttons button:disabled {
   opacity: 0.45;
+}
+
+.graph-editor .graph-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.graph-editor .graph-list button {
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Selection state: cyan edge + bloom (open graph in the file list). */
+.graph-editor .graph-list button.is-selected {
+  --chamfer-edge: var(--neon-cyan);
+  filter: var(--bloom-cyan-filter);
 }
 
 /* Selection state: cyan edge + bloom. Shared by the file list,
@@ -5256,7 +5423,7 @@ input[type="number"] {
   display: block;
   width: 100%;
   padding: 4px 6px;
-  background: rgba(13, 17, 24, 0.85);
+  background: var(--bg-input);
   border: 1px solid var(--border-neutral);
   border-radius: 3px;
   cursor: pointer;
@@ -5266,7 +5433,7 @@ input[type="number"] {
 }
 
 .inspector-curve-preview:hover {
-  border-color: var(--neon-cyan, #3fd0c9);
+  border-color: var(--neon-cyan);
   filter: drop-shadow(var(--glow-cyan));
 }
 
@@ -5282,3 +5449,225 @@ input[type="number"] {
   font-size: 11px;
   text-align: center;
 }
+
+/* Preferences tool tabs (Colors / Effects / CSS / Presets) - the tab bar sits
+   under the shared Save toolbar and scopes the panels below it. */
+.preferences-tool .preference-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 18px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.preferences-tool .preference-tab {
+  padding: 7px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  background: var(--bg-input);
+  color: var(--t2d-text-muted);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.preferences-tool .preference-tab:hover {
+  border-color: var(--border-active);
+  color: var(--t2d-text);
+}
+
+.preferences-tool .preference-tab.active {
+  border-color: var(--neon-cyan);
+  color: var(--neon-cyan);
+  box-shadow: var(--bloom-cyan);
+}
+
+.preferences-tool .preference-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(36, 230, 255, 0.35), var(--bloom-cyan);
+}
+
+/* CSS tab: textarea + actions row + read-only generated-css inspector. */
+.preferences-tool .preference-css-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.preferences-tool .preference-css-hint {
+  margin: 0;
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.preferences-tool .preference-css-area {
+  width: 100%;
+  min-height: 220px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-muted);
+  border-radius: 3px;
+  background: var(--bg-input);
+  color: var(--t2d-text);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.preferences-tool .preference-css-area:focus {
+  border-color: var(--neon-cyan);
+  box-shadow: var(--bloom-cyan);
+  outline: none;
+}
+
+.preferences-tool .preference-css-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.preferences-tool .preference-css-actions input[type="file"] {
+  max-width: 240px;
+  font-size: 10px;
+  color: var(--t2d-text-muted);
+}
+
+.preferences-tool .preference-css-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-muted);
+  background: var(--bg-surface);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.preferences-tool .preference-css-inspector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.preferences-tool .preference-css-source {
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border-neutral);
+  background: var(--bg-input);
+  color: var(--t2d-text);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.preferences-tool .preference-token-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.preferences-tool .preference-token-table th {
+  padding: 4px 8px;
+  color: var(--neon-cyan);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.preferences-tool .preference-token-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-neutral);
+  color: var(--t2d-text);
+  font-family: var(--font-mono, monospace);
+}
+
+/* Presets tab: rows list built-in and user-imported token files. */
+.preferences-tool .preference-preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preferences-tool .preference-preset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-muted);
+  background: var(--bg-surface);
+}
+
+.preferences-tool .preference-preset-info {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.preferences-tool .preference-preset-source {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ==== Input Actions tool: runtime action map editor (appended; ASCII-safe) ==== */
+.input-actions-tool { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.input-actions-tool .input-actions-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.input-actions-tool .input-actions-tabs { display: flex; gap: 4px; flex: none; }
+.input-actions-tool .input-tab { padding: 4px 10px; color: var(--t2d-text-muted); border: 1px solid var(--border-muted); border-radius: 6px; background: transparent; cursor: pointer; font: inherit; font-size: 10px; }
+.input-actions-tool .input-tab.active { color: var(--t2d-cyan); border-color: var(--t2d-cyan); background: rgba(36, 230, 255, 0.1); }
+.input-actions-tool .input-add-form { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.input-actions-tool .input-add-name { flex: 1 1 auto; min-width: 80px; padding: 4px 6px; color: var(--t2d-text-primary); border: 1px solid var(--border-muted); border-radius: 4px; background: rgba(8, 4, 22, 0.82); font: inherit; font-size: 10px; }
+.input-actions-tool .input-add-type, .input-actions-tool .action-type-select, .input-actions-tool .binding-add-row select, .input-actions-tool .sign-toggle select { padding: 3px 5px; color: var(--t2d-text-primary); border: 1px solid var(--border-muted); border-radius: 4px; background: rgba(8, 4, 22, 0.82); font: inherit; font-size: 10px; }
+.input-actions-tool .input-add-button, .input-actions-tool .manual-toggle, .input-actions-tool .binding-add-row button, .input-actions-tool .listen-banner button, .input-actions-tool .row-actions button { padding: 4px 9px; color: var(--t2d-text-primary); border: 1px solid var(--border-muted); border-radius: 6px; background: rgba(36, 230, 255, 0.08); cursor: pointer; font: inherit; font-size: 10px; }
+.input-actions-tool .input-add-button:disabled, .input-actions-tool .binding-add-row button:disabled { opacity: 0.5; cursor: default; }
+.input-actions-tool .action-name-button { color: var(--t2d-text-primary); text-align: left; }
+.input-actions-tool .conflict-badge { color: var(--t2d-pink); }
+.input-actions-tool .binding-cell { min-width: 160px; max-width: 340px; white-space: normal; }
+.input-actions-tool .binding-chip { display: inline-flex; align-items: center; gap: 4px; margin: 1px 3px 1px 0; padding: 2px 6px; color: var(--t2d-text-primary); border: 1px solid var(--border-muted); border-radius: 8px; background: rgba(36, 230, 255, 0.07); font-size: 9px; }
+.input-actions-tool .binding-chip.conflict { color: var(--t2d-pink); border-color: var(--border-danger); background: rgba(255, 46, 158, 0.1); }
+.input-actions-tool .binding-chip-remove { color: inherit; font-size: 11px; line-height: 1; }
+.input-actions-tool .binding-empty { color: var(--t2d-text-muted); font-size: 9px; }
+.input-actions-tool .action-details-row td { padding: 8px; white-space: normal; }
+.input-actions-tool .action-details { display: grid; gap: 8px; min-width: 0; }
+.input-actions-tool .action-properties { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.input-actions-tool .prop-field { display: grid; gap: 3px; font-size: 9px; color: var(--t2d-text-muted); }
+.input-actions-tool .prop-input { width: 90px; padding: 3px 5px; color: var(--t2d-text-primary); border: 1px solid var(--border-muted); border-radius: 4px; background: rgba(8, 4, 22, 0.82); font: inherit; font-size: 10px; }
+.input-actions-tool .binding-groups { display: flex; flex-direction: column; gap: 4px; }
+.input-actions-tool .binding-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.input-actions-tool .binding-group-title { min-width: 64px; color: var(--t2d-text-muted); font-size: 9px; }
+.input-actions-tool .binding-add-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.input-actions-tool .manual-code { flex: 1 1 120px; min-width: 90px; padding: 3px 5px; color: var(--t2d-text-primary); border: 1px solid var(--border-muted); border-radius: 4px; background: rgba(8, 4, 22, 0.82); font: inherit; font-size: 10px; }
+.input-actions-tool .listen-button { color: var(--t2d-cyan); border-color: var(--t2d-cyan); }
+.input-actions-tool .sign-toggle { display: inline-flex; gap: 4px; align-items: center; color: var(--t2d-text-muted); font-size: 9px; }
+.input-actions-tool .listen-banner { display: flex; gap: 10px; align-items: center; padding: 6px 8px; color: var(--t2d-cyan); border: 1px solid var(--t2d-cyan); border-radius: 6px; background: rgba(36, 230, 255, 0.08); font-size: 10px; }
+.input-actions-tool .conflict-warning { margin: 0; padding: 6px 8px; color: var(--t2d-pink); border: 1px solid var(--border-danger); border-radius: 6px; background: rgba(255, 46, 158, 0.08); font-size: 10px; overflow-wrap: anywhere; }
+.input-actions-tool .input-actions-foot { display: grid; gap: 6px; }
+.input-actions-tool .input-actions-overrides { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.input-actions-tool .overrides-title { color: var(--t2d-text-muted); font-size: 9px; }
+/* Monitor tab: device state + pressed actions, scoped to the tool id. */
+.input-actions-tool .input-monitor { display: grid; gap: 10px; align-content: start; min-width: 0; overflow: auto; }
+.input-actions-tool .monitor-panel { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border-muted); border-radius: 6px; }
+.input-actions-tool .monitor-panel h3 { margin: 0; color: var(--t2d-text-muted); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; }
+.input-actions-tool .monitor-axes, .input-actions-tool .monitor-buttons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.input-actions-tool .axis-row, .input-actions-tool .pressed-action { display: flex; gap: 8px; align-items: center; min-width: 0; font-size: 10px; }
+.input-actions-tool .axis-label { min-width: 96px; color: var(--t2d-text-muted); }
+.input-actions-tool .axis-track, .input-actions-tool .pressed-bar-track { position: relative; flex: 1 1 120px; height: 8px; border: 1px solid var(--border-muted); border-radius: 4px; background: rgba(8, 4, 22, 0.82); overflow: hidden; }
+.input-actions-tool .axis-center { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--border-muted); }
+.input-actions-tool .axis-fill, .input-actions-tool .pressed-bar { height: 100%; background: rgba(36, 230, 255, 0.55); }
+.input-actions-tool .axis-fill.negative { background: rgba(255, 46, 158, 0.55); }
+.input-actions-tool .axis-value, .input-actions-tool .pressed-value { min-width: 44px; text-align: right; color: var(--t2d-text-muted); font-variant-numeric: tabular-nums; }

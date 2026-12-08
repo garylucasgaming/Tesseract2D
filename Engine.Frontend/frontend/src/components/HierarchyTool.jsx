@@ -798,7 +798,7 @@ export default function HierarchyTool() {
               <input
                 type="color"
                 aria-label="Icon color"
-                value={/^#[0-9a-f]{6}$/i.test(rowIcon.color || '') ? rowIcon.color : '#a78bfa'}
+                value={/^#[0-9a-f]{6}$/i.test(rowIcon.color || '') ? rowIcon.color : '#d938ff'}
                 onChange={(event) => writeIcon(
                   {
                     entityId: id,

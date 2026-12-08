@@ -1,0 +1,14 @@
+Id: sample.number
+DisplayName: Number
+Category: Sample
+Description: Reference-pattern source node — outputs its declared value when pulled. Mirrors Engine.Core.Runtime.SampleNodeEvaluators.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: value
+    Name: Value
+    Type: number
+    Default: 0

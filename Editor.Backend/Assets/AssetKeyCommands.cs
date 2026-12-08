@@ -21,6 +21,8 @@ public static class AssetKeyCommands
             ["audio"] = ("Audio", new[] { ".wav", ".mp3", ".ogg", ".wma" }),
             ["curve"] = ("Curves", new[] { ".curve" }),
             ["timeline"] = ("Timelines", new[] { ".timeline" }),
+            ["graph"] = ("Graphs", new[] { ".graph" }),
+            ["noise"] = ("Noises", new[] { ".noise" }),
         };
 
     private static readonly JsonSerializerOptions InputOptions = new()

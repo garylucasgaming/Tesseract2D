@@ -1,0 +1,23 @@
+Id: dialogue.line
+DisplayName: Line
+Category: Dialogue
+Description: Says one database line (dataId) then continues through its flow output when Advance() is called.
+Inputs:
+  - Id: exec
+    Name: Exec
+    Type: flow
+Outputs:
+  - Id: exec
+    Name: Exec
+    Type: flow
+  - Id: row
+    Name: Row
+    Type: data:string
+Properties:
+  - Id: dataId
+    Name: Line Row
+    Type: string
+    Default: ""
+  - Id: onEnter
+    Name: On Enter
+    Type: object

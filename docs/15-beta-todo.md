@@ -16,6 +16,16 @@
 - **[ ] B4 — Shader prerequisites + Shader Forge (late Beta):** `.fx` → `mgfx` via dev-branch Content Pipeline (never spawn `mgfxc` from editor), shader preview viewport, node graph compiling to pipeline effects.
 - **[ ] B5 — 2D lighting:** Tier 1 falloff render-target light accumulation (no custom shader required); Tier 2 normal-mapped `N·L` lighting (depends on B4). Full lighting editor stays Full Release.
 
+## Preferences Refactor
+
+Source: [Preferences_Refactor_Plan.md](Preferences_Refactor_Plan.md). Work lives in `Editor.Backend` settings commands and `Engine.Frontend` React/viewport code; no `Engine.Core` coupling, no WinForms changes.
+
+### Archived
+
+- [x] P1 — Fix color-picker defaults — 2026-12-06: `generate-theme.mjs` also emits `frontend/src/generated/themeDefaults.js` (token → default hex, semantic aliases resolved); `ColorPicker.jsx` uses it instead of the hardcoded `'#080416'` fallback.
+- [x] P2 — Global effect toggles — 2026-12-06: `ThemeFx` in `UserSettingsDto.cs` (normalized missing→`true`, validated in `SettingsCommands.cs`), `theme.preview.set` accepts `themeFx` (no persistence), `theme.js`/`EditorShell.jsx` toggle `--t2d-glow-*`/`--t2d-bloom-*`, `FrontendGame.DrawAmbientGlow` gated by `viewportAmbientGlow`, "Effects" section in `PreferencesTool.jsx`; old settings files without `themeFx` load all-`true` and round-trips preserve it.
+- [x] P3 — Custom CSS, CSS inspector, file-based presets — 2026-12-06: `user-theme.css` + enable sidecar next to `settings.json` (never in settings JSON), backend commands `theme.usercss.get/set/clear`, `theme.cssinfo.get`, `theme.preset.list/apply/import` (built-in presets in `tools/builtins/preferences/presets/` + user app-data presets), tabbed `PreferencesTool.jsx` (Colors/Effects/CSS/Presets), user CSS injected as `<style id="t2d-user-css">` after `styles.css` and re-applied on `SettingsChanged`; all new commands are public backend commands listed by `command.describe`.
+
 ## Carried Decisions & Exclusions
 
 - **Carried Alpha scope decisions:** databases double as the localization + data-object store (no separate localization subsystem); UI stays in the engine's ECS scene world (no external UI frameworks — Gum/Avalonia were abandoned); tools are first-class dockable React surfaces over typed commands/events; the author's dev-branch content pipeline is authoritative and `MockGame` stays an unwired sentinel.

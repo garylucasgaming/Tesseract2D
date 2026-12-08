@@ -16,6 +16,7 @@ public sealed class ViewportWindowCoordinator
     private ViewportPlacement? _latestPlacement;
     private bool _attached;
     private bool _hidden;
+    private bool _occluded;
     private bool _dirty = true;
 
     public ViewportWindowCoordinator(ViewportRenderState state)
@@ -57,6 +58,18 @@ public sealed class ViewportWindowCoordinator
         MarkDirty();
     }
 
+    /// <summary>
+    /// Webview overlay occlusion (ALL TOOLS palette). Combined with the closed
+    /// flag so a palette open during minimize/closing still hides the HWND.
+    /// </summary>
+    public void SetOccluded(bool occluded)
+    {
+        lock (_gate)
+            _occluded = occluded;
+
+        MarkDirty();
+    }
+
     public void CloseViewport()
     {
         lock (_gate)
@@ -82,7 +95,7 @@ public sealed class ViewportWindowCoordinator
 
             needsOwner = !_attached;
             placement = _latestPlacement;
-            hidden = _hidden;
+            hidden = _hidden || _occluded;
             _dirty = false;
             _attached = true;
 

@@ -59,6 +59,32 @@ public class ThemePreviewWiringTests
     }
 
     [Fact]
+    public void FrontendThemeStateNormalizesMissingFxKeysToEnabled()
+    {
+        var state = new FrontendThemeState();
+
+        ApplyPreview(state, """{"themeColors":{"cyan":"#123456"},"themeFx":{"glow":false}}""");
+
+        Assert.False(state.Current.Fx["glow"]);
+        Assert.True(state.Current.Fx["bloom"]);
+        Assert.True(state.Current.Fx["viewportAmbientGlow"]);
+        Assert.DoesNotContain("notAFxKey", state.Current.Fx.Keys);
+    }
+
+    [Fact]
+    public void FrontendGameSkipsAmbientGlowWhenViewportToggleIsOff()
+    {
+        var source = RepoSource("Engine.Frontend", "Viewport", "FrontendGame.cs");
+
+        Assert.Contains("DrawAmbientGlow", source, StringComparison.Ordinal);
+        Assert.Contains("viewportAmbientGlow", source, StringComparison.Ordinal);
+
+        var drawIndex = source.IndexOf("private void DrawAmbientGlow", StringComparison.Ordinal);
+        var gateIndex = source.IndexOf("viewportAmbientGlow", drawIndex, StringComparison.Ordinal);
+        Assert.True(gateIndex > drawIndex, "DrawAmbientGlow must consult the viewportAmbientGlow toggle");
+    }
+
+    [Fact]
     public void PreviewApplicationHasNoPersistenceSideEffectContract()
     {
         var source = RepoSource("Engine.Frontend", "theme", "FrontendThemeState.cs");

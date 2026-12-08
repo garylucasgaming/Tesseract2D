@@ -1,0 +1,18 @@
+Id: math.add
+DisplayName: Add
+Category: Math
+Description: Adds its two number inputs.
+Inputs:
+  - Id: a
+    Name: A
+    Type: data:number
+    Required: true
+  - Id: b
+    Name: B
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

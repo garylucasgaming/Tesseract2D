@@ -1,0 +1,20 @@
+Id: dialogue.choice
+DisplayName: Choice
+Category: Dialogue
+Description: Branches through out0..outN-1 generated from choiceCount; waits for Choose(index).
+Inputs:
+  - Id: exec
+    Name: Exec
+    Type: flow
+Properties:
+  - Id: choiceCount
+    Name: Choices
+    Type: number
+    Default: 2
+  - Id: dataId
+    Name: Prompt Row
+    Type: string
+    Default: ""
+  - Id: onEnter
+    Name: On Enter
+    Type: object

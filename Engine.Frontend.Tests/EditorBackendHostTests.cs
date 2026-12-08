@@ -59,6 +59,16 @@ public class EditorBackendHostTests : IDisposable
             "database.row.remove",
             "database.row.set",
             "database.save",
+            "dialogue.databases",
+            "dialogue.list",
+            "dialogue.nodeTypes",
+            "dialogue.open",
+            "dialogue.rows",
+            "dialogue.rowSchema",
+            "dialogue.row.set",
+            "dialogue.sampleDatabase",
+            "dialogue.save",
+            "dialogue.validate",
             "files.createFile",
             "files.createFolder",
             "files.createScript",
@@ -107,6 +117,23 @@ public class EditorBackendHostTests : IDisposable
             "timeline.get",
             "timeline.list",
             "timeline.save",
+            "graph.get",
+            "graph.list",
+            "graph.nodeTypes",
+            "graph.open",
+            "graph.save",
+            "graph.validate",
+            "animtree.get",
+            "animtree.list",
+            "animtree.open",
+            "animtree.save",
+            "animtree.validate",
+            "noise.get",
+            "noise.list",
+            "noise.open",
+            "noise.preview",
+            "noise.save",
+            "noise.validate",
             "prefab.create",
             "prefab.instantiate",
             "prefab.list",
@@ -118,9 +145,17 @@ public class EditorBackendHostTests : IDisposable
             "spritesheet.save",
             "spritesheet.textures",
             "hierarchy.refresh",
-            "input.action.set",
+            "input.action.add",
+            "input.action.remove",
+            "input.action.rename",
+            "input.action.setType",
+            "input.action.setProperties",
+            "input.binding.add",
+            "input.binding.remove",
             "input.actions.list",
-            "input.actions.save",
+            "input.monitor.poll",
+            "input.overrides.clear",
+            "input.overrides.get",
             "entity.add",
             "entity.delete",
             "entity.icon.get",
@@ -147,9 +182,18 @@ public class EditorBackendHostTests : IDisposable
             "transform.translate",
             "viewport.mode.set",
             "log.client.append",
+            // Registered by the parallel theme work already present in this tree
+            // (ThemeCssCommands); kept here so the catalog contract stays true.
+            "theme.cssinfo.get",
+            "theme.preset.apply",
+            "theme.preset.import",
+            "theme.preset.list",
+            "theme.usercss.clear",
+            "theme.usercss.get",
+            "theme.usercss.set",
         };
 
-        Assert.Equal(102, host.RegisteredCommandIds.Count);
+        Assert.Equal(144, host.RegisteredCommandIds.Count);
         Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal));
 
         var descriptions = await host.Catalog.DescribeAsync();
@@ -221,6 +265,41 @@ public class EditorBackendHostTests : IDisposable
         var modeWhilePaused = await Dispatch(host, "viewport.mode.set", new { mode = "Scale" });
         Assert.True(modeWhilePaused.Success);
         Assert.Equal("Scale", host.ViewportModes.Mode);
+    }
+
+    [Fact]
+    public async Task InputActionCommandsRoundTripTheRuntimeMapInAnOpenProject()
+    {
+        var rootPath = CreateProject(out var scenePath);
+        Directory.CreateDirectory(Path.Combine(rootPath, "Content"));
+        File.WriteAllText(Path.Combine(rootPath, "Content", "ProjectManifest.db"), "{}\n");
+        using var host = new EditorBackendHost(SettingsPath);
+        host.EventBus.Publish(ProjectEvent(EditorEventTypes.ProjectOpened, ProjectInfo(rootPath, scenePath)));
+
+        var add = await Dispatch(host, "input.action.add", new { name = "MoveX", type = "Axis" });
+        Assert.True(add.Success, add.Error);
+        var binding = await Dispatch(host, "input.binding.add", new
+        {
+            actionName = "MoveX",
+            binding = new { device = "Gamepad", code = "Axis0", sign = -1f, modifiers = Array.Empty<string>() },
+        });
+        Assert.True(binding.Success, binding.Error);
+
+        var mapPath = Path.Combine(rootPath, "Content", "GameplayInput.inputactions");
+        Assert.True(File.Exists(mapPath));
+        var action = GameplayInputActionMapSerializer.Load(mapPath).Actions.Single();
+        Assert.Equal("MoveX", action.Name);
+        Assert.Equal(InputActionType.Axis, action.Type);
+        Assert.Equal("Left Stick Left", action.Bindings.Single().GetDisplayName());
+
+        var poll = await Dispatch(host, "input.monitor.poll", new { });
+        Assert.True(poll.Success, poll.Error);
+        Assert.True(poll.Output.TryGetProperty("gamepad", out _));
+        Assert.True(poll.Output.TryGetProperty("pressedActions", out _));
+
+        var remove = await Dispatch(host, "input.action.remove", new { name = "MoveX" });
+        Assert.True(remove.Success, remove.Error);
+        Assert.Empty(GameplayInputActionMapSerializer.Load(mapPath).Actions);
     }
 
     private static Task<CommandResult> Dispatch(EditorBackendHost host, string id, object input)

@@ -15,7 +15,7 @@ public class BuiltInToolManifestTests
     {
         "hierarchy", "database", "tilemap", "inspector", "console", "input-actions", "assets",
         "preferences", "sprite-editor", "scripts", "managers-systems", "build", "curve-editor",
-        "timeline-editor",
+        "timeline-editor", "graph-editor", "noise-editor", "dialogue-editor", "animation-tree",
     };
 
     [Fact]
@@ -65,6 +65,7 @@ public class BuiltInToolManifestTests
     [InlineData("input-actions", 720, 520)]
     [InlineData("curve-editor", 860, 520)]
     [InlineData("timeline-editor", 900, 560)]
+    [InlineData("noise-editor", 960, 600)]
     public void SizedBuiltInsDeclareTheirPracticalDefaultGeometry(string id, int width, int height)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -281,6 +282,65 @@ public class BuiltInToolManifestTests
         Assert.Equal($"./commands/{fileName}", entry.GetProperty("handler").GetString());
         Assert.DoesNotContain(handlerName,
             AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetName().Name));
+    }
+
+    [Fact]
+    public void EveryBuiltInDeclaresAPaletteCategory()
+    {
+        foreach (var manifest in LoadBuiltIns())
+        {
+            Assert.False(
+                string.IsNullOrWhiteSpace(manifest.Category),
+                $"'{manifest.Id}' must declare a category in tool.json.");
+        }
+    }
+
+    [Fact]
+    public void ExactlySixBuiltInsCarryPinOrderOneThroughSix()
+    {
+        var manifests = LoadBuiltIns();
+        var pinned = manifests
+            .Where(manifest => manifest.PinOrder is not null)
+            .OrderBy(manifest => manifest.PinOrder)
+            .ToArray();
+
+        Assert.Equal(6, pinned.Length);
+        Assert.Equal(
+            new[] { "assets", "console", "hierarchy", "inspector", "scripts", "database" },
+            pinned.Select(manifest => manifest.Id).ToArray());
+        Assert.Equal(Enumerable.Range(1, 6), pinned.Select(manifest => manifest.PinOrder!.Value));
+    }
+
+    [Fact]
+    public void PinnedToolsUsePlannedCategories()
+    {
+        var expected = new Dictionary<string, string>
+        {
+            ["assets"] = "Content",
+            ["sprite-editor"] = "Content",
+            ["tilemap"] = "Content",
+            ["dialogue-editor"] = "Content",
+            ["database"] = "Content",
+            ["input-actions"] = "Content",
+            ["curve-editor"] = "Graph",
+            ["graph-editor"] = "Graph",
+            ["noise-editor"] = "Graph",
+            ["timeline-editor"] = "Graph",
+            ["animation-tree"] = "Graph",
+            ["hierarchy"] = "Systems",
+            ["inspector"] = "Systems",
+            ["managers-systems"] = "Systems",
+            ["scripts"] = "Systems",
+            ["console"] = "Systems",
+            ["preferences"] = "Utilities",
+            ["build"] = "Utilities",
+        };
+
+        foreach (var manifest in LoadBuiltIns())
+        {
+            Assert.True(expected.TryGetValue(manifest.Id, out var category), $"Unknown built-in '{manifest.Id}'.");
+            Assert.Equal(category, manifest.Category);
+        }
     }
 
     private static string BuiltInDirectory

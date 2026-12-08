@@ -1,0 +1,14 @@
+{
+  "id": "graph-editor",
+  "category": "Graph",
+  "title": "GraphEditor",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write"],
+  "commands": ["graph.list", "graph.get", "graph.open", "graph.save", "graph.validate", "graph.nodeTypes", "command.describe", "tools.reload"],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/GraphEditor",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 960, "height": 600 }
+}

@@ -1,5 +1,7 @@
 {
   "id": "console",
+  "pinOrder": 2,
+  "category": "Systems",
   "title": "Console",
   "apiVersion": 1,
   "surface": "react",

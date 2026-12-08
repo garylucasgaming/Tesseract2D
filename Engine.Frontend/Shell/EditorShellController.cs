@@ -24,6 +24,7 @@ public sealed class EditorShellController
     private readonly Action _startViewport;
     private readonly Action<ViewportPlacement> _applyPlacement;
     private readonly Action _onClosing;
+    private readonly Action<bool>? _setViewportOccluded;
     private readonly ViewportSimulationState _simulationState;
     private bool _active;
     private bool _viewportStarted;
@@ -36,12 +37,14 @@ public sealed class EditorShellController
         Action startViewport,
         Action<ViewportPlacement> applyPlacement,
         Action onClosing,
-        ViewportSimulationState? simulationState = null)
+        ViewportSimulationState? simulationState = null,
+        Action<bool>? setViewportOccluded = null)
     {
         _clientOrigin = clientOrigin ?? throw new ArgumentNullException(nameof(clientOrigin));
         _startViewport = startViewport ?? throw new ArgumentNullException(nameof(startViewport));
         _applyPlacement = applyPlacement ?? throw new ArgumentNullException(nameof(applyPlacement));
         _onClosing = onClosing ?? throw new ArgumentNullException(nameof(onClosing));
+        _setViewportOccluded = setViewportOccluded;
         _simulationState = simulationState ?? ViewportSimulationState.Shared;
     }
 
@@ -155,6 +158,45 @@ public sealed class EditorShellController
             return true;
         }
         catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Consumes a webview message carrying
+    /// <c>{"type":"viewport-occlusion","occluded":bool}</c>. The editor shell sends
+    /// it while a webview overlay (the ALL TOOLS palette) covers the viewport slot:
+    /// the native viewport is an owned top-level window, so CSS z-index can never
+    /// raise webview content above it, and the shell must hide the HWND instead.
+    /// The bool is forwarded to <see cref="ViewportWindowCoordinator.SetOccluded"/>.
+    /// </summary>
+    public bool TryHandleViewportOcclusion(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return false;
+
+        try
+        {
+            using var document = JsonDocument.Parse(message);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !TryGetString(root, "type", out var type) ||
+                !string.Equals(type, "viewport-occlusion", StringComparison.OrdinalIgnoreCase) ||
+                !root.TryGetProperty("occluded", out var occluded) ||
+                occluded.ValueKind != JsonValueKind.True && occluded.ValueKind != JsonValueKind.False)
+            {
+                return false;
+            }
+
+            _setViewportOccluded?.Invoke(occluded.GetBoolean());
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
         {
             return false;
         }

@@ -50,29 +50,31 @@ function menuDirectory(entry) {
 function assetIcon(entry) {
   const kind = String(entry?.kind || '').toLowerCase();
   const name = String(entry?.name || '');
-  let color = '#9aa4c7';
+  // Stroke color per icon kind lives in styles.css (theme tokens), keyed by
+  // these modifier classes.
+  let iconClass = 'asset-tree-icon--generic';
   let shape = 'M3 2h10v12H3z';
 
   if (kind === 'folder') {
-    color = '#f7c95c';
+    iconClass = 'asset-tree-icon--folder';
     shape = 'M2 4h5l2 2h5v8H2z';
   } else if (isScene(entry)) {
-    color = '#24e6ff';
+    iconClass = 'asset-tree-icon--scene';
     shape = 'M3 2l9 6-9 6z';
   } else if (/\.(cs|csproj|sln)$/i.test(name)) {
-    color = '#d938ff';
+    iconClass = 'asset-tree-icon--script';
     shape = 'M4 2h6l3 3v9H4zM10 2v3h3';
   } else if (/\.(db|json|yaml|yml|xml)$/i.test(name)) {
-    color = '#58e6a0';
+    iconClass = 'asset-tree-icon--data';
     shape = 'M3 3c0-1 10-1 10 0v10c0 1-10 1-10 0zM3 8c0-1 10-1 10 0';
   } else if (/\.(png|jpg|jpeg|bmp|tga)$/i.test(name)) {
-    color = '#ff7bb8';
+    iconClass = 'asset-tree-icon--image';
     shape = 'M2 3h12v10H2zM2 10l3-3 3 3 3-4 3 4';
   }
 
   return (
-    <svg className="asset-tree-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d={shape} fill="none" stroke={color} strokeWidth="1.4" strokeLinejoin="round" />
+    <svg className={`asset-tree-icon ${iconClass}`} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d={shape} fill="none" strokeWidth="1.4" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -1,5 +1,7 @@
 {
   "id": "scripts",
+  "pinOrder": 5,
+  "category": "Systems",
   "title": "Scripts",
   "apiVersion": 1,
   "surface": "react",

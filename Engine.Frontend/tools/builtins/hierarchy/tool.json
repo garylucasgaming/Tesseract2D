@@ -1,5 +1,7 @@
 {
   "id": "hierarchy",
+  "pinOrder": 3,
+  "category": "Systems",
   "title": "Hierarchy",
   "apiVersion": 1,
   "surface": "declarative",

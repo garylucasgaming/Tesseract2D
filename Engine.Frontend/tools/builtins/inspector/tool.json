@@ -1,5 +1,7 @@
 {
   "id": "inspector",
+  "pinOrder": 4,
+  "category": "Systems",
   "title": "Inspector",
   "apiVersion": 1,
   "surface": "react",

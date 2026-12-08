@@ -7,8 +7,10 @@ using Editor.Backend.Builds;
 using Editor.Backend.Commands;
 using Editor.Backend.Content;
 using Editor.Backend.Databases;
+using Editor.Backend.Dialogue;
 using Editor.Backend.Events;
 using Editor.Backend.Files;
+using Editor.Backend.Graphs;
 using Editor.Backend.Input;
 using Editor.Backend.Logging;
 using Editor.Backend.Maps;
@@ -97,6 +99,7 @@ public sealed class EditorBackendHost : IDisposable
         Catalog = new CommandCatalog();
         ProjectCommands.Register(Catalog, Projects);
         SettingsCommands.Register(Catalog, Settings);
+        ThemeCssCommands.Register(Catalog, Settings);
         EntityIconCommands.Register(Catalog, EntityIcons, SceneSession);
         HierarchyOrderCommands.Register(Catalog, new HierarchyOrderService(Settings), SceneSession);
         SceneCommands.Register(Catalog, SceneSession);
@@ -137,6 +140,10 @@ public sealed class EditorBackendHost : IDisposable
         SpritesheetCommands.Register(Catalog, new SpritesheetToolService(SceneSession));
         CurveCommands.Register(Catalog, new CurveToolService(SceneSession));
         TimelineCommands.Register(Catalog, new TimelineToolService(SceneSession));
+        GraphCommands.Register(Catalog, new GraphToolService(SceneSession));
+        NoiseCommands.Register(Catalog, new NoiseToolService(SceneSession));
+        AnimTreeCommands.Register(Catalog, new AnimTreeToolService(SceneSession));
+        DialogueCommands.Register(Catalog, new DialogueToolService(SceneSession, Properties));
         PropertyCommands.Register(Catalog, Properties, (entityId, componentTypeName) =>
             SceneSession.TryGetComponent(entityId, componentTypeName, out var component) ? component : null,
             resolveEntity);

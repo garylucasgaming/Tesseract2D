@@ -723,6 +723,16 @@ public sealed class EditorSceneSession
     }
 
     /// <summary>
+    /// Resolves the open project's Graphs assets folder through the host
+    /// context (<see cref="EngineContext.GraphsPath"/>).
+    /// </summary>
+    public string RequireGraphsRootPath()
+    {
+        EnsureProjectOpen();
+        return _host!.Context.GraphsPath;
+    }
+
+    /// <summary>
     /// Resolves the open project's Timelines assets folder through the host
     /// context (<see cref="EngineContext.TimelinesPath"/>).
     /// </summary>
@@ -730,6 +740,39 @@ public sealed class EditorSceneSession
     {
         EnsureProjectOpen();
         return _host!.Context.TimelinesPath;
+    }
+
+    /// <summary>
+    /// Resolves the open project's AnimTrees assets folder through the host
+    /// context (<see cref="EngineContext.AnimTreesPath"/>).
+    /// </summary>
+    public string RequireAnimTreesRootPath()
+    {
+        EnsureProjectOpen();
+        return _host!.Context.AnimTreesPath;
+    }
+
+    /// <summary>
+    /// Resolves the open project's Noises assets folder through the host
+    /// context (<see cref="EngineContext.NoisesPath"/>).
+    /// </summary>
+    public string RequireNoisesRootPath()
+    {
+        EnsureProjectOpen();
+        return _host!.Context.NoisesPath;
+    }
+
+    /// <summary>
+    /// Exposes the host-owned engine context to backend tool services that
+    /// need engine asset resolution at evaluation time (the noise preview
+    /// resolves <c>.curve</c> references through it, matching
+    /// <see cref="NoiseGraph"/>). The context never reaches the frontend:
+    /// commands turn results into DTOs before returning.
+    /// </summary>
+    public IEngineContext RequireEngineContext()
+    {
+        EnsureProjectOpen();
+        return _host!.Context;
     }
 
     /// <summary>

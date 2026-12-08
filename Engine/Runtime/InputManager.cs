@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -10,6 +12,7 @@ namespace Engine.Core.Runtime
         private readonly IInputSource _source;
         private InputSnapshot _current;
         private InputSnapshot _previous;
+        private bool _hasSnapshot;
         private readonly Dictionary<string, bool> _actionDown =
             new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _actionsPressed =
@@ -28,6 +31,73 @@ namespace Engine.Core.Runtime
 
         public event Action<string>? OnActionPressed;
         public event Action<string>? OnActionReleased;
+
+        /// <summary>
+        /// Path of the per-project user rebind profile, set by the session when the
+        /// action map is loaded. Null means rebinding still applies live but is not
+        /// persisted (headless/rootless sessions).
+        /// </summary>
+        public string? OverridesProfilePath { get; set; }
+
+        /// <summary>One pushed context: only the actions it lists stay enabled.</summary>
+        private sealed class ContextFilter
+        {
+            public ContextFilter(string name, IEnumerable<string> enabledActions)
+            {
+                Name = name;
+                Enabled = new HashSet<string>(enabledActions, StringComparer.OrdinalIgnoreCase);
+            }
+
+            public string Name { get; }
+            public HashSet<string> Enabled { get; }
+        }
+
+        private readonly List<ContextFilter> _contexts = new();
+
+        /// <summary>
+        /// Pushes a named context that disables every action except
+        /// <paramref name="enabledActions"/> (case-insensitive). An empty list
+        /// disables all gameplay actions. Nesting intersects: an action must be
+        /// enabled by every pushed context.
+        /// </summary>
+        public void PushContext(string contextName, params string[] enabledActions)
+        {
+            _contexts.Add(new ContextFilter(contextName, enabledActions ?? Array.Empty<string>()));
+            OnContextsChanged();
+        }
+
+        /// <summary>
+        /// Pops the most recent context. Popping with no pushed context is a safe
+        /// no-op so unbalanced pop calls cannot throw.
+        /// </summary>
+        public void PopContext()
+        {
+            if(_contexts.Count == 0)
+                return;
+
+            _contexts.RemoveAt(_contexts.Count - 1);
+            OnContextsChanged();
+        }
+
+        private void OnContextsChanged()
+        {
+            // A modal transition must not fire press/release edges: clear the edge
+            // sets and re-baseline held state, mirroring the focus guard.
+            _actionsPressed.Clear();
+            _actionsReleased.Clear();
+            RebaselineActions();
+        }
+
+        private bool IsActionEnabled(string actionName)
+        {
+            for(var index = 0; index < _contexts.Count; index++)
+            {
+                if(!_contexts[index].Enabled.Contains(actionName))
+                    return false;
+            }
+
+            return true;
+        }
 
         public InputManager(IInputSource? source = null)
         {
@@ -48,6 +118,12 @@ namespace Engine.Core.Runtime
         public KeyboardState KeyboardState => _current.KeyboardState;
         public GamePadState PadState => _current.GamePadState;
 
+        /// <summary>Per-frame mouse movement in pixels; zeroed on the first frame and around focus changes.</summary>
+        public Vector2 MouseDelta { get; private set; }
+
+        /// <summary>Whether the host window reported input focus for the current frame.</summary>
+        public bool HasFocus => _current.HasFocus;
+
         /// <summary>
         /// Engine-owned gameplay actions. Null means no map was authored/loaded and
         /// every action query returns false.
@@ -64,14 +140,42 @@ namespace Engine.Core.Runtime
 
         public bool IsActionDown(string actionName)
         {
-            return ActionMap is not null &&
-                ActionMap.TryGet(actionName, out var binding) &&
-                binding.IsDown(_current.KeyboardState, _current.GamePadState);
+            if(ActionMap is null || !_hasSnapshot || !_current.HasFocus)
+                return false;
+
+            if(!ActionMap.TryGet(actionName, out var action) || !IsActionEnabled(action.Name))
+                return false;
+
+            return action.IsDown(BuildContext(action));
         }
 
         public bool WasActionPressed(string actionName) => _actionsPressed.Contains(actionName);
 
         public bool WasActionReleased(string actionName) => _actionsReleased.Contains(actionName);
+
+        /// <summary>
+        /// Axis value for an Axis action with the action's deadzone applied to its
+        /// analog gamepad sources; keyboard and mouse-delta sources bypass the
+        /// deadzone. Button actions read 0/1.
+        /// </summary>
+        public float GetActionAxis(string actionName) => EvaluateActionAxis(actionName, includeDeadzone: true);
+
+        /// <summary>Axis value without the deadzone rescale; sticks and triggers report raw deflection.</summary>
+        public float GetActionAxisRaw(string actionName) => EvaluateActionAxis(actionName, includeDeadzone: false);
+
+        private float EvaluateActionAxis(string actionName, bool includeDeadzone)
+        {
+            if(ActionMap is null || !_hasSnapshot || !_current.HasFocus)
+                return 0f;
+
+            if(!ActionMap.TryGet(actionName, out var action) || !IsActionEnabled(action.Name))
+                return 0f;
+
+            return action.EvaluateAxis(BuildContext(action), includeDeadzone);
+        }
+
+        private InputBindingContext BuildContext(InputActionBinding action) =>
+            new(_current, MouseDelta, action.Sensitivity);
 
         /// <summary>
         /// Re-baselines held actions at a play/stop boundary. The next capture then
@@ -86,11 +190,40 @@ namespace Engine.Core.Runtime
 
         public void Update()
         {
+            _hasPrevious = _hasSnapshot;
             _previous = _current;
             _current = _source.Capture();
             _actionsPressed.Clear();
             _actionsReleased.Clear();
-            UpdateActionStates();
+
+            if(!_hasSnapshot)
+            {
+                // First capture: no previous frame, so no delta and no spurious edges.
+                _hasSnapshot = true;
+                MouseDelta = Vector2.Zero;
+                UpdateActionStates();
+            }
+            else if(!_current.HasFocus)
+            {
+                // Focus-loss guard: the window cannot see real input while unfocused,
+                // so drop every held/edge action state silently instead of firing
+                // released events or leaving stale held bindings.
+                MouseDelta = Vector2.Zero;
+                ClearActionStates();
+            }
+            else if(!_previous.HasFocus)
+            {
+                // Focus regained this frame: re-baseline so a key held while unfocused
+                // does not fire a fresh press edge.
+                MouseDelta = Vector2.Zero;
+                RebaselineActions();
+            }
+            else
+            {
+                MouseDelta = _current.MousePosition - _previous.MousePosition;
+                UpdateActionStates();
+            }
+
             RaiseMouseEvents();
             RaiseKeyboardEvents();
         }
@@ -155,7 +288,12 @@ namespace Engine.Core.Runtime
 
             foreach(var action in ActionMap.Actions)
             {
-                var isDown = action.IsDown(_current.KeyboardState, _current.GamePadState);
+                // Modal contexts suppress edges silently for disabled actions; the
+                // push/pop transition itself re-baselines instead.
+                if(!IsActionEnabled(action.Name))
+                    continue;
+
+                var isDown = action.IsDown(BuildContext(action));
                 _actionDown.TryGetValue(action.Name, out var wasDown);
                 _actionDown[action.Name] = isDown;
 
@@ -180,8 +318,145 @@ namespace Engine.Core.Runtime
 
             foreach(var action in ActionMap.Actions)
             {
-                _actionDown[action.Name] =
-                    action.IsDown(_current.KeyboardState, _current.GamePadState);
+                _actionDown[action.Name] = action.IsDown(BuildContext(action));
+            }
+        }
+
+        private void ClearActionStates()
+        {
+            foreach(var name in _actionDown.Keys)
+            {
+                _actionDown[name] = false;
+            }
+        }
+
+        // --- Raw device queries -------------------------------------------------
+        //
+        // The façade's raw overloads read these so they share the snapshot guard and
+        // the focus guard with the action path. Edge queries require the previous
+        // frame to have had focus (matching the re-baseline rule: a key held while
+        // unfocused never fires a fresh press or a spurious release); the very first
+        // capture has no previous frame, so it behaves like the action path and
+        // reports fresh presses for keys already held.
+
+        private bool _hasPrevious;
+
+        public bool IsKeyDown(Keys key) =>
+            _hasSnapshot && _current.HasFocus && _current.KeyboardState.IsKeyDown(key);
+
+        public bool WasKeyPressed(Keys key) =>
+            _hasSnapshot && _current.HasFocus && _current.KeyboardState.IsKeyDown(key) &&
+            (!_hasPrevious || (_previous.HasFocus && _previous.KeyboardState.IsKeyUp(key)));
+
+        public bool WasKeyReleased(Keys key) =>
+            _hasSnapshot && _hasPrevious && _current.HasFocus && _previous.HasFocus &&
+            _current.KeyboardState.IsKeyUp(key) && _previous.KeyboardState.IsKeyDown(key);
+
+        public bool IsMouseDown(MouseButton button) => button switch
+        {
+            MouseButton.Left => _hasSnapshot && _current.HasFocus && _current.LeftButtonDown,
+            MouseButton.Right => _hasSnapshot && _current.HasFocus && _current.RightButtonDown,
+            MouseButton.Middle => _hasSnapshot && _current.HasFocus && _current.MiddleButtonDown,
+            _ => false,
+        };
+
+        public bool WasMousePressed(MouseButton button) =>
+            _hasSnapshot && _current.HasFocus && IsMouseDown(button) &&
+            (!_hasPrevious || (_previous.HasFocus && !WasMouseDown(_previous, button)));
+
+        public bool WasMouseReleased(MouseButton button) =>
+            _hasSnapshot && _hasPrevious && _current.HasFocus && _previous.HasFocus &&
+            !IsMouseDown(button) && WasMouseDown(_previous, button);
+
+        private static bool WasMouseDown(in InputSnapshot snapshot, MouseButton button) => button switch
+        {
+            MouseButton.Left => snapshot.LeftButtonDown,
+            MouseButton.Right => snapshot.RightButtonDown,
+            MouseButton.Middle => snapshot.MiddleButtonDown,
+            _ => false,
+        };
+
+        public bool IsPadDown(Buttons button) =>
+            _hasSnapshot && _current.HasFocus && _current.GamePadState.IsButtonDown(button);
+
+        public bool WasPadPressed(Buttons button) =>
+            _hasSnapshot && _current.HasFocus && _current.GamePadState.IsButtonDown(button) &&
+            (!_hasPrevious || (_previous.HasFocus && _previous.GamePadState.IsButtonUp(button)));
+
+        public bool WasPadReleased(Buttons button) =>
+            _hasSnapshot && _hasPrevious && _current.HasFocus && _previous.HasFocus &&
+            _current.GamePadState.IsButtonUp(button) && _previous.GamePadState.IsButtonDown(button);
+
+        /// <summary>Raw analog gamepad source; zero when unfocused or before the first capture.</summary>
+        public float GetGamepadAxis(GamepadAxis axis)
+        {
+            if(!_hasSnapshot || !_current.HasFocus)
+                return 0f;
+
+            return axis switch
+            {
+                GamepadAxis.LeftStickX => _current.GamePadState.ThumbSticks.Left.X,
+                GamepadAxis.LeftStickY => _current.GamePadState.ThumbSticks.Left.Y,
+                GamepadAxis.RightStickX => _current.GamePadState.ThumbSticks.Right.X,
+                GamepadAxis.RightStickY => _current.GamePadState.ThumbSticks.Right.Y,
+                GamepadAxis.TriggerLeft => _current.GamePadState.Triggers.Left,
+                GamepadAxis.TriggerRight => _current.GamePadState.Triggers.Right,
+                _ => 0f,
+            };
+        }
+
+        // --- Runtime rebinding --------------------------------------------------
+
+        /// <summary>
+        /// Replaces an action's bindings at runtime and persists the override to the
+        /// session's rebind profile. Returns false when the map is not loaded or the
+        /// action is unknown; persistence failures are logged, not thrown.
+        /// </summary>
+        public bool RebindAction(string actionName, IEnumerable<InputBinding> bindings)
+        {
+            if(ActionMap is null || !ActionMap.TryGet(actionName, out var action))
+                return false;
+
+            var replacement = action.WithBindings(bindings);
+            var actions = new List<InputActionBinding>(ActionMap.Actions.Count);
+            foreach(var existing in ActionMap.Actions)
+            {
+                actions.Add(string.Equals(existing.Name, action.Name, StringComparison.OrdinalIgnoreCase)
+                    ? replacement
+                    : existing);
+            }
+
+            // SetActionMap clears edge state and re-baselines, so a held button whose
+            // binding changed does not fire spurious press/release events.
+            SetActionMap(new InputActionMap(actions));
+            PersistOverride(action.Name, replacement);
+            return true;
+        }
+
+        private void PersistOverride(string actionName, InputActionBinding replacement)
+        {
+            var path = OverridesProfilePath;
+            if(string.IsNullOrWhiteSpace(path))
+                return;
+
+            try
+            {
+                var profile = InputActionOverrides.Load(path);
+                var entry = profile.Actions.FirstOrDefault(overrideEntry =>
+                    overrideEntry is not null &&
+                    string.Equals(overrideEntry.Name, actionName, StringComparison.OrdinalIgnoreCase));
+                if(entry is null)
+                {
+                    entry = new InputActionOverrideEntry { Name = actionName };
+                    profile.Actions.Add(entry);
+                }
+
+                entry.Bindings = replacement.Bindings.ToList();
+                InputActionOverrides.Save(profile, path);
+            }
+            catch(Exception exception)
+            {
+                Log.Error($"[Input] Failed to persist rebind for '{actionName}' to {path}: {exception.Message}");
             }
         }
     }
