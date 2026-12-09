@@ -2,10 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
 
 // ---------------------------------------------------------------------------
-// Scene Graph tool (Phase 1): a read-only node canvas projected from the live
-// scene. Canvas primitives (view state, pan, wheel zoom, pointer capture) are
-// forked from GraphEditorTool.jsx; node cards are scene-shaped instead of
-// graph-asset shaped. All writes stay out: clicks only navigate selection.
+// Scene Graph tool (Phase 2): a node canvas projected from the live scene.
+// Canvas primitives (view state, pan, wheel zoom, pointer capture) are forked
+// from GraphEditorTool.jsx; node cards are scene-shaped instead of graph-asset
+// shaped. Phase 1 added the read-only projection + selection sync; Phase 2 adds
+// field editing through the existing `property.set` write path — expanded rows
+// render inspector-style inputs inside a foreignObject, commits patch the row
+// from the command response (echo suppression), and play-mode gating stays
+// backend-owned exactly like the inspector (CommandDispatcher rejects mutating
+// commands while playing; the row surfaces that error inline).
 // ---------------------------------------------------------------------------
 
 // Scene refresh signals. Their payloads are never used as scene state — the
@@ -23,6 +28,18 @@ const GAMEOBJECT_TYPE_NAME = 'Engine.Core.ECS.GameObject';
 // matched against an in-flight expectation instead of a static source list so
 // the *same* command id issued by the hierarchy tool still refreshes us.
 const SUMMARY_FIELDS = 4;
+
+// Expanded rows are editable, so they get the inspector's comfortable row
+// height instead of the summary text row's; a failed commit appends one error
+// line under that row (cleared on the next edit/reload).
+const EDIT_ROW_HEIGHT = 20;
+const ERROR_LINE_HEIGHT = 11;
+// Field loads fetch every expanded field's value; bounded chunks keep one node
+// from flooding the command pipe while still beating the old sequential loop.
+const FIELD_LOAD_CHUNK = 8;
+// Values-only refresh coalescing: one burst of PropertyChanged events costs a
+// single property.get sweep, ~250ms after the burst starts.
+const VALUES_REFRESH_DEBOUNCE_MS = 250;
 
 const GO_WIDTH = 200;
 const COMP_WIDTH = 176;
@@ -80,26 +97,151 @@ function formatFieldValue(kind, value) {
   return String(value ?? '');
 }
 
+function isTruthyToken(token) {
+  const text = String(token ?? '').trim().toLowerCase();
+  if (!text) return false;
+  return text !== 'false' && text !== '0' && text !== 'none';
+}
+
+// ShowIf/HideIf parity with the inspector (InspectorTool isFieldVisible): a
+// field the inspector hides must not appear on the card either. Only expanded
+// mode evaluates conditions — summary loads the first fields only, so the
+// sibling values a condition reads may not exist there.
+function isFieldVisible(field, rows) {
+  const conditions = Array.isArray(field?.showIf) ? field.showIf : [];
+  if (conditions.length === 0) return true;
+  const values = new Map((rows || []).map((row) => [row.name, row]));
+  return conditions.every((condition) => {
+    const actual = String(values.get(condition.memberName)?.value ?? '').trim();
+    const expected = condition.expectedValue;
+    if (expected === null || expected === undefined || expected === '') {
+      return isTruthyToken(actual);
+    }
+    return actual.toLowerCase() === String(expected).trim().toLowerCase();
+  });
+}
+
+function hasSliderRange(field) {
+  const constraints = field?.constraints || {};
+  return constraints.min !== undefined && constraints.min !== null &&
+    constraints.max !== undefined && constraints.max !== null;
+}
+
+// Which inline editor a row gets in expanded mode, mirroring the inspector's
+// widget selection (InspectorField): direct inputs for scalar kinds, per-axis
+// number inputs for vectors. Complex widgets the card cannot host — GameEvent
+// cascades (Phase 4), color pickers, asset/entity pickers (they need the
+// asset-keys datalists), collections — stay read-only text rows. Enum widgets
+// that are not a plain name list (flagsMask commits a computed numeric mask,
+// enumButtons a button row) stay read-only too: a <select> of option names
+// would silently corrupt a mask value. angle/radial commit radians in the
+// inspector's degree display — unit-conversion widgets stay read-only here.
+function editableWidgetFor(row) {
+  if (!row || row.error || row.readOnly) return null;
+  const field = row.field || {};
+  if (field.references) return null;
+  if (field.widget === 'colorPicker'
+    || field.widget === 'graph'
+    || field.widget === 'angle'
+    || field.widget === 'radial'
+    || field.widget === 'flagsMask'
+    || field.widget === 'enumButtons') return null;
+  switch (field.kind) {
+    case 'string': return 'text';
+    case 'number': return field.widget === 'slider' || hasSliderRange(field) ? 'slider' : 'number';
+    case 'boolean': return 'boolean';
+    case 'enum': return Array.isArray(row.allowedValues) && row.allowedValues.length > 0 ? 'select' : null;
+    case 'vector2': return 'vector';
+    case 'vector3': return 'vector';
+    case 'vector4': return 'vector';
+    default: return null;
+  }
+}
+
+// Bounded-concurrency map: property.get per field used to run sequentially;
+// chunks of FIELD_LOAD_CHUNK keep the dispatcher happy while expanded loads
+// finish in a fraction of the time.
+async function mapBounded(items, fn) {
+  const results = [];
+  for (let index = 0; index < items.length; index += FIELD_LOAD_CHUNK) {
+    const chunk = items.slice(index, index + FIELD_LOAD_CHUNK);
+    results.push(...(await Promise.all(chunk.map(fn))));
+  }
+  return results;
+}
+
 function modeFor(node, modes) {
   return modes[node.id] || 'collapsed';
 }
 
-// Read-only field rows a node shows in summary/expanded disclosure. Systems and
-// managers have no property pipeline: they show their lifecycle detail line only.
-function visibleRowCount(node, mode, entry) {
-  if (mode === 'collapsed') return 0;
-  if (node.kind === 'system' || node.kind === 'manager') return 0;
-  if (!entry) return 1; // placeholder row while fields load
-  if (entry.error) return 1;
-  if (mode === 'summary') return Math.max(1, Math.min(SUMMARY_FIELDS, entry.rows.length));
-  return Math.max(1, entry.rows.length);
+// Component node ids look like `comp:<guid>:<TypeName>` with an optional
+// `#<n>` suffix when one GameObject carries two components whose short type
+// names collide. scenegraph.get strips the suffix (SceneGraphToolService
+// ParseComponentNodeId) and backend resolution is by type name only, so every
+// `#n>0` card binds to the FIRST instance — editing it would silently write
+// the wrong component. Those cards stay readable but read-only (index-aware
+// resolution would be a new write surface, out of scope this phase).
+function duplicateComponentIndex(node) {
+  if (node?.kind !== 'component') return null;
+  const rest = String(node.id || '').slice('comp:'.length);
+  const separator = rest.indexOf(':');
+  if (separator <= 0) return null;
+  const typeName = rest.slice(separator + 1);
+  const hash = typeName.indexOf('#');
+  if (hash < 0) return null;
+  const suffix = typeName.slice(hash + 1);
+  return /^\d+$/.test(suffix) ? Number(suffix) : null;
 }
+
+// Rows a card shows in summary/expanded disclosure. Systems and managers have
+// no property pipeline: they show their lifecycle detail line only. Expanded
+// mode drops fields the inspector's ShowIf/HideIf conditions hide (summary
+// cannot evaluate conditions — it loads the first fields only).
+function visibleRows(node, mode, entry) {
+  if (mode === 'collapsed') return [];
+  if (node.kind === 'system' || node.kind === 'manager') return [];
+  if (!entry) return [null]; // placeholder row while fields load
+  if (entry.error) return [{ key: '__error' }];
+  if (entry.loading) return [null];
+  let shown = mode === 'summary'
+    ? entry.rows.slice(0, Math.min(SUMMARY_FIELDS, entry.rows.length))
+    : entry.rows.filter((row) => isFieldVisible(row.field, entry.rows));
+  return shown.length ? shown : [{ key: '__empty' }];
+}
+
+// Inline commit errors render as one extra line under the failing row in
+// expanded mode; both the layout and cardHeight must agree on the count.
+function errorLineCount(entry, shownRows) {
+  if (!entry?.errors) return 0;
+  let count = 0;
+  for (const row of shownRows) {
+    if (row?.name && entry.errors[row.name]) count += 1;
+  }
+  return count;
+}
+
+// One-line footnote inside the card: the summary "+N more" hint and the
+// duplicate-instance notice both reserve this height.
+const HINT_LINE_HEIGHT = 11;
 
 function cardHeight(node, mode, entry) {
   let height = HEADER_HEIGHT + TYPE_LINE_HEIGHT + CARD_PAD;
-  height += visibleRowCount(node, mode, entry) * FIELD_ROW_HEIGHT;
+  if (mode !== 'collapsed' && node.kind !== 'system' && node.kind !== 'manager') {
+    const shown = visibleRows(node, mode, entry);
+    const rowHeight = mode === 'expanded' ? EDIT_ROW_HEIGHT : FIELD_ROW_HEIGHT;
+    height += shown.length * rowHeight;
+    if (mode === 'expanded' && !entry?.loading && !entry?.error) {
+      height += errorLineCount(entry, shown) * ERROR_LINE_HEIGHT;
+    }
+    if (mode === 'summary' && entry?.complete && (entry.rows?.length || 0) > SUMMARY_FIELDS) {
+      height += HINT_LINE_HEIGHT; // "+N more — expand for all" stays inside the card
+    }
+  }
   if (node.kind === 'gameObject' && mode === 'collapsed' && (node.componentTypeNames?.length || 0) > 0) {
     height += FIELD_ROW_HEIGHT; // component-count chip line
+  }
+  if (duplicateComponentIndex(node) !== null) {
+    height += HINT_LINE_HEIGHT; // duplicate-instance notice, all disclosure modes
   }
   return height;
 }
@@ -284,6 +426,249 @@ function FieldRow({ x, y, width, row }) {
   );
 }
 
+// Vector fields round-trip as a single 'x,y[,z,w]' token but are edited per
+// component, exactly like the inspector (InspectorField vector branch).
+function vectorArityFor(kind) {
+  return kind === 'vector2' ? 2 : kind === 'vector3' ? 3 : kind === 'vector4' ? 4 : 0;
+}
+
+function parseVectorParts(token, arity) {
+  const parts = String(token ?? '').split(',').map((part) => part.trim());
+  const result = [];
+  for (let index = 0; index < arity; index += 1) {
+    const numeric = Number(parts[index]);
+    result.push(parts[index] !== '' && Number.isFinite(numeric) ? String(numeric) : '0');
+  }
+  return result;
+}
+
+const VECTOR_AXES = ['X', 'Y', 'Z', 'W'];
+
+/**
+ * One expanded row: an HTML inspector-style field inside a foreignObject so it
+ * pans/zooms with the card. Widget branches mirror InspectorField (checkbox,
+ * select, slider, per-axis vector, text/number with Enter/blur commit). The
+ * pending flag is the row's own in-flight property.set; `error` is the last
+ * commit failure for this field (rendered as a line under the row by the card).
+ * Read-only and unhostable widgets fall back to inspector-styled static text.
+ */
+function EditableFieldRow({ x, y, width, height, row, pending, error, onCommit }) {
+  const field = row.field || {};
+  const label = row.displayName || field.displayName || field.name;
+  const rawValue = String(row.value ?? '');
+  const widget = editableWidgetFor(row);
+  const inputClass = `sg-field-input${error ? ' is-invalid' : ''}`;
+
+  const [draft, setDraft] = useState(rawValue);
+  const editingRef = useRef(false);
+  // Echo suppression (InspectorTool pattern, InspectorTool.jsx:309/744): while
+  // the input is focused, the property.set response patch and any sibling
+  // refresh must not clobber the in-progress draft. On blur the draft commits
+  // and the guard lifts, so the next value patch lands normally.
+  useEffect(() => {
+    if (!editingRef.current) setDraft(rawValue);
+  }, [rawValue]);
+
+  const commitDraft = () => {
+    if (draft === rawValue) return;
+    onCommit(field, draft);
+  };
+
+  // Per-axis vector drafts with their own focus guard, mirroring vecEditingRef.
+  const arity = vectorArityFor(field.kind);
+  const [vecDrafts, setVecDrafts] = useState(() => parseVectorParts(rawValue, arity));
+  const vecEditingRef = useRef(false);
+  useEffect(() => {
+    if (!vecEditingRef.current) setVecDrafts(parseVectorParts(rawValue, arity));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawValue, arity]);
+  const commitVector = () => {
+    const joined = vecDrafts.join(',');
+    if (joined === parseVectorParts(rawValue, arity).join(',')) return;
+    onCommit(field, joined);
+  };
+
+  // Slider drags keep following the pointer across the property.set round-trip
+  // (sliderEditingRef), same as the inspector: the thumb must not lock mid-drag.
+  const sliderEditingRef = useRef(false);
+  const clampSlider = (input) => {
+    const numeric = Number(input);
+    if (!Number.isFinite(numeric)) return null;
+    if (!hasSliderRange(field)) return numeric;
+    return Math.min(Math.max(numeric, Number(field.constraints.min)), Number(field.constraints.max));
+  };
+  const commitSlider = () => {
+    const clamped = clampSlider(draft);
+    if (clamped === null) return;
+    const precision = field.constraints?.precision;
+    const normalized = precision !== undefined && precision !== null
+      ? Number(clamped).toFixed(Number(precision))
+      : String(clamped);
+    if (normalized === rawValue) return;
+    onCommit(field, normalized);
+  };
+
+  const labelSpan = (
+    <span className="inspector-label sg-field-label" title={`${label} = ${rawValue || '(empty)'}`}>
+      {clampText(label, 12)}
+    </span>
+  );
+
+  let control;
+  if (widget === 'boolean') {
+    control = (
+      <input
+        type="checkbox"
+        className="sg-field-check"
+        aria-label={label}
+        checked={rawValue.toLowerCase() === 'true'}
+        disabled={pending}
+        onChange={(event) => onCommit(field, String(event.target.checked))}
+      />
+    );
+  } else if (widget === 'select') {
+    control = (
+      <select
+        className={inputClass}
+        aria-label={label}
+        value={rawValue}
+        disabled={pending}
+        onChange={(event) => onCommit(field, event.target.value)}
+      >
+        {row.allowedValues.map((name) => (
+          <option key={name} value={name}>{name}</option>
+        ))}
+      </select>
+    );
+  } else if (widget === 'vector') {
+    control = (
+      <span className="sg-vector-row">
+        {vecDrafts.map((part, index) => (
+          <span key={VECTOR_AXES[index]} className="sg-vector-part">
+            <span className="sg-vector-axis" aria-hidden="true">{VECTOR_AXES[index]}</span>
+            <input
+              type="number"
+              className={inputClass}
+              aria-label={`${label} ${VECTOR_AXES[index]}`}
+              step="any"
+              value={part}
+              disabled={pending}
+              onFocus={() => { vecEditingRef.current = true; }}
+              onChange={(event) => {
+                const next = event.target.value;
+                setVecDrafts((prev) => prev.map((value, partIndex) => (partIndex === index ? next : value)));
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                commitVector();
+              }}
+              onBlur={() => {
+                vecEditingRef.current = false;
+                commitVector();
+              }}
+            />
+          </span>
+        ))}
+      </span>
+    );
+  } else if (widget === 'slider') {
+    const sliderValue = clampSlider(draft) ?? Number(field.constraints?.min ?? 0);
+    control = (
+      <span className="sg-slider-row">
+        <input
+          type="range"
+          className="sg-field-range"
+          aria-label={`${label} slider`}
+          min={field.constraints?.min}
+          max={field.constraints?.max}
+          step={field.constraints?.step ?? 'any'}
+          value={sliderValue}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            // Keyboard steps commit immediately; pointer drags commit once on
+            // pointerup (sliderEditingRef spans the drag), like the inspector.
+            if (!sliderEditingRef.current) commitSlider();
+          }}
+          onPointerDown={() => { sliderEditingRef.current = true; }}
+          onPointerUp={(event) => {
+            sliderEditingRef.current = false;
+            setDraft(event.target.value);
+            commitSlider();
+          }}
+          onPointerCancel={() => { sliderEditingRef.current = false; }}
+        />
+        <input
+          type="number"
+          className={inputClass}
+          aria-label={label}
+          min={field.constraints?.min}
+          max={field.constraints?.max}
+          step={field.constraints?.step ?? 'any'}
+          value={draft}
+          disabled={pending}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            commitSlider();
+          }}
+          onBlur={commitSlider}
+        />
+      </span>
+    );
+  } else if (widget === 'number' || widget === 'text') {
+    control = (
+      <input
+        type={widget === 'number' ? 'number' : 'text'}
+        className={inputClass}
+        aria-label={label}
+        value={draft}
+        disabled={pending}
+        onFocus={() => { editingRef.current = true; }}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          commitDraft();
+        }}
+        onBlur={() => {
+          editingRef.current = false;
+          commitDraft();
+        }}
+      />
+    );
+  } else {
+    // Read-only rows keep the inspector's static look: muted label + value.
+    control = (
+      <span className="sg-field-value" title={rawValue}>
+        {clampText(formatFieldValue(field.kind, rawValue), Math.max(4, Math.round((width - 64) / 5.4)))}
+      </span>
+    );
+  }
+
+  return (
+    <foreignObject
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      style={{ pointerEvents: 'auto' }}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <div
+        xmlns="http://www.w3.org/1999/xhtml"
+        className={`sg-field${pending ? ' is-pending' : ''}${error ? ' is-error' : ''}`}
+        style={{ height }}
+        title={error || undefined}
+      >
+        {labelSpan}
+        {control}
+      </div>
+    </foreignObject>
+  );
+}
+
 export default function SceneGraphTool() {
   const [scenes, setScenes] = useState([]);
   const [activeScenePath, setActiveScenePath] = useState('');
@@ -305,6 +690,10 @@ export default function SceneGraphTool() {
   const mountedRef = useRef(true);
   const svgRef = useRef(null);
   const graphRef = useRef(null);
+  const fieldsRef = useRef({});
+  // Sequence stamp per `${nodeId}:${fieldName}` send: a late response from an
+  // older overlapping property.set must not clobber a newer write's result.
+  const editSeqRef = useRef({});
   const layoutRef = useRef(new Map());
   const canvasSizeRef = useRef(canvasSize);
   const selfSelectionRef = useRef(null);
@@ -320,7 +709,8 @@ export default function SceneGraphTool() {
   useEffect(() => {
     graphRef.current = graph;
     layoutRef.current = layout;
-  }, [graph, layout]);
+    fieldsRef.current = fields;
+  }, [graph, layout, fields]);
 
   // Node ids collide across scenes (system:/manager: ids exist in nearly every
   // scene), so per-node state — dragged positions, disclosure modes, cached
@@ -407,6 +797,9 @@ export default function SceneGraphTool() {
       // scenegraph.get resolves the node into ids the existing property
       // commands already understand — no new property pipeline here.
       const detail = await sendCommand('scenegraph.get', { id: node.id });
+      // `#n>0` duplicate component instances bind to the first component of
+      // that type server-side; their rows stay read-only (see the helper).
+      const duplicateIndex = duplicateComponentIndex(node);
       if (!detail?.entityId || !detail?.componentTypeName) {
         // System/manager nodes carry no property pipeline yet; their card shows
         // the lifecycle detail line instead.
@@ -420,41 +813,52 @@ export default function SceneGraphTool() {
       const schema = await sendCommand('property.describe', { typeName: detail.componentTypeName });
       const browsable = (schema?.fields || []).filter((field) => field.browsable);
       const limit = full ? browsable.length : Math.min(SUMMARY_FIELDS, browsable.length);
-      const rows = [];
-      for (let index = 0; index < limit; index += 1) {
-        const field = browsable[index];
-        try {
-          const value = await sendCommand('property.get', {
-            entityId: detail.entityId,
-            componentTypeName: detail.componentTypeName,
-            propertyName: field.name,
-          });
-          rows.push({
-            name: field.name,
-            displayName: field.displayName || field.name,
-            kind: field.kind,
-            value: value?.value ?? '',
-          });
-        } catch {
-          rows.push({
-            name: field.name,
-            displayName: field.displayName || field.name,
-            kind: field.kind,
-            value: '',
-            error: true,
-          });
-        }
-      }
+      const targets = browsable.slice(0, limit);
+      const makeRow = (field, value, failed) => ({
+        name: field.name,
+        displayName: field.displayName || field.name,
+        // The full schema rides along so expanded rows can render inspector
+        // widgets without a second describe round-trip per edit.
+        field,
+        kind: field.kind,
+        // Merged edit lock: schema-level plus the live value DTO's own flag.
+        readOnly: Boolean(duplicateIndex > 0
+          || value?.readOnly
+          || field.readOnly
+          || field.layout?.readOnly),
+        allowedValues: Array.isArray(value?.allowedValues)
+          ? value.allowedValues
+          : Array.isArray(field.allowedValues) ? field.allowedValues : null,
+        value: failed || !value ? '' : (value?.value ?? ''),
+        error: Boolean(failed),
+      });
+
+      // Bounded-parallel value fetch (review-defer item from Phase 1): one
+      // chunk of property.get at a time instead of a strict sequential chain.
+      const loaded = await mapBounded(targets, (field) => sendCommand('property.get', {
+        entityId: detail.entityId,
+        componentTypeName: detail.componentTypeName,
+        propertyName: field.name,
+      }).then(
+        (value) => makeRow(field, value, false),
+        () => makeRow(field, null, true),
+      ));
 
       if (!mountedRef.current) return;
       setFields((current) => ({
         ...current,
         [node.id]: {
-          rows,
+          rows: loaded,
           complete: full || browsable.length <= limit,
           full,
           loading: false,
           error: null,
+          // Edits resolve through the same scenegraph.get ids; caching them
+          // here keeps property.set from re-resolving the node per commit.
+          entityId: detail.entityId,
+          componentTypeName: detail.componentTypeName,
+          pending: {},
+          errors: {},
         },
       }));
     } catch (failure) {
@@ -489,6 +893,181 @@ export default function SceneGraphTool() {
       void loadFields(node, needsFull);
     }
   }, [graph, modes, fields, loadFields]);
+
+  // --- field editing ---------------------------------------------------------
+
+  const applyFieldValue = useCallback(async (node, field, rawValue) => {
+    const entry = fieldsRef.current?.[node.id];
+    const entityId = entry?.entityId;
+    const componentTypeName = entry?.componentTypeName;
+    if (!entityId || !componentTypeName) {
+      // scenegraph.get owns node-id resolution (it handles the '#<n>' duplicate
+      // suffixes); edits never parse node ids locally. A scene switch clears
+      // `fields`; never resurrect a stale entry under that old node id.
+      if (!fieldsRef.current?.[node.id]) return;
+      setFields((current) => ({
+        ...current,
+        [node.id]: { ...(current[node.id] || { rows: [] }), errors: { [field.name]: 'Node fields are not loaded yet.' } },
+      }));
+      return;
+    }
+    // Overlapping sends per field, like the inspector (applyValue always
+    // fires): a trailing slider/arrow burst commits every step instead of
+    // dropping the final value. `pending` is a plain visual counter, and each
+    // send is sequence-stamped so a late response from an older write can
+    // never overwrite the result of a newer one.
+    const editKey = `${node.id}:${field.name}`;
+    const seq = (editSeqRef.current[editKey] || 0) + 1;
+    editSeqRef.current[editKey] = seq;
+
+    setFields((current) => ({
+      ...current,
+      [node.id]: {
+        ...(current[node.id] || { rows: [] }),
+        pending: {
+          ...(current[node.id]?.pending || {}),
+          [field.name]: (current[node.id]?.pending?.[field.name] || 0) + 1,
+        },
+        // The next attempt starts clean; a still-failing commit re-raises it.
+        errors: { ...(current[node.id]?.errors || {}), [field.name]: undefined },
+      },
+    }));
+    try {
+      // The existing inspector write path — no new write surface. The response
+      // carries the re-read value DTO, which patches the row directly (the
+      // inspector does the same with its cards), so no echo event is needed to
+      // confirm the edit.
+      const updated = await sendCommand('property.set', {
+        entityId,
+        componentTypeName,
+        propertyName: field.name,
+        rawValue,
+      });
+      if (!mountedRef.current) return;
+      if (editSeqRef.current[editKey] !== seq) return; // superseded by a newer send
+      setFields((current) => {
+        const nodeEntry = current[node.id];
+        if (!nodeEntry) return current;
+        return {
+          ...current,
+          [node.id]: {
+            ...nodeEntry,
+            rows: nodeEntry.rows.map((row) => (row.name === field.name
+              ? {
+                ...row,
+                value: updated?.value ?? rawValue,
+                readOnly: Boolean(updated?.readOnly || row.readOnly),
+                allowedValues: Array.isArray(updated?.allowedValues)
+                  ? updated.allowedValues
+                  : row.allowedValues,
+              }
+              : row)),
+            pending: {
+              ...nodeEntry.pending,
+              [field.name]: Math.max(0, (nodeEntry.pending?.[field.name] || 0) - 1),
+            },
+            errors: { ...nodeEntry.errors, [field.name]: undefined },
+          },
+        };
+      });
+    } catch (failure) {
+      if (!mountedRef.current) return;
+      // A scene switch clears `fields`; never resurrect a stale entry for a
+      // node id that may belong to the new scene's projection.
+      if (!fieldsRef.current?.[node.id]) return;
+      if (editSeqRef.current[editKey] !== seq) return; // superseded by a newer send
+      // Inline, never silent: the failing row renders the message under itself.
+      setFields((current) => {
+        const nodeEntry = current[node.id] || { rows: [] };
+        return {
+          ...current,
+          [node.id]: {
+            ...nodeEntry,
+            pending: {
+              ...(nodeEntry.pending || {}),
+              [field.name]: Math.max(0, (nodeEntry.pending?.[field.name] || 0) - 1),
+            },
+            errors: {
+              ...(nodeEntry.errors || {}),
+              [field.name]: failureMessage(failure, `Failed to set '${field.displayName || field.name}'.`),
+            },
+          },
+        };
+      });
+    }
+  }, []);
+
+  // --- live value refresh -----------------------------------------------------
+
+  // Values-only refresh: re-reads property.get for the rows a card ALREADY
+  // shows, so inspector/hierarchy edits stay visible without a scene switch.
+  // Structure (nodes/edges) is untouched, collapsed nodes are never
+  // auto-expanded, and pending/error bookkeeping survives the patch — the
+  // row focus-guard keeps in-progress drafts intact across incoming values.
+  const refreshFieldValues = useCallback(async () => {
+    const entries = Object.entries(fieldsRef.current).filter(([, entry]) =>
+      Array.isArray(entry?.rows)
+      && entry.rows.length > 0
+      && !entry.error
+      && !entry.loading
+      && Boolean(entry.entityId)
+      && Boolean(entry.componentTypeName));
+    if (entries.length === 0) return;
+
+    for (const [nodeId, entry] of entries) {
+      if (!mountedRef.current) return;
+      // Same bounded loader the card uses; rows keep their identity so React
+      // keys stay stable. A failed read keeps the current row as-is.
+      const refreshed = await mapBounded(entry.rows, (row) => sendCommand('property.get', {
+        entityId: entry.entityId,
+        componentTypeName: entry.componentTypeName,
+        propertyName: row.name,
+      }).then(
+        (value) => ({
+          name: row.name,
+          value: value?.value ?? '',
+          readOnly: Boolean(value?.readOnly || row.readOnly),
+          allowedValues: Array.isArray(value?.allowedValues)
+            ? value.allowedValues
+            : row.allowedValues,
+        }),
+        () => null,
+      ));
+      if (!mountedRef.current) return;
+      setFields((current) => {
+        const nodeEntry = current[nodeId];
+        if (!nodeEntry || nodeEntry.error || nodeEntry.loading) return current;
+        return {
+          ...current,
+          [nodeId]: {
+            ...nodeEntry,
+            rows: nodeEntry.rows.map((row) => {
+              const patch = refreshed.find((candidate) => candidate?.name === row.name);
+              return patch
+                ? {
+                  ...row,
+                  value: patch.value,
+                  readOnly: patch.readOnly,
+                  allowedValues: patch.allowedValues,
+                }
+                : row;
+            }),
+          },
+        };
+      });
+    }
+  }, []);
+
+  // Burst-coalesced scheduling (trailing ~250ms): a single inspector drag can
+  // emit PropertyChanged many times per second — one values refresh per burst.
+  const valuesRefreshTimerRef = useRef(null);
+  const scheduleValuesRefresh = useCallback(() => {
+    if (valuesRefreshTimerRef.current) return; // a refresh is already armed
+    valuesRefreshTimerRef.current = setTimeout(() => {
+      valuesRefreshTimerRef.current = null;
+      void refreshFieldValues();
+    }, VALUES_REFRESH_DEBOUNCE_MS);
+  }, [refreshFieldValues]);
 
   // --- event subscription ----------------------------------------------------
 
@@ -533,11 +1112,24 @@ export default function SceneGraphTool() {
         return;
       }
 
+      if (name === 'PropertyChanged') {
+        // Values-only refresh — a hierarchy/inspector edit must be visible on
+        // the cards. PropertyChanged is deliberately NOT a structure refresh:
+        // field values are all it changes (loadGraph rebuild is for the
+        // REFRESH_EVENTS below).
+        if (selfActivateRef.current !== null) return; // activation reloads everything
+        scheduleValuesRefresh();
+        return;
+      }
+
       if (REFRESH_EVENTS.has(name)) {
         // While our own activation round-trip is pending it reloads everything;
         // sibling hierarchy/lifecycle events from that same activation are noise.
         if (selfActivateRef.current !== null) return;
         void loadGraph();
+        // Hierarchy edits (component add/remove, rename) also change field
+        // values on already-loaded cards — refresh them alongside the structure.
+        if (name === 'SceneHierarchyChanged') scheduleValuesRefresh();
       }
     });
 
@@ -546,8 +1138,13 @@ export default function SceneGraphTool() {
     return () => {
       mountedRef.current = false;
       stop();
+      if (valuesRefreshTimerRef.current) {
+        clearTimeout(valuesRefreshTimerRef.current);
+        valuesRefreshTimerRef.current = null;
+      }
     };
-    // refreshAll/loadGraph/centerOnNode are stable; the subscription arms once.
+    // refreshAll/loadGraph/scheduleValuesRefresh/centerOnNode are stable; the
+    // subscription arms once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -794,21 +1391,13 @@ export default function SceneGraphTool() {
       ? `${typeLabel} · ${node.detail}`
       : typeLabel;
     const height = cardHeight(node, mode, entry);
+    // `#n>0` duplicate component instances bind to the first server-side
+    // component; their rows are forced read-only at load and the card carries
+    // a notice pointing edits at the inspector.
+    const duplicate = duplicateComponentIndex(node);
+    const rows = visibleRows(node, mode, entry);
 
     let contentY = position.y + HEADER_HEIGHT + TYPE_LINE_HEIGHT + 3;
-    const rows = [];
-    if (mode !== 'collapsed' && node.kind !== 'system' && node.kind !== 'manager') {
-      if (entry?.error) {
-        rows.push({ error: true, key: '__error' });
-      } else if (!entry || entry.loading) {
-        rows.push({ loading: true, key: '__loading' });
-      } else {
-        const shown = mode === 'summary'
-          ? entry.rows.slice(0, SUMMARY_FIELDS)
-          : entry.rows;
-        rows.push(...shown);
-      }
-    }
 
     return (
       <g
@@ -871,46 +1460,117 @@ export default function SceneGraphTool() {
           </text>
         )}
 
-        {rows.length > 0 && (
-          <>
-            {rows.map((row, index) => {
-              const rowY = contentY + index * FIELD_ROW_HEIGHT + 9;
-              if (row.loading) {
-                return (
-                  <text
-                    key={row.key}
-                    x={position.x + 10}
-                    y={rowY}
-                    fontSize={10}
-                    fontStyle="italic"
-                    style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
-                  >
-                    loading fields…
-                  </text>
-                );
-              }
-              return (
-                <FieldRow
-                  key={row.name || row.key}
-                  x={position.x + 10}
-                  y={rowY}
-                  width={position.width - 20}
-                  row={row}
-                />
-              );
-            })}
-            {mode === 'summary' && entry?.complete && entry.rows.length > SUMMARY_FIELDS && (
-              <text
-                x={position.x + 10}
-                y={contentY + Math.min(SUMMARY_FIELDS, entry.rows.length) * FIELD_ROW_HEIGHT + 9}
-                fontSize={9}
-                style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
-              >
-                {`+${entry.rows.length - SUMMARY_FIELDS} more — expand for all`}
-              </text>
-            )}
-          </>
+        {duplicate && mode === 'collapsed' && (
+          <text
+            x={position.x + 10}
+            y={contentY + 9}
+            fontSize={9}
+            style={{ pointerEvents: 'none', fill: 'var(--t2d-amber)' }}
+          >
+            duplicate — edit in inspector
+          </text>
         )}
+
+        {rows.length > 0 && (() => {
+          // One layout pass shared by rows and their error lines: expanded rows
+          // with failed commits push later rows down by one error line each,
+          // mirroring cardHeight.
+          const rowHeight = mode === 'expanded' ? EDIT_ROW_HEIGHT : FIELD_ROW_HEIGHT;
+          const placed = [];
+          let cursor = contentY;
+          for (const row of rows) {
+            placed.push({ row, top: cursor });
+            cursor += rowHeight;
+            if (mode === 'expanded' && row?.name && entry?.errors?.[row.name]) {
+              cursor += ERROR_LINE_HEIGHT;
+            }
+          }
+          return (
+            <>
+              {placed.map(({ row, top }) => {
+                if (!row || !row.name) {
+                  const placeholder = row?.key === '__error'
+                    ? 'fields unavailable'
+                    : row?.key === '__empty'
+                      ? 'no visible fields'
+                      : 'loading fields…';
+                  return (
+                    <text
+                      key={row?.key || 'placeholder'}
+                      x={position.x + 10}
+                      y={top + 9}
+                      fontSize={10}
+                      fontStyle="italic"
+                      style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
+                    >
+                      {placeholder}
+                    </text>
+                  );
+                }
+                if (mode === 'expanded') {
+                  return (
+                    <EditableFieldRow
+                      key={row.name}
+                      x={position.x + 4}
+                      y={top}
+                      width={position.width - 8}
+                      height={EDIT_ROW_HEIGHT}
+                      row={row}
+                      pending={Boolean(entry?.pending?.[row.name])}
+                      error={entry?.errors?.[row.name]}
+                      onCommit={(field, rawValue) => applyFieldValue(node, field, rawValue)}
+                    />
+                  );
+                }
+                return (
+                  <FieldRow
+                    key={row.name || row.key}
+                    x={position.x + 10}
+                    y={top + 9}
+                    width={position.width - 20}
+                    row={row}
+                  />
+                );
+              })}
+              {mode === 'expanded' && placed.map(({ row, top }) => (
+                row?.name && entry?.errors?.[row.name] ? (
+                  <text
+                    key={`${row.name}-error`}
+                    x={position.x + 10}
+                    y={top + EDIT_ROW_HEIGHT + 1}
+                    fontSize={8.5}
+                    style={{ pointerEvents: 'none', fill: 'var(--danger-text)' }}
+                  >
+                    {clampText(entry.errors[row.name], Math.floor((position.width - 20) / 4.6))}
+                  </text>
+                ) : null
+              ))}
+              {mode === 'summary' && entry?.complete && entry.rows.length > SUMMARY_FIELDS && (
+                <text
+                  x={position.x + 10}
+                  y={contentY + Math.min(SUMMARY_FIELDS, entry.rows.length) * FIELD_ROW_HEIGHT + 9}
+                  fontSize={9}
+                  style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
+                >
+                  {`+${entry.rows.length - SUMMARY_FIELDS} more — expand for all`}
+                </text>
+              )}
+              {duplicate && (
+                <text
+                  x={position.x + 10}
+                  y={cursor
+                    + (mode === 'summary' && entry?.complete
+                      && (entry.rows?.length || 0) > SUMMARY_FIELDS ? HINT_LINE_HEIGHT : 0)
+                    + 9}
+                  fontSize={9}
+                  style={{ pointerEvents: 'none', fill: 'var(--t2d-amber)' }}
+                >
+                  duplicate instance — edit in inspector
+                </text>
+              )}
+            </>
+          );
+        })()}
       </g>
     );
   };
@@ -922,6 +1582,11 @@ export default function SceneGraphTool() {
   }, [nodes]);
 
   const sceneLabel = graph?.sceneName || activeScenePath || 'No scene open';
+  // In-flight field commits across all nodes — drives the EDITING status chip
+  // (inspector shows SAVING while its property.set round-trips).
+  const editingCount = useMemo(() => Object.values(fields).reduce((sum, entry) => (
+    sum + (entry?.pending ? Object.values(entry.pending).filter(Boolean).length : 0)
+  ), 0), [fields]);
   const viewBox = `${view.x} ${view.y} ${canvasSize.width / view.zoom} ${canvasSize.height / view.zoom}`;
 
   return (
@@ -970,7 +1635,7 @@ export default function SceneGraphTool() {
             </span>
           )}
         </label>
-        <span className="console-filter">{busy ? 'REFRESHING' : 'LIVE'}</span>
+        <span className="console-filter">{busy ? 'REFRESHING' : editingCount > 0 ? 'EDITING' : 'LIVE'}</span>
       </div>
 
       {graph && !graph.isLoaded ? (
@@ -1024,7 +1689,7 @@ export default function SceneGraphTool() {
             <span className="muted">
               {counts.gameObject} OBJECTS · {counts.component} COMPONENTS · {counts.system} SYSTEMS · {counts.manager} MANAGERS
             </span>
-            <span className="muted">Drag background to pan · wheel to zoom · chevron cycles collapsed → summary → expanded</span>
+            <span className="muted">Drag background to pan · wheel to zoom · chevron cycles collapsed → summary → expanded · expanded rows edit inline</span>
           </div>
         </>
       )}

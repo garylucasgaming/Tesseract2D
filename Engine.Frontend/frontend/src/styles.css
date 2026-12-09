@@ -6189,3 +6189,136 @@ input[type="number"] {
 .scene-graph-node rect {
   transition: fill 120ms ease, stroke 120ms ease;
 }
+
+/*
+ * Expanded-row field editors (foreignObject HTML inside the SVG card). Colors,
+ * borders, and focus glow reuse the inspector's tokens; only the metrics are
+ * card-scaled (20px rows, 10px type).
+ */
+.sg-field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-left: 2px solid transparent;
+  color: var(--t2d-text-primary);
+  font-size: 10px;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.sg-field.is-pending {
+  border-left-color: var(--t2d-amber);
+}
+
+.sg-field.is-error {
+  border-left-color: var(--danger-text);
+}
+
+.sg-field-label {
+  flex: 0 0 58px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sg-field .sg-field-input,
+.sg-field .sg-field-range {
+  min-width: 0;
+  height: 16px;
+  padding: 0 5px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+  background: var(--bg-input);
+  font: inherit;
+  font-size: 10px;
+  outline: none;
+}
+
+.sg-field .sg-field-input:focus,
+.sg-field .sg-field-range:focus {
+  border-color: var(--t2d-cyan);
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+.sg-field.is-pending .sg-field-input,
+.sg-field.is-pending .sg-field-range,
+.sg-field.is-pending .sg-field-check {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.sg-field .is-invalid {
+  border-color: var(--danger-text);
+}
+
+.sg-field .sg-field-check {
+  width: 13px;
+  min-width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--t2d-cyan);
+}
+
+.sg-field .sg-field-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--t2d-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sg-vector-row,
+.sg-slider-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sg-vector-part {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sg-vector-axis {
+  flex: none;
+  color: var(--t2d-text-muted);
+  font-size: 8px;
+}
+
+.sg-vector-part .sg-field-input {
+  flex: 1;
+  width: 100%;
+  padding: 0 2px;
+}
+
+.sg-field-range {
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--t2d-cyan);
+}
+
+.sg-field-range:focus {
+  box-shadow: none;
+}
+
+.sg-slider-row .sg-field-input {
+  flex: 0 0 44px;
+}
+
+.sg-field select.sg-field-input {
+  padding: 0 2px;
+}
