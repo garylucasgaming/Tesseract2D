@@ -1,6 +1,6 @@
 # Scene Graph Tool Plan
 
-Plan for a node-based scene editor: a graph canvas that is a **live projection of the `.scene` file** — every GameObject, Component, System, and Manager in the active scene becomes a node carrying its inspector fields, with GameObject→component membership edges and wireable GameEvent edges. Status: **in implementation (2026-12-08)** — Phases 1–4 landed (read-only projection, field editing, mutations, GameEvent wiring), tracked as `SG1` in `docs/15-beta-todo.md`; Phase 5 (sidecar layout, group boxes) and Phase 6 (verification) remain.
+Plan for a node-based scene editor: a graph canvas that is a **live projection of the `.scene` file** — every GameObject, Component, System, and Manager in the active scene becomes a node carrying its inspector fields, with GameObject→component membership edges and wireable GameEvent edges. Status: **Phases 1–6 landed (2026-12-08/09), pending acceptance** — projection, field editing, mutations, GameEvent wiring, sidecar/group-box polish, verification; tracked as `SG1` in `docs/15-beta-todo.md`.
 
 This is the tool the tree-based hierarchy tools (Unity/Godot/Unreal) don't have. Prior art and how it differs:
 

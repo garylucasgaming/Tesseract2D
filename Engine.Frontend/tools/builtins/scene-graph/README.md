@@ -13,7 +13,7 @@ project's `Tools/` directory, change `id` and `title`, then run `tools.reload`.
 - `apiVersion`: `1`
 - `surface`: `react` (the pan/zoom node canvas needs custom interaction)
 - `dock`: `center`
-- `permissions`: `scene:read`, `scene:write`, `selection:write`, `property:read`, `property:write`, `tools:manage`
+- `permissions`: `scene:read`, `scene:write`, `selection:write`, `property:read`, `property:write`, `tools:manage`, `files:write`
 
 ## Commands used
 
@@ -57,7 +57,6 @@ re-trigger. Field data on expanded nodes is lazy-loaded through the existing
 `property.describe` / `property.get` commands resolved by `scenegraph.get` —
 no new property pipeline. Node clicks call `selection.set` (hierarchy/viewport
 stay in sync); `SelectionChanged` scrolls the canvas to the selected node.
-Phase 1 renders membership edges only; GameEvent wiring arrives later.
 
 Phase 3 adds structure mutations through the existing scene commands only —
 the graph itself stays a projection, `scenegraph.*` never writes. Right-click

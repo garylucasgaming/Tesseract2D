@@ -46,9 +46,10 @@ Source: [Preferences_Refactor_Plan.md](Preferences_Refactor_Plan.md). Work lives
 ## Scene Graph Tool (per [SceneGraph_TOOL_PLAN.md](SceneGraph_TOOL_PLAN.md))
 
 ### [ ] SG1 — Scene graph tool: node-canvas projection of the active `.scene`
-- **Status:** in progress (2026-12-08). Phases: 1 read-only projection (landed) → 2 field editing → 3 mutations → 4 GameEvent wiring → 5 sidecar/group-box polish → 6 verification. All edits route through existing scene commands; sidecar `.scenegraph` layout lives next to the scene, never in it.
-- Anchors: `Editor.Backend\SceneGraph\` (`scenegraph.list`/`scenegraph.get`, read-only), `Engine.Frontend\frontend\src\components\SceneGraphTool.jsx`, manifest `Engine.Frontend\tools\builtins\scene-graph\`.
-- Known deviation: system/manager nodes show lifecycle detail instead of serialized fields — no property path for lifecycle objects (see plan Phase 1 note).
+- **Status:** Phases 1–6 landed (2026-12-08/09) — projection, field editing, mutations, GameEvent wiring, sidecar/group-box polish, verification; awaiting acceptance. Full suites green (Editor.Backend.Tests / Engine.Frontend.Tests / Engine.Tests, all untouched-feature regressions pass); scratch-copy smoke on `D:\Temp\opencode\SceneGraphVerify\` with originals byte-identical (321/321 hashes). All edits route through existing scene commands; `scenegraph.*` never mutates the scene; sidecar `.scenegraph` layout lives next to the scene, never in it.
+- Anchors: `Editor.Backend\SceneGraph\` (`scenegraph.list/get/validate` + `layout.get/set`, read-only scene surface), `Engine.Frontend\frontend\src\components\SceneGraphTool.jsx`, manifest `Engine.Frontend\tools\builtins\scene-graph\`, equivalence tests `Editor.Backend.Tests\SceneGraphCommandSurfaceTests.cs`.
+- Known deviations: system/manager nodes show lifecycle detail instead of serialized fields (no property path); GameEvent triples are not cascade-cleared on component remove (engine-side leak, recorded in `docs/10-known-issues.md`); validate orphan = hierarchy-unreachable entities; Ordinal case-drift warnings vs runtime binding.
+- Followups (queue in `docs/13-refactor-todo.md`): derive `EditorBackendHostTests` command count from the expected-ID array; `docs/00-status-and-scope.md` built-in tool count says 20, manifest has 22; decide on unused `SceneGraphNodeDto.IsActive/Order` fields.
 
 ## See also
 
