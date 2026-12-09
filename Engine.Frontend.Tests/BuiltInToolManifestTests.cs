@@ -16,7 +16,7 @@ public class BuiltInToolManifestTests
         "hierarchy", "database", "tilemap", "inspector", "console", "input-actions", "assets",
         "preferences", "sprite-editor", "scripts", "managers-systems", "build", "curve-editor",
         "timeline-editor", "graph-editor", "noise-editor", "dialogue-editor", "animation-tree",
-        "shader-preview", "juicefx", "tool-wizard",
+        "shader-preview", "juicefx", "tool-wizard", "scene-graph",
     };
 
     [Fact]
@@ -141,6 +141,27 @@ public class BuiltInToolManifestTests
     {
         using var host = new EditorBackendHost(SettingsPath());
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, "hierarchy", "tool.json"));
+        var described = await host.Catalog.DescribeAsync();
+        var expected = described
+            .Where(item => manifest.Commands.Contains(item.Id, StringComparer.Ordinal))
+            .SelectMany(item => item.Permissions)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(
+            expected.OrderBy(permission => permission, StringComparer.Ordinal),
+            manifest.Permissions.OrderBy(permission => permission, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task SceneGraphManifestPermissionsMatchItsDeclaredCommands()
+    {
+        // Same gate as database/hierarchy: the manifest's permission set must be
+        // exactly the union of the declared commands' backend permissions. Note
+        // this tool declares scene.list (scene:read) but NOT hierarchy.refresh,
+        // so selection:read must not appear here.
+        using var host = new EditorBackendHost(SettingsPath());
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, "scene-graph", "tool.json"));
         var described = await host.Catalog.DescribeAsync();
         var expected = described
             .Where(item => manifest.Commands.Contains(item.Id, StringComparer.Ordinal))
@@ -356,6 +377,7 @@ public class BuiltInToolManifestTests
             ["tool-wizard"] = "Utilities",
             ["shader-preview"] = "Content",
             ["juicefx"] = "Graph",
+            ["scene-graph"] = "Graph",
         };
 
         foreach (var manifest in LoadBuiltIns())

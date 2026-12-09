@@ -17,6 +17,7 @@ using Editor.Backend.Maps;
 using Editor.Backend.Properties;
 using Editor.Backend.Projects;
 using Editor.Backend.Scenes;
+using Editor.Backend.SceneGraph;
 using Editor.Backend.Session;
 using Editor.Backend.Settings;
 using Editor.Backend.Scripts;
@@ -149,6 +150,8 @@ public sealed class EditorBackendHost : IDisposable
         CurveCommands.Register(Catalog, new CurveToolService(SceneSession));
         TimelineCommands.Register(Catalog, new TimelineToolService(SceneSession));
         GraphCommands.Register(Catalog, new GraphToolService(SceneSession));
+        // Scene Graph tool (Phase 1): read-only projection of the active scene.
+        SceneGraphCommands.Register(Catalog, new SceneGraphToolService(SceneSession));
         NoiseCommands.Register(Catalog, new NoiseToolService(SceneSession));
         AnimTreeCommands.Register(Catalog, new AnimTreeToolService(SceneSession));
         DialogueCommands.Register(Catalog, new DialogueToolService(SceneSession, Properties));

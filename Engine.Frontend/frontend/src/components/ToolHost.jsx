@@ -20,6 +20,7 @@ import InspectorTool from './InspectorTool.jsx';
 import ManagersSystemsTool from './ManagersSystemsTool.jsx';
 import PreferencesTool from './PreferencesTool.jsx';
 import ScriptsTool from './ScriptsTool.jsx';
+import SceneGraphTool from './SceneGraphTool.jsx';
 import ShaderFxTool from './ShaderFxTool.jsx';
 import ShaderPreviewTool from './ShaderPreviewTool.jsx';
 import SpriteEditorTool from './SpriteEditorTool.jsx';
@@ -41,6 +42,7 @@ const REAL_TOOL_BODIES = {
   'input-actions': InputActionsTool,
   inspector: InspectorTool,
   'managers-systems': ManagersSystemsTool,
+  'scene-graph': SceneGraphTool,
   preferences: PreferencesTool,
   scripts: ScriptsTool,
   juicefx: ShaderFxTool,

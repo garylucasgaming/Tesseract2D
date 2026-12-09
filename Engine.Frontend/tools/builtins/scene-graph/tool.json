@@ -1,0 +1,16 @@
+{
+  "id": "scene-graph",
+  "category": "Graph",
+  "title": "Scene Graph",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["scene:read", "scene:write", "selection:write", "property:read", "tools:manage"],
+  "commands": ["scenegraph.list", "scenegraph.get", "scene.list", "scene.activate", "selection.set", "property.describe", "property.get", "command.describe", "tools.reload"],
+  "events": ["ActiveSceneChanged", "SceneHierarchyChanged", "SceneLifecycleChanged", "SelectionChanged", "CommandFailed"],
+  "menu": "Window/Scene Graph",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 1100, "height": 660 },
+  "minWidth": 760,
+  "minHeight": 480
+}

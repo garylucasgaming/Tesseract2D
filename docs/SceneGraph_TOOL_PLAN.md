@@ -67,7 +67,9 @@ Scene commands declare `EditorEventTypes` emissions per command (e.g. `SceneComm
    - System/Manager nodes show serialized public fields only.
    - Distinct edge styling: membership (solid gray) vs GameEvent (colored, directional, labeled with method name) — membership edges only in this phase.
 3. **Bidirectional selection sync** — node click → `selection.set`; subscribe `SelectionChanged` → highlight + scroll-to-node.
-4. **Search / jump-to-node** — filter box, zoom-to-result.
+4. Search / jump-to-node — filter box, zoom-to-result.
+
+> **Phase 1 deviation (2026-12-08):** System/Manager nodes show the `lifecycle.list` detail line (update policy / assembly) instead of "serialized public fields only" — `PropertySchemaService.GetSchema` resolves `GameComponent`/`GameObject` types only and `property.get` requires an `entityId`, so lifecycle objects have no property path without building a new property pipeline (which the plan forbids). If serialized lifecycle fields are wanted, that pipeline is a Phase 2+ decision, not Phase 1 work.
 
 **Verification gate:** stress test at ~200 nodes (scripted scene) before proceeding. This decides whether canvas virtualization is real Phase-1 work or a later concern. The user's manual test read fine at ~25 collapsed nodes.
 

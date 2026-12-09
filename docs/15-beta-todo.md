@@ -43,6 +43,13 @@ Source: [Preferences_Refactor_Plan.md](Preferences_Refactor_Plan.md). Work lives
 - **Excluded:** 3D rendering, collaborative editing, AI asset generation, procedural level generation, cloud sync, cutscene timeline, skeletal 2D animation, Lua, Vulkan/other backends, separate localization system.
 - **Decisions (2026-12-02/03):** Phasing `B1 → B2 → B3 → B4`, `B5` 2D lighting in two tiers; one curve per file; timeline MVP = event chains + delays; FBM params are first-class node properties; real `Engine.Core` attributes (not string-matched); editor never spawns `mgfxc`.
 
+## Scene Graph Tool (per [SceneGraph_TOOL_PLAN.md](SceneGraph_TOOL_PLAN.md))
+
+### [ ] SG1 — Scene graph tool: node-canvas projection of the active `.scene`
+- **Status:** in progress (2026-12-08). Phases: 1 read-only projection (landed) → 2 field editing → 3 mutations → 4 GameEvent wiring → 5 sidecar/group-box polish → 6 verification. All edits route through existing scene commands; sidecar `.scenegraph` layout lives next to the scene, never in it.
+- Anchors: `Editor.Backend\SceneGraph\` (`scenegraph.list`/`scenegraph.get`, read-only), `Engine.Frontend\frontend\src\components\SceneGraphTool.jsx`, manifest `Engine.Frontend\tools\builtins\scene-graph\`.
+- Known deviation: system/manager nodes show lifecycle detail instead of serialized fields — no property path for lifecycle objects (see plan Phase 1 note).
+
 ## See also
 
 [00-status-and-scope.md](00-status-and-scope.md) · [archive/14-alpha-todo.md](archive/14-alpha-todo.md)

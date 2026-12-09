@@ -6091,3 +6091,101 @@ input[type="number"] {
 .input-actions-tool .axis-fill, .input-actions-tool .pressed-bar { height: 100%; background: rgba(36, 230, 255, 0.55); }
 .input-actions-tool .axis-fill.negative { background: rgba(255, 46, 158, 0.55); }
 .input-actions-tool .axis-value, .input-actions-tool .pressed-value { min-width: 44px; text-align: right; color: var(--t2d-text-muted); font-variant-numeric: tabular-nums; }
+/* --- Scene Graph tool (Phase 1: read-only projection) ---------------------- */
+
+.scene-graph-tool {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scene-graph-tool .inspector-error {
+  margin: 0;
+}
+
+.sg-search {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sg-search input {
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: rgba(8, 4, 22, 0.66);
+  font: inherit;
+  outline: none;
+}
+
+.sg-search input:focus {
+  border-color: var(--t2d-cyan);
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+.sg-search input::placeholder {
+  color: var(--t2d-text-muted);
+}
+
+.sg-search-count {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: rgba(36, 230, 255, 0.08);
+  color: var(--t2d-cyan);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.sg-canvas {
+  min-height: 0;
+}
+
+.sg-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-muted);
+  font-size: 11px;
+  color: var(--t2d-text-primary);
+}
+
+.sg-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  border: 1px dashed var(--border-muted);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.sg-empty .muted {
+  max-width: 420px;
+  line-height: 1.5;
+}
+
+.sg-empty-title {
+  margin: 0;
+  color: var(--t2d-text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.scene-graph-node rect {
+  transition: fill 120ms ease, stroke 120ms ease;
+}
