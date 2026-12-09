@@ -1,0 +1,10 @@
+Id: shader.screenUv
+DisplayName: Screen UV
+Category: Shader/Input
+Description: The pixel's position in the current render target normalized by EngineScreenSize (0..1 screen space). Uses the pixel shader's SV_POSITION plumbing.
+Inputs: []
+Outputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+Properties: []

@@ -1,9 +1,11 @@
 ﻿using Engine.Core.ECS;
+using Engine.Core.ECS.Components;
 using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using GameComponent = Engine.Core.ECS.GameComponent; // Reference MonoGame's Vector2
@@ -132,6 +134,33 @@ namespace Engine.Core.Serialization
                 };
             }
 
+            // Targeted: explicit JuiceFX shader parameters (dictionary form per
+            // parameter — generic list/export paths drop custom class items).
+            if(value is List<ShaderParameterValue> shaderParameters)
+            {
+                var exportedParameters = new List<object>();
+                foreach(var parameter in shaderParameters)
+                {
+                    if(parameter == null)
+                        continue;
+
+                    var exportedParameter = new Dictionary<string, object?>
+                    {
+                        { "Name", parameter.Name ?? string.Empty },
+                        { "Kind", parameter.Kind.ToString() },
+                        { "Number", parameter.Number },
+                        { "Vector", ExportValue(parameter.Vector) },
+                        { "TexturePath", parameter.TexturePath }
+                    };
+                    if(exportedParameter["TexturePath"] == null)
+                        exportedParameter.Remove("TexturePath");
+
+                    exportedParameters.Add(exportedParameter);
+                }
+
+                return exportedParameters;
+            }
+
             // Lists & Arrays of References or Values
             if(value is IList list)
             {
@@ -229,9 +258,110 @@ namespace Engine.Core.Serialization
                 return true;
             }
 
+            if(memberType == typeof(List<string>))
+            {
+                value = ParseStringList(raw);
+                return true;
+            }
+
+            // Targeted: explicit JuiceFX shader parameters (dictionary form per
+            // parameter — mirrors the export branch above).
+            if(memberType == typeof(List<ShaderParameterValue>))
+            {
+                value = ParseShaderParameterList(raw);
+                return true;
+            }
+
             var converted = Convert.ChangeType(raw, memberType);
             value = converted;
             return true;
+        }
+
+        /// <summary>Converts a boxed numeric (or string) value to float without culture-dependent ToString round-trips.</summary>
+        private static float ToSingle(object? raw)
+        {
+            if(raw is float directFloat)
+                return directFloat;
+
+            return raw != null && float.TryParse(raw.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : 0f;
+        }
+
+        /// <summary>
+        /// Imports a typed parameter list for ShaderComponent.Parameters from
+        /// the dictionary form the export branch produces. Entries without a
+        /// usable Name are skipped; TexturePath is optional (texture params
+        /// without a path fall back to white at bind time).
+        /// </summary>
+        private static List<ShaderParameterValue> ParseShaderParameterList(object raw)
+        {
+            var result = new List<ShaderParameterValue>();
+
+            if(raw is not IList list)
+                return result;
+
+            foreach(var item in list)
+            {
+                if(item is not IDictionary entry)
+                    continue;
+
+                var name = entry.Contains("Name") ? entry["Name"]?.ToString() : null;
+                if(string.IsNullOrWhiteSpace(name))
+                    continue;
+
+                var parameter = new ShaderParameterValue
+                {
+                    Name = name,
+                    Number = entry.Contains("Number") ? ToSingle(entry["Number"]) : 0f,
+                    TexturePath = entry.Contains("TexturePath") && !string.IsNullOrWhiteSpace(entry["TexturePath"]?.ToString())
+                        ? entry["TexturePath"]!.ToString()
+                        : null
+                };
+
+                if(entry.Contains("Kind") && Enum.TryParse<ShaderParameterKind>(entry["Kind"]?.ToString(), out var kind))
+                    parameter.Kind = kind;
+
+                if(entry.Contains("Vector"))
+                    parameter.Vector = ParseVector4(entry["Vector"]);
+
+                result.Add(parameter);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Imports a string list from a YAML list or a comma/space separated
+        /// string (tag fields, legacy-safe).
+        /// </summary>
+        private static List<string> ParseStringList(object raw)
+        {
+            var result = new List<string>();
+
+            if(raw is IList list)
+            {
+                foreach(var item in list)
+                {
+                    var text = item?.ToString();
+                    if(!string.IsNullOrWhiteSpace(text))
+                        result.Add(text);
+                }
+
+                return result;
+            }
+
+            if(raw is string textLine)
+            {
+                foreach(var part in textLine.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var trimmed = part.Trim();
+                    if(trimmed.Length > 0)
+                        result.Add(trimmed);
+                }
+            }
+
+            return result;
         }
 
         private static List<int> ParseIntList(object raw)
@@ -383,6 +513,13 @@ namespace Engine.Core.Serialization
 
             if(rawValue is IDictionary vec4Dict && targetType == typeof(Vector4))
                 return ParseVector4(vec4Dict);
+
+            // Targeted: explicit JuiceFX shader parameters re-parse from their
+            // dictionary form; the generic IList branch below would treat each
+            // parameter dictionary as an unresolvable $ref payload, drop every
+            // item and overwrite the imported list with an empty one.
+            if(rawValue is IList parameterList && targetType == typeof(List<ShaderParameterValue>))
+                return ParseShaderParameterList(parameterList);
 
             // 1. Single Reference Payload
             if(rawValue is IDictionary dict)

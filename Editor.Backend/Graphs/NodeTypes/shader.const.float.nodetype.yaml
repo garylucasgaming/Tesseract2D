@@ -1,0 +1,14 @@
+Id: shader.const.float
+DisplayName: Float (Constant)
+Category: Shader/Constants
+Description: A baked numeric literal, compiled into the shader. Unlike a param it is not editable at runtime.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: value
+    Name: Value
+    Type: number
+    Default: 0

@@ -1,0 +1,16 @@
+Id: shader.color.posterize
+DisplayName: Posterize
+Category: Shader/Color
+Description: Quantizes RGB to Steps discrete levels per channel (alpha passes through).
+Inputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+  - Id: steps
+    Name: Steps
+    Type: data:number
+Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+Properties: []

@@ -142,7 +142,12 @@ namespace Engine.Core.Runtime
         /// <summary>
         /// True when two port type ids may connect. Exact ids match, <c>any</c>
         /// matches everything, and the literal <c>data:*</c> matches any
-        /// <c>data:</c>-prefixed id.
+        /// <c>data:</c>-prefixed id. The numeric family (<c>data:number</c>,
+        /// <c>data:float</c>, <c>data:float2/3/4</c>) is mutually compatible —
+        /// consumers convert at their boundary (scalar→vector broadcast,
+        /// vector→scalar <c>.x</c>, float4→float3 <c>.rgb</c>, float3→float4
+        /// append 1, float2→float3 append 0). <c>data:texture2d</c> only
+        /// connects to itself.
         /// </summary>
         public static bool ArePortTypesCompatible(string fromType, string toType)
         {
@@ -161,8 +166,18 @@ namespace Engine.Core.Runtime
                 fromType.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
                 return true;
 
+            if (IsNumericPortType(fromType) && IsNumericPortType(toType))
+                return true;
+
             return false;
         }
+
+        /// <summary>True for the mutually-convertible numeric family of data port ids.</summary>
+        public static bool IsNumericPortType(string type) => type?.ToUpperInvariant() switch
+        {
+            "DATA:NUMBER" or "DATA:FLOAT" or "DATA:FLOAT2" or "DATA:FLOAT3" or "DATA:FLOAT4" => true,
+            _ => false,
+        };
 
         /// <summary>
         /// Resolves a <c>.graph</c> asset key relative to the project's Graphs

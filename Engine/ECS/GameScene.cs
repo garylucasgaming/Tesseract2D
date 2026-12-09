@@ -280,6 +280,10 @@ namespace Engine.Core.ECS
 
         public void Update(float deltaTime, bool playModeActive = false)
         {
+            // Phase 5: feed the tilemap render system's global animation clock
+            // the same delta the other time-dependent systems get, in BOTH edit
+            // and play mode so animated tiles preview live while authoring.
+            _tileMapRenderer.AdvanceAnimation(deltaTime);
             Systems.Update(deltaTime, playModeActive);
         }
 

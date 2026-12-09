@@ -1,0 +1,21 @@
+{
+  "id": "tool-wizard",
+  "category": "Utilities",
+  "title": "Create Tool",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["tools:read", "tools:manage"],
+  "commands": [
+    "tools.list",
+    "tools.create",
+    "tools.open",
+    "tools.close"
+  ],
+  "events": ["CommandFailed"],
+  "menu": "Window/Create Tool",
+  "defaultVisible": false,
+  "minWidth": 420,
+  "minHeight": 420,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 480, "height": 560 }
+}

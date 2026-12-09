@@ -15,7 +15,7 @@
 5. **Multi-shader per sprite:** **none — no chaining.** Users implement uber/monolithic shaders that combine the effects they want. No render-target chain in this task (RT machinery belongs to B5).
 6. **Parameters in Inspector:** via real B1 `[Editor*]` attributes on `ShaderComponent`, surfaced by `PropertySchemaService`.
 7. **Asset references:** new `referenceKind: "effect"` mirroring the `spriteFont` plumbing.
-8. **Preview:** new built-in React tool (13th) in `Engine.Frontend/tools/builtins/`; quad + swappable inputs.
+8. **Preview:** new built-in React tool in `Engine.Frontend/tools/builtins/`; quad + swappable inputs. (Implemented as the 20th built-in; this plan's "13th" predated the 2026 tool expansions.)
 9. **Hot reload:** `.fx` change → rebuild → live `Effect` swap in **preview tool and live scene**.
 10. **Verification:** manual only (documented checklist), gated by an up-front pipeline spike.
 11. **WinForms:** no work. WinForms is deprecated/being removed — all editor-side work targets `Editor.Backend` + React host.
@@ -66,7 +66,7 @@ Per MonoGame docs: any `.fx` inside the assets directory is automatically matche
 - ShaderComponent instance data (effect key + parameter values) rendered in the Inspector through the existing schema/DTO path.
 - New converter in the React-side property path (equivalent of `SpriteFontReferenceConverter`, placed outside deprecated WinForms `Editor/`).
 
-### Phase 4 — Preview tool (13th built-in)
+### Phase 4 — Preview tool (built-in)
 - New tool manifest + React body in `Engine.Frontend/tools/builtins/`, following the existing tool/command/event pattern; new typed commands (open preview, set inputs) and a `ProjectFilesChanged`-style reload event where needed.
 - Preview content: fullscreen quad running the effect over a built-in checker/gradient, with optional user texture/sprite input slots.
 - Hot reload: `.fx` change → content rebuild via the existing build service → swap the live `Effect` instance in the preview **and** the running scene, preserving current parameter values.

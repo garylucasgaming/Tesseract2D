@@ -20,6 +20,7 @@ using Editor.Backend.Scenes;
 using Editor.Backend.Session;
 using Editor.Backend.Settings;
 using Editor.Backend.Scripts;
+using Editor.Backend.Shaders;
 using Editor.Backend.Curves;
 using Editor.Backend.Timelines;
 using Editor.Backend.Spritesheets;
@@ -54,6 +55,8 @@ public sealed class EditorBackendHost : IDisposable
     private readonly IContentBuildService _contentBuildService;
     private readonly GameplayScriptService _gameplayScripts;
     private readonly GameplayScriptWatcher _scriptWatcher;
+    private readonly ShaderSourceWatcher _shaderWatcher;
+    private readonly ShaderPreviewService _shaderPreview;
     private readonly AssetNavigationTarget _navigationTarget;
     private readonly AiCommandHost _aiBridge;
     private bool _disposed;
@@ -130,13 +133,18 @@ public sealed class EditorBackendHost : IDisposable
         LifecycleCommands.Register(Catalog, SceneSession);
         _gameplayScripts = new GameplayScriptService(SceneSession, EventBus);
         ScriptCommands.Register(Catalog, SceneSession, _gameplayScripts);
-        _scriptWatcher = new GameplayScriptWatcher(id =>
+        // Watchers run on FileSystemWatcher threads; dispatching through the host
+        // dispatcher mirrors the gizmo edit path (background-thread command
+        // dispatch is an accepted pattern in this host).
+        void DispatchFromWatcher(string id)
         {
-            // The watcher runs on a FileSystemWatcher thread; dispatching through
-            // the host dispatcher mirrors the gizmo edit path (background-thread
-            // command dispatch is an accepted pattern in this host).
-            _ = Dispatcher.DispatchAsync(new CommandRequest(id, JsonSerializer.SerializeToElement(new { })));
-        });
+            // The dispatcher is assigned later in the ctor; the local function only
+            // ever runs after construction (watcher threads / project open).
+            _ = Dispatcher!.DispatchAsync(new CommandRequest(id, JsonSerializer.SerializeToElement(new { })));
+        }
+
+        _scriptWatcher = new GameplayScriptWatcher(DispatchFromWatcher);
+        _shaderWatcher = new ShaderSourceWatcher(DispatchFromWatcher);
         SpritesheetCommands.Register(Catalog, new SpritesheetToolService(SceneSession));
         CurveCommands.Register(Catalog, new CurveToolService(SceneSession));
         TimelineCommands.Register(Catalog, new TimelineToolService(SceneSession));
@@ -144,6 +152,21 @@ public sealed class EditorBackendHost : IDisposable
         NoiseCommands.Register(Catalog, new NoiseToolService(SceneSession));
         AnimTreeCommands.Register(Catalog, new AnimTreeToolService(SceneSession));
         DialogueCommands.Register(Catalog, new DialogueToolService(SceneSession, Properties));
+        // Shader bundle (Phase 4): the reload step is pure backend work, while the
+        // preview renderer owns a headless GraphicsDevice inside this host —
+        // registered through the same catalog either way.
+        ShaderCommands.Register(Catalog, new ShaderReloadService(SceneSession, _contentBuildService));
+        _shaderPreview = new ShaderPreviewService(SceneSession);
+        ShaderPreviewCommands.Register(Catalog, _shaderPreview);
+        // JuiceFX tool (P2): graph CRUD through Editor.Backend, preview through
+        // the same B4 render path (temp compile → viewport device → data URL).
+        var juiceFxService = new JuiceFxShaderService(SceneSession);
+        JuiceFxCommands.Register(Catalog, juiceFxService);
+        JuiceFxPreviewCommands.Register(Catalog, juiceFxService, _shaderPreview);
+        // Inspector Shader Parameters (P3): reads the @juicefx annotation from
+        // the .fx source on disk and edits the typed values on the live
+        // ShaderComponent (seed/prune against the annotation).
+        ShaderParameterCommands.Register(Catalog, new ShaderParameterService(SceneSession));
         PropertyCommands.Register(Catalog, Properties, (entityId, componentTypeName) =>
             SceneSession.TryGetComponent(entityId, componentTypeName, out var component) ? component : null,
             resolveEntity);
@@ -207,6 +230,13 @@ public sealed class EditorBackendHost : IDisposable
 
     public PropertySchemaService Properties { get; }
 
+    /// <summary>
+    /// The shader-preview render service (Phase 4): registered in the command
+    /// catalog and pumped per frame by <see cref="FrontendGame"/>, which owns
+    /// the only GL context in the process.
+    /// </summary>
+    public ShaderPreviewService ShaderPreview => _shaderPreview;
+
     public IReadOnlyList<string> RegisteredCommandIds { get; }
 
     /// <summary>
@@ -228,6 +258,8 @@ public sealed class EditorBackendHost : IDisposable
 
         _disposed = true;
         _scriptWatcher.Dispose();
+        _shaderWatcher.Dispose();
+        _shaderPreview.Dispose();
         _aiBridge.Dispose();
         _paintModeCoordinator.Dispose();
         _eventSubscription.Dispose();
@@ -272,6 +304,11 @@ public sealed class EditorBackendHost : IDisposable
             // A pending navigation target canonicalized against the OLD project
             // root must never navigate the new one.
             _navigationTarget.Clear();
+
+            // Project-local tool manifests replace the app-directory fallback so
+            // the tool wizard writes into <projectRoot>/Tools; a reset (project
+            // deletion below) returns the registry to built-ins-only.
+            Tools.SetProjectDirectories(new[] { Path.Combine(project.RootPath, "Tools") });
 
             // Load an already-built gameplay assembly before scene reconstruction
             // so user script types (managers/systems/components in the scene file)
@@ -324,6 +361,7 @@ public sealed class EditorBackendHost : IDisposable
         {
             RequestContentBuild(project.RootPath);
             _scriptWatcher.OnProjectOpened(project.RootPath, project.Name);
+            _shaderWatcher.OnProjectOpened(project.RootPath);
 
             // A34: scripts added while the editor was closed leave a missing or
             // stale gameplay assembly; the watcher only sees live changes. Kick
@@ -470,6 +508,10 @@ public sealed class EditorBackendHost : IDisposable
                     ["error"] = ex.Message,
                 });
         }
+
+        // The deleted project's Tools directory must not leak its manifests into
+        // the launcher state; built-ins-only is the baseline between projects.
+        Tools.SetProjectDirectories(Array.Empty<string>());
 
         PublishHierarchyChanged();
     }

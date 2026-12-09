@@ -1,0 +1,16 @@
+Id: shader.uv.polar
+DisplayName: UV Polar
+Category: Shader/UV
+Description: Converts UVs to polar form around a center point (x = radius, y = angle mapped to 0..1 starting at +X, clockwise).
+Inputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+  - Id: center
+    Name: Center
+    Type: data:float2
+Outputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+Properties: []

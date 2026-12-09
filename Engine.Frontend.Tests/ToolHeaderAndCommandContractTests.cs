@@ -29,8 +29,11 @@ public sealed class ToolHeaderAndCommandContractTests
         ("managers-systems", "ManagersSystemsTool", "ManagersSystemsTool.jsx"),
         ("preferences", "PreferencesTool", "PreferencesTool.jsx"),
         ("scripts", "ScriptsTool", "ScriptsTool.jsx"),
+        ("shader-preview", "ShaderPreviewTool", "ShaderPreviewTool.jsx"),
+        ("juicefx", "ShaderFxTool", "ShaderFxTool.jsx"),
         ("sprite-editor", "SpriteEditorTool", "SpriteEditorTool.jsx"),
         ("tilemap", "TilemapTool", "TilemapTool.jsx"),
+        ("tool-wizard", "CreateToolWizard", "CreateToolWizard.jsx"),
     };
 
     [Fact]
@@ -138,7 +141,7 @@ public sealed class ToolHeaderAndCommandContractTests
         var modeBody = SliceBetween(
             ReadComponent("TilemapTool.jsx"),
             "const togglePaintMode =",
-            "const paintCell =");
+            "const maps =");
 
         var viewportIndex = modeBody.IndexOf("viewport.mode.set", StringComparison.Ordinal);
         var mapIndex = modeBody.IndexOf("map.paint.mode.set", StringComparison.Ordinal);
@@ -156,7 +159,7 @@ public sealed class ToolHeaderAndCommandContractTests
         var modeBody = SliceBetween(
             ReadComponent("TilemapTool.jsx"),
             "const togglePaintMode =",
-            "const paintCell =");
+            "const maps =");
 
         var enableBranch = SliceBracedBlock(modeBody, "if (!paintMode)");
         Assert.Contains("await sendCommand('viewport.mode.set', { mode: 'TilePaint' })", enableBranch, StringComparison.Ordinal);

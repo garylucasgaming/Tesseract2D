@@ -36,7 +36,7 @@ namespace Engine.Core.ECS
 
         public abstract void Update(HashSet<GameObject> gameObjects, float deltaTime);
 
-        public virtual void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch)
+        public virtual void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch, SpriteBatchState? batchState = null)
         {
             // Default: Do nothing. Only visual systems override this.
         }

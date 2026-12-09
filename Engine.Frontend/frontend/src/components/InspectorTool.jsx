@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
 import { evaluateCurve } from '../curveMath.js';
+import ShaderParametersSection from './ShaderParameterEditor.jsx';
 
 const REFRESH_EVENTS = new Set(['SelectionChanged', 'SceneHierarchyChanged', 'ScriptTypesReloaded']);
 // TransformChanged is deliberately NOT a full-refresh event: gizmo drags emit it
@@ -46,6 +47,7 @@ const GAMEOBJECT_TYPE_NAME = 'Engine.Core.ECS.GameObject';
 function assetListIdForField(field) {
   const assetType = String(field?.references?.assetType || '');
   if (assetType.includes('SoundEffect')) return 'inspector-audio-keys';
+  if (assetType.includes('Effect')) return 'inspector-effect-keys';
   if (assetType.includes('Spritesheet')) return 'inspector-sheet-keys';
   if (assetType.includes('Texture2D')) return 'inspector-texture-keys';
   if (assetType.includes('Curve')) return 'inspector-curve-keys';
@@ -266,7 +268,11 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
   // edited per component. vecEditingRef keeps backend replies from stomping the
   // per-axis drafts while the user is typing in one of the axis inputs.
   const vectorAxes = ['X', 'Y', 'Z', 'W'];
-  const vectorArity = field.kind === 'vector2' ? 2 : field.kind === 'vector3' ? 3 : 0;
+  const vectorArity =
+    field.kind === 'vector2' ? 2
+      : field.kind === 'vector3' ? 3
+        : field.kind === 'vector4' ? 4
+          : 0;
   const parseVectorParts = (token) => {
     const parts = String(token ?? '').split(',').map((part) => part.trim());
     const result = [];
@@ -278,6 +284,23 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
   };
   const [vecDrafts, setVecDrafts] = useState(() => parseVectorParts(rawValue));
   const vecEditingRef = useRef(false);
+  // ColorPicker fields are Vector4 'r,g,b,a' tokens in the 0-1 range; the
+  // swatch edits RGB in one streamed commit like the slider drag path.
+  const toHexByte = (token) => {
+    const numeric = Number(token);
+    if (!Number.isFinite(numeric)) return 0;
+    return Math.min(255, Math.max(0, Math.round(numeric * 255)));
+  };
+  const hexFromDrafts = (drafts) => `#${drafts
+    .slice(0, 3)
+    .map((token) => toHexByte(token).toString(16).padStart(2, '0'))
+    .join('')}`;
+  const commitColorDrafts = (nextDrafts) => {
+    setVecDrafts(nextDrafts);
+    const joined = nextDrafts.join(',');
+    if (joined === parseVectorParts(rawValue).join(',')) return;
+    commit(joined);
+  };
   useEffect(() => {
     if (!vecEditingRef.current) setVecDrafts(parseVectorParts(rawValue));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -995,7 +1018,9 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
               ? assetKeys?.noises
               : assetListId === 'inspector-graph-keys'
                 ? assetKeys?.graphs
-                : assetKeys?.sheets;
+                : assetListId === 'inspector-effect-keys'
+                  ? assetKeys?.effects
+                  : assetKeys?.sheets;
     return (
       <label className="inspector-field">
         <span className="inspector-label">{label}</span>
@@ -1035,6 +1060,23 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
     return (
       <label className="inspector-field">
         <span className="inspector-label">{label}</span>
+        {field.widget === 'colorPicker' && (
+          <input
+            type="color"
+            aria-label={`${label} color`}
+            value={hexFromDrafts(vecDrafts)}
+            disabled={readOnly}
+            onChange={(event) => {
+              const text = event.target.value.slice(1);
+              commitColorDrafts([
+                String(Number((Number.parseInt(text.slice(0, 2), 16) / 255).toFixed(4))),
+                String(Number((Number.parseInt(text.slice(2, 4), 16) / 255).toFixed(4))),
+                String(Number((Number.parseInt(text.slice(4, 6), 16) / 255).toFixed(4))),
+                vecDrafts[3],
+              ]);
+            }}
+          />
+        )}
         <span className="inspector-vector-row">
           {vecDrafts.map((part, index) => (
             <span key={`${field.name}-${vectorAxes[index]}`} className="inspector-vector-part">
@@ -1118,6 +1160,15 @@ export default function InspectorTool() {
   const requestRef = useRef(0);
   const cardsRef = useRef([]);
   const hierarchyRef = useRef(null);
+  // Shader Parameters (P3): stored parameter names shadowing the legacy
+  // Color/Strength fields, comma-joined ('' = none). The section reports the
+  // names; the generic ShaderComponent fields hide when shadowed (legacy
+  // fields stay serialized — only the display hides).
+  const [shaderParamShadow, setShaderParamShadow] = useState('');
+  const handleShaderParamShadowNames = useCallback((names) => {
+    const joined = (names || []).join(',');
+    setShaderParamShadow((current) => (current === joined ? current : joined));
+  }, []);
 
   useEffect(() => {
     cardsRef.current = cards;
@@ -1127,9 +1178,10 @@ export default function InspectorTool() {
     hierarchyRef.current = hierarchy;
   }, [hierarchy]);
 
-  // Discovered asset keys for SoundPath/TexturePath/SpriteSheetPath pickers.
-  // Reloaded per scene so a different project's assets never leak in; failures
-  // leave the previous lists (the fields stay free-text).
+  // Discovered asset keys for the asset pickers (audio, texture, curve,
+  // timeline, graph, noise, effect). Reloaded per scene so a different
+  // project's assets never leak in; failures leave the previous lists (the
+  // fields stay free-text).
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -1139,8 +1191,9 @@ export default function InspectorTool() {
       sendCommand('assets.keys', { assetType: 'timeline' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'graph' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'noise' }).catch(() => null),
+      sendCommand('assets.keys', { assetType: 'effect' }).catch(() => null),
       sendCommand('spritesheet.keys').catch(() => null),
-    ]).then(([audio, texture, curves, timelines, graphs, noises, sheets]) => {
+    ]).then(([audio, texture, curves, timelines, graphs, noises, effects, sheets]) => {
       if (!active) return;
       setAssetKeys({
         audio: Array.isArray(audio?.keys) ? audio.keys : [],
@@ -1149,6 +1202,7 @@ export default function InspectorTool() {
         timelines: Array.isArray(timelines?.keys) ? timelines.keys : [],
         graphs: Array.isArray(graphs?.keys) ? graphs.keys : [],
         noises: Array.isArray(noises?.keys) ? noises.keys : [],
+        effects: Array.isArray(effects?.keys) ? effects.keys : [],
         sheets: Array.isArray(sheets?.keys) ? sheets.keys : [],
       });
     });
@@ -1560,6 +1614,11 @@ export default function InspectorTool() {
     setNameDraft(selectedEntity?.name ?? '');
   }, [selectedEntity?.id, selectedEntity?.name]);
 
+  // Parameter names shadowing legacy fields are per-selection state.
+  useEffect(() => {
+    setShaderParamShadow('');
+  }, [selectedEntity?.id]);
+
   return (
     <section className="panel inspector-tool" aria-label="Inspector">
       <div className="inspector-status">
@@ -1684,6 +1743,16 @@ export default function InspectorTool() {
           const audioSoundPath = isAudioCard
             ? String(card.values?.SoundPath?.value ?? '').trim()
             : '';
+          // ShaderComponent (P3): the dedicated Shader Parameters section owns
+          // the typed Parameters list; the generic card renders the rest, with
+          // legacy Color/Strength hidden while a same-named parameter exists.
+          const isShaderCard = /(^|\.)ShaderComponent$/.test(String(card.typeName || ''));
+          const shadowedLegacyFields = isShaderCard && shaderParamShadow
+            ? shaderParamShadow.split(',')
+            : [];
+          const visibleFields = shadowedLegacyFields.length > 0
+            ? fields.filter((field) => !shadowedLegacyFields.includes(field.name))
+            : fields;
 
           return (
             <article className="inspector-card" key={key}>
@@ -1738,9 +1807,19 @@ export default function InspectorTool() {
               {isExpanded && (
                 <div className="inspector-card-body">
                   {card.error && <p className="inspector-error" role="alert">{card.error}</p>}
-                  {fields.length === 0 && !card.error ? (
+                  {isShaderCard && selectedId != null && (
+                    <ShaderParametersSection
+                      entityId={String(selectedId)}
+                      typeName={card.typeName}
+                      effectKeyHint={String(card.values?.EffectPath?.value ?? '').trim()}
+                      textureKeys={Array.isArray(assetKeys?.texture) ? assetKeys.texture : []}
+                      disabled={saving || busy}
+                      onLegacyShadowNames={handleShaderParamShadowNames}
+                    />
+                  )}
+                  {visibleFields.length === 0 && !card.error ? (
                     <p className="inspector-empty">No editable properties.</p>
-                  ) : renderFieldBlocks(card.typeName, fields, card.values)}
+                  ) : renderFieldBlocks(card.typeName, visibleFields, card.values)}
                 </div>
               )}
             </article>

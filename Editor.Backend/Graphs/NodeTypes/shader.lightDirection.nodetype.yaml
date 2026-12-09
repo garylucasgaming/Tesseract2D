@@ -1,0 +1,18 @@
+Id: shader.lightDirection
+DisplayName: Light Direction (Param)
+Category: Shader/Lighting
+Description: An exposed float3 uniform holding the light direction used by the lighting nodes; editable at runtime as a ShaderComponent parameter.
+Inputs: []
+Outputs:
+  - Id: direction
+    Name: Direction
+    Type: data:float3
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: LightDirection
+  - Id: default
+    Name: Default
+    Type: vector3
+    Default: [0, 0, 1]

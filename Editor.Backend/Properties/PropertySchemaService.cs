@@ -438,6 +438,11 @@ public sealed class PropertySchemaService
             return PropertySchemaKinds.Vector3;
         }
 
+        if (type == typeof(Vector4))
+        {
+            return PropertySchemaKinds.Vector4;
+        }
+
         if (typeof(GameObject).IsAssignableFrom(type))
         {
             referenceKind = "entity";
@@ -545,6 +550,16 @@ public sealed class PropertySchemaService
                     vector3.Y.ToString(CultureInfo.InvariantCulture),
                     ",",
                     vector3.Z.ToString(CultureInfo.InvariantCulture));
+            case PropertySchemaKinds.Vector4:
+                var vector4 = (Vector4)value;
+                return string.Concat(
+                    vector4.X.ToString(CultureInfo.InvariantCulture),
+                    ",",
+                    vector4.Y.ToString(CultureInfo.InvariantCulture),
+                    ",",
+                    vector4.Z.ToString(CultureInfo.InvariantCulture),
+                    ",",
+                    vector4.W.ToString(CultureInfo.InvariantCulture));
             case PropertySchemaKinds.GameObject:
                 return ((GameObject)value).Id.ToString("D");
             case PropertySchemaKinds.Component:
@@ -663,6 +678,20 @@ public sealed class PropertySchemaService
                     }
 
                     error = $"Cannot convert '{rawValue}' to Vector3 for '{field.Name}'; expected 'x,y,z'.";
+                    return false;
+                case PropertySchemaKinds.Vector4:
+                    var parts4 = rawValue.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts4.Length == 4
+                        && float.TryParse(parts4[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x4)
+                        && float.TryParse(parts4[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y4)
+                        && float.TryParse(parts4[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var z4)
+                        && float.TryParse(parts4[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var w4))
+                    {
+                        converted = new Vector4(x4, y4, z4, w4);
+                        return true;
+                    }
+
+                    error = $"Cannot convert '{rawValue}' to Vector4 for '{field.Name}'; expected 'x,y,z,w'.";
                     return false;
                 case PropertySchemaKinds.GameEvent:
                     return TryConvertGameEvent(rawValue, current, out converted, out error);

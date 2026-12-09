@@ -119,6 +119,7 @@ public static class PropertySchemaKinds
     public const string Enum = "enum";
     public const string Vector2 = "vector2";
     public const string Vector3 = "vector3";
+    public const string Vector4 = "vector4";
     public const string Collection = "collection";
     public const string GameObject = "gameObject";
     public const string Component = "component";

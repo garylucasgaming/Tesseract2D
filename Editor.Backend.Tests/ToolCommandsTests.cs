@@ -207,13 +207,14 @@ public class ToolCommandsTests
     [InlineData("tools.open")]
     [InlineData("tools.close")]
     [InlineData("tools.reload")]
+    [InlineData("tools.create")]
     public async Task ToolCommandsAreNonUndoableAndNeverMarkSceneDirty(string commandId)
     {
         using var harness = new Harness();
         await harness.Session.InitializeAsync();
         var descriptions = await harness.Catalog.DescribeAsync();
         var toolDescriptions = descriptions.Where(d => d.Id.StartsWith("tools.", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(4, toolDescriptions.Length);
+        Assert.Equal(5, toolDescriptions.Length);
         Assert.All(toolDescriptions, description =>
         {
             Assert.False(description.Undoable);
@@ -233,6 +234,7 @@ public class ToolCommandsTests
         {
             "tools.open" => new { id = BuiltInToolIds.Hierarchy },
             "tools.close" => new { id = BuiltInToolIds.Hierarchy },
+            "tools.create" => new { id = "project-wizard", title = "Wizard" },
             _ => new { },
         };
 

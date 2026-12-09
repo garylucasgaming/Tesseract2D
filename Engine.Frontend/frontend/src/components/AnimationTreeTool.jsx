@@ -51,6 +51,11 @@ function portTypesCompatible(fromType, toType) {
   if (from === to || from === 'any' || to === 'any') return true;
   if (from === 'data:*' && to.startsWith('data:')) return true;
   if (to === 'data:*' && from.startsWith('data:')) return true;
+  // Numeric family (data:number/float/float2/3/4) is mutually compatible;
+  // consumers convert at their boundary — mirror of Engine's
+  // NodeGraph.IsNumericPortType rule used by the JuiceFX shader codegen.
+  const numeric = ['data:number', 'data:float', 'data:float2', 'data:float3', 'data:float4'];
+  if (numeric.includes(from) && numeric.includes(to)) return true;
   return false;
 }
 

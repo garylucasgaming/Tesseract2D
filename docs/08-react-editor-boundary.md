@@ -1,6 +1,6 @@
 # 08 — React Editor Boundary
 
-**Status:** `Working` (typed command/event bridge, 12 built-in tool manifests + React bodies, DTO services, editor-only icon/order/theme-preview settings, auto content build on project open, synchronous Windows DesktopGL `build.run`, live scene viewport); `Partial` (scene/selection nav, play/pause/stop with staged `UsedInEditor` gate, metadata-only file preview, native tool windows, `EyeDropper`, z-order/Preferences placement, pixel acceptance); `Stub` (public script/content build-job commands). Alpha v1 was realized 2026-12-04; the archived gate queue is [archive/14-alpha-todo.md](archive/14-alpha-todo.md).
+**Status:** `Working` (typed command/event bridge, 20 built-in tool manifests + React bodies incl. `shader-preview`, DTO services, editor-only icon/order/theme-preview settings, auto content build on project open, synchronous Windows DesktopGL `build.run`, live scene viewport); `Partial` (scene/selection nav, play/pause/stop with staged `UsedInEditor` gate, metadata-only file preview, native tool windows, `EyeDropper`, z-order/Preferences placement, pixel acceptance); `Stub` (public script/content build-job commands). Alpha v1 was realized 2026-12-04; the archived gate queue is [archive/14-alpha-todo.md](archive/14-alpha-todo.md).
 
 ## 1. Architecture & Threading
 
@@ -38,11 +38,12 @@
 - **Simulation/Viewport/Transform:** `simulation.play`, `simulation.pause`, `simulation.stop`, `viewport.mode.set`, `transform.translate`, `transform.scale`, `transform.size`
 - **Scripts/Lifecycle/Build:** `scripts.reloadTypes`, `lifecycle.list`, `lifecycle.addManager`, `lifecycle.removeManager`, `lifecycle.addSystem`, `lifecycle.removeSystem`, `build.targets.list`, `build.run`
 - **Audio/Spritesheet/Input:** `audio.preview`, `audio.stopPreview`, `spritesheet.list`, `spritesheet.get`, `spritesheet.save`, `spritesheet.previewTexture`, `spritesheet.textures`, `spritesheet.keys`, `input.actions.list`, `input.action.set`, `input.actions.save`
-- **Tools/Log/Introspection:** `tools.list`, `tools.open`, `tools.close`, `tools.reload`, `log.replay`, `command.describe`
+- **Tools/Log/Introspection:** `tools.list`, `tools.create`, `tools.open`, `tools.close`, `tools.reload`, `log.replay`, `command.describe`
+- `tools.create` (`ToolCreationService.cs`, permission `tools:manage`) writes a wizard-created manifest to `<projectRoot>/Tools/<id>/tool.json` (inline views, single-file bundle like the built-ins) plus a stub README, reloads `ToolRegistry`, and emits `ToolManifestsChanged`; project search dirs are set on `ProjectOpened`/`ProjectCreated` and reset to built-ins-only on `ProjectDeleted` (`EditorBackendHost.HandleProjectOpened`/`HandleProjectDeleted`).
 
-**Events (`EditorEventTypes.cs:5-26`):** `ActiveSceneChanged`, `CommandFailed`, `DatabaseChanged`, `DirtyStateChanged`, `LogEntryReceived`, `MapPaintModeChanged`, `MapTileChanged`, `ProjectOpened`, `ProjectCreated`, `ProjectDeleted`, `ProjectFilesChanged`, `ProjectSettingsChanged`, `PropertyChanged`, `SceneHierarchyChanged`, `SceneLifecycleChanged`, `ScriptTypesReloaded`, `SelectionChanged`, `SettingsChanged`, `ThemePreviewChanged`, `SimulationStateChanged`, `ToolOpened`, `ToolClosed`, `ToolsReloaded`, `TransformChanged`, `ViewportModeChanged`.
+**Events (`EditorEventTypes.cs:5-30`):** `ActiveSceneChanged`, `CommandFailed`, `DatabaseChanged`, `DirtyStateChanged`, `LogEntryReceived`, `MapPaintModeChanged`, `MapTileChanged`, `ProjectOpened`, `ProjectCreated`, `ProjectDeleted`, `ProjectFilesChanged`, `ProjectSettingsChanged`, `PropertyChanged`, `SceneHierarchyChanged`, `SceneLifecycleChanged`, `ScriptTypesReloaded`, `SelectionChanged`, `SettingsChanged`, `ThemePreviewChanged`, `SimulationStateChanged`, `ToolOpened`, `ToolClosed`, `ToolManifestsChanged`, `ToolsReloaded`, `TransformChanged`, `ViewportModeChanged`.
 
-**12 Built-in Tools (`Engine.Frontend/tools/builtins/`):** Hierarchy, Inspector, Database, Tilemap, Console, Input Actions, Assets, Preferences, Scripts, Managers & Systems, Build, SpriteEditor. Tier-3 handler assemblies are blocked in Alpha (`CommandDispatcher.cs:128-182`).
+Built-in tools (`Engine.Frontend/tools/builtins/`; list kept in the manifests themselves, 20 as of 2026-12-08 incl. `tool-wizard`): Hierarchy, Inspector, Database, Tilemap, Console, Input Actions, Assets, Preferences, Scripts, Managers & Systems, Build, SpriteEditor, and the later additions (curve-editor, timeline-editor, animation-tree, dialogue-editor, graph-editor, noise-editor, build additions, shader-preview, tool-wizard). Tier-3 handler assemblies are blocked in Alpha (`CommandDispatcher.cs:128-182`).
 
 ## 5. Viewport & Known Limits
 

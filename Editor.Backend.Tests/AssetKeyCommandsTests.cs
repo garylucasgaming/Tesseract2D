@@ -33,9 +33,13 @@ public sealed class AssetKeyCommandsTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, "Content", "Assets", "Audio"));
         Directory.CreateDirectory(Path.Combine(_root, "Content", "Assets", "Audio", "music"));
         Directory.CreateDirectory(Path.Combine(_root, "Content", "Assets", "Textures", "enemies"));
+        Directory.CreateDirectory(Path.Combine(_root, "Content", "Assets", "Effects", "post"));
         File.WriteAllText(Path.Combine(_root, "Content", "Assets", "Audio", "music", "theme.wav"), "audio");
         File.WriteAllText(Path.Combine(_root, "Content", "Assets", "Audio", "notes.txt"), "ignored");
         File.WriteAllBytes(Path.Combine(_root, "Content", "Assets", "Textures", "enemies", "goblin.png"), [1, 2]);
+        File.WriteAllText(Path.Combine(_root, "Content", "Assets", "Effects", "duotone.fx"), "effect");
+        File.WriteAllText(Path.Combine(_root, "Content", "Assets", "Effects", "post", "vignette.fx"), "effect");
+        File.WriteAllText(Path.Combine(_root, "Content", "Assets", "Effects", "notes.txt"), "ignored");
 
         _settings = new UserSettingsService(Path.Combine(_root, "settings.json"));
         _eventBus = new EventBus();
@@ -87,6 +91,18 @@ public sealed class AssetKeyCommandsTests : IDisposable
         Assert.True(result.Success);
         Assert.Equal(new[] { "enemies/goblin" }, result.Output.GetProperty("keys").EnumerateArray()
             .Select(key => key.GetString()).ToArray());
+    }
+
+    [Fact]
+    public async Task EffectKeysAreExtensionlessAndRecursive()
+    {
+        var result = await Dispatch("assets.keys", new { assetType = "effect" });
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { "duotone", "post/vignette" }, result.Output.GetProperty("keys").EnumerateArray()
+            .Select(key => key.GetString()).ToArray());
+        Assert.Equal("effect", result.Output.GetProperty("assetType").GetString());
+        AssertStateClean();
     }
 
     [Fact]

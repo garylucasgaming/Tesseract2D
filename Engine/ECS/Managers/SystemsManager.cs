@@ -1,6 +1,7 @@
 ﻿using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Components.UI;
 using Engine.Core.ECS.Systems;
+using Engine.Core.Gameplay;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
 using Engine.Core.Utilities;
@@ -36,7 +37,17 @@ namespace Engine.Core.ECS.Managers
         public  AnimationSystem animationSystem { get; private set; } = null!;
         public  SpriteRenderSystem spriteRenderSystem { get; private set; } = null!;
 
+        // Lighting composites over finished sprite output, so it must register
+        // after SpriteRenderSystem (the render pass iterates registration order).
+        public  LightingSystem lightingSystem { get; private set; } = null!;
+
         public PhysicsSystem physicsSystem { get; private set; } = null!;
+
+        public TileMapColliderSystem tileMapColliderSystem { get; private set; } = null!;
+
+        public KinematicPathfindingSystem kinematicPathfindingSystem { get; private set; } = null!;
+
+        public PhysicsPathfindingSystem physicsPathfindingSystem { get; private set; } = null!;
 
         public ScriptComponentSystem scriptComponentSystem { get; private set; } = null!;
 
@@ -112,11 +123,37 @@ namespace Engine.Core.ECS.Managers
                 AddSystem(spriteRenderSystem);
             }
 
+            if(lightingSystem == null)
+            {
+                lightingSystem = new LightingSystem() { ContextScene = ContextScene };
+                AddSystem(lightingSystem);
+            }
+
             if(physicsSystem == null)
             {
+                // Phase 6b: the tilemap collider system syncs its static
+                // fixtures into the physics world in the TickUpdate bucket
+                // BEFORE PhysicsSystem steps it, so it must register first.
+                tileMapColliderSystem = new TileMapColliderSystem() { ContextScene = ContextScene };
+                AddSystem(tileMapColliderSystem);
+
                 physicsSystem = new PhysicsSystem() { ContextScene = ContextScene };
                 AddSystem(physicsSystem);
             }
+
+            // Pathfinding: kinematic transform movement first, then physics
+            // velocity steering — both AFTER PhysicsSystem (world stepped,
+            // poses synced) and BEFORE ScriptComponentSystem, so a script's
+            // RequestPath in frame N is enacted frame N+1 (decision 11).
+            if(kinematicPathfindingSystem == null)
+            {
+                kinematicPathfindingSystem = new KinematicPathfindingSystem() { ContextScene = ContextScene };
+                AddSystem(kinematicPathfindingSystem);
+
+                physicsPathfindingSystem = new PhysicsPathfindingSystem() { ContextScene = ContextScene };
+                AddSystem(physicsPathfindingSystem);
+            }
+
             if(scriptComponentSystem == null)
             {
                 scriptComponentSystem = new ScriptComponentSystem() { ContextScene = ContextScene };
@@ -284,8 +321,16 @@ namespace Engine.Core.ECS.Managers
         /// <summary>
         /// Sweeps through all enabled systems and gives them an opportunity to draw via SpriteBatch.
         /// </summary>
-        public void Render(SpriteBatch spriteBatch, ContentManager cm)
+        public void Render(SpriteBatch spriteBatch, ContentManager cm, SpriteBatchState? batchState = null)
         {
+            // EngineLightMap contract (locked lighting decision 16): effect
+            // groups sample the most recent light accumulation. The lighting
+            // system renders after the sprite pass, so this is the previous
+            // frame's lightmap (one frame of latency, same as the composite).
+            // Null (nothing accumulated yet, or no lights → white) keeps the
+            // binder's white fallback.
+            spriteRenderSystem.SetEngineLightMap(lightingSystem?.LightMapTexture);
+
             // Directly iterate through your pre-existing warm cache dictionary!
             foreach(var kvp in _systemEntityCache)
             {
@@ -308,15 +353,24 @@ namespace Engine.Core.ECS.Managers
                 if (system is AnimationSystem animationSystem)
                     animationSystem.SetContentManager(cm);
 
+                // Tier 2: the lighting .fx (Effects/lighting) loads from the
+                // same project content root as every other effect asset.
+                if (system is LightingSystem lightingSystemPass)
+                    lightingSystemPass.SetContentManager(cm);
+
                 if (system is AnimTreeSystem animTreeSystem)
                     animTreeSystem.SetContentManager(cm);
 
-                system.Render(cachedEntities, spriteBatch);
+                system.Render(cachedEntities, spriteBatch, batchState);
             }
         }
 
         public void ResetSimulationStates()
         {
+            // Phase 6b: simulation stop drops the tilemap collider bodies so
+            // edit mode does not keep stale fixtures around for the next run.
+            tileMapColliderSystem?.ResetColliders();
+
             if(_systemEntityCache.TryGetValue(scriptComponentSystem, out var entities))
             {
                 foreach(var entity in entities)

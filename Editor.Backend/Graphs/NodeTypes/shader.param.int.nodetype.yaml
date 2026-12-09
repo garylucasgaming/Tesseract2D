@@ -1,0 +1,18 @@
+Id: shader.param.int
+DisplayName: Int (Param)
+Category: Shader/Params
+Description: An exposed int uniform (Name + Default) that becomes an editable ShaderComponent parameter.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: MyInt
+  - Id: default
+    Name: Default
+    Type: number
+    Default: 0

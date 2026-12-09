@@ -655,7 +655,7 @@ public sealed class ProjectFileCommands
         }
 
         if (extension is ".cs" or ".scene" or ".data" or ".json" or ".yaml" or ".yml"
-            or ".txt" or ".spritefont" or ".prefab" or ".sprsheet" or ".tmpl")
+            or ".txt" or ".spritefont" or ".prefab" or ".sprsheet" or ".tmpl" or ".fx" or ".shaderfx")
         {
             if (bytes.Length > MaxPreviewTextBytes)
             {
@@ -699,6 +699,15 @@ public sealed class ProjectFileCommands
             ["SystemComponent"] = ("SystemComponent.tmpl", ".cs"),
             ["Manager"] = ("Manager.tmpl", ".cs"),
             ["Font"] = ("Font.spritefont", ".spritefont"),
+            ["Effect"] = ("Effect.fx", ".fx"),
+            // Tier 2 lighting (LIGHTING_PLAN.md decision 15): the engine-authored
+            // lighting shader (LightAccumulation + NormalMapping techniques).
+            // Must be created as Content/Assets/Effects/lighting.fx so the
+            // LightingSystem finds it by its reserved asset key.
+            ["LightingEffect"] = ("lighting.fx", ".fx"),
+            ["ShaderGraph"] = ("ShaderGraph.shaderfx", ".shaderfx"),
+            ["ShaderGraphLitDirectional"] = ("LitDirectional.shaderfx", ".shaderfx"),
+            ["ShaderGraphLitLightMap"] = ("LitLightMap.shaderfx", ".shaderfx"),
         };
 
     /// <summary>
@@ -710,11 +719,12 @@ public sealed class ProjectFileCommands
     public ProjectFileMutationDto CreateScript(string? relativePath, string? kind, string? className)
     {
         var directory = Resolve(relativePath, allowRoot: true);
-        if (!Directory.Exists(directory.FullPath))
-        {
-            throw new DirectoryNotFoundException(
-                $"Project directory '{directory.RelativePath}' does not exist.");
-        }
+        // Create the destination folder on demand: the JuiceFX "New Shader
+        // Graph" flow targets Content/Assets/Shaders, which does not exist in
+        // a fresh project. Missing intermediate folders are created eagerly
+        // (CreateDirectory is a no-op when the tree already exists), so the
+        // tool never fails with "Project directory does not exist".
+        Directory.CreateDirectory(directory.FullPath);
 
         RejectReparsePoint(directory.FullPath, directory.RelativePath);
         if (string.IsNullOrWhiteSpace(kind) ||
@@ -787,7 +797,13 @@ public sealed class ProjectFileCommands
     {
         var templateFile = ScriptTemplateKinds[kind].TemplateFile;
         var extension = Path.GetExtension(templateFile).ToLowerInvariant();
-        var languageFolder = extension == ".spritefont" ? ".spritefont" : ".cs";
+        var languageFolder = extension switch
+        {
+            ".spritefont" => ".spritefont",
+            ".fx" => ".fx",
+            ".shaderfx" => ".shaderfx",
+            _ => ".cs"
+        };
 
         // Preferred: the build-time copy beside the backend assembly
         // (Editor.Backend.csproj links the repository templates there).

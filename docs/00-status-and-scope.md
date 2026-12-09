@@ -18,9 +18,10 @@ Badges: `Working` (functional in active path) · `Partial` (works with caveats/m
 |---|---|---|
 | ECS Object Model | `Working` | `GameObject.cs:99-124, 170-250`, `GameScene.cs:80-137`. Component auto-enable, hierarchy registration, and idempotent `FinalizeInitialization()` normalized. |
 | Queries | `Working` | Fluent `Query` (`Engine/ECS/Query.cs:9-105`). A17 planner indexes `Has<T>` and `And-of-Has` from buckets; `Or`/`Not` scan (`EntityManager.cs:214-312`). |
-| Systems & Managers | `Partial` | `SystemsManager` runs 11 built-ins and reconciles warm caches (`SystemsManager.cs:49-117, 355-396`). `GameManager.IsPersistent` is inert (`GameManager.cs:21`). |
+| Systems & Managers | `Partial` | `SystemsManager` runs 19 built-ins and reconciles warm caches (`SystemsManager.cs:49-175, 355-396`). `GameManager.IsPersistent` is inert (`GameManager.cs:21`). |
 | Frame Flow & Context | `Working` | `GameHost` owns input, managers, active scenes, fixed tick, and render (`GameHost.cs:297-325`). `IEngineContext`/`SessionGlobals` carry per-session state (`EngineContext.cs:13-93`, `SessionGlobals.cs:11-41`). |
 | Physics (Aether `2.2.0`) | `Partial` | Bodies, multi-colliders, late spawns, PPM (`64`) sync work; callbacks pass owner only (`PhysicsSystem.cs:75-173`). |
+| Pathfinding (A* over tilemap) | `Working` | Pure `AStarPathfinder` + tilemap-coupled `NavigationGrid` seam (`Engine/Gameplay/Pathfinding/`); `PathfinderComponent` with kinematic/physics systems registered between `PhysicsSystem` and `ScriptComponentSystem` (`SystemsManager.cs:140-144`); walkability cache invalidated via `Map.Version` (`Map.cs:501`). ActiveMap/Square v1; multi-map, z-levels, agent reservations, and editor debug draw deferred ([02-ecs.md](02-ecs.md) §7). |
 | Project Manifest | `Working` | Version-1 JSON `Content/ProjectManifest.db` (`ProjectManifest.cs:9-118`, `ProjectLayout.cs:12-234`). No Alpha migration hook. |
 | YAML Serialization | `Partial` | Versioned DTOs reject future formats; `strict: true` validates IDs/types/tile rows (`SerializationVersion.cs:12-22`). Unknown fields ignored. |
 | Databases / `DataComponent` | `Partial` | Authoring/loading work (`Database.cs`, `DatabaseViewer.cs`); generic `DatabaseReference`/`DataReference` do not round-trip in scene YAML ([04-databases.md](04-databases.md)). |
@@ -28,7 +29,7 @@ Badges: `Working` (functional in active path) · `Partial` (works with caveats/m
 | Content Pipeline | `Partial` | `DynamicBuilder` (`Engine.Content/Builder/*`) runs in WinForms and auto-runs on project open in React host (`EditorContentBuildService.cs:45-127`). No public `content.build` command. |
 | Scene Switching | `Working` / `Partial` | `GameHost` loads manifest scenes and activates startup scene (`GameHost.cs:81-225`); `SceneManager` is an in-memory ordered registry (`SceneManager.cs:15-192`). |
 | Desktop Host | `Working` / `Partial` | `DesktopGame` boots manifest, `<content>/Bin/Content`, `<Name>.Gameplay`, and scenes (`DesktopLaunchOptions.cs:48-130`, `DesktopGame.cs:46-162`). Windows packaging via `build.run`; pixel acceptance open. |
-| React Frontend & Theme | `Partial` / `Working` | 12 built-in tools, typed bridge, live DesktopGL viewport, persistent `Viewport Tools` bar, selection gizmos, normalized theme tokens + non-persisting live preview (`EditorBackendHost.cs`, `FrontendGame.cs:113-190`, `ThemeTokenCatalog.cs:9-42`). |
+| React Frontend & Theme | `Partial` / `Working` | 20 built-in tools (incl. `shader-preview`), typed bridge, live DesktopGL viewport, persistent `Viewport Tools` bar, selection gizmos, normalized theme tokens + non-persisting live preview (`EditorBackendHost.cs`, `FrontendGame.cs:113-190`, `ThemeTokenCatalog.cs:9-42`). |
 | `GameSpace` / `Engine.Gameplay` / `GISM` | `Unused` / `Stub` | `GameSpace.ActiveScene` is never set (`GameSpace.cs:23-27`); `Engine.Gameplay` is a placeholder; `GISM` is abandoned—ignore it. |
 | iOS / Android / Web / Multiplatform | `Stub` / `Experimental` | Mobile hosts are templates; `Engine.Web` and `Engine.Multiplatform` are isolated KNI `4.2.9001` experiments with no `Engine.Core` ref. No FNA exists in this repo. |
 

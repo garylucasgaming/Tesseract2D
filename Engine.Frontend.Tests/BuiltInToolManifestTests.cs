@@ -16,6 +16,7 @@ public class BuiltInToolManifestTests
         "hierarchy", "database", "tilemap", "inspector", "console", "input-actions", "assets",
         "preferences", "sprite-editor", "scripts", "managers-systems", "build", "curve-editor",
         "timeline-editor", "graph-editor", "noise-editor", "dialogue-editor", "animation-tree",
+        "shader-preview", "juicefx", "tool-wizard",
     };
 
     [Fact]
@@ -24,6 +25,21 @@ public class BuiltInToolManifestTests
         Assert.Equal("input-actions", BuiltInToolIds.InputActions);
         Assert.Contains(BuiltInToolIds.InputActions, BuiltInToolIds.All);
         Assert.Contains(BuiltInToolIds.InputActions, BuiltInIds);
+    }
+
+    [Fact]
+    public void ToolWizardIsANonVisibleReactBuiltInWithoutViews()
+    {
+        // The Create Tool wizard is a built-in tool window (opened from the
+        // shell's New Tool button), not a modal; it must never be part of the
+        // default workspace and has no declarative views.
+        var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, "tool-wizard", "tool.json"));
+
+        Assert.Equal(BuiltInToolIds.ToolWizard, manifest.Id);
+        Assert.Equal("react", manifest.Surface);
+        Assert.Empty(manifest.Views);
+        Assert.False(manifest.DefaultVisible);
+        Assert.Contains(manifest.Dock, new[] { "left", "right", "top", "bottom", "center" });
     }
 
     [Theory]
@@ -40,6 +56,7 @@ public class BuiltInToolManifestTests
     [InlineData("build")]
     [InlineData("curve-editor")]
     [InlineData("timeline-editor")]
+    [InlineData("tool-wizard")]
     public void BuiltInManifestLoadsWithValidApiVersion(string id)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -66,6 +83,8 @@ public class BuiltInToolManifestTests
     [InlineData("curve-editor", 860, 520)]
     [InlineData("timeline-editor", 900, 560)]
     [InlineData("noise-editor", 960, 600)]
+    [InlineData("shader-preview", 860, 560)]
+    [InlineData("juicefx", 1100, 640)]
     public void SizedBuiltInsDeclareTheirPracticalDefaultGeometry(string id, int width, int height)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -334,6 +353,9 @@ public class BuiltInToolManifestTests
             ["console"] = "Systems",
             ["preferences"] = "Utilities",
             ["build"] = "Utilities",
+            ["tool-wizard"] = "Utilities",
+            ["shader-preview"] = "Content",
+            ["juicefx"] = "Graph",
         };
 
         foreach (var manifest in LoadBuiltIns())

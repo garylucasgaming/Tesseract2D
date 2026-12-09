@@ -1,0 +1,20 @@
+{
+  "id": "shader-preview",
+  "category": "Content",
+  "title": "ShaderPreview",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read"],
+  "commands": [
+    "shader.preview.render",
+    "shader.reloadEffects",
+    "assets.keys",
+    "command.describe",
+    "tools.reload"
+  ],
+  "events": ["ShaderEffectsReloaded", "ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/ShaderPreview",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 860, "height": 560 }
+}

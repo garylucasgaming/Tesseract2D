@@ -143,6 +143,12 @@ export default function EditorShell() {
     if (envelope.name === 'ToolsReloaded' || envelope.name === 'ToolClosed') {
       refreshTools().catch((failure) => setError(failure.message));
     }
+    // The Create Tool wizard runs entirely inside its own tool window: opening
+    // it and the tools.create it performs (ToolManifestsChanged) must refresh
+    // the strip here instead of the removed onCreated callback plumbing.
+    if (envelope.name === 'ToolOpened' || envelope.name === 'ToolManifestsChanged') {
+      refreshTools().catch((failure) => setError(failure.message));
+    }
     if (envelope.name === 'SimulationStateChanged') {
       const mode = envelope.payload?.mode;
       setSimulationMode(mode === 'Playing' || mode === 'Paused' ? mode : 'Editor');
@@ -234,6 +240,9 @@ export default function EditorShell() {
   const unpinTool = useCallback((id) => {
     savePinnedIds(pinnedIds.filter((pin) => pin !== id));
   }, [pinnedIds, savePinnedIds]);
+
+  // The Create Tool wizard is a built-in tool window (`tool-wizard`); the shell
+  // only opens it and keeps the strip fresh on the resulting tool events.
 
   // Strip contents: the saved pin order wins when non-empty; otherwise the
   // manifest pinOrder defaults (empty saved list keeps defaults evolvable).
@@ -368,6 +377,20 @@ export default function EditorShell() {
             onPin={pinTool}
             onUnpin={unpinTool}
           />
+          <button
+            type="button"
+            className="tools-new-button"
+            aria-label="Create a new project tool"
+            title="Create a new project tool"
+            disabled={simulationMode !== 'Editor'}
+            onClick={() => {
+              setError('');
+              sendCommand('tools.open', { id: 'tool-wizard' })
+                .catch((failure) => setError(failure.message));
+            }}
+          >
+            New Tool…
+          </button>
         </div>
         <div className="filebar-row viewport-tools-row" role="toolbar" aria-label="Viewport tools">
           <span className="micro-label cyan">VIEWPORT</span>

@@ -1,10 +1,13 @@
+using Editor.Backend.Maps;
 using Editor.Backend.Scenes;
 using Editor.Backend.Viewport;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Systems;
+using Engine.Core.Gameplay;
 using Engine.Core.Runtime;
 using Engine.Core.Utilities;
 using Engine.Frontend.Interop;
+using Engine.Frontend.Host;
 using Engine.Frontend.Shell;
 using Engine.Frontend.Theme;
 using Microsoft.Xna.Framework;
@@ -27,12 +30,14 @@ public sealed class FrontendGame : Game
     private readonly ViewportToolModeState _viewportToolModeState;
     private readonly Action<ViewportGizmoEditRequest>? _gizmoDispatcher;
     private readonly FrontendThemeState _theme;
+    private readonly ShaderPreviewService? _shaderPreview;
     private IntPtr _win32Handle;
     private SpriteBatch? _spriteBatch;
     private Texture2D? _pixel;
     private FrontendViewportRenderer? _renderer;
     private ViewportCameraController _cameraController;
     private ViewportGizmoController _gizmoController = new();
+    private readonly TilemapOverlayState? _tilemapOverlayState;
     private InputManager? _activeInput;
     private float _physicsAccumulator;
     private (int X, int Y)? _lastPaintedCell;
@@ -53,7 +58,9 @@ public sealed class FrontendGame : Game
         IViewportCameraInput? cameraInput = null,
         ViewportToolModeState? viewportToolModeState = null,
         Action<ViewportGizmoEditRequest>? gizmoDispatcher = null,
-        Action? viewportActivated = null)
+        Action? viewportActivated = null,
+        ShaderPreviewService? shaderPreview = null,
+        TilemapOverlayState? tilemapOverlayState = null)
     {
         _frameSource = frameSource ?? throw new ArgumentNullException(nameof(frameSource));
         _state = state;
@@ -65,6 +72,8 @@ public sealed class FrontendGame : Game
         _gizmoDispatcher = gizmoDispatcher;
         _theme = theme ?? new FrontendThemeState();
         _viewportActivated = viewportActivated;
+        _shaderPreview = shaderPreview;
+        _tilemapOverlayState = tilemapOverlayState;
         // Do not pin a back-buffer size: the shell-owned slot drives the window size.
         _graphics = new GraphicsDeviceManager(this);
 
@@ -167,10 +176,30 @@ public sealed class FrontendGame : Game
             GraphicsDevice.Viewport = gameViewport;
 
             var paintSuppressedByGizmo = HandleGizmoInput(frame);
-            HandlePaintInput(frame, paintSuppressedByGizmo, gameViewport);
+            HandlePaintInput(frame, paintSuppressedByGizmo, gameViewport, gameTime.TotalGameTime.TotalSeconds);
 
             if (!string.Equals(Content.RootDirectory, frame.ContentRoot, StringComparison.Ordinal))
                 Content.RootDirectory = frame.ContentRoot;
+
+            // Shader preview renders run on this thread (the process's only GL
+            // context owner), like the paint controller's per-frame work; jobs
+            // are queued by the command bridge and awaited there. Services (not
+            // Content) is handed over because the game ContentManager is
+            // transient during device resets.
+            if (_shaderPreview is not null && _spriteBatch is not null)
+            {
+                try
+                {
+                    _shaderPreview.PumpPending(GraphicsDevice, _spriteBatch, Services);
+                }
+                catch (Exception pumpException)
+                {
+                    Log.Error(
+                        $"[Viewport] Shader preview pump failed: {pumpException.Message}",
+                        source: "FrontendGame",
+                        category: "Content");
+                }
+            }
 
             frame.Host.Context.PlayState = frame.PlayModeActive;
             var deltaTime = Math.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.25f);
@@ -392,19 +421,25 @@ public sealed class FrontendGame : Game
     }
 
     /// <summary>
-    /// Forwards one paint intent per left-button press while in editor mode. The
-    /// cell-to-command mapping itself lives in the injectable controller so no MonoGame
-    /// loop is needed to test it. Simulation gating from Task 3 is preserved. Paint
-    /// samples are game-area local: the letterbox origin is subtracted first.
+    /// Forwards tool intents per left-button press/drag/release while in editor
+    /// mode. The cell-to-command mapping itself lives in the injectable
+    /// controller so no MonoGame loop is needed to test it. Simulation gating
+    /// from Task 3 is preserved. Paint samples are game-area local: the
+    /// letterbox origin is subtracted first. Also tracks the cursor's world
+    /// position every frame for the Phase 3a overlay brush, and feeds the
+    /// painted-cell flash on a successful footprint paint.
     /// </summary>
-    private void HandlePaintInput(EditorViewportFrame frame, bool suppressedByGizmo, XnaViewport gameViewport)
+    private void HandlePaintInput(EditorViewportFrame frame, bool suppressedByGizmo, XnaViewport gameViewport, double nowSeconds)
     {
         var input = frame.Session.InputManager;
         var buttonHeld = input.IsLeftButtonDown;
         var clickStarted = buttonHeld && !input.PreviousLeftButtonDown;
+        var clickEnded = !buttonHeld && input.PreviousLeftButtonDown;
 
         if (_paintController is null || _simulationState.PlayModeActive || suppressedByGizmo)
         {
+            // No paint path this frame: the hover ghost must never go stale.
+            _paintController?.ClearHover();
             if (clickStarted)
             {
                 // These early gates previously dropped clicks silently; say why.
@@ -415,6 +450,32 @@ public sealed class FrontendGame : Game
                     category: "Viewport");
             }
 
+            // The stroke stays open on the backend; the next press commits it
+            // before opening a new one (no edits are ever dropped).
+            return;
+        }
+
+        if (!string.Equals(_viewportToolModeState.Mode, ViewportToolModes.TilePaint, StringComparison.Ordinal))
+        {
+            // Not the paint tool: hover tracking is meaningless.
+            _paintController.ClearHover();
+            return;
+        }
+
+        // Click → world via the origin-aware editor camera: pan, zoom, and the
+        // letterbox offset are all honored (ScreenToWorld subtracts the game
+        // viewport origin itself). The controller then maps world → cell.
+        // Hover is updated whether or not the button is held so the overlay
+        // brush follows the cursor.
+        var world = frame.Session.EditorCamera.ScreenToWorld(input.MousePosition, gameViewport);
+        _paintController.SetHover(world.X, world.Y);
+
+        // Button release completes shape tools (rect/line fill, marquee) and
+        // commits the backend's coalesced undo entry.
+        if (clickEnded)
+        {
+            _paintController.TryPaint(world.X, world.Y, MapStrokePhase.Release);
+            _lastPaintedCell = null;
             return;
         }
 
@@ -424,21 +485,26 @@ public sealed class FrontendGame : Game
             return;
         }
 
-        // Click → world via the origin-aware editor camera: pan, zoom, and the
-        // letterbox offset are all honored (ScreenToWorld subtracts the game
-        // viewport origin itself). The controller then maps world → cell.
-        var world = frame.Session.EditorCamera.ScreenToWorld(input.MousePosition, gameViewport);
         var cellUnits = Math.Max(1, _paintController.CellPixels);
         var cell = (
             (int)Math.Floor(world.X / cellUnits),
             (int)Math.Floor(world.Y / cellUnits));
 
         // WinForms parity: paint on click and continuously while held, one
-        // command per cell change rather than one per frame.
+        // command per cell change rather than one per frame. The controller
+        // picks the stroke phase (press/drag) and dedupes drag samples.
         var dispatched = false;
         if (clickStarted || _lastPaintedCell is null || _lastPaintedCell.Value != cell)
         {
-            dispatched = _paintController.TryPaint(world.X, world.Y);
+            dispatched = _paintController.TryPaint(
+                world.X,
+                world.Y,
+                clickStarted ? MapStrokePhase.Press : MapStrokePhase.Drag);
+            if (dispatched && _paintController.LastPaintedCell is { } paintedCell)
+            {
+                // Brief highlight of the cell the paint just landed in.
+                _tilemapOverlayState?.NotePaintedCell(paintedCell.X, paintedCell.Y, nowSeconds);
+            }
         }
 
         if (clickStarted || (dispatched && _lastPaintedCell != cell))
@@ -466,7 +532,12 @@ public sealed class FrontendGame : Game
             }
 
             if (_renderer is not null)
+            {
+                // Phase 3a: compose the tilemap overlay snapshot once per frame;
+                // the renderer only gates and draws it.
+                _renderer.TilemapOverlayFrame = BuildTilemapOverlayFrame(gameTime.TotalGameTime.TotalSeconds);
                 _renderer.Render(frame.Scene, frame.Session, frame);
+            }
             else
                 frame.Host.Render();
         }
@@ -481,6 +552,62 @@ public sealed class FrontendGame : Game
         }
 
         base.Draw(gameTime);
+    }
+
+    /// <summary>
+    /// Composes the Phase 3a overlay input from the paint controller (geometry +
+    /// hover), the router's event-derived snapshot (maps, selection, ghost data)
+    /// and the flash registry. Null when paint mode is off or no grid is
+    /// configured — the renderer then draws no tilemap overlay at all.
+    /// </summary>
+    private TilemapOverlayFrame? BuildTilemapOverlayFrame(double nowSeconds)
+    {
+        if (_paintController is null || _tilemapOverlayState is null)
+            return null;
+
+        var controller = _paintController;
+        if (!controller.Enabled || controller.Columns <= 0 || controller.Rows <= 0 || controller.TileSize <= 0)
+            return null;
+
+        var snapshot = _tilemapOverlayState.Snapshot;
+        // The tilesheet is sliced in authored tile-size squares (same convention
+        // as the runtime renderer and the webview preview).
+        var sheetColumns = snapshot.TextureWidth > 0
+            ? Math.Max(1, snapshot.TextureWidth / controller.TileSize)
+            : 0;
+
+        MapCell? flashCell = null;
+        var flashAge = 0f;
+        if (_tilemapOverlayState.TryGetFlash(nowSeconds, out var flash, out flashAge))
+            flashCell = flash;
+
+        return new TilemapOverlayFrame(
+            PaintMode: true,
+            snapshot.EraseActive,
+            controller.GridType,
+            controller.Columns,
+            controller.Rows,
+            controller.TileSize,
+            controller.OriginX,
+            controller.OriginY,
+            snapshot.SelectedTileIndex,
+            // The paint primitive writes GetCustomValueForTile(selected), which
+            // falls back to the sheet tile index when no custom value is bound.
+            snapshot.SelectedTileValue ?? snapshot.SelectedTileIndex,
+            snapshot.TileSetPath,
+            sheetColumns,
+            snapshot.GridValues,
+            snapshot.Maps,
+            new Vector2(controller.HoverWorldX, controller.HoverWorldY),
+            controller.HasHover,
+            flashCell,
+            flashAge,
+            // Phase 3b: tool state and shape-tool previews ride the frame; the
+            // overlay only reads.
+            Tool: controller.Tool,
+            BrushSize: controller.BrushSize,
+            PreviewRect: controller.PreviewRect,
+            PreviewCells: controller.PreviewCells);
     }
 
     private void DrawPlaceholder(GameTime gameTime)

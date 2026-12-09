@@ -1,0 +1,16 @@
+Id: shader.uv.scroll
+DisplayName: UV Scroll
+Category: Shader/UV
+Description: Animates UVs over time (uv + speed * EngineTime). Speed is UV units per second.
+Inputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+  - Id: speed
+    Name: Speed
+    Type: data:float2
+Outputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+Properties: []

@@ -1,0 +1,14 @@
+Id: shader.math.length
+DisplayName: Length
+Category: Shader/Math
+Description: Euclidean length of a vector.
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

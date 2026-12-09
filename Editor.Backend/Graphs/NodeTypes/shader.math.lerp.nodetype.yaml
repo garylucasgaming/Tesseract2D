@@ -1,0 +1,22 @@
+Id: shader.math.lerp
+DisplayName: Lerp
+Category: Shader/Math
+Description: Linearly interpolates from A to B by T (0 = A, 1 = B).
+Inputs:
+  - Id: a
+    Name: A
+    Type: data:number
+    Required: true
+  - Id: b
+    Name: B
+    Type: data:number
+    Required: true
+  - Id: t
+    Name: T
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

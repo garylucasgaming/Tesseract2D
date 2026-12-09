@@ -24,6 +24,21 @@ namespace Engine.Core.ECS.Systems
 
         private bool _needsSorting = true;
 
+        // EngineTime built-in: seconds of accumulated frame time fed to every
+        // effect batch (preview uses its own stopwatch instead).
+        private float _engineTime;
+
+        // EngineLightMap contract (locked lighting decision 16): the most
+        // recent light accumulation, wired per frame by SystemsManager.Render.
+        // The lighting system renders AFTER this system, so effect groups
+        // sample the previous frame's accumulation — a one-frame latency that
+        // matches how the lighting composite itself trails the sprite pass.
+        // Null (nothing accumulated yet) keeps the white fallback.
+        private Texture2D? _engineLightMap;
+
+        /// <summary>Wired by SystemsManager.Render, like SpriteRenderSystem's ContentManager.</summary>
+        public void SetEngineLightMap(Texture2D? lightMap) => _engineLightMap = lightMap;
+
         
         private List<SpriteComponent> _hookedComponents = new List<SpriteComponent>();
 
@@ -41,7 +56,8 @@ namespace Engine.Core.ECS.Systems
 
         public override void Update(HashSet<GameObject> gameObjects, float deltaTime)
         {
-            
+            _engineTime += deltaTime;
+
 
             // hook new components
             foreach(var entity in gameObjects)
@@ -70,9 +86,9 @@ namespace Engine.Core.ECS.Systems
 
         
 
-        public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch)
+        public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch, SpriteBatchState? batchState = null)
         {
-            DrawSprites(spriteBatch);
+            DrawSprites(spriteBatch, batchState);
         }
 
 
@@ -83,8 +99,27 @@ namespace Engine.Core.ECS.Systems
             _needsSorting = false;
         }
 
-        public void DrawSprites(SpriteBatch sb)
+        public void DrawSprites(SpriteBatch sb, SpriteBatchState? batchState = null)
         {
+            if(_needsSorting)
+            {
+                ReSortSprites();
+            }
+
+            // Sprites WITHOUT an assigned effect keep drawing exactly as before,
+            // straight into the host's already-open batch. Sprites WITH an active
+            // ShaderComponent are grouped by effect asset key + parameter
+            // signature and drawn afterwards
+            // in short system-owned sub-batches (Begin(effect) → draws → End),
+            // each re-opening the host's state (see SpriteBatchState) so the
+            // sampler/blend parity matches whatever the host opened.
+            // Known limitation: effect groups always render after every
+            // non-effect sprite of this system, regardless of SortingLayer
+            // interleaving; ordering between groups follows the first
+            // appearance of each effect (which respects SortingLayer among
+            // effect sprites).
+            var effectGroups = new List<EffectGroup>();
+
             foreach(var sc in _hookedComponents)
             {
                 var transform = sc.gameObject?.GetComponent<TransformComponent>();
@@ -115,40 +150,223 @@ namespace Engine.Core.ECS.Systems
                     if(rawDimension.X == 0 || rawDimension.Y == 0)
                         continue;
 
-                    // 3. Calculate the scale factor required to force the raw image 
-                    // into the bounding box defined by transform.SizeX and SizeY.
-                    Vector2 baseScale = new Vector2(
-                        transform.SizeX / rawDimension.X,
-                        transform.SizeY / rawDimension.Y
-                    );
+                    // Sprites with an enabled, resolved ShaderComponent join the
+                    // per-effect group for that asset key + parameter
+                    // signature instead of drawing here. The signature is
+                    // computed lazily on the component and invalidated on any
+                    // tracked Parameters mutation; gameplay scripts that
+                    // mutate parameters every frame re-bucket the sprite every
+                    // frame (correct, but a documented batching caveat).
+                    var shader = sc.gameObject?.GetComponent<ShaderComponent>();
+                    if(shader != null && shader.isEnabled && !string.IsNullOrWhiteSpace(shader.EffectPath))
+                    {
+                        var groupKey = shader.EffectPath + "|" + shader.GetParameterSignature();
+                        var group = effectGroups.FirstOrDefault(g => g.GroupKey == groupKey);
+                        if(group == null)
+                        {
+                            group = new EffectGroup(shader.EffectPath, groupKey);
+                            effectGroups.Add(group);
+                        }
 
-                    // 4. Combine it with the entity's local scale modifier (for dynamic squash/stretch)
-                    Vector2 finalScale = baseScale * transform.Scale;
+                        group.Effect ??= shader.Effect;
+                        group.Shader ??= shader;
+                        group.Sprites.Add((sc, transform));
+                        continue;
+                    }
 
-                    // 5. Draw it! Pass the calculated finalScale instead of transform.Scale.
-                    sb.Draw(
-                        texture,
-                        transform.WorldPosition,
-                        sourceRectangle, // Keeps its clean value (null for full image, or a spritesheet slice)
-                        c,
-                        transform.Rotation,
-                        transform.OriginVector,
-                        finalScale, // 👈 The magic happens here
-                        sc.Effects,
-                        sc.LayerDepth
-                    );
+                    // 3-5. Scale + draw (unchanged default path)
+                    DrawSprite(sb, sc, transform, texture, sourceRectangle);
                 }
             }
+
+            if(effectGroups.Count == 0)
+                return;
+
+            // State defaults mirror SpriteBatch.Begin() defaults, which is what
+            // hosts open their batches with when they pass no explicit state.
+            batchState ??= new SpriteBatchState();
+
+            foreach(var group in effectGroups)
+            {
+                if(group.Effect == null || group.Shader == null)
+                    continue;
+
+                sb.End();
+                batchState.Begin(sb, group.Effect);
+                try
+                {
+                    // Hand-written effects may declare MatrixTransform (MonoGame
+                    // never sets it for custom effects); pixel-only generated
+                    // effects do not, so this is a no-op for them. Must run
+                    // before the binder, after Begin (per-batch state).
+                    ApplyMatrixTransform(sb, group.Effect, batchState);
+
+                    // Per-batch parameters: one uniform set per (effect,
+                    // parameter-signature) group per frame, taken from the
+                    // first sprite's ShaderComponent in the group. Identical
+                    // parameter values share one batch; differing values (or
+                    // normal maps) split batches — SpriteComponent.Colour
+                    // remains the cheap per-sprite tint.
+                    var vp = sb.GraphicsDevice.Viewport;
+                    ShaderParameterBinder.Apply(
+                        group.Effect,
+                        group.Shader.Parameters,
+                        group.Shader.GetLoadedTextures(),
+                        new ShaderBuiltIns
+                        {
+                            Time = _engineTime,
+                            ScreenSize = new Vector2(vp.Width, vp.Height),
+                            // Bottom-up window origin matching SV_POSITION on
+                            // DesktopGL, so screen-space nodes divide out the
+                            // play-mode letterbox / editor viewport offset.
+                            ViewportOrigin = new Vector2(
+                                vp.X,
+                                sb.GraphicsDevice.PresentationParameters.BackBufferHeight - vp.Y - vp.Height),
+                            LightMap = _engineLightMap
+                        },
+                        legacyColor: group.Shader.Color,
+                        legacyStrength: group.Shader.Strength,
+                        fallbackTexture: GetWhiteFallbackTexture(sb.GraphicsDevice));
+
+                    foreach(var (sc, transform) in group.Sprites)
+                    {
+                        var texture = sc.OverrideTexture ?? sc.Texture;
+                        if(texture == null)
+                            continue;
+
+                        DrawSprite(sb, sc, transform, texture, sc.OverrideSourceRectangle ?? sc.SourceRectangle);
+                    }
+                }
+                catch(Exception exception)
+                {
+                    // A failing effect must not kill the rest of the frame.
+                    Log.Error($"[SpriteRenderSystem] Effect batch '{group.EffectKey}' failed: {exception.Message}");
+                }
+                finally
+                {
+                    sb.End();
+                }
+            }
+
+            // Re-open the host's batch without the effect so remaining systems,
+            // the host's overlays and the host's finally-End() keep working.
+            batchState.Begin(sb);
         }
 
-        public void LoadSprites(ContentManager cm)
+        private static void DrawSprite(SpriteBatch sb, SpriteComponent sc, TransformComponent transform, Texture2D texture, Microsoft.Xna.Framework.Rectangle? sourceRectangle)
         {
+            // Same math as the legacy inline path: force the raw texture (or its
+            // source rectangle) into the transform's bounding box, then apply the
+            // entity's local scale modifier.
+            Vector2 rawDimension = sourceRectangle.HasValue
+                ? new Vector2(sourceRectangle.Value.Width, sourceRectangle.Value.Height)
+                : new Vector2(texture.Width, texture.Height);
+
+            if(rawDimension.X == 0 || rawDimension.Y == 0)
+                return;
+
+            Vector2 baseScale = new Vector2(
+                transform.SizeX / rawDimension.X,
+                transform.SizeY / rawDimension.Y
+            );
+
+            Vector2 finalScale = baseScale * transform.Scale;
+
+            Vector3 sv = sc.Colour;
+            Color c = new Color(sv.X, sv.Y, sv.Z);
+
+            sb.Draw(
+                texture,
+                transform.WorldPosition,
+                sourceRectangle,
+                c,
+                transform.Rotation,
+                transform.OriginVector,
+                finalScale,
+                sc.Effects,
+                sc.LayerDepth
+            );
+        }
+
+        /// <summary>
+        /// Sets the effect's MatrixTransform parameter (when declared) to the
+        /// batch transform multiplied by an orthographic projection over the
+        /// current viewport, matching what SpriteBatch's default vertex shader
+        /// does internally. MonoGame never sets MatrixTransform on custom
+        /// effects, so hand-written effects with a vertex shader would collapse
+        /// to a degenerate projection without this.
+        /// </summary>
+        private static void ApplyMatrixTransform(SpriteBatch sb, Effect effect, SpriteBatchState? batchState)
+        {
+            var transform = effect.Parameters["MatrixTransform"];
+            if(transform == null)
+                return;
+
+            var vp = sb.GraphicsDevice.Viewport;
+            Matrix.CreateOrthographicOffCenter(0, vp.Width, vp.Height, 0, 0, -1, out var projection);
+            transform.SetValue((batchState?.TransformMatrix ?? Matrix.Identity) * projection);
+        }
+
+        // Shared 1x1 white fallback for unset texture parameters (and the
+        // declared-but-unbound EngineLightMap this frame, decision 16): black
+        // would punch holes in mask-style graphs. Cached per device.
+        private static Texture2D? _whiteFallback;
+        private static GraphicsDevice? _whiteFallbackDevice;
+
+        private static Texture2D GetWhiteFallbackTexture(GraphicsDevice device)
+        {
+            if(_whiteFallback == null || _whiteFallbackDevice != device || _whiteFallback.IsDisposed)
+            {
+                _whiteFallback = new Texture2D(device, 1, 1);
+                _whiteFallback.SetData(new[] { Color.White });
+                _whiteFallbackDevice = device;
+            }
+
+            return _whiteFallback;
+        }
+
+        private sealed class EffectGroup
+        {
+            public EffectGroup(string effectKey, string groupKey)
+            {
+                EffectKey = effectKey;
+                GroupKey = groupKey;
+            }
+
+            public string EffectKey { get; }
+
+            /// <summary>Canonical group key: effect asset key + "|" + parameter signature.</summary>
+            public string GroupKey { get; }
+
+            public Effect? Effect { get; set; }
+
+            /// <summary>
+            /// The first ShaderComponent (sorted order) that joined the group;
+            /// its parameter values drive the whole batch.
+            /// </summary>
+            public ShaderComponent? Shader { get; set; }
+
+            public List<(SpriteComponent sc, TransformComponent transform)> Sprites { get; } = new();
+        }
+
+        // LightingSystem's Tier 2 normals pass reads the hooked sprite list
+        // through ContextScene.Systems (Engine/ECS/GameScene.cs) — no new
+        // engine→editor dependency, and the same list the sprite pass draws.
+        public IReadOnlyList<SpriteComponent> HookedSprites => _hookedComponents;
+
+        public void LoadSprites(ContentManager cm)        {
             foreach(var sc in _hookedComponents)
             {
                 if(!sc.isSpriteLoaded)
                 {
                     sc.LoadSprite(cm);
                     sc.isSpriteLoaded = true;
+                }
+
+                var shader = sc.gameObject?.GetComponent<ShaderComponent>();
+                if(shader != null && !shader.isEffectLoaded)
+                {
+                    shader.LoadEffect(cm);
                 }
             }
         }

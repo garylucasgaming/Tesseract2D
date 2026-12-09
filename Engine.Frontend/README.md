@@ -92,7 +92,7 @@ The 2026-11-28 Track 2 tilemap pass separated tile-type binding (`map.tile.type.
 
 Three React-only behaviors sit behind the same command bridge: tilesheet clicks dispatch non-mutating `map.tile.select` and the picker initializes from the returned DTO (`Editor.Backend/Maps/MapCommands.cs:57-67`, `Editor.Backend/Maps/MapToolDto.cs:39-58`, `Engine.Frontend/frontend/src/components/TilemapTool.jsx:23-58`, `:136-138`, `:277`); each `tool-content` panel is bounded with a 4px bottom inset on its inner scroll region (`Engine.Frontend/frontend/src/styles.css:1702-1709`, `:1958-1972`, `:2350-2360`, `:2510-2523`, `:3072-3081`); and sibling order lives in editor settings, not scene data (`Editor.Backend/Settings/UserSettingsDto.cs:35-36`, `HierarchyOrderService.cs:20-141`, `HierarchyOrderCommands.cs:25-61`). The generated bundle was rebuilt only with `npm.cmd run build`; source-contract tests cover the drag insertion line because no JS DOM runner exists.
 
-`views.json` remains inert metadata for React tools, and the Create Tool wizard plus executable tier-3 handlers remain design only. See [docs/08-react-editor-boundary.md](../docs/08-react-editor-boundary.md) for the full DTO/command/event boundary.
+`views.json` remains inert metadata for React tools. The Create Tool wizard is implemented as `frontend/src/components/CreateToolWizard.jsx` (opened from the shell's `New Tool…` button as the built-in `tool-wizard` tool window — not a modal; it writes project-local manifests through `tools.create` and opens them with `tools.open`), while executable tier-3 handlers remain design only. See [docs/08-react-editor-boundary.md](../docs/08-react-editor-boundary.md) for the full DTO/command/event boundary.
 
 ## Theme
 

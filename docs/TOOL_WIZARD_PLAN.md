@@ -1,6 +1,9 @@
 # Tool Creation Wizard Plan
 
-Status: **Proposed — not implemented.** This doc is the working plan for the "Create Tool"
+Status: **Implemented (2026-12-07).** Phases 1–3 landed (per-project `Tools/` dir, `tools.create`
+service + command, React wizard) and Phase 4 verification passed (`ToolCreationServiceTests`,
+`CreatedToolManifestTests`, host reset test). Tier-3 handlers and `contributes` remain design-only.
+This doc is the working plan for the "Create Tool"
 wizard (a workflow for creating simple, code-extensible editor tools, similar in spirit to
 the built-in Sprite Editor / Graph Editor tools). It lives in the React/Photino host only;
 the WinForms editor is frozen and receives nothing.
@@ -71,6 +74,11 @@ Phase 1 is independently useful and testable; land it first.
 1. New `CreateToolWizard.jsx` following the `HierarchyTool.jsx:326-560` modal pattern
    (overlay + Escape handling + `styles.css` additions in the `.hierarchy-modal-*` style
    family).
+   **Shipped correction:** the wizard opens as a normal tool window instead — the
+   built-in `tool-wizard` bundle (`Engine.Frontend/tools/builtins/tool-wizard/tool.json`,
+   react surface, `defaultVisible: false`) is opened by the New Tool button with
+   `tools.open`, routed by `ToolHost.jsx`'s `REAL_TOOL_BODIES`, and closes itself
+   with `tools.close` after a successful create + open.
 2. Steps:
    1. **Identity** — id/title/menu with live uniqueness check.
    2. **Surface & dock** — declarative vs react placeholder.

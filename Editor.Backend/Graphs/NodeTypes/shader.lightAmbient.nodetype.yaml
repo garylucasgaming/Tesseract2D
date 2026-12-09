@@ -1,0 +1,14 @@
+Id: shader.lightAmbient
+DisplayName: Ambient
+Category: Shader/Lighting
+Description: A baked ambient-light color literal (RGB), compiled into the shader. Unlike a param it is not editable at runtime. Feeds the lighting nodes' Ambient input.
+Inputs: []
+Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float3
+Properties:
+  - Id: value
+    Name: Value
+    Type: color
+    Default: '#333333'

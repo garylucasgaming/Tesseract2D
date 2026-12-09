@@ -14,6 +14,9 @@
 - **[ ] B2 — Node-graph framework + Dialogue tool:** Shared pan/zoom/typed-port React graph editor + `graph.*` (`list/open/save/validate`); branching dialogue nodes referencing Database rows by `AssetID`/`DisplayName`, `GameEvent` hooks, runtime player, variables backed by global/save-state store.
 - **[ ] B3 — Noise graph + Animation tree:** `.noise` deterministic seedable sampler (FastNoiseLite interface: Perlin/Simplex/Value/Worley/White, warp/remap/invert/falloff, math combines, `.curve` refs, first-class FBM params, 2D/3D/z-slice fog previews); Animation state tree per `.sprsheet` with `GameEvent` transitions + runtime sheet switcher.
 - **[ ] B4 — Shader prerequisites + Shader Forge (late Beta):** `.fx` → `mgfx` via dev-branch Content Pipeline (never spawn `mgfxc` from editor), shader preview viewport, node graph compiling to pipeline effects.
+  - **Status:** B4 *prerequisites* implemented per [SHADER_PLAN.md](SHADER_PLAN.md) (2026-12-07; Shader Forge node graph deferred to post-B2). Phase 0 spike passed: in-process `EffectProcessor` (no `mgfxc`), MGFX v11; `Engine.Core` pin bumped `3.8.4.1` → `3.8.*` (pipeline/runtime skew). Landed: `.fx` template + allowlist (`Editor/Templates/.fx/Effect.fx`, `ProjectFileCommands.cs`), `ShaderComponent` (`[AssetRef(typeof(Effect))]`, typed params `Color`/`Strength`), per-effect batching (`SpriteBatchState.cs`, `SpriteRenderSystem`), effect picker via `assets.keys`/`InspectorTool.jsx`, `shader-preview` builtin tool, `.fx` hot reload (`ShaderSourceWatcher` → `shader.reloadEffects` → `ShaderComponent.QueueHotReload`). No `referenceKind: "effect"` — the React picker path is `[AssetRef]`-driven (plan's spriteFont-mirror decision superseded by survey).
+  - Manual checklist (record results here): ① new project → template `.fx` → `mgfx` artifact appears (`Content/Bin/Content/Effects/`); ② `ShaderComponent` on a sprite → picker assign → params → simulation renders with effect; ③ two sprites, same effect, shared params → single batch; ④ edit `.fx` on disk → preview + live scene reload, params preserved; ⑤ sprite without `ShaderComponent` renders unchanged. Covered at test level (command/schema/batch/round-trip/hot-reload smoke) by `Engine.Tests`, `Editor.Backend.Tests`, `Engine.Frontend.Tests`; items ②③ need a manual editor run.
+  - Deferred: include-graph-aware reload scoping, runtime-spawned entity rebind, gradient preview background, built-in shader suite.
 - **[ ] B5 — 2D lighting:** Tier 1 falloff render-target light accumulation (no custom shader required); Tier 2 normal-mapped `N·L` lighting (depends on B4). Full lighting editor stays Full Release.
 
 ## Preferences Refactor
@@ -29,7 +32,13 @@ Source: [Preferences_Refactor_Plan.md](Preferences_Refactor_Plan.md). Work lives
 ## Carried Decisions & Exclusions
 
 - **Carried Alpha scope decisions:** databases double as the localization + data-object store (no separate localization subsystem); UI stays in the engine's ECS scene world (no external UI frameworks — Gum/Avalonia were abandoned); tools are first-class dockable React surfaces over typed commands/events; the author's dev-branch content pipeline is authoritative and `MockGame` stays an unwired sentinel.
-- **Deferred within/later Beta:** `GameManager`-owned save state; pathfinding; particles; pixel/atlas/font/sfx tools; YAML diff/merge; AI bridge auth/MCP wrapper.
+- **Deferred within/later Beta:** `GameManager`-owned save state; particles; pixel/atlas/font/sfx tools; YAML diff/merge; AI bridge auth/MCP wrapper.
+
+## Pathfinding (per [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md))
+
+### Archived
+
+- [x] PF1 — A* pathfinding over the built-in tilemap — 2026-12-08: pure `AStarPathfinder` + `NavigationGrid` seam in `Engine/Gameplay/Pathfinding/`; `PathfinderComponent` + `KinematicPathfindingSystem`/`PhysicsPathfindingSystem` registered between `PhysicsSystem` and `ScriptComponentSystem` (`SystemsManager.cs:140-144`); `Map.Version` walkability-cache invalidation (`Map.cs:501`); 41 pathfinding tests, full `Engine.Tests` suite 607 green. Contracts and out-of-v1 list: [02-ecs.md](02-ecs.md) §7. (Was listed under Deferred; removed 2026-12-08.)
 - **Full Release v1:** networking, build/deploy profiles, packaged tool/mod distribution, UI layout editor, visual scripting/behaviour trees, audio mixer, 2D lighting editor, replay recorder, custom content processors.
 - **Excluded:** 3D rendering, collaborative editing, AI asset generation, procedural level generation, cloud sync, cutscene timeline, skeletal 2D animation, Lua, Vulkan/other backends, separate localization system.
 - **Decisions (2026-12-02/03):** Phasing `B1 → B2 → B3 → B4`, `B5` 2D lighting in two tiers; one curve per file; timeline MVP = event chains + delays; FBM params are first-class node properties; real `Engine.Core` attributes (not string-matched); editor never spawns `mgfxc`.

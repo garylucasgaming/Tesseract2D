@@ -1,0 +1,14 @@
+Id: shader.param.texture2d
+DisplayName: Texture2D (Param)
+Category: Shader/Params
+Description: An exposed texture uniform (Name) that the Inspector loads per ShaderComponent. Feed it into Sample Texture; unset textures fall back to 1x1 white.
+Inputs: []
+Outputs:
+  - Id: tex
+    Name: Texture
+    Type: data:texture2d
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: MyTexture

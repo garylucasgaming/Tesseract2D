@@ -1,0 +1,19 @@
+Id: shader.uv.tilingOffset
+DisplayName: UV Tiling/Offset
+Category: Shader/UV
+Description: Scales and shifts UVs (uv * tiling + offset). Defaults tile once with no shift.
+Inputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+  - Id: tiling
+    Name: Tiling
+    Type: data:float2
+  - Id: offset
+    Name: Offset
+    Type: data:float2
+Outputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+Properties: []

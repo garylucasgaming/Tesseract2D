@@ -1,0 +1,18 @@
+Id: shader.param.vector4
+DisplayName: Vector4 (Param)
+Category: Shader/Params
+Description: An exposed float4 uniform (Name + Default) that becomes an editable ShaderComponent parameter.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:float4
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: MyVec4
+  - Id: default
+    Name: Default
+    Type: vector4
+    Default: [0, 0, 0, 0]

@@ -124,7 +124,7 @@ namespace Engine.Core.ECS.Systems
             }
         }
 
-        public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch)
+        public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch, SpriteBatchState? batchState = null)
         {
             // SystemsManager.Render always runs (even while editing), which makes
             // this the always-on pause/preview tick.

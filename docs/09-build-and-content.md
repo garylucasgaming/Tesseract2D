@@ -9,7 +9,7 @@
 
 | Project | Target / Output | Dependencies & Role |
 |---|---|---|
-| `Engine.Core` | `net8.0` library | MonoGame.Framework.DesktopGL `3.8.4.1`, Aether.Physics2D `2.2.0`, NLua, Tommy, YamlDotNet (`Engine/Engine.Core.csproj:3-17`). |
+| `Engine.Core` | `net8.0` library | MonoGame.Framework.DesktopGL `3.8.*`, Aether.Physics2D `2.2.0`, NLua, Tommy, YamlDotNet (`Engine/Engine.Core.csproj:3-17`). |
 | `Engine.Editor` | `net8.0-windows` WinExe | MonoGame.Forms.DX `3.2.1`, references `Engine.Content` + `Engine.Core` (`Editor/Engine.Editor.csproj:3-27`). |
 | `Engine.Content` | `net8.0` Exe | MonoGame.Framework.Content.Pipeline `3.8.5-preview.*`, references `Engine.Core` (`Engine.Content/Engine.Content.csproj:2-27`). |
 | `Engine.Desktop.Host` | `net8.0` library | Reusable DesktopGL shell (`DesktopGame`, `MonoGameFrameRenderer`, `DesktopLogFile`, `Engine.Desktop.Host/DesktopGame.cs:46-162`). |

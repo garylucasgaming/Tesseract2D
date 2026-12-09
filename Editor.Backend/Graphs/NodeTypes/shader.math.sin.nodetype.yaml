@@ -1,0 +1,14 @@
+Id: shader.math.sin
+DisplayName: Sin
+Category: Shader/Math
+Description: Sine of the input (radians).
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

@@ -763,6 +763,17 @@ public sealed class EditorSceneSession
     }
 
     /// <summary>
+    /// Resolves the open project's TileRules assets folder through the host
+    /// context (<see cref="EngineContext.TileRulesPath"/>) — the default save
+    /// root for smart-tiling ruleset assets (Phase 4b).
+    /// </summary>
+    public string RequireTileRulesRootPath()
+    {
+        EnsureProjectOpen();
+        return _host!.Context.TileRulesPath;
+    }
+
+    /// <summary>
     /// Exposes the host-owned engine context to backend tool services that
     /// need engine asset resolution at evaluation time (the noise preview
     /// resolves <c>.curve</c> references through it, matching

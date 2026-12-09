@@ -1,0 +1,18 @@
+Id: shader.math.divide
+DisplayName: Divide
+Category: Shader/Math
+Description: Divides A by B. Guard B against zero in the graph.
+Inputs:
+  - Id: a
+    Name: A
+    Type: data:number
+    Required: true
+  - Id: b
+    Name: B
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

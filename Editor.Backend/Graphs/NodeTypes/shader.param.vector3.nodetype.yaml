@@ -1,0 +1,18 @@
+Id: shader.param.vector3
+DisplayName: Vector3 (Param)
+Category: Shader/Params
+Description: An exposed float3 uniform (Name + Default) that becomes an editable ShaderComponent parameter.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:float3
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: MyVec3
+  - Id: default
+    Name: Default
+    Type: vector3
+    Default: [0, 0, 0]

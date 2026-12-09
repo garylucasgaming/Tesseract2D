@@ -29,6 +29,7 @@ namespace Engine.Core.ECS.Components
             get; set;
         } = false;
         private string _texturePath;
+        private string? _normalMapPath;
         private Color _colour = Color.White;
 
         // TRAP: Texture2D is a volatile GPU resource. Trying to serialize it deep-scans 
@@ -53,6 +54,36 @@ namespace Engine.Core.ECS.Components
                 isSpriteLoaded = false;
             }
         }
+
+        // Tier 2 lighting (LIGHTING_PLAN.md decision 7): optional tangent-space
+        // normal map drawn into the LightingSystem's screen-space normals render
+        // target. RGB-direct unpack (decision 13); textures whose path contains
+        // "normal" import without alpha premultiplication (DynamicBuilder), so
+        // semi-transparent regions keep raw normal directions.
+        [Header("Normal Map")]
+        [AssetRef(typeof(Texture2D))]
+        [TypeConverter(typeof(TexturePathConverter))]
+        public string? NormalMapPath
+        {
+            get => _normalMapPath;
+            set
+            {
+                _normalMapPath = value;
+                isNormalMapLoaded = false;
+                // Clearing/changing the path drops the stale GPU texture; the
+                // next LoadSprite repopulates it (or leaves flat normals).
+                NormalMap = null;
+            }
+        }
+
+        // TRAP: same GPU-resource rule as Texture — never serialized; rebuilt
+        // from NormalMapPath during asset loading.
+        [HideInInspector]
+        [IgnoreAttribute]
+        public Texture2D? NormalMap { get; set; }
+
+        [IgnoreAttribute]
+        public bool isNormalMapLoaded { get; set; } = false;
 
         [IgnoreAttribute]
         public bool isSpriteLoaded { get; set; } = false;
@@ -163,6 +194,26 @@ namespace Engine.Core.ECS.Components
                 }
 
                 isSpriteLoaded = true;
+            }
+
+            // Tier 2: the normal map loads alongside the sprite so the
+            // LightingSystem normals pass can pick it up the same frame. A
+            // missing/broken normal map degrades to "flat normals" (logged),
+            // never kills the sprite.
+            if(!string.IsNullOrWhiteSpace(NormalMapPath) && !isNormalMapLoaded)
+            {
+                try
+                {
+                    string normalRelativePath = AssetManager.GetContentRelativePath(NormalMapPath!, AssetType.Texture);
+                    NormalMap = cm.Load<Texture2D>(normalRelativePath);
+                }
+                catch(Exception exception)
+                {
+                    Log.Error($"[SpriteComponent] Failed to load normal map '{NormalMapPath}': {exception.Message}");
+                    NormalMap = null;
+                }
+
+                isNormalMapLoaded = true;
             }
         }
     }

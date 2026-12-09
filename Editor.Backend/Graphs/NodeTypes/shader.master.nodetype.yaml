@@ -1,0 +1,26 @@
+Id: shader.master
+DisplayName: Master
+Category: Shader/Output
+Description: The one required output node. Final color is BaseColor.rgb * Lighting + Emission with alpha BaseColor.a * Alpha, tinted by vertex color. AlphaClip discards pixels below the threshold only while connected (0 emits no clip). Normal/Lighting/Emission are fully used by the P4 lighting nodes.
+Inputs:
+  - Id: BaseColor
+    Name: Base Color
+    Type: data:float4
+    Required: true
+  - Id: Normal
+    Name: Normal
+    Type: data:float3
+  - Id: Lighting
+    Name: Lighting
+    Type: data:float3
+  - Id: Emission
+    Name: Emission
+    Type: data:float3
+  - Id: Alpha
+    Name: Alpha
+    Type: data:number
+  - Id: AlphaClip
+    Name: Alpha Clip
+    Type: data:number
+Outputs: []
+Properties: []

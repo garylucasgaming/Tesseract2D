@@ -1,6 +1,7 @@
 ﻿using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.GamePlay;
+using Engine.Core.Gameplay;
 using Engine.Core.Utilities;
 using System;
 using System.Collections.Generic;
@@ -34,6 +35,29 @@ namespace Engine.Core.Serialization
         public string TilesetPath { get; set; } = string.Empty;
         public bool IsEnabled { get; set; } = true;
         public string TileDatabaseName { get; set; } = string.Empty;
+
+        // Optional smart-tiling ruleset asset referenced by this map (a separate
+        // .tilerules.yaml file). Empty = no ruleset; legacy YAML without this
+        // field loads unchanged.
+        public string TileRulesetPath { get; set; } = string.Empty;
+
+        // World-space origin of cell (0,0) and parallax scroll factor. Both default
+        // to the legacy behavior (origin at world zero, scroll with the world), so
+        // older map YAML files that omit these fields load unchanged.
+        public float OriginX { get; set; }
+        public float OriginY { get; set; }
+        public float ScrollFactorX { get; set; } = 1f;
+        public float ScrollFactorY { get; set; } = 1f;
+
+        // Projection/picking model. Default Square keeps legacy YAML (which has
+        // no GridType field) loading unchanged.
+        public MapGridType GridType { get; set; } = MapGridType.Square;
+
+        // Phase 6b map-level collision gate for TileMapColliderSystem. Default
+        // true keeps legacy YAML (which has no CollisionEnabled field) loading
+        // as collision-enabled — hasCollider data is then finally consumed; maps
+        // that never used it have no solid cells and behave exactly as before.
+        public bool CollisionEnabled { get; set; } = true;
 
         public List<int> GridFlattened { get; set; } = new List<int>();
         public Dictionary<int, int> TileProperties { get; set; } = new Dictionary<int, int>();
@@ -79,6 +103,13 @@ namespace Engine.Core.Serialization
                     TilesetPath = map.TileSetPath,
                     IsEnabled = map.IsEnabled,
                     TileDatabaseName = map.TileDatabaseName,
+                    TileRulesetPath = map.TileRulesetPath,
+                    OriginX = map.Origin.X,
+                    OriginY = map.Origin.Y,
+                    ScrollFactorX = map.ScrollFactor.X,
+                    ScrollFactorY = map.ScrollFactor.Y,
+                    GridType = map.GridType,
+                    CollisionEnabled = map.CollisionEnabled,
                     TileProperties = map.TileProperties,
                     GridFlattened = map.GridFlattened,
                     TileIndexDataDictionary = tileIndexData
@@ -135,6 +166,11 @@ namespace Engine.Core.Serialization
                 map.TileSetPath = dto.TilesetPath;
                 map.IsEnabled = dto.IsEnabled;
                 map.TileDatabaseName = dto.TileDatabaseName;
+                map.TileRulesetPath = dto.TileRulesetPath;
+                map.Origin = new Microsoft.Xna.Framework.Vector2(dto.OriginX, dto.OriginY);
+                map.ScrollFactor = new Microsoft.Xna.Framework.Vector2(dto.ScrollFactorX, dto.ScrollFactorY);
+                map.GridType = dto.GridType;
+                map.CollisionEnabled = dto.CollisionEnabled;
                 map.TileProperties = dto.TileProperties ?? new Dictionary<int, int>();
 
                 // 3. Resolve database reference against active scene BEFORE rebuilding grids

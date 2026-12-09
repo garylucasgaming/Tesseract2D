@@ -132,7 +132,7 @@ public class ToolRegistryTests
 
         var descriptions = await catalog.DescribeAsync();
         var ids = descriptions.Select(d => d.Id).ToArray();
-        Assert.Equal(4, ids.Length);
+        Assert.Equal(5, ids.Length);
         Assert.DoesNotContain("sample.count-items", ids);
         Assert.All(ids, id => Assert.StartsWith("tools.", id));
     }

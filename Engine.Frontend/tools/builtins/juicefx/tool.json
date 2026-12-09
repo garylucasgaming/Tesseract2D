@@ -1,0 +1,27 @@
+{
+  "id": "juicefx",
+  "category": "Graph",
+  "title": "JuiceFX",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write"],
+  "commands": [
+    "juicefx.list",
+    "juicefx.get",
+    "juicefx.open",
+    "juicefx.save",
+    "juicefx.validate",
+    "juicefx.delete",
+    "juicefx.preview",
+    "graph.nodeTypes",
+    "assets.keys",
+    "files.createScript",
+    "command.describe",
+    "tools.reload"
+  ],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/JuiceFX",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 1100, "height": 640 }
+}

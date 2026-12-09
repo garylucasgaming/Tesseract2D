@@ -66,7 +66,7 @@ namespace Engine.Core.ECS.Systems
             ContextScene.HasActiveCamera = true;
         }
 
-        public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch)
+        public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch, SpriteBatchState? batchState = null)
         {
             // SystemsManager.Render always runs, which makes this the play-stop
             // watcher: the next session must re-seed camera state.

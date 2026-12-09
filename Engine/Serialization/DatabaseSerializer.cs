@@ -29,6 +29,10 @@ namespace Engine.Core.Serialization
         }
         // Key: Human-readable Name String, Value: Serialized component field/property map
         public Dictionary<string, Dictionary<string, object>> DataEntries { get; set; } = new Dictionary<string, Dictionary<string, object>>();
+
+        // Registered tag names (the tag palette). Legacy YAML without this
+        // field loads with an empty list.
+        public List<string> Tags { get; set; } = new List<string>();
     }
 
     public static class DatabaseSerializer
@@ -48,7 +52,8 @@ namespace Engine.Core.Serialization
             {
                 ID = db.ID.ToString(),
                 DataType = db.DatabaseType,
-                Name = db.Name
+                Name = db.Name,
+                Tags = db.Tags != null ? new List<string>(db.Tags) : new List<string>()
             };
 
             foreach(var kvp in db.ComponentDatabase)
@@ -115,6 +120,16 @@ namespace Engine.Core.Serialization
                     DatabaseType = dto.DataType,
                     Name = dto.Name
                 };
+
+                // Registered tag palette; legacy files without the field stay empty.
+                if(dto.Tags != null)
+                {
+                    foreach(var tag in dto.Tags)
+                    {
+                        if(!string.IsNullOrWhiteSpace(tag))
+                            dataBase.Tags.Add(tag);
+                    }
+                }
 
                 Log.Info($"[DatabaseSerializer] Loading YAML Database of type: {dataBase.DatabaseType}");
 

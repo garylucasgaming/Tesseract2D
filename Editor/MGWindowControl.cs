@@ -140,6 +140,9 @@ namespace Editor
 
             //world space render
             Matrix viewMatrix = EditorCamera.GetViewMatrix(Editor.GraphicsDevice.Viewport);
+            // Snapshot for system-owned sub-batches: SpriteRenderSystem re-opens
+            // this batch with the same state plus an effect for shader sprites.
+            var cameraBatchState = new Engine.Core.ECS.SpriteBatchState { TransformMatrix = viewMatrix };
             Editor.spriteBatch.Begin(transformMatrix: viewMatrix);
 
             if(!EditorContextManager.PlayState)
@@ -148,7 +151,7 @@ namespace Editor
             }
 
             scene.Render(Editor.spriteBatch, Editor.Content);
-            scene.Systems.Render(Editor.spriteBatch, Editor.Content);
+            scene.Systems.Render(Editor.spriteBatch, Editor.Content, cameraBatchState);
             scene.Systems.RenderUI(Editor.spriteBatch, Editor.Content, Engine.Core.ECS.Components.UI.UISpace.World);
             if(!EditorContextManager.PlayState)
             {

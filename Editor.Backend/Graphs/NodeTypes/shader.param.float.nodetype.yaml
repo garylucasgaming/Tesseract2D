@@ -1,0 +1,18 @@
+Id: shader.param.float
+DisplayName: Float (Param)
+Category: Shader/Params
+Description: An exposed float uniform (Name + Default) that becomes an editable ShaderComponent parameter. Names must be valid, unique HLSL identifiers.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: MyFloat
+  - Id: default
+    Name: Default
+    Type: number
+    Default: 0

@@ -26,7 +26,6 @@ public sealed class TilemapBundleTests
         "map.paint.mode.set",
         "map.select",
         "map.tile.custom-value.set",
-        "map.tile.paint",
         "map.tile.select",
         "map.tile.size",
         "map.tile.type.set",
@@ -39,8 +38,6 @@ public sealed class TilemapBundleTests
         "Tile Type",
         "Select tile",
         "Tile value",
-        "Grid Column",
-        "Grid Row",
         "Paint mode",
         "Apply tile size",
     };
@@ -139,17 +136,21 @@ public sealed class TilemapBundleTests
     }
 
     [Fact]
-    public void TilemapSourceUsesTileTypeAndColumnRowLabels()
+    public void TilemapSourceUsesTileTypeLabelsWithoutGridPaintInputs()
     {
         var source = ReadTilemapSource();
 
         Assert.Contains("<span>Tile Type</span>", source, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Tile Type\"", source, StringComparison.Ordinal);
-        Assert.Contains("<span>Grid Column</span>", source, StringComparison.Ordinal);
-        Assert.Contains("<span>Grid Row</span>", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Tile database row", source, StringComparison.Ordinal);
         Assert.DoesNotContain("<span>Cell X", source, StringComparison.Ordinal);
         Assert.DoesNotContain("<span>Cell Y", source, StringComparison.Ordinal);
+        // The manual "Paint grid cell" surface was removed; painting happens in the
+        // viewport through the internal MapToolService.Paint route.
+        Assert.DoesNotContain("Paint grid cell", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Grid Column", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Grid Row", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("paintCell", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -158,8 +159,7 @@ public sealed class TilemapBundleTests
         var source = ReadTilemapSource();
         var bindBody = SliceBetween(source, "const bindTile =", "const commitTileValue =");
         var valueBody = SliceBetween(source, "const commitTileValue =", "const togglePaintMode =");
-        var modeBody = SliceBetween(source, "const togglePaintMode =", "const paintCell =");
-        var paintBody = SliceBetween(source, "const paintCell =", "const maps =");
+        var modeBody = SliceBetween(source, "const togglePaintMode =", "const maps =");
         var selfSources = SliceBetween(source, "const SELF_SOURCES =", "const TEXTURE_DATA_URL_PREFIX");
 
         Assert.Contains("map.tile.type.set", bindBody, StringComparison.Ordinal);
@@ -167,7 +167,7 @@ public sealed class TilemapBundleTests
         Assert.Contains("map.tile.custom-value.set", valueBody, StringComparison.Ordinal);
         Assert.DoesNotContain("map.tile.value.set", valueBody, StringComparison.Ordinal);
         Assert.Contains("map.paint.mode.set", modeBody, StringComparison.Ordinal);
-        Assert.Contains("map.tile.paint", paintBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("map.tile.paint", source, StringComparison.Ordinal);
         Assert.Contains("map.paint.mode.set", selfSources, StringComparison.Ordinal);
         Assert.DoesNotContain("map.tile.value.set", source, StringComparison.Ordinal);
     }
@@ -195,6 +195,162 @@ public sealed class TilemapBundleTests
         Assert.Contains("Enable paint mode", source, StringComparison.Ordinal);
         Assert.Contains("Disable paint mode", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Paint selected tile", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TilemapSourceHasPhase3cCellDataAndTagEditors()
+    {
+        var source = ReadTilemapSource();
+        var selfSources = SliceBetween(source, "const SELF_SOURCES =", "const TEXTURE_DATA_URL_PREFIX");
+
+        // Phase 3c per-cell data editing flows through the backend journal.
+        Assert.Contains("map.tile.data.get", source, StringComparison.Ordinal);
+        Assert.Contains("map.tile.data.set", source, StringComparison.Ordinal);
+        Assert.Contains("map.tile.row-data.set", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Cell data\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Cell tags\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Row tags\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Row has collider\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Cell has collider\"", source, StringComparison.Ordinal);
+        // The tag palette rides the picker and feeds the datalist autocomplete.
+        Assert.Contains("list=\"tile-tag-palette\"", source, StringComparison.Ordinal);
+        Assert.Contains("picker?.tagPalette", source, StringComparison.Ordinal);
+        Assert.Contains("map.tile.data.set", selfSources, StringComparison.Ordinal);
+        Assert.Contains("map.tile.row-data.set", selfSources, StringComparison.Ordinal);
+        // The frozen per-cell surfaces stay absent; cells come from explicit
+        // x/y inputs, not painted-grid column labels.
+        Assert.DoesNotContain("<span>Cell X", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("map.tile.value.set", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TilemapSourcePrefillsRowDefaultsAndTileTypeEnums()
+    {
+        var source = ReadTilemapSource();
+
+        Assert.Contains("nextPicker.selectedRowData", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Row tile type\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Cell tile type\"", source, StringComparison.Ordinal);
+        Assert.Contains("Apply row data", source, StringComparison.Ordinal);
+        Assert.Contains("Apply cell data", source, StringComparison.Ordinal);
+        // TileType is plain data (Water/Air/Grass/Stone); Phase 6 owns consumers.
+        Assert.Contains("const TILE_TYPES = ['Water', 'Air', 'Grass', 'Stone']", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TilemapSourceHasGridTypeSelectorWithWarning()
+    {        var source = ReadTilemapSource();
+
+        Assert.Contains("aria-label=\"Grid type\"", source, StringComparison.Ordinal);
+        Assert.Contains("map.gridType.set", source, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"DualGrid\">", source, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"Isometric\">", source, StringComparison.Ordinal);
+        // Changing the type keeps the W×H grid data; the tool must warn that
+        // visuals and picking shift while a non-Square type is active.
+        Assert.Contains("tilemap-grid-warning", source, StringComparison.Ordinal);
+        Assert.Contains("visuals and viewport picking use the new projection", source, StringComparison.Ordinal);
+    }
+
+    // --- Phase 4b smart tiling ---------------------------------------------------
+
+    [Fact]
+    public void TilemapSourceHasSmartTilingSectionWithRulesetLifecycle()
+    {
+        var source = ReadTilemapSource();
+        var section = SliceBetween(source, "aria-label=\"Smart tiling\"", "aria-label=\"Ruleset overrides\"");
+
+        // Lifecycle: get rides the event refresh; create/load/set/save surface
+        // as buttons around the path/name inputs.
+        Assert.Contains("map.ruleset.create", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.load", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.set", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.save", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.get", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Ruleset path\"", section, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Load ruleset\"", section, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Bind ruleset\"", section, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Save ruleset\"", section, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Create ruleset\"", section, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Ruleset status\"", section, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TilemapSourceEditsFamiliesWithTemplateRegionPicking()
+    {
+        var source = ReadTilemapSource();
+        var section = SliceBetween(source, "aria-label=\"Smart tiling\"", "aria-label=\"Ruleset overrides\"");
+
+        Assert.Contains("map.ruleset.family.add", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.family.update", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.family.remove", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Family match mode\"", section, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"Dir4\">", section, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"Dir8\">", section, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"Dual\">", section, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Template columns\"", section, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Template rows\"", section, StringComparison.Ordinal);
+        // Region picking arms a two-corner drag-select on the tilesheet preview.
+        Assert.Contains("aria-label=\"Pick template region\"", section, StringComparison.Ordinal);
+        Assert.Contains("beginSheetPick", source, StringComparison.Ordinal);
+        Assert.Contains("onMouseDown={(event) => beginSheetPick(index, event)}", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.family.update", SliceBetween(
+            source,
+            "const beginSheetPick =",
+            "const setOverride ="), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TilemapSourceFiltersDir8OverrideCornersWithTheStandardRule()
+    {
+        var source = ReadTilemapSource();
+        var helper = SliceBetween(source, "function overrideMask(", "return mask;\n}");
+
+        // The client-side mask build mirrors TileRulesetResolver.CanonicalNeighborMask:
+        // a dir8 corner bit only survives when both adjacent edges are checked;
+        // dual reinterprets the four checkboxes as the logical corners.
+        Assert.Contains("mode === 'Dual'", helper, StringComparison.Ordinal);
+        Assert.Contains("mode === 'Dir8'", helper, StringComparison.Ordinal);
+        Assert.Contains("edges.ne && edges.n && edges.e", helper, StringComparison.Ordinal);
+        Assert.Contains("edges.se && edges.s && edges.e", helper, StringComparison.Ordinal);
+        Assert.Contains("edges.sw && edges.s && edges.w", helper, StringComparison.Ordinal);
+        Assert.Contains("edges.nw && edges.n && edges.w", helper, StringComparison.Ordinal);
+        // The UI disables invalid corner boxes with a hint.
+        var section = SliceBetween(source, "aria-label=\"Ruleset overrides\"", "aria-label=\"Slot preview\"");
+        Assert.Contains("both of its adjacent edges", section, StringComparison.Ordinal);
+        Assert.Contains("disabled={busy || !corner.allowed}", section, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.family.override.set", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.family.override.remove", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TilemapSourcePreviewsWhichSheetTileServesWhichNeighborConfig()
+    {
+        var source = ReadTilemapSource();
+        var preview = SliceBetween(source, "function previewSlots(", "// Canonical neighbor mask");
+
+        // dir4/dual preview all 16 slots; dir8 previews the full 47-slot table
+        // (mirrored from TileRulesetResolver's inverse table).
+        Assert.Contains("DIR8_SLOT_MASKS", preview, StringComparison.Ordinal);
+        Assert.Contains("length: 16", preview, StringComparison.Ordinal);
+        Assert.Contains("function dir8SlotMasks(", source, StringComparison.Ordinal);
+        Assert.Contains("function slotSheetIndex(", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Slot preview\"", source, StringComparison.Ordinal);
+        Assert.Contains("Slot ${slot} preview", source, StringComparison.Ordinal);
+        // Dual slot 0 (all four corners empty) draws nothing, matching the renderer.
+        Assert.Contains("matchMode === 'Dual' && slot === 0", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TilemapSourceEditsWeightedRandomVariants()
+    {
+        var source = ReadTilemapSource();
+
+        Assert.Contains("map.ruleset.family.variant.set", source, StringComparison.Ordinal);
+        Assert.Contains("map.ruleset.family.variant.remove", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Variant sheet tile\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Variant weight\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Set variant\"", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Pick variant tile\"", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -237,13 +393,34 @@ public sealed class TilemapBundleTests
     }
 
     [Fact]
+    public void TilemapAnimationEditorWiresRulesetAnimationCommands()
+    {
+        // Phase 5 animated tiles: the tile value editor gains a frame sequence
+        // picker (click sheet tiles to append, reorder/remove), fps + loop
+        // inputs and an inline animated preview; writes go through the
+        // map.ruleset.animation.* commands and read back from map.ruleset.get.
+        var source = ReadTilemapSource();
+
+        Assert.Contains("'map.ruleset.animation.set'", source, StringComparison.Ordinal);
+        Assert.Contains("'map.ruleset.animation.remove'", source, StringComparison.Ordinal);
+        Assert.Contains("'Animate this tile'", source, StringComparison.Ordinal);
+        Assert.Contains("sheetTileIndex: selectedTileIndex", source, StringComparison.Ordinal);
+        Assert.Contains("frames: animFrames", source, StringComparison.Ordinal);
+        Assert.Contains("fps: numberValue(animFps, 8)", source, StringComparison.Ordinal);
+        Assert.Contains("loop: animLoop", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Animated tile preview\"", source, StringComparison.Ordinal);
+        Assert.Contains("'Pick frames: click tiles to append'", source, StringComparison.Ordinal);
+        Assert.Contains("aria-label={`Move frame ${frameIndex} left`}", source, StringComparison.Ordinal);
+        // The preview steps through the pending sequence with a JS interval.
+        Assert.Contains("setInterval(", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ShippedBundleKeepsTilemapSemantics()
     {
         var bundle = ReadGeneratedBundle();
 
         Assert.Contains("Tile Type", bundle, StringComparison.Ordinal);
-        Assert.Contains("Grid Column", bundle, StringComparison.Ordinal);
-        Assert.Contains("Grid Row", bundle, StringComparison.Ordinal);
         Assert.Contains("tile-value-overlay", bundle, StringComparison.Ordinal);
         Assert.Contains("map.paint.mode.set", bundle, StringComparison.Ordinal);
         Assert.DoesNotContain("Tile database row", bundle, StringComparison.Ordinal);

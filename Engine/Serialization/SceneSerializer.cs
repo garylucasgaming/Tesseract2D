@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using Tommy;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -31,6 +32,10 @@ namespace Engine.Core.Serialization
         // Replaced inline MapDataDto lists with separate map file references
         public List<string> TileMapFiles { get; set; } = new List<string>();
         public int ActiveMapIndex { get; set; } = 0;
+
+        // Names of the scene's maps that are drawn (map.IsEnabled). Null/absent means
+        // the scene was saved before per-map visibility existed: every map loads visible.
+        public List<string>? VisibleMaps { get; set; }
 
         public List<string> Managers { get; set; } = new List<string>();
         public List<string> Systems { get; set; } = new List<string>();
@@ -99,6 +104,13 @@ namespace Engine.Core.Serialization
 
             // Track active map index safely using GameScene's ActiveMapIndex
             sceneDto.ActiveMapIndex = Math.Clamp(scene.ActiveMapIndex, 0, Math.Max(0, scene.SceneMaps.Count - 1));
+
+            // Per-map visibility: record the maps that are actually drawn so the
+            // scene YAML round-trips the map list panel's checkbox state.
+            sceneDto.VisibleMaps = scene.SceneMaps
+                .Where(map => map.IsEnabled)
+                .Select(map => map.MapName)
+                .ToList();
 
             // Serialize Managers
             sceneDto.Managers = new List<string>();
@@ -214,6 +226,25 @@ namespace Engine.Core.Serialization
 
                     // Assign active map index directly
                     scene.ActiveMapIndex = sceneDto.ActiveMapIndex;
+                }
+
+                // Restore per-map visibility. Scenes saved before the visibility set
+                // existed have no VisibleMaps entry: every map stays visible.
+                if(sceneDto.VisibleMaps == null)
+                {
+                    foreach(var map in scene.SceneMaps)
+                    {
+                        map.IsEnabled = true;
+                    }
+                }
+                else
+                {
+                    foreach(var map in scene.SceneMaps)
+                    {
+                        map.IsEnabled = sceneDto.VisibleMaps.Contains(
+                            map.MapName,
+                            StringComparer.OrdinalIgnoreCase);
+                    }
                 }
 
                 // Reconstruct Managers

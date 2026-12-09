@@ -1,0 +1,19 @@
+Id: shader.color.contrastBrightness
+DisplayName: Contrast/Brightness
+Category: Shader/Color
+Description: Adjusts contrast around 0.5 mid-gray and adds brightness to RGB (alpha passes through).
+Inputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+  - Id: contrast
+    Name: Contrast
+    Type: data:number
+  - Id: brightness
+    Name: Brightness
+    Type: data:number
+Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+Properties: []

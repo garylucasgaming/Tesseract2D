@@ -19,11 +19,13 @@ public static class EditorEventTypes
     public const string SceneLifecycleChanged = "SceneLifecycleChanged";
     public const string ScriptTypesReloaded = "ScriptTypesReloaded";
     public const string SelectionChanged = "SelectionChanged";
+    public const string ShaderEffectsReloaded = "ShaderEffectsReloaded";
     public const string SettingsChanged = "SettingsChanged";
     public const string ThemePreviewChanged = "ThemePreviewChanged";
     public const string SimulationStateChanged = "SimulationStateChanged";
     public const string ToolOpened = "ToolOpened";
     public const string ToolClosed = "ToolClosed";
+    public const string ToolManifestsChanged = "ToolManifestsChanged";
     public const string ToolsReloaded = "ToolsReloaded";
     public const string TransformChanged = "TransformChanged";
     public const string ViewportModeChanged = "ViewportModeChanged";

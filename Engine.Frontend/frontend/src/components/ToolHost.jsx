@@ -8,6 +8,7 @@ import AssetsBrowserTool from './AssetsBrowserTool.jsx';
 import AnimationTreeTool from './AnimationTreeTool.jsx';
 import BuildTool from './BuildTool.jsx';
 import ConsoleTool from './ConsoleTool.jsx';
+import CreateToolWizard from './CreateToolWizard.jsx';
 import CurveEditorTool from './CurveEditorTool.jsx';
 import DatabaseTool from './DatabaseTool.jsx';
 import DialogueEditorTool from './DialogueEditorTool.jsx';
@@ -19,6 +20,8 @@ import InspectorTool from './InspectorTool.jsx';
 import ManagersSystemsTool from './ManagersSystemsTool.jsx';
 import PreferencesTool from './PreferencesTool.jsx';
 import ScriptsTool from './ScriptsTool.jsx';
+import ShaderFxTool from './ShaderFxTool.jsx';
+import ShaderPreviewTool from './ShaderPreviewTool.jsx';
 import SpriteEditorTool from './SpriteEditorTool.jsx';
 import TilemapTool from './TilemapTool.jsx';
 import TimelineEditorTool from './TimelineEditorTool.jsx';
@@ -40,9 +43,12 @@ const REAL_TOOL_BODIES = {
   'managers-systems': ManagersSystemsTool,
   preferences: PreferencesTool,
   scripts: ScriptsTool,
+  juicefx: ShaderFxTool,
+  'shader-preview': ShaderPreviewTool,
   'sprite-editor': SpriteEditorTool,
   tilemap: TilemapTool,
   'timeline-editor': TimelineEditorTool,
+  'tool-wizard': CreateToolWizard,
 };
 
 function DeclarativeViews({ manifest, onError }) {

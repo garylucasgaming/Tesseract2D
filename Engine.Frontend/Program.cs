@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
+using Editor.Backend.Maps;
 using Editor.Backend.Tools;
 using Engine.Core.Runtime;
 using Engine.Core.Utilities;
@@ -18,6 +19,11 @@ internal static class Program
     private static readonly JsonSerializerOptions DtoOptions = new()
     {
         PropertyNameCaseInsensitive = true,
+    };
+
+    private static readonly JsonSerializerOptions CamelCaseDtoOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
     [STAThread]
@@ -83,6 +89,12 @@ internal static class Program
         using var host = new EditorBackendHost(() => new MonoGameInputSource());
         host.InitializeAsync().GetAwaiter().GetResult();
 
+        // The viewport paint path is not a catalog command, so the map tool
+        // service receives the editor undo stack through this static route
+        // (mirror of MapPaintRoute.Service). Tilemap strokes push coalesced
+        // journal entries; map.undo / map.redo run the same stack.
+        MapUndoRoute.UndoStack = host.Undo;
+
         var state = new ViewportRenderState();
         var coordinator = new ViewportWindowCoordinator(state);
         var simulationState = ViewportSimulationState.Shared;
@@ -111,23 +123,42 @@ internal static class Program
         });
         using var paintRouter = new ViewportTilePaintRouter(host.EventBus, async request =>
         {
+            // Click-painting no longer dispatches a catalog command ("map.tile.paint"
+            // was removed in the tilemap trim); the viewport intent routes directly
+            // to the internal MapToolService tool primitives. This handler mirrors
+            // the old command pipeline: publish MapTileChanged with the refreshed
+            // picker payload so the webview tool and paint router stay in sync, and
+            // mark the scene dirty like every other map write (only when the tool
+            // actually mutated the grid).
             try
             {
-                var result = await host.Dispatcher.DispatchAsync(new CommandRequest(
-                    request.CommandId,
-                    JsonSerializer.SerializeToElement(new { x = request.X, y = request.Y })));
-                if (!result.Success)
+                var service = MapPaintRoute.Service;
+                if (service is null)
                 {
-                    // Backend rejections (gate off, no row selected, out of range)
-                    // used to vanish silently; surface the CommandFailed message.
-                    var message = result.Events
-                        .Where(editorEvent => editorEvent.Type == EditorEventTypes.CommandFailed)
-                        .Select(editorEvent => editorEvent.Payload.TryGetProperty("message", out var messageProperty)
-                            ? messageProperty.GetString()
-                            : null)
-                        .FirstOrDefault(messageText => !string.IsNullOrWhiteSpace(messageText));
-                    Console.Error.WriteLine($"[TilePaint] dispatch rejected ({result.Error}): {message ?? "no detail"}");
+                    Console.Error.WriteLine("[TilePaint] no tilemap backend registered; paint dropped");
+                    return;
                 }
+
+                var result = service.ApplyViewportTool(new ViewportToolIntent(
+                    request.Tool,
+                    request.BrushSize,
+                    request.Phase,
+                    request.X,
+                    request.Y));
+                var payload = JsonSerializer.SerializeToElement(result.Picker, CamelCaseDtoOptions);
+                host.EventBus.Publish(new EditorEvent(
+                    EditorEventTypes.MapTileChanged,
+                    payload,
+                    "viewport.tilepaint"));
+                if (result.Mutated)
+                {
+                    host.Dirty.MarkDirty("viewport.tilepaint");
+                }
+            }
+            catch (CommandBlockedException ex)
+            {
+                // Gate off (paint mode disabled, Tilemap tool closed, playing).
+                Console.Error.WriteLine($"[TilePaint] blocked: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -195,7 +226,9 @@ internal static class Program
                         cameraInput: null,
                         viewportToolModeState: viewportToolModeState,
                         gizmoDispatcher: request => _ = DispatchGizmoRequest(request),
-                        viewportActivated: RaiseToolsAboveViewport);
+                        viewportActivated: RaiseToolsAboveViewport,
+                        shaderPreview: host.ShaderPreview,
+                        tilemapOverlayState: paintRouter.OverlayState);
                     game.Run();
                 }
                 catch (Exception exception)

@@ -1,0 +1,18 @@
+Id: shader.param.color
+DisplayName: Color (Param)
+Category: Shader/Params
+Description: An exposed color uniform (Name + Default) that becomes an editable ShaderComponent parameter. Defaults are authored as hex strings.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:float4
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: MyColor
+  - Id: default
+    Name: Default
+    Type: color
+    Default: '#ffffff'

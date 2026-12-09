@@ -7,7 +7,7 @@ namespace Editor.Backend.Tools;
 public sealed class ToolRegistry
 {
     private readonly IReadOnlyList<ToolManifestDto> _builtIns;
-    private readonly IReadOnlyList<string> _searchDirectories;
+    private IReadOnlyList<string> _searchDirectories;
     private IReadOnlyList<ToolManifestDto> _manifests;
 
     public ToolRegistry(IEnumerable<ToolManifestDto> builtIns, IEnumerable<string> searchDirectories)
@@ -16,12 +16,41 @@ public sealed class ToolRegistry
         ArgumentNullException.ThrowIfNull(searchDirectories);
 
         _builtIns = Array.AsReadOnly(builtIns.ToArray());
-        _searchDirectories = Array.AsReadOnly(
-            searchDirectories.Where(directory => !string.IsNullOrWhiteSpace(directory))
-                .Select(Path.GetFullPath).ToArray());
+        BuiltInIds = Array.AsReadOnly(_builtIns.Select(manifest => manifest.Id).ToArray());
+        _searchDirectories = NormalizeDirectories(searchDirectories);
         _manifests = Array.AsReadOnly(_builtIns.ToArray());
         Reload();
     }
+
+    /// <summary>
+    /// Ids of the built-ins this registry owns; project tools must not reuse them
+    /// (the wizard rejects built-in id reuse at create time).
+    /// </summary>
+    public IReadOnlyList<string> BuiltInIds { get; }
+
+    /// <summary>
+    /// Current project-local manifest directories, replaced by
+    /// <see cref="SetProjectDirectories"/>; empty means built-ins-only.
+    /// </summary>
+    public IReadOnlyList<string> ProjectDirectories => _searchDirectories;
+
+    /// <summary>
+    /// Replaces the project-local search directories (validated as full paths) and
+    /// reloads. The list is replaced wholesale: an empty reset publishes only
+    /// built-ins, and a reload that hits a broken manifest keeps the previous list.
+    /// </summary>
+    public void SetProjectDirectories(IEnumerable<string> directories)
+    {
+        ArgumentNullException.ThrowIfNull(directories);
+
+        _searchDirectories = NormalizeDirectories(directories);
+        Reload();
+    }
+
+    private static IReadOnlyList<string> NormalizeDirectories(IEnumerable<string> directories)
+        => Array.AsReadOnly(
+            directories.Where(directory => !string.IsNullOrWhiteSpace(directory))
+                .Select(Path.GetFullPath).ToArray());
 
     public IReadOnlyList<ToolManifestDto> Manifests => _manifests;
 

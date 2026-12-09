@@ -1,8 +1,10 @@
 ﻿using Engine.Core.Collections;
 using Engine.Core.ECS;
+using Engine.Core.Gameplay;
 using Engine.Core.ECS.Components;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
+using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -23,7 +25,11 @@ namespace Engine.Core.GamePlay
         private bool _isEnabled = true;
         private Database _tileDatabase;
         private string _tileDatabaseName = string.Empty;
+        private string _tileRulesetPath = string.Empty;
         private GameScene _contextScene;
+        private Vector2 _origin = Vector2.Zero;
+        private Vector2 _scrollFactor = new Vector2(1f, 1f);
+        private MapGridType _gridType = MapGridType.Square;
 
 
         [YamlIgnore]
@@ -62,14 +68,30 @@ namespace Engine.Core.GamePlay
         public int[,] Grid
         {
             get => _grid;
-            set => _grid = value;
+            set
+            {
+                var changed = !ReferenceEquals(_grid, value);
+                _grid = value;
+                MarkAllChunksDirty();
+                if(changed)
+                    Version++;
+            }
         }
         [Browsable(false)]
         [DatabaseIgnore]
         public DataComponent[,] TileDataGrid
         {
             get => _tileDataGrid;
-            set => _tileDataGrid = value;
+            set
+            {
+                var changed = !ReferenceEquals(_tileDataGrid, value);
+                _tileDataGrid = value;
+                // Phase 6b: wholesale data-grid replacement invalidates the
+                // solid mask the collider system derives from it.
+                MarkAllCellDataDirty();
+                if(changed)
+                    Version++;
+            }
         }
 
         public int Width
@@ -86,12 +108,27 @@ namespace Engine.Core.GamePlay
         public int TileSize
         {
             get => _tileSize;
-            set => _tileSize = value;
+            set
+            {
+                var changed = _tileSize != value;
+                _tileSize = value;
+                MarkAllChunksDirty();
+                if(changed)
+                    Version++;
+            }
         }
         public string TileSetPath
         {
             get => _tileSetPath ?? string.Empty;
-            set => _tileSetPath = value ?? string.Empty;
+            set
+            {
+                var normalized = value ?? string.Empty;
+                var changed = !string.Equals(_tileSetPath, normalized, StringComparison.Ordinal);
+                _tileSetPath = normalized;
+                MarkAllChunksDirty();
+                if(changed)
+                    Version++;
+            }
         }
         public string TileDatabaseName
         {
@@ -103,12 +140,32 @@ namespace Engine.Core.GamePlay
             }
         }
 
+        /// <summary>
+        /// Optional path to this map's smart-tiling ruleset asset (a standalone
+        /// .tilerules.yaml file, loaded via TileRulesetSerializer). Empty = no
+        /// ruleset — cells resolve through the plain TileProperties mapping.
+        /// Families inside the ruleset are keyed by TileProperties custom values.
+        /// </summary>
+        public string TileRulesetPath
+        {
+            get => _tileRulesetPath ?? string.Empty;
+            set
+            {
+                _tileRulesetPath = value ?? string.Empty;
+                MarkAllChunksDirty();
+            }
+        }
+
         [Browsable(false)]
         [DatabaseIgnore]
         public Dictionary<int, int> TileProperties
         {
             get => _tileProperties;
-            set => _tileProperties = value;
+            set
+            {
+                _tileProperties = value;
+                MarkAllChunksDirty();
+            }
         }
         public bool IsEnabled
         {
@@ -116,6 +173,72 @@ namespace Engine.Core.GamePlay
             set => _isEnabled = value;
         }
 
+        private bool _collisionEnabled = true;
+
+        /// <summary>
+        /// Phase 6b map-level collision gate: when true (the default),
+        /// TileMapColliderSystem generates static fixtures for cells whose tile
+        /// data has <see cref="TileDataComponent.hasCollider"/> set. Defaulting
+        /// ON finally gives the already-authored hasCollider data its meaning
+        /// with zero re-authoring; maps that never used it have no solid cells
+        /// and are unaffected, and decoration/background maps opt out per map
+        /// through this switch. Legacy map YAML without the field loads as
+        /// enabled.
+        /// </summary>
+        public bool CollisionEnabled
+        {
+            get => _collisionEnabled;
+            set
+            {
+                if(_collisionEnabled == value)
+                    return;
+                _collisionEnabled = value;
+                MarkAllCellDataDirty();
+            }
+        }
+
+
+        /// <summary>
+        /// World-space position of this map's cell (0,0). Tilemap draws and
+        /// viewport picking are offset by this value; maps without an authored
+        /// offset keep rendering at the world origin.
+        /// </summary>
+        public Vector2 Origin
+        {
+            get => _origin;
+            set
+            {
+                _origin = value;
+                MarkAllChunksDirty();
+            }
+        }
+
+        /// <summary>
+        /// Parallax scroll factor relative to the camera: (1,1) scrolls with the
+        /// world (default, backwards compatible), (0,0) is camera-locked, and
+        /// intermediate values scroll slower/faster than the world.
+        /// </summary>
+        public Vector2 ScrollFactor
+        {
+            get => _scrollFactor;
+            set => _scrollFactor = value;
+        }
+
+        /// <summary>
+        /// Projection/picking model of this grid. Changing the type keeps the
+        /// W×H grid data but shifts rendered visuals and viewport picking.
+        /// Square is the legacy default; old YAML without this field loads as
+        /// Square unchanged.
+        /// </summary>
+        public MapGridType GridType
+        {
+            get => _gridType;
+            set
+            {
+                _gridType = value;
+                MarkAllChunksDirty();
+            }
+        }
 
         [Browsable (false)]
         [DatabaseIgnore]
@@ -124,6 +247,167 @@ namespace Engine.Core.GamePlay
             get => _tileDatabase;
             set => _tileDatabase = value;
         }
+
+        // ------------------------------------------------------------------
+        // Phase 6a chunked render caching: dirty tracking consumed by
+        // TileMapRenderSystem. Marks are queued as RAW logical-cell rects
+        // (projection-agnostic — the render system expands per grid type:
+        // square/iso by one cell for smart-tiling neighbourhoods, dual by one
+        // display tile for corner resolution) or as a full-map flag. Edits can
+        // arrive on a different thread than the render loop, so the queue is
+        // guarded; the cap bounds a large paint stroke at one full-map flag.
+        // ------------------------------------------------------------------
+        private const int MaxQueuedDirtyRects = 256;
+        private readonly object _renderDirtyGate = new();
+        [YamlIgnore] private bool _renderAllDirty;
+        [YamlIgnore] private readonly Queue<MapCellRect> _renderDirtyCellRects = new();
+
+        /// <summary>Queues a full rebuild of the map's baked render chunks (any render-affecting change outside one cell).</summary>
+        public void MarkAllChunksDirty()
+        {
+            lock (_renderDirtyGate)
+            {
+                _renderAllDirty = true;
+                _renderDirtyCellRects.Clear();
+            }
+        }
+
+        /// <summary>Queues one logical cell as render-dirty (its chunk and any neighbour-resolving chunks re-bake).</summary>
+        public void MarkCellsDirty(int x, int y)
+            => MarkCellsDirty(new MapCellRect(x, y, 1, 1));
+
+        /// <summary>Queues a logical-cell rect as render-dirty; clamped to the grid, empty outside clamps are dropped.</summary>
+        public void MarkCellsDirty(MapCellRect rect)
+        {
+            lock (_renderDirtyGate)
+            {
+                if (_renderAllDirty)
+                    return;
+
+                var x0 = Math.Max(0, rect.X);
+                var y0 = Math.Max(0, rect.Y);
+                var x1 = Math.Min(Width, rect.X + rect.Width);
+                var y1 = Math.Min(Height, rect.Y + rect.Height);
+                if (x0 >= x1 || y0 >= y1)
+                    return;
+
+                if (_renderDirtyCellRects.Count >= MaxQueuedDirtyRects)
+                {
+                    // A very large edit stroke: one full-map flag is cheaper
+                    // than unbounded bookkeeping.
+                    _renderAllDirty = true;
+                    _renderDirtyCellRects.Clear();
+                    return;
+                }
+
+                _renderDirtyCellRects.Enqueue(new MapCellRect(x0, y0, x1 - x0, y1 - y0));
+            }
+        }
+
+        /// <summary>
+        /// Consumes queued dirty state (render system only). Returns false when
+        /// nothing changed since the last drain; otherwise fills
+        /// <paramref name="buffer"/> with the queued cell rects and
+        /// <paramref name="allDirty"/> says whether the whole map must re-bake.
+        /// </summary>
+        public bool DrainRenderDirty(List<MapCellRect> buffer, out bool allDirty)
+        {
+            lock (_renderDirtyGate)
+            {
+                allDirty = _renderAllDirty;
+                if (buffer != null)
+                {
+                    buffer.Clear();
+                    while (_renderDirtyCellRects.Count > 0)
+                        buffer.Add(_renderDirtyCellRects.Dequeue());
+                }
+
+                _renderAllDirty = false;
+                return allDirty || (buffer?.Count ?? 0) > 0;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Phase 6b collision data-dirty tracking: a parallel queue to the
+        // render-dirty queue above with the same cell-rect shape but a
+        // different consumer and semantic (per-cell DATA changes that change
+        // the solid mask — hasCollider writes, tile data re-stamps, grid/data
+        // replacement — rather than visual changes). Deliberately NOT reused
+        // from _renderDirtyCellRects: the render system drains that queue every
+        // frame in both edit and play mode and would consume collision marks
+        // before the collider system ever sees them.
+        // ------------------------------------------------------------------
+        private const int MaxQueuedDataDirtyRects = 256;
+        private readonly object _dataDirtyGate = new();
+        [YamlIgnore] private bool _dataAllDirty;
+        [YamlIgnore] private readonly Queue<MapCellRect> _dataDirtyCellRects = new();
+
+        /// <summary>Queues a full collider rebuild for this map (any data change outside one cell).</summary>
+        public void MarkAllCellDataDirty()
+        {
+            lock(_dataDirtyGate)
+            {
+                _dataAllDirty = true;
+                _dataDirtyCellRects.Clear();
+            }
+        }
+
+        /// <summary>Queues one logical cell as data-dirty (its collider fixtures are re-derived).</summary>
+        public void MarkCellDataDirty(int x, int y)
+            => MarkCellDataDirty(new MapCellRect(x, y, 1, 1));
+
+        /// <summary>Queues a logical-cell rect as data-dirty; clamped to the grid, empty outside clamps are dropped.</summary>
+        public void MarkCellDataDirty(MapCellRect rect)
+        {
+            lock(_dataDirtyGate)
+            {
+                if(_dataAllDirty)
+                    return;
+
+                var x0 = Math.Max(0, rect.X);
+                var y0 = Math.Max(0, rect.Y);
+                var x1 = Math.Min(Width, rect.X + rect.Width);
+                var y1 = Math.Min(Height, rect.Y + rect.Height);
+                if(x0 >= x1 || y0 >= y1)
+                    return;
+
+                if(_dataDirtyCellRects.Count >= MaxQueuedDataDirtyRects)
+                {
+                    // Same large-stroke rule as the render queue: one full-map
+                    // flag is cheaper than unbounded bookkeeping.
+                    _dataAllDirty = true;
+                    _dataDirtyCellRects.Clear();
+                    return;
+                }
+
+                _dataDirtyCellRects.Enqueue(new MapCellRect(x0, y0, x1 - x0, y1 - y0));
+            }
+        }
+
+        /// <summary>
+        /// Consumes queued data-dirty state (collider system only). Returns
+        /// false when nothing changed since the last drain; otherwise fills
+        /// <paramref name="buffer"/> with the queued cell rects and
+        /// <paramref name="allDirty"/> says whether the whole map's colliders
+        /// must be rebuilt.
+        /// </summary>
+        public bool DrainCellDataDirty(List<MapCellRect> buffer, out bool allDirty)
+        {
+            lock(_dataDirtyGate)
+            {
+                allDirty = _dataAllDirty;
+                if(buffer != null)
+                {
+                    buffer.Clear();
+                    while(_dataDirtyCellRects.Count > 0)
+                        buffer.Add(_dataDirtyCellRects.Dequeue());
+                }
+
+                _dataAllDirty = false;
+                return allDirty || (buffer?.Count ?? 0) > 0;
+            }
+        }
+
 
         [Browsable(false)]
         [DatabaseIgnore]
@@ -177,6 +461,13 @@ namespace Engine.Core.GamePlay
                         }
                     }
                 }
+
+                // Deserialization/load replaced the whole grid content.
+                MarkAllChunksDirty();
+                // Phase 6b: grid content replacement invalidates the whole
+                // solid mask (data re-stamps happen in RebuildTileDataGrid).
+                MarkAllCellDataDirty();
+                Version++;
             }
         }
 
@@ -191,6 +482,23 @@ namespace Engine.Core.GamePlay
                 RebuildTileDataGrid();
             }
         }
+
+        /// <summary>
+        /// Monotonic mutation counter, bumped on every ACTUAL grid/data mutation:
+        /// the <see cref="Grid"/> and <see cref="TileDataGrid"/> setters,
+        /// <see cref="TileSize"/>/<see cref="TileSetPath"/> changes, the YAML
+        /// grid-load path (<see cref="GridFlattened"/>), <see cref="Resize"/>,
+        /// <see cref="SetGridValue"/> (same-value writes are a no-op) and
+        /// <see cref="SetTileData"/>/<see cref="RebuildTileDataGrid"/> via their
+        /// per-cell data writes. Consumers holding cheap cached snapshots of the
+        /// map (e.g. pathfinding's <c>NavigationGrid</c> walkability snapshot)
+        /// compare this to detect staleness and rebuild only on change. Never
+        /// serialized — it only has meaning within a live session.
+        /// </summary>
+        [Browsable(false)]
+        [DatabaseIgnore]
+        [YamlIgnore]
+        public int Version { get; private set; }
 
         public Map(int width, int height)
         {
@@ -216,6 +524,10 @@ namespace Engine.Core.GamePlay
             }
             _grid = newGrid;
             _tileDataGrid = newDataGrid;
+            MarkAllChunksDirty();
+            // Phase 6b: the resized data grid invalidates the whole solid mask.
+            MarkAllCellDataDirty();
+            Version++;
         }
 
         public int GetGridValue(int x, int y)
@@ -228,7 +540,18 @@ namespace Engine.Core.GamePlay
         public void SetGridValue(int x, int y, int value)
         {
             if(x >= 0 && x < Width && y >= 0 && y < Height)
+            {
+                // Same-value writes are a no-op for snapshot consumers: the
+                // version only moves on real content change.
+                var changed = _grid[x, y] != value;
                 _grid[x, y] = value;
+                // Phase 6a: the edited cell's chunk (plus neighbour-resolving
+                // chunks) re-bakes; projection-specific expansion happens in
+                // TileMapRenderSystem.ConsumeDirtyChunks.
+                MarkCellsDirty(x, y);
+                if(changed)
+                    Version++;
+            }
         }
 
         /// <summary>
@@ -263,7 +586,17 @@ namespace Engine.Core.GamePlay
         {
             if(TileDatabase == null)
                 return;
-            TileDataGrid [x, y] = data;
+            if(x < 0 || x >= Width || y < 0 || y >= Height)
+                return;
+            // Writing the identical instance back is a no-op for snapshot
+            // consumers; only a real slot change moves the version.
+            var changed = !ReferenceEquals(_tileDataGrid[x, y], data);
+            TileDataGrid[x, y] = data;
+            // Phase 6b: the collider solid mask reads per-cell data, so any
+            // direct data write (runtime or rebuild) marks the cell data-dirty.
+            MarkCellDataDirty(x, y);
+            if(changed)
+                Version++;
         }
 
      
@@ -352,6 +685,94 @@ namespace Engine.Core.GamePlay
                 return _tileProperties[tileIndex];
             }
             return tileIndex;
+        }
+
+        // ------------------------------------------------------------------
+        // Phase 6b: solid-mask seam + tag queries. Both are engine-side pure
+        // readers over TileDataGrid; no editor references, and tags stay data.
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Solid-mask seam for <see cref="TileMapColliderSystem"/>/
+        /// <see cref="TileColliderMesh"/>: a cell is collider-solid when its
+        /// TileDataComponent exists and has <see cref="TileDataComponent.hasCollider"/>
+        /// set. Out-of-bounds cells are not solid.
+        /// </summary>
+        public bool IsCellColliderSolid(int x, int y)
+        {
+            if(x < 0 || x >= Width || y < 0 || y >= Height)
+                return false;
+
+            var grid = TileDataGrid;
+            if(grid == null)
+                return false;
+
+            return grid[x, y] is TileDataComponent data && data.hasCollider;
+        }
+
+        /// <summary>
+        /// Enumerates every logical cell whose tile data carries
+        /// <paramref name="tag"/> (ordinal match against
+        /// <see cref="TileDataComponent.Tags"/>). Pure enumeration over the
+        /// grid, O(w×h) per call — deliberately uncached: per-cell tag edits
+        /// have no version bump to invalidate a cached index against, and map
+        /// sizes make a linear rescan cheap. Empty/null tag yields nothing.
+        /// </summary>
+        public IEnumerable<(int X, int Y)> GetCellsWithTag(string tag)
+        {
+            if(string.IsNullOrEmpty(tag))
+                yield break;
+
+            var grid = TileDataGrid;
+            if(grid == null)
+                yield break;
+
+            int w = Width;
+            int h = Height;
+            for(int y = 0; y < h; y++)
+            {
+                for(int x = 0; x < w; x++)
+                {
+                    if(grid[x, y] is TileDataComponent data
+                       && data.Tags != null
+                       && data.Tags.Contains(tag, StringComparer.Ordinal))
+                    {
+                        yield return (x, y);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// First cell whose tile data carries <paramref name="tag"/> (scan
+        /// order x-then-y), or null when no cell matches. Same O(w×h) cost and
+        /// no-cache reasoning as <see cref="GetCellsWithTag"/>.
+        /// </summary>
+        public (int X, int Y)? FirstCellWithTag(string tag)
+        {
+            if(string.IsNullOrEmpty(tag))
+                return null;
+
+            var grid = TileDataGrid;
+            if(grid == null)
+                return null;
+
+            int w = Width;
+            int h = Height;
+            for(int y = 0; y < h; y++)
+            {
+                for(int x = 0; x < w; x++)
+                {
+                    if(grid[x, y] is TileDataComponent data
+                       && data.Tags != null
+                       && data.Tags.Contains(tag, StringComparer.Ordinal))
+                    {
+                        return (x, y);
+                    }
+                }
+            }
+
+            return null;
         }
     }
 }

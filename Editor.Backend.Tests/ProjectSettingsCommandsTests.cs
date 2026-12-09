@@ -98,6 +98,27 @@ public sealed class ProjectSettingsCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task RenderingSetPersistsLightmapFullResolutionAndOmitKeepsAuthoredValue()
+    {
+        var setTrue = await Dispatch("project.rendering.set", new { targetWidth = 1280, targetHeight = 720, lightmapFullResolution = true });
+        Assert.True(setTrue.Success);
+        Assert.True(setTrue.Output.GetProperty("lightmapFullResolution").GetBoolean());
+        Assert.True(ProjectManifestSerializer.Load(_manifestPath).Rendering.LightmapFullResolution);
+        Assert.True(_session.RequireProjectManifest().Rendering.LightmapFullResolution);
+
+        // Omitted field: resolution updates, the lightmap setting is untouched.
+        var omit = await Dispatch("project.rendering.set", new { targetWidth = 800, targetHeight = 600 });
+        Assert.True(omit.Success);
+        Assert.True(omit.Output.GetProperty("lightmapFullResolution").GetBoolean());
+        var saved = ProjectManifestSerializer.Load(_manifestPath);
+        Assert.Equal(800, saved.Rendering.TargetWidth);
+        Assert.True(saved.Rendering.LightmapFullResolution);
+
+        var get = await Dispatch("project.rendering.get", new { });
+        Assert.True(get.Output.GetProperty("lightmapFullResolution").GetBoolean());
+    }
+
+    [Fact]
     public async Task RenderingSetRejectsInvalidDimensionsWithoutWriting()
     {
         var before = File.ReadAllText(_manifestPath);

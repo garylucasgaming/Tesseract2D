@@ -1,0 +1,28 @@
+Id: shader.vector.split
+DisplayName: Vector Split
+Category: Shader/Vector
+Description: Splits a float4 into its components (R/G/B/A plus RGB).
+Inputs:
+  - Id: rgba
+    Name: RGBA
+    Type: data:float4
+Outputs:
+  - Id: r
+    Name: R
+    Type: data:number
+  - Id: g
+    Name: G
+    Type: data:number
+  - Id: b
+    Name: B
+    Type: data:number
+  - Id: a
+    Name: A
+    Type: data:number
+  - Id: rgb
+    Name: RGB
+    Type: data:float3
+  - Id: rgba
+    Name: RGBA
+    Type: data:float4
+Properties: []

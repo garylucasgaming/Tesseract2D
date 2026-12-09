@@ -11,6 +11,7 @@ using Editor.Backend.Viewport;
 using Engine.Core.Collections;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
+using Engine.Core.Gameplay;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
 using Xunit;
@@ -44,13 +45,48 @@ public sealed class MapCommandsTests
     {
         "map.list",
         "map.select",
+        "map.setActive",
+        "map.create",
+        "map.delete",
+        "map.duplicate",
+        "map.rename",
+        "map.resize",
+        "map.reorder",
+        "map.setEnabled",
+        "map.gridType.set",
+        // Phase 6b tilemap runtime systems: per-map collision gate.
+        "map.collision.setEnabled",
         "map.paint.mode.set",
+        "map.tool.set",
+        "map.tool.brush",
+        "map.undo",
+        "map.redo",
         "map.tile.custom-value.set",
-        "map.tile.paint",
+        "map.tile.data.get",
+        "map.tile.data.set",
+        "map.tile.row-data.set",
         "map.tile.select",
         "map.tile.size",
         "map.tile.type.set",
         "map.tile.value.set",
+        // Phase 4b smart tiling: the ruleset lifecycle registers through the
+        // map command surface.
+        "map.ruleset.get",
+        "map.ruleset.create",
+        "map.ruleset.load",
+        "map.ruleset.set",
+        "map.ruleset.save",
+        "map.ruleset.family.add",
+        "map.ruleset.family.update",
+        "map.ruleset.family.remove",
+        "map.ruleset.family.override.set",
+        "map.ruleset.family.override.remove",
+        "map.ruleset.family.variant.set",
+        "map.ruleset.family.variant.remove",
+        // Phase 5 animated tiles: per-sheet-tile animations live in the same
+        // ruleset asset (map.ruleset.get carries the current animations).
+        "map.ruleset.animation.set",
+        "map.ruleset.animation.remove",
     };
 
     [Fact]
@@ -236,42 +272,35 @@ public sealed class MapCommandsTests
     }
 
     [Fact]
-    public async Task MapTilePaintStoresSelectedRowIdAndValueInMapCell()
+    public async Task PaintPrimitiveStoresSelectedRowIdAndValueInMapCell()
     {
         using var fixture = new MapFixture();
-        var (dispatcher, published, session) = CreateDispatcher(fixture);
-        var paintMode = await Dispatch(dispatcher, "map.paint.mode.set", new { enabled = true });
+        using var harness = CreateHarness(fixture);
+        var paintMode = await Dispatch(harness.Dispatcher, "map.paint.mode.set", new { enabled = true });
         Assert.True(paintMode.Success, paintMode.Error);
 
-        var size = await Dispatch(dispatcher, "map.tile.size", new { tileSize = 32, scale = 1 });
+        var size = await Dispatch(harness.Dispatcher, "map.tile.size", new { tileSize = 32, scale = 1 });
         Assert.True(size.Success, size.Error);
-        var value = await Dispatch(dispatcher, "map.tile.custom-value.set", new { tileIndex = 1, value = 7 });
+        var value = await Dispatch(harness.Dispatcher, "map.tile.custom-value.set", new { tileIndex = 1, value = 7 });
         Assert.True(value.Success, value.Error);
-        var bound = await Dispatch(dispatcher, "map.tile.type.set", new { tileIndex = 1, rowId = FirstRowId });
+        var bound = await Dispatch(harness.Dispatcher, "map.tile.type.set", new { tileIndex = 1, rowId = FirstRowId });
         Assert.True(bound.Success, bound.Error);
 
-        var painted = await Dispatch(dispatcher, "map.tile.paint", new { x = 2, y = 3 });
+        // The paint primitive is the retained internal write path (viewport painting);
+        // the user-facing "map.tile.paint" command was removed in the tilemap trim.
+        var painted = harness.Service.Paint(new CellRequest { X = 2, Y = 3 });
 
-        Assert.True(painted.Success, painted.Error);
-        Assert.Equal("TestMap", painted.Output.GetProperty("mapName").GetString());
-        Assert.Equal(2, painted.Output.GetProperty("x").GetInt32());
-        Assert.Equal(3, painted.Output.GetProperty("y").GetInt32());
-        Assert.Equal(FirstRowId, painted.Output.GetProperty("rowId").GetString());
-        Assert.Equal(7, painted.Output.GetProperty("value").GetInt32());
+        Assert.Equal("TestMap", painted.MapName);
+        Assert.Equal(2, painted.X);
+        Assert.Equal(3, painted.Y);
+        Assert.Equal(FirstRowId, painted.RowId);
+        Assert.Equal(7, painted.Value);
 
-        var map = session.RequireActiveScene().ActiveMap;
+        var map = harness.Session.RequireActiveScene().ActiveMap;
         Assert.Equal(7, map.GetGridValue(2, 3));
         Assert.Equal(Guid.Parse(FirstRowId), map.GetTileDataId(2, 3));
         Assert.Equal(TexturePath, map.TileSetPath);
         Assert.Equal(7, map.GetCustomValueForTile(1));
-
-        var changed = published.Last(item =>
-            item.Type == EditorEventTypes.MapTileChanged && item.Source == "map.tile.paint");
-        Assert.Equal(FirstRowId, changed.Payload.GetProperty("rowId").GetString());
-        Assert.Equal(7, changed.Payload.GetProperty("value").GetInt32());
-        var dirty = published.Last(item => item.Type == EditorEventTypes.DirtyStateChanged);
-        Assert.True(dirty.Payload.GetProperty("dirty").GetBoolean());
-        Assert.Equal("map.tile.paint", dirty.Source);
     }
 
     [Fact]
@@ -299,7 +328,9 @@ public sealed class MapCommandsTests
     public async Task MapCommandsRejectUnknownRowsMapsAndCellsWithReadableErrors()
     {
         using var fixture = new MapFixture();
-        var (dispatcher, published, _) = CreateDispatcher(fixture);
+        using var harness = CreateHarness(fixture);
+        var dispatcher = harness.Dispatcher;
+        var published = harness.Published;
 
         var unknownRow = await Dispatch(dispatcher, "map.tile.type.set", new
         {
@@ -320,9 +351,9 @@ public sealed class MapCommandsTests
         var paintMode = await Dispatch(dispatcher, "map.paint.mode.set", new { enabled = true });
         Assert.True(paintMode.Success, paintMode.Error);
 
-        var outOfBounds = await Dispatch(dispatcher, "map.tile.paint", new { x = 99, y = 3 });
-        Assert.False(outOfBounds.Success);
-        Assert.Contains("outside map bounds", FailureMessage(published));
+        var outOfBounds = Assert.Throws<InvalidOperationException>(
+            () => harness.Service.Paint(new CellRequest { X = 99, Y = 3 }));
+        Assert.Contains("outside map bounds", outOfBounds.Message);
 
         var badSize = await Dispatch(dispatcher, "map.tile.size", new { tileSize = 0, scale = 1 });
         Assert.False(badSize.Success);
@@ -330,17 +361,17 @@ public sealed class MapCommandsTests
     }
 
     [Fact]
-    public async Task MapTilePaintRejectsMissingSelectedRow()
+    public async Task PaintPrimitiveRejectsMissingSelectedRow()
     {
         using var fixture = new MapFixture();
-        var (dispatcher, published, _) = CreateDispatcher(fixture);
-        var paintMode = await Dispatch(dispatcher, "map.paint.mode.set", new { enabled = true });
+        using var harness = CreateHarness(fixture);
+        var paintMode = await Dispatch(harness.Dispatcher, "map.paint.mode.set", new { enabled = true });
         Assert.True(paintMode.Success, paintMode.Error);
 
-        var result = await Dispatch(dispatcher, "map.tile.paint", new { x = 1, y = 1 });
+        var result = Assert.Throws<InvalidOperationException>(
+            () => harness.Service.Paint(new CellRequest { X = 1, Y = 1 }));
 
-        Assert.False(result.Success);
-        Assert.Contains("No tile row is selected", FailureMessage(published));
+        Assert.Contains("No tile row is selected", result.Message);
     }
 
     [Fact]
@@ -416,11 +447,12 @@ public sealed class MapCommandsTests
         Assert.True(harness.Service.EffectivePaintMode);
         harness.Tools.Close(BuiltInToolIds.Tilemap);
 
-        var paint = await Dispatch(harness.Dispatcher, "map.tile.paint", new { x = 1, y = 1 });
+        // The retained paint primitive keeps the same gate as the removed command had.
+        var paint = Assert.Throws<CommandBlockedException>(
+            () => harness.Service.Paint(new CellRequest { X = 1, Y = 1 }));
         var setValue = await Dispatch(harness.Dispatcher, "map.tile.value.set", new { x = 1, y = 1, value = 7 });
 
-        Assert.False(paint.Success);
-        Assert.Equal(CommandErrors.EditorCommandBlocked, paint.Error);
+        Assert.Contains("requires Tile Paint mode", paint.Message);
         Assert.False(setValue.Success);
         Assert.Equal(CommandErrors.EditorCommandBlocked, setValue.Error);
         Assert.Equal(0, harness.Session.RequireActiveScene().ActiveMap.GetGridValue(1, 1));
@@ -432,11 +464,12 @@ public sealed class MapCommandsTests
         using var fixture = new MapFixture();
         using var harness = CreateHarness(fixture);
 
-        var paint = await Dispatch(harness.Dispatcher, "map.tile.paint", new { x = 1, y = 1 });
+        var paint = Assert.Throws<CommandBlockedException>(
+            () => harness.Service.Paint(new CellRequest { X = 1, Y = 1 }));
         var setValue = await Dispatch(harness.Dispatcher, "map.tile.value.set", new { x = 1, y = 1, value = 7 });
 
         Assert.False(harness.Service.EffectivePaintMode);
-        Assert.Equal(CommandErrors.EditorCommandBlocked, paint.Error);
+        Assert.Contains("requires Tile Paint mode", paint.Message);
         Assert.Equal(CommandErrors.EditorCommandBlocked, setValue.Error);
     }
 
@@ -449,9 +482,10 @@ public sealed class MapCommandsTests
         Assert.True(enabled.Success, enabled.Error);
         harness.Modes.Set(ViewportToolModes.Translate);
 
-        var paint = await Dispatch(harness.Dispatcher, "map.tile.paint", new { x = 1, y = 1 });
+        var paint = Assert.Throws<CommandBlockedException>(
+            () => harness.Service.Paint(new CellRequest { X = 1, Y = 1 }));
 
-        Assert.Equal(CommandErrors.EditorCommandBlocked, paint.Error);
+        Assert.Contains("requires Tile Paint mode", paint.Message);
     }
 
     [Fact]
@@ -464,9 +498,10 @@ public sealed class MapCommandsTests
         var play = harness.Session.Play();
         Assert.Equal(SimulationModes.Playing, play.Mode);
 
-        var paint = await Dispatch(harness.Dispatcher, "map.tile.paint", new { x = 1, y = 1 });
+        var paint = Assert.Throws<CommandBlockedException>(
+            () => harness.Service.Paint(new CellRequest { X = 1, Y = 1 }));
 
-        Assert.Equal(CommandErrors.EditorCommandBlocked, paint.Error);
+        Assert.Contains("requires Tile Paint mode", paint.Message);
     }
 
     [Fact]
@@ -506,8 +541,9 @@ public sealed class MapCommandsTests
         harness.Tools.Open(BuiltInToolIds.Tilemap);
         var list = await Dispatch(harness.Dispatcher, "map.list", new { });
         Assert.False(list.Output.GetProperty("picker").GetProperty("paintMode").GetBoolean());
-        var paint = await Dispatch(harness.Dispatcher, "map.tile.paint", new { x = 1, y = 1 });
-        Assert.Equal(CommandErrors.EditorCommandBlocked, paint.Error);
+        var paint = Assert.Throws<CommandBlockedException>(
+            () => harness.Service.Paint(new CellRequest { X = 1, Y = 1 }));
+        Assert.Contains("requires Tile Paint mode", paint.Message);
 
         var explicitEnable = await Dispatch(harness.Dispatcher, "map.paint.mode.set", new { enabled = true });
         Assert.True(explicitEnable.Success, explicitEnable.Error);
@@ -655,7 +691,7 @@ public sealed class MapCommandsTests
     }
 
     [Fact]
-    public async Task MapCommandsDeclareExactlyNineCommandsAndEvents()
+    public async Task MapCommandsDeclareApprovedCommandsAndEvents()
     {
         using var fixture = new MapFixture();
         using var harness = CreateHarness(fixture);
@@ -672,22 +708,222 @@ public sealed class MapCommandsTests
         Assert.Empty(descriptions["map.list"].EmittedEvents);
         Assert.False(descriptions["map.select"].MutatesScene);
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.select"].EmittedEvents);
+        Assert.False(descriptions["map.setActive"].MutatesScene);
+        Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.setActive"].EmittedEvents);
         Assert.False(descriptions["map.tile.select"].MutatesScene);
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.select"].EmittedEvents);
         Assert.Contains(descriptions["map.tile.select"].Permissions, permission => permission == "map:write");
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.size"].EmittedEvents);
-        Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.paint"].EmittedEvents);
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.value.set"].EmittedEvents);
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.type.set"].EmittedEvents);
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.custom-value.set"].EmittedEvents);
+        Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.data.set"].EmittedEvents);
+        Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.row-data.set"].EmittedEvents);
+        Assert.False(descriptions["map.tile.data.get"].MutatesScene);
+        Assert.Empty(descriptions["map.tile.data.get"].EmittedEvents);
+        Assert.True(descriptions["map.tile.data.set"].MutatesScene);
+        Assert.True(descriptions["map.tile.row-data.set"].MutatesScene);
         Assert.Contains(EditorEventTypes.MapPaintModeChanged, descriptions["map.paint.mode.set"].EmittedEvents);
-        Assert.True(descriptions["map.tile.paint"].MutatesScene);
         Assert.True(descriptions["map.tile.value.set"].MutatesScene);
         Assert.True(descriptions["map.tile.type.set"].MutatesScene);
         Assert.True(descriptions["map.tile.custom-value.set"].MutatesScene);
         Assert.False(descriptions["map.paint.mode.set"].MutatesScene);
-        Assert.Contains(descriptions["map.tile.paint"].Permissions, permission => permission == "map:write");
         Assert.Contains(descriptions["map.paint.mode.set"].Permissions, permission => permission == "map:write");
+        foreach (var mutatingId in new[]
+                 {
+                     "map.create",
+                     "map.delete",
+                     "map.duplicate",
+                     "map.rename",
+                     "map.resize",
+                     "map.reorder",
+                     "map.setEnabled",
+                 })
+        {
+            Assert.True(descriptions[mutatingId].MutatesScene, mutatingId);
+            Assert.Contains(EditorEventTypes.MapTileChanged, descriptions[mutatingId].EmittedEvents);
+        }
+    }
+
+    [Fact]
+    public async Task MapCreateAddsMapAndSwitchesEditTargetToIt()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, published, session) = CreateDispatcher(fixture);
+
+        var created = await Dispatch(dispatcher, "map.create", new { mapName = "Level", width = 5, height = 4 });
+
+        Assert.True(created.Success, created.Error);
+        var maps = created.Output.GetProperty("maps").EnumerateArray().ToArray();
+        Assert.Equal(3, maps.Length);
+        Assert.Equal("Level", created.Output.GetProperty("activeMapName").GetString());
+        var createdSummary = maps.Single(map => map.GetProperty("name").GetString() == "Level");
+        Assert.Equal(5, createdSummary.GetProperty("width").GetInt32());
+        Assert.Equal(4, createdSummary.GetProperty("height").GetInt32());
+        Assert.True(createdSummary.GetProperty("active").GetBoolean());
+        Assert.True(createdSummary.GetProperty("visible").GetBoolean());
+
+        // New maps inherit tile size and tile database from the previous edit target
+        // so they are immediately paintable.
+        var activeMap = session.RequireActiveScene().ActiveMap;
+        Assert.Equal("Level", activeMap.MapName);
+        Assert.Equal(32, activeMap.TileSize);
+        Assert.Equal(DatabaseName, activeMap.TileDatabaseName);
+
+        var duplicateName = await Dispatch(dispatcher, "map.create", new { mapName = "Level", width = 5, height = 4 });
+        Assert.False(duplicateName.Success);
+        Assert.Contains("already exists", FailureMessage(published));
+
+        var invalid = await Dispatch(dispatcher, "map.create", new { mapName = "Bad", width = 0, height = 4 });
+        Assert.False(invalid.Success);
+        Assert.Contains("width", FailureMessage(published));
+    }
+
+    [Fact]
+    public async Task MapDeleteRemovesMapAndMovesActiveMapIndex()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, published, session) = CreateDispatcher(fixture);
+
+        var selected = await Dispatch(dispatcher, "map.setActive", new { mapName = "Second" });
+        Assert.True(selected.Success, selected.Error);
+
+        var deleted = await Dispatch(dispatcher, "map.delete", new { mapName = "Second" });
+
+        Assert.True(deleted.Success, deleted.Error);
+        var scene = session.RequireActiveScene();
+        Assert.Single(scene.SceneMaps);
+        Assert.Equal("TestMap", scene.ActiveMap.MapName);
+        Assert.Equal("TestMap", deleted.Output.GetProperty("activeMapName").GetString());
+
+        var rejected = await Dispatch(dispatcher, "map.delete", new { mapName = "TestMap" });
+        Assert.False(rejected.Success);
+        Assert.Contains("last map", FailureMessage(published));
+
+        var unknown = await Dispatch(dispatcher, "map.delete", new { mapName = "Missing" });
+        Assert.False(unknown.Success);
+        Assert.Contains("Unknown map", FailureMessage(published));
+    }
+
+    [Fact]
+    public async Task MapDuplicateCopiesGridDataAndBindingsAfterSource()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, _, session) = CreateDispatcher(fixture);
+        session.RequireActiveScene().SceneMaps[0].SetGridValue(2, 2, 11);
+
+        var duplicated = await Dispatch(dispatcher, "map.duplicate", new { mapName = "TestMap", newName = "Clone" });
+
+        Assert.True(duplicated.Success, duplicated.Error);
+        var scene = session.RequireActiveScene();
+        Assert.Equal(3, scene.SceneMaps.Count);
+        Assert.Equal("TestMap", scene.ActiveMap.MapName);
+        var copy = scene.GetMapByName("Clone")!;
+        Assert.NotNull(copy);
+        Assert.Equal(25, copy.Width);
+        Assert.Equal(19, copy.Height);
+        Assert.Equal(11, copy.GetGridValue(2, 2));
+        Assert.Equal(11, copy.TileProperties[1]);
+        Assert.Same(copy, scene.SceneMaps[1]);
+        var maps = duplicated.Output.GetProperty("maps").EnumerateArray().ToArray();
+        Assert.Equal(3, maps.Length);
+    }
+
+    [Fact]
+    public async Task MapRenameRejectsCollisionsAndAppliesUniqueNames()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, published, session) = CreateDispatcher(fixture);
+
+        var collision = await Dispatch(dispatcher, "map.rename", new { mapName = "Second", newName = "TestMap" });
+        Assert.False(collision.Success);
+        Assert.Contains("already exists", FailureMessage(published));
+        var renamed = await Dispatch(dispatcher, "map.rename", new { mapName = "Second", newName = "Caves" });
+        Assert.True(renamed.Success, renamed.Error);
+        Assert.NotNull(session.RequireActiveScene().GetMapByName("Caves"));
+        Assert.Null(session.RequireActiveScene().GetMapByName("Second"));
+    }
+
+    [Fact]
+    public async Task MapResizeAppliesToNamedMapAndRejectsInvalidSizes()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, published, session) = CreateDispatcher(fixture);
+
+        var resized = await Dispatch(dispatcher, "map.resize", new { mapName = "Second", width = 4, height = 3 });
+        Assert.True(resized.Success, resized.Error);
+        var second = session.RequireActiveScene().GetMapByName("Second")!;
+        Assert.Equal(4, second.Width);
+        Assert.Equal(3, second.Height);
+        Assert.Equal(25, session.RequireActiveScene().GetMapByName("TestMap")!.Width);
+
+        var invalid = await Dispatch(dispatcher, "map.resize", new { mapName = "Second", width = 0, height = 3 });
+        Assert.False(invalid.Success);
+        Assert.Contains("width", FailureMessage(published));
+    }
+
+    [Fact]
+    public async Task MapReorderWritesLayerOrderForTheWholeList()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, _, session) = CreateDispatcher(fixture);
+
+        var reordered = await Dispatch(dispatcher, "map.reorder", new { mapName = "TestMap", order = 1 });
+
+        Assert.True(reordered.Success, reordered.Error);
+        var scene = session.RequireActiveScene();
+        Assert.Equal(1, scene.GetMapByName("TestMap")!.LayerOrder);
+        Assert.Equal(0, scene.GetMapByName("Second")!.LayerOrder);
+        var names = reordered.Output.GetProperty("maps").EnumerateArray()
+            .Select(map => map.GetProperty("name").GetString())
+            .ToArray();
+        Assert.Equal(new[] { "Second", "TestMap" }, names);
+    }
+
+    [Fact]
+    public async Task MapSetEnabledTogglesVisibilityWithoutChangingEditTarget()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, _, session) = CreateDispatcher(fixture);
+
+        var hidden = await Dispatch(dispatcher, "map.setEnabled", new { mapName = "Second", enabled = false });
+
+        Assert.True(hidden.Success, hidden.Error);
+        Assert.False(session.RequireActiveScene().GetMapByName("Second")!.IsEnabled);
+        var maps = hidden.Output.GetProperty("maps").EnumerateArray().ToArray();
+        Assert.False(maps.Single(map => map.GetProperty("name").GetString() == "Second")
+            .GetProperty("visible").GetBoolean());
+        Assert.Equal("TestMap", hidden.Output.GetProperty("activeMapName").GetString());
+
+        var shown = await Dispatch(dispatcher, "map.setEnabled", new { mapName = "Second", enabled = true });
+        Assert.True(shown.Success, shown.Error);
+        Assert.True(session.RequireActiveScene().GetMapByName("Second")!.IsEnabled);
+    }
+
+    [Fact]
+    public async Task MapGridTypeSetChangesProjectionAndKeepsGridData()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, _, session) = CreateDispatcher(fixture);
+
+        var set = await Dispatch(dispatcher, "map.gridType.set", new { mapName = "TestMap", gridType = "Isometric" });
+
+        Assert.True(set.Success, set.Error);
+        var map = session.RequireActiveScene().GetMapByName("TestMap")!;
+        Assert.Equal(MapGridType.Isometric, map.GridType);
+        // The grid data survives: changing the type only swaps the projection.
+        Assert.Equal(map.Width, map.Grid.GetLength(0));
+        var summary = set.Output.GetProperty("maps").EnumerateArray()
+            .Single(item => item.GetProperty("name").GetString() == "TestMap");
+        Assert.Equal("Isometric", summary.GetProperty("gridType").GetString());
+
+        // Case-insensitive parse and the legacy default.
+        await Dispatch(dispatcher, "map.gridType.set", new { mapName = "TestMap", gridType = "square" });
+        Assert.Equal(MapGridType.Square, session.RequireActiveScene().GetMapByName("TestMap")!.GridType);
+
+        var invalid = await Dispatch(dispatcher, "map.gridType.set", new { mapName = "TestMap", gridType = "Hex" });
+        Assert.False(invalid.Success);
+        Assert.Equal(MapGridType.Square, session.RequireActiveScene().GetMapByName("TestMap")!.GridType);
     }
 
     internal static Task<CommandResult> Dispatch(CommandDispatcher dispatcher, string id, object input)

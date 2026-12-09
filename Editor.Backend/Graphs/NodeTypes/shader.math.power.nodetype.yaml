@@ -1,0 +1,18 @@
+Id: shader.math.power
+DisplayName: Power
+Category: Shader/Math
+Description: Raises X to the Exponent power. Keep exponents small; ps_3_0 has no fast path for large powers.
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+  - Id: exponent
+    Name: Exponent
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

@@ -10,9 +10,10 @@ namespace Editor.Backend.Projects;
 /// Registers project-level settings and persistence commands:
 /// <c>project.rendering.get</c>/<c>project.rendering.set</c> expose the
 /// manifest's authored target resolution (<c>Rendering.TargetWidth/Height</c> —
-/// the aspect ratio the viewport letterboxes to), applying changes to the live
-/// host context as well as disk, and <c>project.save</c> persists the manifest.
-/// None of these mutate the scene.
+/// the aspect ratio the viewport letterboxes to) and the lightmap resolution
+/// setting (<c>Rendering.LightmapFullResolution</c>), applying changes to the
+/// live host context as well as disk, and <c>project.save</c> persists the
+/// manifest. None of these mutate the scene.
 /// </summary>
 public static class ProjectSettingsCommands
 {
@@ -51,7 +52,7 @@ public static class ProjectSettingsCommands
             (input, _) =>
             {
                 var request = Deserialize<SetRenderingRequest>(input);
-                return Serialize(SetRendering(session, request.TargetWidth, request.TargetHeight));
+                return Serialize(SetRendering(session, request));
             });
 
         catalog.Register(
@@ -69,22 +70,30 @@ public static class ProjectSettingsCommands
         manifest.Rendering ??= new RenderingSettingsDto();
         return new ProjectRenderingDto(
             manifest.Rendering.TargetWidth,
-            manifest.Rendering.TargetHeight);
+            manifest.Rendering.TargetHeight,
+            manifest.Rendering.LightmapFullResolution);
     }
 
-    private static ProjectRenderingDto SetRendering(EditorSceneSession session, int targetWidth, int targetHeight)
+    private static ProjectRenderingDto SetRendering(EditorSceneSession session, SetRenderingRequest request)
     {
-        ValidateTargetDimension(targetWidth, nameof(targetWidth));
-        ValidateTargetDimension(targetHeight, nameof(targetHeight));
+        ValidateTargetDimension(request.TargetWidth, nameof(request.TargetWidth));
+        ValidateTargetDimension(request.TargetHeight, nameof(request.TargetHeight));
 
         var manifest = session.RequireProjectManifest();
         manifest.Rendering ??= new RenderingSettingsDto();
-        manifest.Rendering.TargetWidth = targetWidth;
-        manifest.Rendering.TargetHeight = targetHeight;
+        manifest.Rendering.TargetWidth = request.TargetWidth;
+        manifest.Rendering.TargetHeight = request.TargetHeight;
+        // Omitted field keeps the authored value (older callers send only the
+        // resolution pair).
+        if (request.LightmapFullResolution is { } lightmapFullResolution)
+            manifest.Rendering.LightmapFullResolution = lightmapFullResolution;
 
         session.ApplyProjectManifest(manifest);
         session.SaveProjectManifest();
-        return new ProjectRenderingDto(targetWidth, targetHeight);
+        return new ProjectRenderingDto(
+            request.TargetWidth,
+            request.TargetHeight,
+            manifest.Rendering.LightmapFullResolution);
     }
     private static ProjectSaveDto SaveProject(EditorSceneSession session)
     {
@@ -128,11 +137,16 @@ public static class ProjectSettingsCommands
     {
         public int TargetWidth { get; set; }
         public int TargetHeight { get; set; }
+
+        /// <summary>Null keeps the authored value (older callers send only the
+        /// resolution pair).</summary>
+        public bool? LightmapFullResolution { get; set; }
     }
 }
 
-/// <summary>Authored viewport target resolution from the project manifest.</summary>
-public sealed record ProjectRenderingDto(int TargetWidth, int TargetHeight);
+/// <summary>Authored viewport target resolution and lighting resolution
+/// setting from the project manifest.</summary>
+public sealed record ProjectRenderingDto(int TargetWidth, int TargetHeight, bool LightmapFullResolution);
 
 /// <summary>Result of <c>project.save</c>.</summary>
 public sealed record ProjectSaveDto(string RootPath, string ManifestPath);

@@ -1,0 +1,18 @@
+Id: shader.param.bool
+DisplayName: Bool (Param)
+Category: Shader/Params
+Description: An exposed bool uniform (Name + Default) that becomes an editable ShaderComponent parameter. Reads as 1 or 0 in the graph.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: MyBool
+  - Id: default
+    Name: Default
+    Type: bool
+    Default: false

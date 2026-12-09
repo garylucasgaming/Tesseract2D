@@ -28,6 +28,10 @@
   <ItemGroup>
     <Compile Include="..\Engine.Frontend\Host\EditorBackendHost.cs" Link="LinkedSources\EditorBackendHost.cs" />
     <Compile Include="..\Engine.Frontend\Host\GameplayScriptWatcher.cs" Link="LinkedSources\GameplayScriptWatcher.cs" />
+    <Compile Include="..\Engine.Frontend\Host\ShaderSourceWatcher.cs" Link="LinkedSources\ShaderSourceWatcher.cs" />
+    <Compile Include="..\Engine.Frontend\Host\ShaderPreviewService.cs" Link="LinkedSources\ShaderPreviewService.cs" />
+    <Compile Include="..\Engine.Frontend\Host\ShaderPreviewCommands.cs" Link="LinkedSources\ShaderPreviewCommands.cs" />
+    <Compile Include="..\Engine.Frontend\Host\JuiceFxPreviewCommands.cs" Link="LinkedSources\JuiceFxPreviewCommands.cs" />
   </ItemGroup>
 
 </Project>

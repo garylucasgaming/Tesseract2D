@@ -2,6 +2,8 @@
 
 Planning document for the engine pathfinding system. This doc records the agreed scope, the decisions locked in during planning, and the phase-by-phase implementation arc. It is a plan, not a status source: subsystem status lives in `docs/00-status-and-scope.md`, and active queue items should be created in `docs/15-beta-todo.md` as phases are picked up.
 
+**Status: LANDED 2026-12-08** — implemented across all four phases (607 tests green in `Engine.Tests`, 41 pathfinding-specific). Landed contracts and the deliberate out-of-v1 list live in `docs/02-ecs.md` §7; queue record in `docs/15-beta-todo.md` (PF1). All pre-refactor `path:line` anchors below were re-verified against the post-tilemap-refactor code before implementation (deviations: `Map.IsCellColliderSolid` and `MapGridMath` conversion helpers already existed and are reused instead of rewritten; `Map.Origin` must be subtracted in world↔cell conversion).
+
 ## ⚠️ Gating: blocked by the tilemap refactor
 
 **This plan is gated by `docs/TILEMAP_REFACTOR_PLAN.md` (dual-grid, isometric, layered 2D, z-levels). Nothing in this doc should be implemented until that refactor lands.** Two consequences:

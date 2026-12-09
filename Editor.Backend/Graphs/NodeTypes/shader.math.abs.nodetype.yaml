@@ -1,0 +1,14 @@
+Id: shader.math.abs
+DisplayName: Abs
+Category: Shader/Math
+Description: Absolute value.
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

@@ -1,0 +1,28 @@
+Id: shader.vector.combine
+DisplayName: Vector Combine
+Category: Shader/Vector
+Description: Combines R/G/B/A scalars into a float4 (RGB and RG outputs included).
+Inputs:
+  - Id: r
+    Name: R
+    Type: data:number
+  - Id: g
+    Name: G
+    Type: data:number
+  - Id: b
+    Name: B
+    Type: data:number
+  - Id: a
+    Name: A
+    Type: data:number
+Outputs:
+  - Id: rgba
+    Name: RGBA
+    Type: data:float4
+  - Id: rgb
+    Name: RGB
+    Type: data:float3
+  - Id: rg
+    Name: RG
+    Type: data:float2
+Properties: []

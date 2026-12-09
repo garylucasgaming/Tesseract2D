@@ -1,0 +1,22 @@
+Id: shader.lightNL
+DisplayName: N·L
+Category: Shader/Lighting
+Description: Lambert term — saturate(dot(Normal, Light Direction)) scaled by Light Color and offset by Ambient. v1 has no float3 math nodes, so the color/ambient composition lives on this node's optional float3 inputs.
+Inputs:
+  - Id: normal
+    Name: Normal
+    Type: data:float3
+  - Id: direction
+    Name: Light Direction
+    Type: data:float3
+  - Id: color
+    Name: Light Color
+    Type: data:float3
+  - Id: ambient
+    Name: Ambient
+    Type: data:float3
+Outputs:
+  - Id: light
+    Name: Light
+    Type: data:float3
+Properties: []

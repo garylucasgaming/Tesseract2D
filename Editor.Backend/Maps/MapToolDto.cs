@@ -17,7 +17,14 @@ public sealed record MapSummaryDto(
     int TileSize,
     string TexturePath,
     string DatabaseName,
-    bool Active);
+    bool Active,
+    bool Visible = true,
+    int LayerOrder = 0,
+    // Projection/picking model of the map ("Square", "DualGrid", "Isometric").
+    string GridType = "Square",
+    // Phase 6b map-level collision gate consumed by the runtime tilemap
+    // collider system. Legacy payloads without this field stay enabled.
+    bool CollisionEnabled = true);
 
 public sealed record MapSelectionDto(
     string MapName,
@@ -55,7 +62,58 @@ public sealed record TilePickerDto(
     IReadOnlyDictionary<int, string> TypeBindings,
     int? SelectedTileIndex,
     string? SelectedRowId,
-    bool PaintMode);
+    bool PaintMode,
+    // World-space origin of the edit target's cell (0,0); the native paint router
+    // uses it to keep viewport picking aligned with offset maps.
+    double OriginX = 0,
+    double OriginY = 0,
+    // Projection/picking model of the edit target ("Square", "DualGrid",
+    // "Isometric"); the native paint router uses it to pick with the right
+    // grid math. Legacy payloads without this field stay Square.
+    string GridType = "Square",
+    // Phase 3a viewport grid overlay payload: every scene map with name, origin,
+    // bounds, projection and visibility flags so the overlay never reaches into
+    // scene objects. Null in legacy payloads.
+    IReadOnlyList<TileMapOverlayMapDto>? VisibleMaps = null,
+    // Flattened row-major grid values of the edit target (value ≠ 0 = filled),
+    // used by the overlay's dual-grid ghost resolution. Null above the
+    // MapToolService cell cap to bound payload size.
+    int[]? GridValues = null,
+    // Phase 3b eraser: set while the eraser viewport tool is active; the
+    // overlay dims the hover ghost and draws the erase indication.
+    bool EraseActive = false,
+    // Phase 3b viewport tool state (name of MapViewportTool, e.g. "Brush").
+    string Tool = "Brush",
+    // Phase 3b brush footprint size (1–4).
+    int BrushSize = 1,
+    // Phase 3c tag palette: registered tag names from the tile database, the
+    // autocomplete source for the per-cell tags editor. Null in legacy payloads.
+    IReadOnlyList<string>? TagPalette = null,
+    // Phase 3c selected row defaults (TileDataComponent fields of the row bound
+    // to SelectedTileIndex); null when no row is selected or it is not a
+    // TileDataComponent row.
+    TileRowDataDto? SelectedRowData = null);
+
+/// <summary>Per-tile-type default data of the row bound to the selected tile index.</summary>
+public sealed record TileRowDataDto(
+    string TileType,
+    bool HasCollider,
+    IReadOnlyList<string> Tags);
+
+/// <summary>Undo/redo command output: whether an entry ran plus the refreshed picker (grid state after the operation).</summary>
+public sealed record MapUndoDto(bool Undone, TilePickerDto Picker);
+
+/// <summary>One scene map as the native grid overlay sees it (name/origin/bounds/projection).</summary>
+public sealed record TileMapOverlayMapDto(
+    string Name,
+    double OriginX,
+    double OriginY,
+    int Width,
+    int Height,
+    int TileSize,
+    string GridType,
+    bool Active,
+    bool Visible);
 
 public sealed record MapTilePaintDto(
     string MapName,
@@ -69,3 +127,28 @@ public sealed record MapTileValueDto(
     int X,
     int Y,
     int Value);
+
+/// <summary>
+/// Phase 3c: one painted cell's editable data plus the resolved tile index and
+/// the tile database's tag palette (autocomplete source). "TileType" is the
+/// TileDataComponent enum name, empty when the cell holds other row data.
+/// </summary>
+public sealed record MapCellDataDto(
+    string MapName,
+    int X,
+    int Y,
+    bool HasData,
+    int Value,
+    int TileIndex,
+    string? RowId,
+    string? DisplayName,
+    string TileType,
+    bool HasCollider,
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<string> TagPalette,
+    // Phase 6b tile GameEvent (the serialized target key plus the event's
+    // component/method halves; empty strings = unset). Legacy payloads without
+    // these fields stay empty.
+    string TileEventTargetId = "",
+    string TileEventComponentType = "",
+    string TileEventMethod = "");

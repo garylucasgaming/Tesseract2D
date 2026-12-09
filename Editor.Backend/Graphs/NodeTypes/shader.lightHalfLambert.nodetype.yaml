@@ -1,0 +1,22 @@
+Id: shader.lightHalfLambert
+DisplayName: Half-Lambert
+Category: Shader/Lighting
+Description: Half-Lambert term — saturate(dot(Normal, Light Direction) * 0.5 + 0.5) scaled by Light Color and offset by Ambient, for soft wrapped lighting. Same optional float3 inputs as N·L.
+Inputs:
+  - Id: normal
+    Name: Normal
+    Type: data:float3
+  - Id: direction
+    Name: Light Direction
+    Type: data:float3
+  - Id: color
+    Name: Light Color
+    Type: data:float3
+  - Id: ambient
+    Name: Ambient
+    Type: data:float3
+Outputs:
+  - Id: light
+    Name: Light
+    Type: data:float3
+Properties: []

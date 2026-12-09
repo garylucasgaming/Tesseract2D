@@ -23,6 +23,7 @@ public static class AssetKeyCommands
             ["timeline"] = ("Timelines", new[] { ".timeline" }),
             ["graph"] = ("Graphs", new[] { ".graph" }),
             ["noise"] = ("Noises", new[] { ".noise" }),
+            ["effect"] = ("Effects", new[] { ".fx" }),
         };
 
     private static readonly JsonSerializerOptions InputOptions = new()

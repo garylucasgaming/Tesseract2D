@@ -1,0 +1,28 @@
+Id: shader.spriteTexture
+DisplayName: Sprite Texture
+Category: Shader/Input
+Description: Samples the sprite texture (SpriteTexture) at the UV input, or TEXCOORD0 when UV is unconnected.
+Inputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+Outputs:
+  - Id: rgba
+    Name: RGBA
+    Type: data:float4
+  - Id: rgb
+    Name: RGB
+    Type: data:float3
+  - Id: r
+    Name: R
+    Type: data:number
+  - Id: g
+    Name: G
+    Type: data:number
+  - Id: b
+    Name: B
+    Type: data:number
+  - Id: a
+    Name: A
+    Type: data:number
+Properties: []

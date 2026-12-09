@@ -1,0 +1,19 @@
+Id: shader.uv.rotate
+DisplayName: UV Rotate
+Category: Shader/UV
+Description: Rotates UVs around a center point. Angle is radians; defaults to identity (0) around (0.5, 0.5).
+Inputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+  - Id: angle
+    Name: Angle
+    Type: data:number
+  - Id: center
+    Name: Center
+    Type: data:float2
+Outputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+Properties: []

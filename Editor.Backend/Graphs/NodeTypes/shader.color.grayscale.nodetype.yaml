@@ -1,0 +1,13 @@
+Id: shader.color.grayscale
+DisplayName: Grayscale
+Category: Shader/Color
+Description: Luma-weighted grayscale of the input color (RGB channels only; alpha is not carried).
+Inputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+Outputs:
+  - Id: gray
+    Name: Gray
+    Type: data:float3
+Properties: []

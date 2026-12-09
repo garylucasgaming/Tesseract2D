@@ -1,0 +1,26 @@
+Id: shader.math.remap
+DisplayName: Remap
+Category: Shader/Math
+Description: Remaps the value from one range to another. Defaults remap -1..1 to 0..1.
+Inputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+    Required: true
+  - Id: inMin
+    Name: In Min
+    Type: data:number
+  - Id: inMax
+    Name: In Max
+    Type: data:number
+  - Id: outMin
+    Name: Out Min
+    Type: data:number
+  - Id: outMax
+    Name: Out Max
+    Type: data:number
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

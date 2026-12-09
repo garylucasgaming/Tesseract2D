@@ -1,0 +1,16 @@
+Id: shader.color.tint
+DisplayName: Tint
+Category: Shader/Color
+Description: Multiplies the color by a tint (RGBA).
+Inputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+  - Id: tint
+    Name: Tint
+    Type: data:float4
+Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+Properties: []

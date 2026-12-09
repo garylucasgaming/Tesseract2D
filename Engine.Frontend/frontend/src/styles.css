@@ -771,6 +771,141 @@ button {
   white-space: nowrap;
 }
 
+/* Create Tool wizard — a normal tool-window body (built-in `tool-wizard`),
+   not a modal. It reuses the generic .hierarchy-field/.hierarchy-button and
+   .hierarchy-modal-hint/-error scaffolding and only adds wizard-specific
+   layout classes below. */
+
+.tool-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 10px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.tool-wizard-steps {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool-wizard-step {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tool-wizard-step.active {
+  color: var(--t2d-cyan);
+  text-shadow: var(--t2d-glow-cyan);
+}
+
+.tool-wizard-choices {
+  display: grid;
+  gap: 6px;
+}
+
+.tool-wizard-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tool-wizard-choice:hover {
+  border-color: var(--t2d-border-active);
+}
+
+.tool-wizard-choice span {
+  display: grid;
+  gap: 2px;
+}
+
+.tool-wizard-choice strong {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tool-wizard-choice small {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.tool-wizard-uniqueness {
+  margin: 0;
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+}
+
+.tool-wizard-uniqueness.is-duplicate {
+  color: var(--t2d-red);
+}
+
+.tool-wizard-view {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool-wizard-view input {
+  min-width: 0;
+  flex: 1;
+  padding: 5px 8px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 5px;
+  background: rgba(8, 4, 22, 0.66);
+  font: inherit;
+  font-size: 10px;
+}
+
+.tool-wizard-view input:focus {
+  border-color: var(--t2d-border-active);
+  outline: none;
+}
+
+.tool-wizard-view-kind {
+  min-width: 74px;
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tool-wizard-add-view {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool-wizard-preview {
+  margin: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.66);
+  color: var(--t2d-text-primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 /* SpriteEditor tool window */
 
 .sprite-editor-tool {
@@ -1578,6 +1713,32 @@ input[type="text"]:focus {
   color: var(--t2d-cyan);
   background: rgba(36, 230, 255, 0.16);
   font-size: 9px;
+}
+
+/* New Tool… entry point for the Create Tool wizard; quieter than the ALL TOOLS
+   chip because it is a workflow action, not a tool. */
+.tools-new-button {
+  padding: 5px 10px;
+  color: var(--t2d-text-muted);
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.72);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.tools-new-button:hover:not(:disabled) {
+  color: var(--t2d-cyan);
+  border-color: var(--t2d-border-active);
+}
+
+.tools-new-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .tools-palette {
@@ -2785,11 +2946,13 @@ input[type="text"]:focus {
 }
 
 .tilemap-tool .tile-picker {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+  min-width: 0;
   min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .tilemap-tool .tilemap-field {
@@ -2824,7 +2987,11 @@ input[type="text"]:focus {
 
 .tilemap-tool .tilemap-size-form button,
 .tilemap-tool .tilemap-paint-form button,
-.tilemap-tool .tile-value-editor button {
+.tilemap-tool .tile-value-editor button,
+.tilemap-tool .tilemap-tools button,
+.tilemap-tool .tilemap-map-list button,
+.tilemap-tool .tilemap-row button,
+.tilemap-tool .tilemap-section-header {
   padding: 7px 10px;
   color: var(--t2d-cyan);
   border: 1px solid var(--t2d-border-active);
@@ -2846,8 +3013,10 @@ input[type="text"]:focus {
   flex-wrap: wrap;
   align-content: start;
   gap: 0;
+  width: 100%;
+  min-height: 132px;
+  max-height: 300px;
   min-width: 0;
-  min-height: 0;
   overflow: auto;
   padding-bottom: 4px;
   scroll-padding-bottom: 4px;
@@ -2927,7 +3096,6 @@ input[type="text"]:focus {
 }
 
 @media (max-width: 720px), (max-height: 480px) {
-  .tilemap-tool .tile-picker { grid-template-columns: minmax(0, 1fr); }
   .tilemap-tool .tilemap-size-form,
   .tilemap-tool .tilemap-paint-form,
   .tilemap-tool .tile-value-editor { flex-wrap: wrap; }
@@ -4198,6 +4366,7 @@ input[type="text"] {
 .database-tool .database-field select:focus,
 .tilemap-tool .tilemap-field input:focus,
 .tilemap-tool .tilemap-field select:focus,
+.tilemap-tool .tilemap-map-rename-input:focus,
 .input-actions-tool .binding-input:focus,
 .assets-browser-tool .assets-field select:focus,
 .inspector-component-menu:focus,
@@ -4442,6 +4611,10 @@ input[type="number"] {
 .tilemap-tool .tilemap-paint-form button,
 .tilemap-tool .tile-value-editor button,
 .tilemap-tool .paint-mode-toggle,
+.tilemap-tool .tilemap-tools button,
+.tilemap-tool .tilemap-map-list button,
+.tilemap-tool .tilemap-row button,
+.tilemap-tool .tilemap-section-header,
 .input-actions-tool .input-actions-save,
 .scripts-tool .scripts-open-code,
 .build-tool .build-run,
@@ -4479,6 +4652,10 @@ input[type="number"] {
 .tilemap-tool .tilemap-paint-form button::before,
 .tilemap-tool .tile-value-editor button::before,
 .tilemap-tool .paint-mode-toggle::before,
+.tilemap-tool .tilemap-tools button::before,
+.tilemap-tool .tilemap-map-list button::before,
+.tilemap-tool .tilemap-row button::before,
+.tilemap-tool .tilemap-section-header::before,
 .input-actions-tool .input-actions-save::before,
 .scripts-tool .scripts-open-code::before,
 .build-tool .build-run::before,
@@ -4553,6 +4730,10 @@ input[type="number"] {
 .tilemap-tool .tilemap-paint-form button:hover:not(:disabled),
 .tilemap-tool .tile-value-editor button:hover:not(:disabled),
 .tilemap-tool .paint-mode-toggle:hover:not(:disabled),
+.tilemap-tool .tilemap-tools button:hover:not(:disabled),
+.tilemap-tool .tilemap-map-list button:hover:not(:disabled),
+.tilemap-tool .tilemap-row button:hover:not(:disabled),
+.tilemap-tool .tilemap-section-header:hover:not(:disabled),
 .input-actions-tool .input-actions-save:hover:not(:disabled),
 .scripts-tool .scripts-open-code:hover:not(:disabled),
 .build-tool .build-run:hover:not(:disabled),
@@ -4587,6 +4768,10 @@ input[type="number"] {
 .tilemap-tool .tilemap-paint-form button:focus-visible,
 .tilemap-tool .tile-value-editor button:focus-visible,
 .tilemap-tool .paint-mode-toggle:focus-visible,
+.tilemap-tool .tilemap-tools button:focus-visible,
+.tilemap-tool .tilemap-map-list button:focus-visible,
+.tilemap-tool .tilemap-row button:focus-visible,
+.tilemap-tool .tilemap-section-header:focus-visible,
 .input-actions-tool .input-actions-save:focus-visible,
 .scripts-tool .scripts-open-code:focus-visible,
 .build-tool .build-run:focus-visible,
@@ -4641,6 +4826,241 @@ input[type="number"] {
 
 .preferences-tool .preference-group {
   border-left: 3px solid var(--neon-cyan);
+}
+
+/* Tilemap tool UI refactor — presentation-only additions for the sectioned
+   layout (tools row, collapsible sections, map rows, animation / cell data /
+   smart tiling editors). Every rule stays scoped to .tilemap-tool. Placed
+   after the chamfer lists so the danger/small-button overrides win. */
+.tilemap-tool .tilemap-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: rgba(6, 9, 20, 0.55);
+}
+
+.tilemap-tool .tilemap-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tilemap-tool .tilemap-tools-row > .micro-label {
+  margin-right: 4px;
+}
+
+/* Collapsible section chrome (chevron disclosure headers). */
+.tilemap-tool .tilemap-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tilemap-tool .tilemap-section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+
+.tilemap-tool .tilemap-section-chevron {
+  color: var(--t2d-cyan);
+  font-size: 9px;
+}
+
+.tilemap-tool .tilemap-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Shared flex row (replaces ad-hoc inline layout styles) + inline checkbox
+   variant of the standard field label. */
+.tilemap-tool .tilemap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tilemap-tool .tilemap-field-inline {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Muted uppercase status/annotation text (was the unstyled tilemap-map-empty). */
+.tilemap-tool .tilemap-status {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Map list rows: radio edit target, visibility/collision checkboxes, name,
+   size, and the reorder/duplicate/rename/delete actions. */
+.tilemap-tool .tilemap-map-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tilemap-tool .tilemap-map-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tilemap-tool .tilemap-map-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(6, 9, 20, 0.5);
+}
+
+.tilemap-tool .tilemap-map-row input[type="radio"],
+.tilemap-tool .tilemap-map-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.tilemap-tool .tilemap-map-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--t2d-text-primary);
+  font-size: 11px;
+}
+
+.tilemap-tool .tilemap-map-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 6px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background-color: var(--bg-input);
+  font-size: 11px;
+}
+
+.tilemap-tool .tilemap-map-size {
+  flex: 0 0 auto;
+  color: var(--t2d-text-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+/* Map-row glyph icons: tiny inline SVGs right after the visibility and
+   collision checkboxes so the two bare controls read apart at a glance.
+   Stroke colors route through theme tokens (same pattern as the assets tree
+   icons); the shapes live in mapRowGlyph() in TilemapTool.jsx. */
+.tilemap-tool .tilemap-map-glyph {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+}
+
+.tilemap-tool .tilemap-map-glyph path {
+  fill: none;
+  stroke: var(--t2d-text-muted);
+}
+
+.tilemap-tool .tilemap-map-glyph--visible path {
+  stroke: var(--t2d-cyan);
+}
+
+.tilemap-tool .tilemap-map-glyph--collision path {
+  stroke: var(--neon-amber);
+}
+
+/* Small chamfer buttons inside rows/chips (reorder arrows, chip remove). */
+.tilemap-tool .tilemap-map-list button,
+.tilemap-tool .tilemap-chip button {
+  --chamfer-cut: 4px;
+  padding: 2px 6px;
+  font-size: 9px;
+}
+
+/* Chip rows: override masks, variants, animation frames. */
+.tilemap-tool .tilemap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px 2px 8px;
+  color: var(--t2d-text-muted);
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(6, 9, 20, 0.5);
+  font-size: 10px;
+}
+
+/* Destructive actions keep the danger tone used by database delete rows. */
+.tilemap-tool .tilemap-danger {
+  --chamfer-edge: var(--neon-red);
+  --chamfer-fill: color-mix(in srgb, var(--neon-red) 12%, transparent);
+  color: var(--danger-text);
+}
+
+.tilemap-tool .tilemap-danger:hover:not(:disabled) {
+  --chamfer-fill: color-mix(in srgb, var(--neon-red) 20%, transparent);
+  filter: var(--bloom-pink-filter);
+}
+
+/* Armed toggle buttons (paint tools, pick modes, paste stamp): bold instead
+   of the removed inline fontWeight hacks. */
+.tilemap-tool button[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+/* Phase 5 animation preview cell and Phase 4b slot preview cells: fixed
+   square chrome; the sheet background props stay computed inline. */
+.tilemap-tool .tilemap-anim-preview {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  display: inline-block;
+  box-sizing: border-box;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  background-repeat: no-repeat;
+}
+
+.tilemap-tool .tilemap-slot-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tilemap-tool .tilemap-slot-cells {
+  gap: 2px;
+  max-width: 192px;
+}
+
+.tilemap-tool .tilemap-slot-cell {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  display: inline-block;
+  box-sizing: border-box;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  background-repeat: no-repeat;
 }
 
 /* Inputs and selects across all tool windows: muted at rest, bloom on focus. */

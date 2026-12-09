@@ -1,0 +1,75 @@
+Version: 1
+Name: "{ClassName}"
+Nodes:
+- Id: master
+  Type: shader.master
+  X: 700
+  Y: 128
+  Inputs:
+  - Id: BaseColor
+    Name: Base Color
+    Type: data:float4
+    Required: true
+  - Id: Normal
+    Name: Normal
+    Type: data:float3
+  - Id: Lighting
+    Name: Lighting
+    Type: data:float3
+  - Id: Emission
+    Name: Emission
+    Type: data:float3
+  - Id: Alpha
+    Name: Alpha
+    Type: data:number
+  - Id: AlphaClip
+    Name: Alpha Clip
+    Type: data:number
+  Outputs: []
+  Properties: {}
+- Id: sprite
+  Type: shader.spriteTexture
+  X: 64
+  Y: 32
+  Inputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+  Outputs:
+  - Id: rgba
+    Name: RGBA
+    Type: data:float4
+  - Id: rgb
+    Name: RGB
+    Type: data:float3
+  - Id: r
+    Name: R
+    Type: data:number
+  - Id: g
+    Name: G
+    Type: data:number
+  - Id: b
+    Name: B
+    Type: data:number
+  - Id: a
+    Name: A
+    Type: data:number
+  Properties: {}
+- Id: lightmap
+  Type: shader.lightMap
+  X: 400
+  Y: 320
+  Inputs:
+  - Id: strength
+    Name: Strength
+    Type: data:number
+  Outputs:
+  - Id: light
+    Name: Light
+    Type: data:float3
+  Properties: {}
+Edges:
+- From: sprite.rgba
+  To: master.BaseColor
+- From: lightmap.light
+  To: master.Lighting

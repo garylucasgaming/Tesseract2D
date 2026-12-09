@@ -1,0 +1,25 @@
+Id: shader.sampleNormalMap
+DisplayName: Sample Normal Map
+Category: Shader/Texture
+Description: Samples a normal map and unpacks it to a tangent-space normal. RGB unpack only (DirectX or OpenGL with the green channel flipped); DXT5nm and premultiply import settings land with B5. Strength blends the unpacked normal toward flat (0, 0, 1).
+Inputs:
+  - Id: tex
+    Name: Texture
+    Type: data:texture2d
+    Required: true
+  - Id: uv
+    Name: UV
+    Type: data:float2
+  - Id: strength
+    Name: Strength
+    Type: data:number
+Outputs:
+  - Id: normal
+    Name: Normal
+    Type: data:float3
+Properties:
+  - Id: unpack
+    Name: Unpack
+    Type: options
+    Options: [RGB-DirectX, RGB-OpenGL]
+    Default: RGB-DirectX

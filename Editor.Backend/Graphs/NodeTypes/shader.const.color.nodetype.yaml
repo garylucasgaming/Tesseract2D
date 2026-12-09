@@ -1,0 +1,14 @@
+Id: shader.const.color
+DisplayName: Color (Constant)
+Category: Shader/Constants
+Description: A baked color literal (hex), compiled into the shader. Unlike a param it is not editable at runtime.
+Inputs: []
+Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+Properties:
+  - Id: value
+    Name: Value
+    Type: color
+    Default: '#ffffff'

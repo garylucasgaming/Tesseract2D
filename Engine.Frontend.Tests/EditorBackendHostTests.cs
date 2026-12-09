@@ -89,15 +89,45 @@ public class EditorBackendHostTests : IDisposable
             "files.rename",
             "files.reveal",
             "log.replay",
+            "map.collision.setEnabled",
+            "map.create",
+            "map.delete",
+            "map.duplicate",
+            "map.gridType.set",
             "map.list",
             "map.paint.mode.set",
+            "map.rename",
+            "map.reorder",
+            "map.resize",
+            "map.ruleset.animation.remove",
+            "map.ruleset.animation.set",
+            "map.ruleset.create",
+            "map.ruleset.family.add",
+            "map.ruleset.family.override.remove",
+            "map.ruleset.family.override.set",
+            "map.ruleset.family.remove",
+            "map.ruleset.family.update",
+            "map.ruleset.family.variant.remove",
+            "map.ruleset.family.variant.set",
+            "map.ruleset.get",
+            "map.ruleset.load",
+            "map.ruleset.save",
+            "map.ruleset.set",
             "map.select",
+            "map.setActive",
+            "map.setEnabled",
             "map.tile.custom-value.set",
-            "map.tile.paint",
+            "map.tile.data.get",
+            "map.tile.data.set",
+            "map.tile.row-data.set",
             "map.tile.select",
             "map.tile.size",
             "map.tile.type.set",
             "map.tile.value.set",
+            "map.tool.brush",
+            "map.tool.set",
+            "map.undo",
+            "map.redo",
             "property.describe",
             "property.get",
             "property.set",
@@ -144,6 +174,20 @@ public class EditorBackendHostTests : IDisposable
             "spritesheet.previewTexture",
             "spritesheet.save",
             "spritesheet.textures",
+            "shader.preview.render",
+            "shader.reloadEffects",
+            // JuiceFX tool (P2): graph CRUD + in-memory preview compile.
+            "juicefx.list",
+            "juicefx.get",
+            "juicefx.open",
+            "juicefx.save",
+            "juicefx.validate",
+            "juicefx.delete",
+            "juicefx.preview",
+            // Inspector Shader Parameters (P3): annotation describe + typed get/set.
+            "shader.params.describe",
+            "shader.params.get",
+            "shader.params.set",
             "hierarchy.refresh",
             "input.action.add",
             "input.action.remove",
@@ -174,6 +218,7 @@ public class EditorBackendHostTests : IDisposable
             "simulation.play",
             "simulation.stop",
             "tools.close",
+            "tools.create",
             "tools.list",
             "tools.open",
             "tools.reload",
@@ -193,7 +238,7 @@ public class EditorBackendHostTests : IDisposable
             "theme.usercss.set",
         };
 
-        Assert.Equal(144, host.RegisteredCommandIds.Count);
+        Assert.Equal(187, host.RegisteredCommandIds.Count);
         Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal));
 
         var descriptions = await host.Catalog.DescribeAsync();
@@ -461,6 +506,33 @@ public class EditorBackendHostTests : IDisposable
         Assert.True(result.Success);
         Assert.False(result.Output.GetProperty("isLoaded").GetBoolean());
         Assert.Equal(3, hierarchyEvents.Count);
+    }
+
+    [Fact]
+    public async Task ProjectDeletedResetsToolDirectoriesAndDropsCreatedProjectTools()
+    {
+        var rootPath = CreateProject(out var scenePath);
+        using var host = new EditorBackendHost(SettingsPath);
+        host.EventBus.Publish(ProjectEvent(EditorEventTypes.ProjectOpened, ProjectInfo(rootPath, scenePath)));
+        Assert.Equal(new[] { Path.Combine(rootPath, "Tools") }, host.Tools.ProjectDirectories);
+
+        var create = await Dispatch(host, "tools.create", new { id = "wizard-host", title = "Host Wizard" });
+        Assert.True(create.Success, create.Error);
+        Assert.True(host.Tools.TryGet("wizard-host", out _));
+
+        host.EventBus.Publish(new EditorEvent(
+            EditorEventTypes.ProjectDeleted,
+            JsonSerializer.SerializeToElement(new { rootPath }),
+            "project.delete"));
+
+        Assert.Empty(host.Tools.ProjectDirectories);
+        Assert.False(host.Tools.TryGet("wizard-host", out _));
+        // Built-ins remain published after the reset; the deleted project's
+        // Tools directory no longer leaks its manifests into the registry.
+        Assert.True(host.Tools.TryGet(BuiltInToolIds.Hierarchy, out _));
+        Assert.DoesNotContain(
+            host.Tools.Manifests,
+            manifest => manifest.Id == "wizard-host");
     }
 
     private string SettingsPath => Path.Combine(_root, "settings.json");

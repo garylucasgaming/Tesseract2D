@@ -1,0 +1,18 @@
+Id: shader.math.subtract
+DisplayName: Subtract
+Category: Shader/Math
+Description: Subtracts B from A. Vector inputs are allowed; the wider type wins.
+Inputs:
+  - Id: a
+    Name: A
+    Type: data:number
+    Required: true
+  - Id: b
+    Name: B
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

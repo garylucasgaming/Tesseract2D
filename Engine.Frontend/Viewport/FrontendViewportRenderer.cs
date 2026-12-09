@@ -48,6 +48,16 @@ public sealed class FrontendViewportRenderer : IDisposable
     public int OverlayDrawsLastFrame { get; private set; }
 
     /// <summary>
+    /// Per-frame tilemap overlay input, composed and pushed by FrontendGame each
+    /// Draw (null disables the overlay entirely). The renderer itself never
+    /// builds overlay data — it only gates and draws.
+    /// </summary>
+    public TilemapOverlayFrame? TilemapOverlayFrame { get; set; }
+
+    private readonly TilemapGridOverlay _tilemapGridOverlay = new();
+    private TilemapOverlayDrawTarget? _tilemapOverlayDrawTarget;
+
+    /// <summary>
     /// Project-authored render target (0,0 when the manifest has none). The
     /// camera FOV gizmo uses this instead of the live letterbox rect: zoom 1 on a
     /// 1280x720 project always means a 1280x720 world view, even while the
@@ -97,6 +107,9 @@ public sealed class FrontendViewportRenderer : IDisposable
                 ? scene.ActiveCamera
                 : session.EditorCamera;
             var viewMatrix = camera.GetViewMatrix(gameViewport);
+            // Snapshot for system-owned sub-batches: SpriteRenderSystem re-opens
+            // this batch with the same state plus an effect for shader sprites.
+            var cameraBatchState = new SpriteBatchState { TransformMatrix = viewMatrix };
             _spriteBatch.Begin(transformMatrix: viewMatrix);
             try
             {
@@ -104,7 +117,7 @@ public sealed class FrontendViewportRenderer : IDisposable
                     DrawEditorGridAndAxes(session);
 
                 scene.Render(_spriteBatch, _content);
-                scene.Systems.Render(_spriteBatch, _content);
+                scene.Systems.Render(_spriteBatch, _content, cameraBatchState);
                 scene.Systems.RenderUI(_spriteBatch, _content, UISpace.World);
 
                 if (!frame.PlayModeActive)
@@ -112,6 +125,11 @@ public sealed class FrontendViewportRenderer : IDisposable
 
                 if (!frame.PlayModeActive)
                     DrawCameraFovOverlays(scene, frame, gameViewport);
+
+                // Phase 3a tilemap grid overlay: guarded hook only — the overlay
+                // owns its draw calls inside this batch.
+                if (!frame.PlayModeActive)
+                    DrawTilemapGridOverlay(session, frame, gameViewport);
 
                 if (!frame.PlayModeActive)
                     scene.Systems.RenderUI(_spriteBatch, _content, UISpace.Screen);
@@ -291,8 +309,140 @@ public sealed class FrontendViewportRenderer : IDisposable
         }
     }
 
-    private void DrawHandle(Vector2 center)
-    {        var rect = new Rectangle((int)MathF.Round(center.X - HandleSize / 2f), (int)MathF.Round(center.Y - HandleSize / 2f), HandleSize, HandleSize);
+    /// <summary>
+    /// Phase 3a tilemap grid overlay hook. Guarded: editor mode (outer call),
+    /// the Tile Paint tool mode, and a paint-mode-enabled overlay frame only.
+    /// Draws inside the active camera batch via the adapter below; geometry
+    /// comes from TilemapOverlayModel over MapGridMath and data from the
+    /// FrontendGame-composed snapshot — this method never reads scene objects.
+    /// </summary>
+    private void DrawTilemapGridOverlay(SessionGlobals session, EditorViewportFrame frame, XnaViewport gameViewport)
+    {
+        var overlayFrame = TilemapOverlayFrame;
+        if (overlayFrame is null ||
+            !overlayFrame.PaintMode ||
+            !string.Equals(frame.GizmoMode, ViewportToolModes.TilePaint, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        // Visible world rect: same camera math as DrawEditorGridAndAxes. The
+        // overlay grows the window per projection (iso/dual) before culling.
+        var camera = session.EditorCamera;
+        var zoom = Math.Max(camera.Zoom, 0.01f);
+        var halfWidth = gameViewport.Width / (2f * zoom) + 1f;
+        var halfHeight = gameViewport.Height / (2f * zoom) + 1f;
+        _tilemapOverlayDrawTarget ??= new TilemapOverlayDrawTarget(_spriteBatch, _pixel, _theme, this);
+        _tilemapGridOverlay.Draw(
+            overlayFrame,
+            _tilemapOverlayDrawTarget,
+            camera.Position.X - halfWidth,
+            camera.Position.Y - halfHeight,
+            camera.Position.X + halfWidth,
+            camera.Position.Y + halfHeight);
+    }
+
+    /// <summary>
+    /// Bridge from the overlay's draw primitives onto the renderer's shared
+    /// pixel texture and SpriteBatch. Never opens or closes a batch — it only
+    /// adds draws to the camera batch the hook runs inside.
+    /// </summary>
+    private sealed class TilemapOverlayDrawTarget : ITilemapOverlayDrawTarget
+    {
+        private readonly SpriteBatch _spriteBatch;
+        private readonly Texture2D _pixel;
+        private readonly FrontendThemeState _theme;
+        private readonly FrontendViewportRenderer _owner;
+        private readonly Dictionary<string, Texture2D> _textureCache = new(StringComparer.OrdinalIgnoreCase);
+
+        public TilemapOverlayDrawTarget(
+            SpriteBatch spriteBatch,
+            Texture2D pixel,
+            FrontendThemeState theme,
+            FrontendViewportRenderer owner)
+        {
+            _spriteBatch = spriteBatch;
+            _pixel = pixel;
+            _theme = theme;
+            _owner = owner;
+        }
+
+        public void FillRect(Rectangle rectangle, Color color)
+        {
+            if (rectangle.Width <= 0 || rectangle.Height <= 0)
+                return;
+
+            _spriteBatch.Draw(_pixel, rectangle, color);
+            _owner.OverlayDrawsLastFrame++;
+        }
+
+        public void DrawLine(Vector2 start, Vector2 end, Color color)
+        {
+            var delta = end - start;
+            var length = delta.Length();
+            if (length < 0.01f)
+                return;
+
+            // One rotated 1×1 sprite stretched to (length, 2) along the segment,
+            // so diagonal iso/dual lattice lines stay a single draw call each.
+            var angle = MathF.Atan2(delta.Y, delta.X);
+            _spriteBatch.Draw(
+                _pixel,
+                start,
+                null,
+                color,
+                angle,
+                new Vector2(0f, 0.5f),
+                new Vector2(length, 2f),
+                SpriteEffects.None,
+                0f);
+            _owner.OverlayDrawsLastFrame++;
+        }
+
+        public void DrawSprite(Texture2D texture, Rectangle destination, Rectangle source, Color color)
+        {
+            _spriteBatch.Draw(texture, destination, source, color);
+            _owner.OverlayDrawsLastFrame++;
+        }
+
+        public Color ThemeColor(string token)
+        {
+            if (_theme.Current.Colors.TryGetValue(token, out var color))
+                return color;
+
+            return _theme.Current.Colors.TryGetValue("accent", out var accent)
+                ? accent
+                : Color.White;
+        }
+
+        public Texture2D? LoadTilesetTexture(string? tileSetPath)
+        {
+            if (string.IsNullOrWhiteSpace(tileSetPath))
+                return null;
+
+            if (_textureCache.TryGetValue(tileSetPath, out var cached))
+                return cached is { IsDisposed: false } ? cached : null;
+
+            try
+            {
+                // Same content lookup the runtime TileMapRenderSystem uses.
+                var relativePath = AssetManager.GetContentRelativePath(
+                    Path.GetFileNameWithoutExtension(tileSetPath),
+                    AssetType.Texture);
+                var texture = _owner._content.Load<Texture2D>(relativePath);
+                _textureCache[tileSetPath] = texture;
+                return texture;
+            }
+            catch (Exception exception)
+            {
+                Log.Warning($"[TilemapOverlay] tilesheet '{tileSetPath}' unavailable for ghost: {exception.Message}");
+                _textureCache[tileSetPath] = null!;
+                return null;
+            }
+        }
+    }
+
+    private void DrawHandle(Vector2 center)    {        var rect = new Rectangle((int)MathF.Round(center.X - HandleSize / 2f), (int)MathF.Round(center.Y - HandleSize / 2f), HandleSize, HandleSize);
         FillRect(rect, _theme.Current.Colors["pink"]);
     }
 

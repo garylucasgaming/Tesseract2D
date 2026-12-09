@@ -1,0 +1,10 @@
+Id: shader.uv
+DisplayName: UV
+Category: Shader/Input
+Description: The sprite pixel's TEXCOORD0 coordinates.
+Inputs: []
+Outputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+Properties: []

@@ -5,17 +5,112 @@ using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Engine.Core.Serialization;
 
 namespace Engine.Core.Gameplay
 {
+    /// <summary>
+    /// Draws scene maps. Phase 4b added ruleset-driven smart tiling, Phase 5
+    /// the global animation clock, and Phase 6a chunked render caching: static
+    /// map regions bake once into <c>RenderTarget2D</c>s (one per
+    /// <see cref="TileChunkMath.ChunkSize"/> × <see cref="TileChunkMath.ChunkSize"/>
+    /// chunk of cells) and draw as single textured quads; only chunks touched
+    /// by edits (or signature changes) re-bake.
+    ///
+    /// Pixel-identity contract with the per-cell paths (all three grid types):
+    /// - Chunk bakes and per-cell draws share one cell-draw code path
+    ///   (<see cref="DrawSquareCell"/> / <see cref="DrawIsoCell"/> /
+    ///   <see cref="DrawDualDisplayCell"/>) — same source rects, same
+    ///   destination rounding, same in-chunk draw order as the legacy loops.
+    /// - A bake positions each cell at <c>round(Origin + p) − chunkOrigin</c>
+    ///   inside its target and the quad draws at <c>round(Origin + chunkOrigin)</c>,
+    ///   so every cell lands exactly where the per-cell path puts it (adding
+    ///   an integer commutes with rounding). <c>Origin</c> is baked in; a
+    ///   changed <c>Origin</c> invalidates the map's chunks.
+    /// - Chunk quads draw in chunk row-major order, which preserves the iso
+    ///   row-major occlusion order for every overlapping cell pair (verified
+    ///   pair-by-pair: only non-overlapping pairs can swap order). Dual keeps
+    ///   its slot-0 skip; square cells never overlap.
+    /// - Animated cells are excluded from bakes (see <see cref="DrawIsoCell"/>
+    ///   docs) so the animation clock never dirties chunks.
+    /// - Render targets round-trip through 8-bit RGBA, so alpha-blended tile
+    ///   edges can quantize by 1/255 versus direct draws; opaque tiles are
+    ///   bit-exact. At non-integer camera zoom with linear filtering, texel
+    ///   blending at tile boundaries inside a chunk can differ sub-pixel.
+    /// </summary>
     public class TileMapRenderSystem
     {
         // Cache loaded textures to prevent reloading them every frame
         private readonly Dictionary<string, Texture2D> _textureCache = new Dictionary<string, Texture2D>();
 
+        // Phase 4b smart tiling: rulesets load per map through TileRulesetSerializer
+        // and are cached by absolute path + file timestamp, so editor saves pick up
+        // live without any editor dependency here. A failed load caches null so a
+        // missing file is only probed once per timestamp.
+        private readonly Dictionary<string, (DateTime Stamp, TileRuleset? Ruleset)> _rulesetCache = new();
+
+        // Phase 5 animated tiles: ONE global animation clock for every rendered
+        // map. All instances of an animated sheet tile read the same frame from
+        // this accumulator, so water animates in sync everywhere with no
+        // per-cell state and no extra grid memory. GameScene.Update feeds it
+        // the same delta the rest of the scene's time-dependent systems get;
+        // Render() itself stays delta-free and only reads the accumulated time.
+        private float _animationTotalSeconds;
+
+        // Phase 6a chunked render caching. Global escape hatch: bakes are
+        // pixel-identical to the per-cell paths (shared cell-draw code, order
+        // preserved), byte-budgeted with automatic per-cell fallback, and never
+        // reused across GraphicsDevices — so the default is ON. Flip to false
+        // to force every host back onto the per-cell paths.
+        public static bool ChunkedCachingEnabled { get; set; } = true;
+
+        // One store for every rendered map's baked chunks; keys are
+        // (map, chunkX, chunkY) and the byte budget is shared across maps, so
+        // total GPU memory for bakes is bounded by the budget alone.
+        private readonly TileMapChunkCache _chunkCache = new(TileMapChunkCache.DefaultBudgetBytes);
+
+        // Per-map chunk-cache bookkeeping: the render signature the chunks were
+        // baked against and the ruleset instance behind them (a reloaded
+        // ruleset — file mtime change — swaps the instance, which must treat
+        // the whole map as dirty).
+        private readonly Dictionary<Map, MapChunkState> _chunkStates = new();
+
+        private long _frameCounter;
+        private GraphicsDevice? _bakeDevice;
+        private SpriteBatch? _bakeBatch;
+
+        // Scratch reused by the per-frame dirty drain (no per-frame allocation).
+        private readonly List<MapCellRect> _drainedRects = new();
+
+        private sealed class MapChunkState
+        {
+            public MapSignature Signature;
+            public TileRuleset? LastRuleset;
+        }
+
+        private readonly record struct MapSignature(
+            int Width,
+            int Height,
+            int TileSize,
+            string TileSetPath,
+            MapGridType GridType,
+            float OriginX,
+            float OriginY);
+
+        /// <summary>Advances the global tile-animation clock (call once per update with the scene delta).</summary>
+        public void AdvanceAnimation(float deltaTime)
+        {
+            if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime <= 0f)
+                return;
+
+            // Clamp huge deltas (alt-tab stalls) so non-looping animations do
+            // not jump straight to their last frame.
+            _animationTotalSeconds += Math.Min(deltaTime, 1f);
+        }
 
         public void Render(SpriteBatch sb, ContentManager cm, IEnumerable<Map> maps)
         {
@@ -23,9 +118,22 @@ namespace Engine.Core.Gameplay
                 return;
 
             var sortedMaps = maps
-    .Where(m => m != null)
-    .OrderBy(m => m.LayerOrder)
-    .ToList();
+                .Where(m => m != null)
+                .OrderBy(m => m.LayerOrder)
+                .ToList();
+
+            if (!ChunkedCachingEnabled && _bakeDevice != null)
+            {
+                // Toggle turned off: drop every device-bound bake resource so
+                // no render targets linger.
+                DisposeBakePipeline();
+            }
+
+            _frameCounter++;
+
+            // Maps removed from the scene must not keep baked chunks (or GPU
+            // targets) alive.
+            PruneRemovedMaps(sortedMaps);
 
             foreach(var map in sortedMaps)
             {
@@ -41,48 +149,1033 @@ namespace Engine.Core.Gameplay
                 if(textureColumns <= 0)
                     textureColumns = 1;
 
+                // Smart tiling (Phase 4b): the map's ruleset governs cells whose
+                // custom int matches a family; everything else keeps the plain
+                // TileProperties mapping. Null when no ruleset is bound/loadable.
+                TileRuleset? ruleset = GetRuleset(map, cm);
+
                 int width = map.Width;
                 int height = map.Height;
 
-                for(int x = 0; x < width; x++)
+                // Maps draw at their authored world-space origin; cell (0,0) lands on
+                // Origin instead of the world origin. Parallax (ScrollFactor) needs a
+                // camera context this render system does not have yet — TODO: apply
+                // map.ScrollFactor relative to the active camera once a camera/parallax
+                // context is plumbed into Render().
+                float originX = map.Origin.X;
+                float originY = map.Origin.Y;
+
+                if (ChunkedCachingEnabled)
                 {
-                    for(int y = 0; y < height; y++)
+                    EnsureBakeDevice(sb.GraphicsDevice);
+                    EnsureChunkState(map, ruleset, width, height, tileSize, originX, originY);
+
+                    // True = the chunked path drew the map. False = the map is
+                    // over the bake budget (would thrash the LRU without a
+                    // camera/view signal to cull by) — fall back per-cell.
+                    if (TryRenderChunked(sb, map, ruleset, tilesetTexture, tileSize, textureColumns, width, height, originX, originY, _animationTotalSeconds))
+                        continue;
+
+                    // Dirty rects were not consumed on that path; drain them
+                    // below with the legacy path so the map's queue stays clean.
+                }
+
+                map.DrainRenderDirty(_drainedRects, out _);
+
+                switch (map.GridType)
+                {
+                    case MapGridType.Isometric:
+                        RenderIsometric(sb, map, ruleset, tilesetTexture, tileSize, textureColumns, width, height, originX, originY, _animationTotalSeconds);
+                        break;
+                    case MapGridType.DualGrid:
+                        RenderDualGrid(sb, map, ruleset, tilesetTexture, tileSize, textureColumns, width, height, originX, originY, _animationTotalSeconds);
+                        break;
+                    default:
+                        RenderSquare(sb, map, ruleset, tilesetTexture, tileSize, textureColumns, width, height, originX, originY, _animationTotalSeconds);
+                        break;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Phase 6a chunked render caching
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Renders the map through baked chunk targets. False when the map's
+        /// full bake would exceed the shared byte budget — without a camera or
+        /// view signal in <see cref="Render"/>, every drawn chunk must stay
+        /// cached for the whole frame, so an over-budget map would thrash the
+        /// LRU and re-bake every frame; those maps keep the per-cell path.
+        /// </summary>
+        private bool TryRenderChunked(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int width,
+            int height,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            // Lattice units: cells for square/iso, display tiles for dual
+            // (the dual renderer draws the inclusive (w+1) × (h+1) range).
+            bool dual = map.GridType == MapGridType.DualGrid;
+            int latticeCols = dual ? width + 1 : width;
+            int latticeRows = dual ? height + 1 : height;
+            if (latticeCols <= 0 || latticeRows <= 0)
+                return true; // nothing to draw
+
+            var (chunkCols, chunkRows) = TileChunkMath.ChunkLattice(latticeCols, latticeRows);
+            var maxBounds = TileChunkMath.ChunkQuadBounds(map.GridType, 0, 0, latticeCols, latticeRows, tileSize, tileSize);
+            var maxChunkBytes = (long)(Math.Ceiling(maxBounds.MaxX) - Math.Floor(maxBounds.MinX))
+                                * (long)(Math.Ceiling(maxBounds.MaxY) - Math.Floor(maxBounds.MinY)) * 4;
+            if ((long)chunkCols * chunkRows * maxChunkBytes > _chunkCache.BudgetBytes)
+                return false;
+
+            ConsumeDirtyChunks(map, map.GridType, width, height);
+
+            switch (map.GridType)
+            {
+                case MapGridType.Isometric:
+                    RenderIsometricChunked(sb, map, ruleset, tileset, tileSize, textureColumns, width, height, originX, originY, animationTime);
+                    break;
+                case MapGridType.DualGrid:
+                    RenderDualGridChunked(sb, map, ruleset, tileset, tileSize, textureColumns, width, height, originX, originY, animationTime);
+                    break;
+                default:
+                    RenderSquareChunked(sb, map, ruleset, tileset, tileSize, textureColumns, width, height, originX, originY, animationTime);
+                    break;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Square projection chunks: bake per chunk, draw one quad per chunk in
+        /// chunk row-major order (square cells never overlap, so the quad order
+        /// cannot affect pixels), then animated cells per-cell on top.
+        /// </summary>
+        private void RenderSquareChunked(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int width,
+            int height,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            var (chunkCols, chunkRows) = TileChunkMath.ChunkLattice(width, height);
+            for (var cy = 0; cy < chunkRows; cy++)
+            {
+                for (var cx = 0; cx < chunkCols; cx++)
+                {
+                    if (TryBakeChunk(sb, map, ruleset, tileset, tileSize, textureColumns, MapGridType.Square, width, height, originX, originY, animationTime, cx, cy, forceRebake: false, out var entry)
+                        && entry is { Target: not null })
                     {
-                        // The grid stores the logical Custom Int value
-                        int gridVal = map.Grid[x, y];
+                        sb.Draw(entry.Target, entry.QuadDest, Color.White);
+                    }
+                }
+            }
 
-                        // No fallback: initialize to an invalid tile index
-                        int tileIndex = -1;
+            DrawOverlayCells(sb, map, ruleset, tileset, tileSize, textureColumns, MapGridType.Square, width, height, originX, originY, animationTime);
+        }
 
-                        // Iterate through TileProperties where Key = Tile Index and Value = Custom Int
-                        if(map.TileProperties != null)
-                        {
-                            foreach(var kvp in map.TileProperties)
-                            {
-                                // Find the entry where the Value matches the grid's custom int
-                                if(kvp.Value == gridVal)
-                                {
-                                    tileIndex = kvp.Key; // The Key is the actual spritesheet tile index to draw
-                                    break;
-                                }
-                            }
-                        }
-
-                        // If no matching mapping was found, draw nothing for this grid cell
-                        if(tileIndex < 0)
-                            continue;
-
-                        int tileX = (tileIndex % textureColumns) * tileSize;
-                        int tileY = (tileIndex / textureColumns) * tileSize;
-
-                        var sourceRect = new Rectangle(tileX, tileY, tileSize, tileSize);
-                        var destRect = new Rectangle(x * tileSize, y * tileSize, tileSize, tileSize);
-
-                        sb.Draw(tilesetTexture, destRect, sourceRect, Color.White);
+        /// <summary>
+        /// Isometric chunks: same bake-and-quad flow, quads in chunk row-major
+        /// order so the original row-major occlusion holds across chunk seams.
+        /// Chunks containing animated cells re-bake every frame (with the
+        /// current animation frame baked in) — overlaying animated cells on top
+        /// of the quads would break occlusion order, because iso tile quads
+        /// overlap and later rows must draw over earlier animated cells.
+        /// </summary>
+        private void RenderIsometricChunked(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int width,
+            int height,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            var (chunkCols, chunkRows) = TileChunkMath.ChunkLattice(width, height);
+            for (var cy = 0; cy < chunkRows; cy++)
+            {
+                for (var cx = 0; cx < chunkCols; cx++)
+                {
+                    _chunkCache.TryGetEntry(map, cx, cy, out var existing);
+                    var forceRebake = existing?.RebakesEveryFrame == true;
+                    if (TryBakeChunk(sb, map, ruleset, tileset, tileSize, textureColumns, MapGridType.Isometric, width, height, originX, originY, animationTime, cx, cy, forceRebake, out var entry)
+                        && entry is { Target: not null })
+                    {
+                        sb.Draw(entry.Target, entry.QuadDest, Color.White);
                     }
                 }
             }
         }
+
+        /// <summary>
+        /// DualGrid chunks over the inclusive (w+1) × (h+1) display-tile
+        /// lattice, quads in chunk row-major order, then animated display
+        /// tiles per-cell on top (dual quads touch but never overlap).
+        /// </summary>
+        private void RenderDualGridChunked(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int width,
+            int height,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            var (chunkCols, chunkRows) = TileChunkMath.ChunkLattice(width + 1, height + 1);
+            for (var cy = 0; cy < chunkRows; cy++)
+            {
+                for (var cx = 0; cx < chunkCols; cx++)
+                {
+                    if (TryBakeChunk(sb, map, ruleset, tileset, tileSize, textureColumns, MapGridType.DualGrid, width + 1, height + 1, originX, originY, animationTime, cx, cy, forceRebake: false, out var entry)
+                        && entry is { Target: not null })
+                    {
+                        sb.Draw(entry.Target, entry.QuadDest, Color.White);
+                    }
+                }
+            }
+
+            DrawOverlayCells(sb, map, ruleset, tileset, tileSize, textureColumns, MapGridType.DualGrid, width + 1, height + 1, originX, originY, animationTime);
+        }
+
+        /// <summary>
+        /// Draws the cells a chunk's bake excluded (square/dual animated tiles)
+        /// per-cell on top of the chunk quads, in chunk order. Their dest rects
+        /// never overlap other tiles' quads, so this is pixel-identical to the
+        /// per-cell path while animated tiles keep animating.
+        /// </summary>
+        private void DrawOverlayCells(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            MapGridType type,
+            int latticeCols,
+            int latticeRows,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            var (chunkCols, chunkRows) = TileChunkMath.ChunkLattice(latticeCols, latticeRows);
+            for (var cy = 0; cy < chunkRows; cy++)
+            {
+                for (var cx = 0; cx < chunkCols; cx++)
+                {
+                    if (!_chunkCache.TryGetEntry(map, cx, cy, out var entry) || entry == null || entry.OverlayCells.Count == 0)
+                        continue;
+
+                    foreach (var cell in entry.OverlayCells)
+                    {
+                        if (type == MapGridType.DualGrid)
+                        {
+                            DrawDualDisplayCell(sb, map, ruleset, tileset, tileSize, textureColumns, cell.X, cell.Y, originX, originY, animationTime, offsetX: 0, offsetY: 0, recordAnimated: null, out _);
+                        }
+                        else
+                        {
+                            DrawSquareCell(sb, map, ruleset, tileset, tileSize, textureColumns, cell.X, cell.Y, originX, originY, animationTime, offsetX: 0, offsetY: 0, recordAnimated: null, out _);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Bakes chunk (cx, cy) if it has no usable target and returns its
+        /// cache entry. False when the chunk could not get a render target
+        /// under the byte budget — that chunk's cells were drawn per-cell
+        /// directly to <paramref name="sb"/> instead (pixel-identical, just
+        /// uncached).
+        ///
+        /// Bake mechanics: the map's <c>Origin</c> is baked into the target.
+        /// Each cell draws at <c>round(Origin + p) − round(Origin + chunkMin)</c>
+        /// inside the target and the entry's <see cref="TileMapChunkCache.ChunkEntry.QuadDest"/>
+        /// is <c>round(Origin + chunkMin)</c>, so drawing the quad reproduces
+        /// the per-cell path's exact integer dest rects.
+        /// </summary>
+        private bool TryBakeChunk(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            MapGridType type,
+            int latticeCols,
+            int latticeRows,
+            float originX,
+            float originY,
+            float animationTime,
+            int cx,
+            int cy,
+            bool forceRebake,
+            out TileMapChunkCache.ChunkEntry? entry)
+        {
+            entry = null;
+
+            _chunkCache.TryGetEntry(map, cx, cy, out var existing);
+            RenderTarget2D? reuseTarget = null;
+            if (existing != null)
+            {
+                // Device-context loss guard: a lost target's contents are gone.
+                if (existing.Target is { IsContentLost: true })
+                {
+                    _chunkCache.Remove(map, cx, cy);
+                }
+                else if (!forceRebake)
+                {
+                    existing.LastUseFrame = _frameCounter;
+                    _chunkCache.Touch(map, cx, cy, _frameCounter);
+                    entry = existing;
+                    return true;
+                }
+                else if (existing.Target != null)
+                {
+                    // Per-frame rebake (iso animated chunks): redraw into the
+                    // SAME target instead of reallocating GPU memory each frame.
+                    reuseTarget = existing.Target;
+                }
+            }
+
+            var chunkRect = TileChunkMath.ChunkCellRect(cx, cy, latticeCols, latticeRows);
+            if (chunkRect.Width <= 0 || chunkRect.Height <= 0)
+                return true; // nothing in this chunk (empty lattice overlap)
+
+            var bounds = TileChunkMath.ChunkQuadBounds(type, cx, cy, latticeCols, latticeRows, tileSize, tileSize);
+            var destX = (int)MathF.Round(originX + bounds.MinX);
+            var destY = (int)MathF.Round(originY + bounds.MinY);
+            var destW = (int)MathF.Round(originX + bounds.MaxX) - destX;
+            var destH = (int)MathF.Round(originY + bounds.MaxY) - destY;
+            if (destW <= 0 || destH <= 0)
+                return true;
+
+            var device = sb.GraphicsDevice;
+            var target = reuseTarget;
+            if (target == null)
+            {
+                target = _chunkCache.CreateTarget(map, cx, cy, device, destW, destH, _frameCounter);
+                if (target == null)
+                {
+                    // Budget refusal: draw this chunk's cells directly this frame.
+                    DrawCellsLive(sb, map, ruleset, tileset, tileSize, textureColumns, type, chunkRect, originX, originY, animationTime);
+                    return false;
+                }
+            }
+
+            var overlayCells = new List<MapCell>();
+            int drawn;
+            bool animatedFound = false;
+            var savedViewport = device.Viewport;
+            var savedScissor = device.ScissorRectangle;
+            var savedTargets = device.GetRenderTargets();
+            try
+            {
+                // Bakes use a private SpriteBatch: the caller's batch is open
+                // (deferred) and must not flush into the chunk target.
+                if (savedTargets.Length == 0)
+                    device.SetRenderTarget(target);
+                else
+                    device.SetRenderTargets(target);
+                _bakeBatch!.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+                switch (type)
+                {
+                    case MapGridType.Isometric:
+                        drawn = DrawIsometricCellRange(
+                            _bakeBatch, map, ruleset, tileset, tileSize, textureColumns,
+                            chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
+                            originX, originY, animationTime, -destX, -destY,
+                            recordAnimated: null, out animatedFound);
+                        break;
+                    case MapGridType.DualGrid:
+                        drawn = DrawDualDisplayRange(
+                            _bakeBatch, map, ruleset, tileset, tileSize, textureColumns,
+                            chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
+                            originX, originY, animationTime, -destX, -destY,
+                            overlayCells, out animatedFound);
+                        break;
+                    default:
+                        drawn = DrawSquareCellRange(
+                            _bakeBatch, map, ruleset, tileset, tileSize, textureColumns,
+                            chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
+                            originX, originY, animationTime, -destX, -destY,
+                            overlayCells, out animatedFound);
+                        break;
+                }
+
+                _bakeBatch.End();
+            }
+            finally
+            {
+                // Restore exactly what the host had bound (back buffer for all
+                // current hosts), and undo SetRenderTarget's viewport/scissor
+                // rewiring: hosts render through a letterboxed game viewport
+                // that must survive the bake untouched.
+                if (savedTargets.Length == 0)
+                    device.SetRenderTarget(null);
+                else
+                    device.SetRenderTargets(savedTargets);
+                device.Viewport = savedViewport;
+                device.ScissorRectangle = savedScissor;
+            }
+
+            var quadDest = new Rectangle(destX, destY, destW, destH);
+            if (drawn == 0 && overlayCells.Count == 0)
+            {
+                // Empty chunk: keep a target-less entry so it is not re-baked
+                // every frame, but never draw it. Register replaces (and
+                // disposes) whatever target the old entry held.
+                if (!ReferenceEquals(reuseTarget, target))
+                    target.Dispose();
+                entry = _chunkCache.Register(map, cx, cy, target: null, quadDest, rebakesEveryFrame: false, overlayCells, _frameCounter);
+                return true;
+            }
+
+            // Iso chunks with animated cells change every frame; rebake them
+            // per frame with the live animation frame (see RenderIsometricChunked).
+            var rebakesEveryFrame = type == MapGridType.Isometric && animatedFound;
+            entry = _chunkCache.Register(map, cx, cy, target, quadDest, rebakesEveryFrame, overlayCells, _frameCounter);
+            return true;
+        }
+
+        /// <summary>Draws a chunk's cells per-cell (budget-refusal fallback) with plain legacy semantics.</summary>
+        private static void DrawCellsLive(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            MapGridType type,
+            MapCellRect chunkRect,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            switch (type)
+            {
+                case MapGridType.Isometric:
+                    DrawIsometricCellRange(sb, map, ruleset, tileset, tileSize, textureColumns,
+                        chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
+                        originX, originY, animationTime, 0, 0, null, out _);
+                    break;
+                case MapGridType.DualGrid:
+                    DrawDualDisplayRange(sb, map, ruleset, tileset, tileSize, textureColumns,
+                        chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
+                        originX, originY, animationTime, 0, 0, null, out _);
+                    break;
+                default:
+                    DrawSquareCellRange(sb, map, ruleset, tileset, tileSize, textureColumns,
+                        chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
+                        originX, originY, animationTime, 0, 0, null, out _);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Translates the map's queued dirty cell rects into chunk invalidation.
+        /// Map queues RAW logical-cell rects (projection-agnostic); the
+        /// projection decides which lattice units re-resolve:
+        /// - square/iso: smart tiling samples the 4-neighbourhood, so a changed
+        ///   cell can change its neighbours' display — expand by one cell.
+        /// - dual: a changed cell is a corner of the display tiles at
+        ///   (x..x+1, y..y+1) — extend right/down by one display tile.
+        /// </summary>
+        private void ConsumeDirtyChunks(Map map, MapGridType type, int width, int height)
+        {
+            if (!map.DrainRenderDirty(_drainedRects, out var allDirty))
+                return;
+
+            if (allDirty)
+            {
+                _chunkCache.RemoveMap(map);
+                _drainedRects.Clear();
+                return;
+            }
+
+            bool dual = type == MapGridType.DualGrid;
+            int latticeCols = dual ? width + 1 : width;
+            int latticeRows = dual ? height + 1 : height;
+
+            foreach (var rect in _drainedRects)
+            {
+                var unitX = dual ? rect.X : rect.X - 1;
+                var unitY = dual ? rect.Y : rect.Y - 1;
+                var unitW = dual ? rect.Width + 1 : rect.Width + 2;
+                var unitH = dual ? rect.Height + 1 : rect.Height + 2;
+
+                var range = TileChunkMath.ChunksForLatticeRect(unitX, unitY, unitW, unitH, latticeCols, latticeRows);
+                for (var cy = range.MinChunkY; cy <= range.MaxChunkY; cy++)
+                {
+                    for (var cx = range.MinChunkX; cx <= range.MaxChunkX; cx++)
+                    {
+                        _chunkCache.Remove(map, cx, cy);
+                    }
+                }
+            }
+
+            _drainedRects.Clear();
+        }
+
+        private void EnsureChunkState(Map map, TileRuleset? ruleset, int width, int height, int tileSize, float originX, float originY)
+        {
+            var signature = new MapSignature(width, height, tileSize, map.TileSetPath, map.GridType, originX, originY);
+            if (!_chunkStates.TryGetValue(map, out var state))
+            {
+                state = new MapChunkState { Signature = signature, LastRuleset = ruleset };
+                _chunkStates[map] = state;
+                return;
+            }
+
+            // Any baked-affecting map change (size, tile size, sheet, projection,
+            // origin — queued as full-dirty by Map) or a reloaded ruleset (the
+            // ruleset cache swaps instances on file mtime change) invalidates
+            // every baked chunk of the map.
+            if (state.Signature != signature || !ReferenceEquals(state.LastRuleset, ruleset))
+            {
+                _chunkCache.RemoveMap(map);
+                state.Signature = signature;
+                state.LastRuleset = ruleset;
+            }
+        }
+
+        private void PruneRemovedMaps(List<Map> currentMaps)
+        {
+            if (_chunkStates.Count == 0)
+                return;
+
+            List<Map>? doomed = null;
+            foreach (var map in _chunkStates.Keys)
+            {
+                bool alive = false;
+                foreach (var current in currentMaps)
+                {
+                    if (ReferenceEquals(current, map))
+                    {
+                        alive = true;
+                        break;
+                    }
+                }
+
+                if (!alive)
+                {
+                    doomed ??= new List<Map>();
+                    doomed.Add(map);
+                }
+            }
+
+            if (doomed == null)
+                return;
+
+            foreach (var map in doomed)
+            {
+                _chunkCache.RemoveMap(map);
+                _chunkStates.Remove(map);
+            }
+        }
+
+        private void EnsureBakeDevice(GraphicsDevice device)
+        {
+            if (ReferenceEquals(_bakeDevice, device) && _bakeBatch != null)
+                return;
+
+            // Render targets are device-bound: never reuse them across devices.
+            DisposeBakePipeline();
+            _bakeDevice = device;
+            _bakeBatch = new SpriteBatch(device);
+            device.DeviceReset += OnBakeDeviceReset;
+        }
+
+        private void OnBakeDeviceReset(object? sender, EventArgs e)
+        {
+            // Target CONTENT is lost on device reset — drop every baked chunk
+            // (targets stay device-keyed to this same GraphicsDevice instance;
+            // a device swap goes through EnsureBakeDevice instead).
+            _chunkCache.Clear();
+        }
+
+        private void DisposeBakePipeline()
+        {
+            if (_bakeDevice != null)
+            {
+                _bakeDevice.DeviceReset -= OnBakeDeviceReset;
+            }
+
+            _bakeDevice = null;
+            _bakeBatch?.Dispose();
+            _bakeBatch = null;
+            _chunkCache.Clear();
+        }
+
+        // ------------------------------------------------------------------
+        // Cell drawing — the single draw code path for bakes, overlays, chunk
+        // fallbacks and the legacy per-cell paths.
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Square projection — the legacy path, plus Phase 4b smart tiling:
+        /// logical cell (x, y) resolves to a sheet tile via the ruleset family
+        /// (when one governs its custom int), falling back to TileProperties,
+        /// and draws at Origin + (x, y) * tileSize. Column-major order (x
+        /// outer, y inner) as the legacy loop.
+        /// </summary>
+        private static void RenderSquare(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tilesetTexture,
+            int tileSize,
+            int textureColumns,
+            int width,
+            int height,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            DrawSquareCellRange(sb, map, ruleset, tilesetTexture, tileSize, textureColumns,
+                0, width, 0, height, originX, originY, animationTime, offsetX: 0, offsetY: 0,
+                recordAnimated: null, out _);
+        }
+
+        /// <summary>
+        /// 2:1 diamond projection (MapGridMath.CellToWorld): the tile quad for
+        /// logical cell (x, y) is the W×H bounding box whose top-left is
+        /// Origin + ((x−y)·w/2, (x+y)·h/2). Requires a 2:1 diamond-authored
+        /// tilesheet. Draw order is row-major (y outer, x inner) so lower rows
+        /// occlude upper rows. Smart tiling (Phase 4b) resolves family cells
+        /// through the ruleset like the square path.
+        /// </summary>
+        private static void RenderIsometric(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tilesetTexture,
+            int tileSize,
+            int textureColumns,
+            int width,
+            int height,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            DrawIsometricCellRange(sb, map, ruleset, tilesetTexture, tileSize, textureColumns,
+                0, width, 0, height, originX, originY, animationTime, offsetX: 0, offsetY: 0,
+                recordAnimated: null, out _);
+        }
+
+        /// <summary>
+        /// DualGrid projection: display tiles are offset half a tile from the
+        /// logical lattice and each one resolves from its 4 surrounding logical
+        /// cells (TL, TR, BL, BR) into the 16-slot dual layout index
+        /// (TL&lt;&lt;3)|(TR&lt;&lt;2)|(BL&lt;&lt;1)|BR — a logical cell is filled when its
+        /// custom int is non-zero. The tilesheet must be authored as those 16
+        /// slots in row-major order; slot 0 (all empty) draws nothing. The
+        /// logical grid [0, w) × [0, h) needs display tiles (0..w, 0..h)
+        /// inclusive, hence the inclusive loops.
+        /// Smart tiling (Phase 4b): when the map has a ruleset with a dual
+        /// family, the first filled logical corner whose custom int is governed
+        /// by a dual-mode family resolves the display tile through that family
+        /// (template + overrides + variants); other display tiles keep the
+        /// legacy slot → sheet-slot mapping.
+        /// </summary>
+        private static void RenderDualGrid(
+            SpriteBatch sb,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tilesetTexture,
+            int tileSize,
+            int textureColumns,
+            int width,
+            int height,
+            float originX,
+            float originY,
+            float animationTime)
+        {
+            DrawDualDisplayRange(sb, map, ruleset, tilesetTexture, tileSize, textureColumns,
+                0, width + 1, 0, height + 1, originX, originY, animationTime, offsetX: 0, offsetY: 0,
+                recordAnimated: null, out _);
+        }
+
+        /// <summary>
+        /// Square cells [x0,x1) × [y0,y1) in the legacy column-major order.
+        /// <paramref name="offsetX"/>/<paramref name="offsetY"/> shift the
+        /// rounded world dest rects: 0 for live draws, the negated chunk-quad
+        /// top-left for bakes (adding an integer commutes with rounding, so the
+        /// bake reproduces the per-cell dest rects exactly).
+        /// <paramref name="recordAnimated"/> non-null = bake mode: animated
+        /// cells are appended to the list instead of drawn (excluded from the
+        /// bake — their source rect changes every animation frame). Returns the
+        /// number of draws issued.
+        /// </summary>
+        private static int DrawSquareCellRange(
+            SpriteBatch batch,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int x0,
+            int x1,
+            int y0,
+            int y1,
+            float originX,
+            float originY,
+            float animationTime,
+            int offsetX,
+            int offsetY,
+            List<MapCell>? recordAnimated,
+            out bool animatedFound)
+        {
+            animatedFound = false;
+            var drawn = 0;
+            for (var x = x0; x < x1; x++)
+            {
+                for (var y = y0; y < y1; y++)
+                {
+                    var drew = DrawSquareCell(batch, map, ruleset, tileset, tileSize, textureColumns,
+                        x, y, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated);
+                    animatedFound |= cellAnimated;
+                    if (drew)
+                        drawn++;
+                }
+            }
+
+            return drawn;
+        }
+
+        /// <summary>Single square cell (inner body shared by bakes and live draws).</summary>
+        private static bool DrawSquareCell(
+            SpriteBatch batch,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int x,
+            int y,
+            float originX,
+            float originY,
+            float animationTime,
+            int offsetX,
+            int offsetY,
+            List<MapCell>? recordAnimated,
+            out bool animatedFound)
+        {
+            animatedFound = false;
+            if (!TileDisplayResolver.TryResolveBaseTile(map, ruleset, map.Grid[x, y], x, y, textureColumns, out var baseTile))
+                return false;
+
+            if (TileDisplayResolver.IsAnimatedTile(ruleset, baseTile))
+            {
+                animatedFound = true;
+                if (recordAnimated != null)
+                {
+                    recordAnimated.Add(new MapCell(x, y));
+                    return false;
+                }
+            }
+
+            var destRect = new Rectangle(
+                (int)MathF.Round(originX + x * tileSize) + offsetX,
+                (int)MathF.Round(originY + y * tileSize) + offsetY,
+                tileSize,
+                tileSize);
+
+            batch.Draw(tileset, destRect,
+                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns),
+                Color.White);
+            return true;
+        }
+
+        /// <summary>
+        /// Isometric cells [x0,x1) × [y0,y1) in the legacy row-major order (y
+        /// outer, x inner — lower rows occlude upper rows).
+        /// <paramref name="recordAnimated"/> stays null everywhere: iso bakes
+        /// draw animated cells with the live frame (order inside the chunk must
+        /// match the per-cell path exactly) and flag them via
+        /// <paramref name="animatedFound"/> so the chunk re-bakes every frame.
+        /// </summary>
+        private static int DrawIsometricCellRange(
+            SpriteBatch batch,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int x0,
+            int x1,
+            int y0,
+            int y1,
+            float originX,
+            float originY,
+            float animationTime,
+            int offsetX,
+            int offsetY,
+            List<MapCell>? recordAnimated,
+            out bool animatedFound)
+        {
+            animatedFound = false;
+            var drawn = 0;
+            for (var y = y0; y < y1; y++)
+            {
+                for (var x = x0; x < x1; x++)
+                {
+                    var drew = DrawIsoCell(batch, map, ruleset, tileset, tileSize, textureColumns,
+                        x, y, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated);
+                    animatedFound |= cellAnimated;
+                    if (drew)
+                        drawn++;
+                }
+            }
+
+            return drawn;
+        }
+
+        /// <summary>Single isometric cell (inner body shared by bakes and live draws).</summary>
+        private static bool DrawIsoCell(
+            SpriteBatch batch,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int x,
+            int y,
+            float originX,
+            float originY,
+            float animationTime,
+            int offsetX,
+            int offsetY,
+            List<MapCell>? recordAnimated,
+            out bool animatedFound)
+        {
+            animatedFound = false;
+            if (!TileDisplayResolver.TryResolveBaseTile(map, ruleset, map.Grid[x, y], x, y, textureColumns, out var baseTile))
+                return false;
+
+            if (TileDisplayResolver.IsAnimatedTile(ruleset, baseTile))
+            {
+                animatedFound = true;
+                if (recordAnimated != null)
+                {
+                    recordAnimated.Add(new MapCell(x, y));
+                    return false;
+                }
+            }
+
+            var topLeft = MapGridMath.CellToWorld(MapGridType.Isometric, x, y, tileSize, tileSize);
+            var destRect = new Rectangle(
+                (int)MathF.Round(originX + topLeft.X) + offsetX,
+                (int)MathF.Round(originY + topLeft.Y) + offsetY,
+                tileSize,
+                tileSize);
+
+            batch.Draw(tileset, destRect,
+                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns),
+                Color.White);
+            return true;
+        }
+
+        /// <summary>
+        /// DualGrid display tiles [dx0,dx1) × [dy0,dy1) in the legacy order (dy
+        /// outer, dx inner), including the slot-0 skip. Bake mode records
+        /// animated display tiles into <paramref name="recordAnimated"/>.
+        /// </summary>
+        private static int DrawDualDisplayRange(
+            SpriteBatch batch,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int dx0,
+            int dx1,
+            int dy0,
+            int dy1,
+            float originX,
+            float originY,
+            float animationTime,
+            int offsetX,
+            int offsetY,
+            List<MapCell>? recordAnimated,
+            out bool animatedFound)
+        {
+            animatedFound = false;
+            var drawn = 0;
+            for (var dy = dy0; dy < dy1; dy++)
+            {
+                for (var dx = dx0; dx < dx1; dx++)
+                {
+                    var drew = DrawDualDisplayCell(batch, map, ruleset, tileset, tileSize, textureColumns,
+                        dx, dy, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated);
+                    animatedFound |= cellAnimated;
+                    if (drew)
+                        drawn++;
+                }
+            }
+
+            return drawn;
+        }
+
+        /// <summary>Single DualGrid display tile (inner body shared by bakes, overlays and live draws).</summary>
+        private static bool DrawDualDisplayCell(
+            SpriteBatch batch,
+            Map map,
+            TileRuleset? ruleset,
+            Texture2D tileset,
+            int tileSize,
+            int textureColumns,
+            int dx,
+            int dy,
+            float originX,
+            float originY,
+            float animationTime,
+            int offsetX,
+            int offsetY,
+            List<MapCell>? recordAnimated,
+            out bool animatedFound)
+        {
+            animatedFound = false;
+            MapGridMath.DualCornerCells(dx, dy, out var tl, out var tr, out var bl, out var br);
+
+            // Smart-tiling attempt: a dual-mode family governing one of
+            // the four corner cells owns this display tile.
+            if (TileDisplayResolver.TryResolveBaseDualTile(map, ruleset, tl, tr, bl, br, dx, dy, textureColumns, out var familyBase))
+            {
+                if (TileDisplayResolver.IsAnimatedTile(ruleset, familyBase))
+                {
+                    animatedFound = true;
+                    if (recordAnimated != null)
+                    {
+                        recordAnimated.Add(new MapCell(dx, dy));
+                        return false;
+                    }
+                }
+
+                batch.Draw(tileset, DualDestRect(originX, originY, dx, dy, tileSize, offsetX, offsetY),
+                    TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, familyBase, animationTime), tileSize, textureColumns),
+                    Color.White);
+                return true;
+            }
+
+            int slot = MapGridMath.DualSlotIndex(
+                map.GetGridValue(tl.X, tl.Y) != 0,
+                map.GetGridValue(tr.X, tr.Y) != 0,
+                map.GetGridValue(bl.X, bl.Y) != 0,
+                map.GetGridValue(br.X, br.Y) != 0);
+            if (slot == 0)
+                return false;
+
+            // Phase 5: legacy dual slots remap through the ruleset's
+            // animations too (a ruleset may animate a tile the legacy
+            // path draws); without a ruleset there is no animation
+            // source and the index passes through untouched.
+            if (TileDisplayResolver.IsAnimatedTile(ruleset, slot))
+            {
+                animatedFound = true;
+                if (recordAnimated != null)
+                {
+                    recordAnimated.Add(new MapCell(dx, dy));
+                    return false;
+                }
+            }
+
+            batch.Draw(tileset, DualDestRect(originX, originY, dx, dy, tileSize, offsetX, offsetY),
+                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, slot, animationTime), tileSize, textureColumns),
+                Color.White);
+            return true;
+        }
+
+        private static Rectangle DualDestRect(float originX, float originY, int dx, int dy, int tileSize, int offsetX, int offsetY)
+        {
+            var topLeft = MapGridMath.DisplayTileToWorld(dx, dy, tileSize, tileSize);
+            return new Rectangle(
+                (int)MathF.Round(originX + topLeft.X) + offsetX,
+                (int)MathF.Round(originY + topLeft.Y) + offsetY,
+                tileSize,
+                tileSize);
+        }
+
+        /// <summary>
+        /// Loads (and caches by timestamp) the ruleset bound to the map's
+        /// <c>TileRulesetPath</c>. Relative paths resolve against the map's
+        /// project root (the editor saves rule assets under the project
+        /// directory), falling back to the content root. Never throws: an
+        /// unreadable file just renders without smart tiling.
+        /// </summary>
+        private TileRuleset? GetRuleset(Map map, ContentManager cm)
+        {
+            var rawPath = map.TileRulesetPath;
+            if (string.IsNullOrWhiteSpace(rawPath))
+                return null;
+
+            string absolutePath;
+            if (Path.IsPathRooted(rawPath))
+            {
+                absolutePath = rawPath;
+            }
+            else
+            {
+                var projectRoot = map.ContextScene?.Context?.CurrentProjectRoot;
+                absolutePath = !string.IsNullOrEmpty(projectRoot)
+                    ? Path.Combine(projectRoot, rawPath)
+                    : Path.Combine(cm.RootDirectory, rawPath);
+            }
+
+            DateTime stamp;
+            try
+            {
+                stamp = File.GetLastWriteTimeUtc(absolutePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                return null;
+            }
+
+            if (_rulesetCache.TryGetValue(absolutePath, out var cached) && cached.Stamp == stamp)
+                return cached.Ruleset;
+
+            TileRuleset? ruleset = null;
+            if (File.Exists(absolutePath))
+            {
+                try
+                {
+                    ruleset = TileRulesetSerializer.Load(absolutePath);
+                }
+                catch (Exception ex)
+                {
+                    // Version mismatches rethrow from the serializer; degrade to
+                    // legacy rendering instead of breaking the frame.
+                    Log.Error($"[TileMapRenderSystem] Failed to load ruleset '{absolutePath}': {ex.Message}");
+                    ruleset = null;
+                }
+            }
+
+            _rulesetCache[absolutePath] = (stamp, ruleset);
+            return ruleset;
+        }
+
         private Texture2D GetOrLoadTexture(ContentManager cm, string assetPath)
         {
             if(string.IsNullOrEmpty(assetPath))
@@ -111,4 +1204,3 @@ namespace Engine.Core.Gameplay
         }
     }
 }
-

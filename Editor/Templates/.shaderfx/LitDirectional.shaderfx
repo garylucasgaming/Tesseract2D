@@ -1,0 +1,163 @@
+Version: 1
+Name: "{ClassName}"
+Nodes:
+- Id: master
+  Type: shader.master
+  X: 700
+  Y: 128
+  Inputs:
+  - Id: BaseColor
+    Name: Base Color
+    Type: data:float4
+    Required: true
+  - Id: Normal
+    Name: Normal
+    Type: data:float3
+  - Id: Lighting
+    Name: Lighting
+    Type: data:float3
+  - Id: Emission
+    Name: Emission
+    Type: data:float3
+  - Id: Alpha
+    Name: Alpha
+    Type: data:number
+  - Id: AlphaClip
+    Name: Alpha Clip
+    Type: data:number
+  Outputs: []
+  Properties: {}
+- Id: sprite
+  Type: shader.spriteTexture
+  X: 64
+  Y: 32
+  Inputs:
+  - Id: uv
+    Name: UV
+    Type: data:float2
+  Outputs:
+  - Id: rgba
+    Name: RGBA
+    Type: data:float4
+  - Id: rgb
+    Name: RGB
+    Type: data:float3
+  - Id: r
+    Name: R
+    Type: data:number
+  - Id: g
+    Name: G
+    Type: data:number
+  - Id: b
+    Name: B
+    Type: data:number
+  - Id: a
+    Name: A
+    Type: data:number
+  Properties: {}
+- Id: normalMap
+  Type: shader.param.texture2d
+  X: 64
+  Y: 320
+  Inputs: []
+  Outputs:
+  - Id: tex
+    Name: Texture
+    Type: data:texture2d
+  Properties:
+    name: NormalMap
+- Id: unpacked
+  Type: shader.sampleNormalMap
+  X: 264
+  Y: 288
+  Inputs:
+  - Id: tex
+    Name: Texture
+    Type: data:texture2d
+    Required: true
+  - Id: uv
+    Name: UV
+    Type: data:float2
+  - Id: strength
+    Name: Strength
+    Type: data:number
+  Outputs:
+  - Id: normal
+    Name: Normal
+    Type: data:float3
+  Properties:
+    unpack: RGB-DirectX
+- Id: lightDir
+  Type: shader.lightDirection
+  X: 64
+  Y: 520
+  Inputs: []
+  Outputs:
+  - Id: direction
+    Name: Direction
+    Type: data:float3
+  Properties:
+    name: LightDirection
+    default: [0, 0, 1]
+- Id: lightColor
+  Type: shader.lightColor
+  X: 64
+  Y: 656
+  Inputs: []
+  Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float3
+  Properties:
+    name: LightColor
+    default: [1, 1, 1]
+- Id: ambient
+  Type: shader.lightAmbient
+  X: 64
+  Y: 776
+  Inputs: []
+  Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float3
+  Properties:
+    value: '#333333'
+- Id: nl
+  Type: shader.lightNL
+  X: 464
+  Y: 520
+  Inputs:
+  - Id: normal
+    Name: Normal
+    Type: data:float3
+  - Id: direction
+    Name: Light Direction
+    Type: data:float3
+  - Id: color
+    Name: Light Color
+    Type: data:float3
+  - Id: ambient
+    Name: Ambient
+    Type: data:float3
+  Outputs:
+  - Id: light
+    Name: Light
+    Type: data:float3
+  Properties: {}
+Edges:
+- From: sprite.rgba
+  To: master.BaseColor
+- From: unpacked.normal
+  To: master.Normal
+- From: nl.light
+  To: master.Lighting
+- From: normalMap.tex
+  To: unpacked.tex
+- From: unpacked.normal
+  To: nl.normal
+- From: lightDir.direction
+  To: nl.direction
+- From: lightColor.color
+  To: nl.color
+- From: ambient.color
+  To: nl.ambient

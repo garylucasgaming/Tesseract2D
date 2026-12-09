@@ -98,7 +98,7 @@ namespace Engine.Core.ECS.Systems
             }
         }
 
-        public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch)
+        public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch, SpriteBatchState? batchState = null)
         {
             // SystemsManager.Render always runs; the stop watcher lives here.
             TickWhenNotPlaying();

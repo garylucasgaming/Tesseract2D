@@ -1,0 +1,14 @@
+Id: shader.math.normalize
+DisplayName: Normalize
+Category: Shader/Math
+Description: Scales a vector to unit length.
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

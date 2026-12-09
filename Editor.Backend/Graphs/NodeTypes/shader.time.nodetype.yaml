@@ -1,0 +1,10 @@
+Id: shader.time
+DisplayName: Time
+Category: Shader/Input
+Description: EngineTime built-in, seconds of accumulated frame time. Drives Scroll, waves and pulses.
+Inputs: []
+Outputs:
+  - Id: time
+    Name: Time
+    Type: data:number
+Properties: []

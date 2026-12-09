@@ -1,0 +1,18 @@
+Id: shader.param.vector2
+DisplayName: Vector2 (Param)
+Category: Shader/Params
+Description: An exposed float2 uniform (Name + Default) that becomes an editable ShaderComponent parameter.
+Inputs: []
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:float2
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: MyVec2
+  - Id: default
+    Name: Default
+    Type: vector2
+    Default: [0, 0]

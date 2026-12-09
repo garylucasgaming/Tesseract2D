@@ -63,10 +63,14 @@ namespace Engine.Desktop.Host
             {
                 scene.Systems.GetSystem<UIInputSystem>()?.SetViewport(gameViewport);
 
+                // Snapshot for system-owned sub-batches: SpriteRenderSystem
+                // re-opens this batch with the same PointClamp sampler plus an
+                // effect for shader sprites.
+                var playBatchState = new SpriteBatchState { SamplerState = SamplerState.PointClamp };
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp);
                 spriteBatch.Draw(_pixel, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), Color.CornflowerBlue);
                 scene.Render(spriteBatch, _content);
-                scene.Systems.Render(spriteBatch, _content);
+                scene.Systems.Render(spriteBatch, _content, playBatchState);
                 scene.Systems.RenderUI(spriteBatch, _content, UISpace.World);
                 spriteBatch.End();
 

@@ -1,0 +1,14 @@
+Id: shader.math.saturate
+DisplayName: Saturate
+Category: Shader/Math
+Description: Clamps the value to 0..1.
+Inputs:
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

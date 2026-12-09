@@ -1,0 +1,18 @@
+Id: shader.lightColor
+DisplayName: Light Color (Param)
+Category: Shader/Lighting
+Description: An exposed float3 uniform holding the light color; editable at runtime as a ShaderComponent parameter. Feeds the lighting nodes' Light Color input.
+Inputs: []
+Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float3
+Properties:
+  - Id: name
+    Name: Name
+    Type: string
+    Default: LightColor
+  - Id: default
+    Name: Default
+    Type: vector3
+    Default: [1, 1, 1]

@@ -32,7 +32,7 @@
 | `EntityUpdate` | `SystemsManager.OnEntityChanged` — reactive on non-match → match (`deltaTime = 0`) |
 | `Manual` | `TriggerManualSystem<T>()` only (`SystemsManager.cs:338-348`) |
 
-**Built-in registration order (`SystemsManager.cs:49-117`, no priority field, duplicate concrete types rejected):**
+**Built-in registration order (`SystemsManager.cs:49-175`, no priority field, duplicate concrete types rejected; the list below reflects the original Alpha built-ins — later additions such as `PlayerControllerSystem`, `CharacterControllerSystem`, `AnimTreeSystem`, `TileMapColliderSystem`, `TimelineSystem`, and `GraphSystem` are registered in the same ctor between the entries shown):**
 1. `TransformSystem` (`Has<TransformComponent>`, `UsedInEditor = true`)
 2. `InputActionSystem` (`Has<InputActionComponent>`, `UsedInEditor = true`, fires only when `Context.PlayState == true`)
 3. `AudioSystem` (`Has<AudioComponent>`, `UsedInEditor = false`, `IDisposable`, ticks stop/preview in `Render`)
@@ -40,10 +40,12 @@
 5. `AnimationSystem` (`Has<AnimationComponent>`, `UsedInEditor = false`, pushes `OverrideTexture`/`OverrideSourceRectangle` onto `SpriteComponent`)
 6. `SpriteRenderSystem` (`Has<SpriteComponent>().And<TransformComponent>().Not<UIElementComponent>()`, `UsedInEditor = true`, draws `Override* ?? Authored*`; `UICanvasComponent.cs:186-229` honors the same overrides)
 7. `PhysicsSystem` (`TickUpdate`, `UsedInEditor = false`)
-8. `ScriptComponentSystem` (`FrameUpdate`, `UsedInEditor = false`)
-9. `UIRenderSystem` (`UsedInEditor = true`)
-10. `UILayoutSystem` (`UsedInEditor = true`)
-11. `UIInputSystem` (`UsedInEditor = true`, takes `InputManager`, `Camera2D`, `Viewport`)
+8. `KinematicPathfindingSystem` (`FrameUpdate`, `UsedInEditor = false`, moves `TransformComponent` directly — see §7)
+9. `PhysicsPathfindingSystem` (`FrameUpdate`, `UsedInEditor = false`, steers Aether body velocity — see §7)
+10. `ScriptComponentSystem` (`FrameUpdate`, `UsedInEditor = false`)
+11. `UIRenderSystem` (`UsedInEditor = true`)
+12. `UILayoutSystem` (`UsedInEditor = true`)
+13. `UIInputSystem` (`UsedInEditor = true`, takes `InputManager`, `Camera2D`, `Viewport`)
 
 `SystemsManager.ShutdownAll()` (`SystemsManager.cs:318-336`) disposes `IDisposable` systems and clears caches (called by `SceneManager.ShutdownSceneManagers`); reload the scene to re-arm.
 
@@ -58,6 +60,16 @@
 - Derive from `GameComponent` with a **public parameterless constructor**.
 - Public instance fields and read/write properties serialize; `gameObject`/`Parent` are skipped. `[Ignore]` (matched by attribute name string `"IgnoreAttribute"`, `ComponentSerializer.cs:17-27`) omits from YAML; `[Browsable(false)]` hides from WinForms inspector; `[DatabaseIgnore]` hides from `DatabaseViewer`.
 - `TransformComponent` cannot be removed (`GameObject.cs:307-329`); `GameComponent.Parent` setter is a no-op (`GameComponent.cs:39-41`).
+
+## 7. Pathfinding (A* over the Tilemap)
+
+Landed 2026-12-08 per [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md). Three layers:
+
+- **`Engine/Gameplay/Pathfinding/`** — `AStarPathfinder` is pure and map-agnostic (binary min-heap, flat `int[]` cost arrays, Manhattan/octile heuristics, corner-cut prevention, 4096-node budget → `Failed`, flag-gated Bresenham LOS smoothing; `FindNearestWalkableCell` ring search resolves blocked goals/starts). `NavigationGrid` is the only tilemap-coupled layer: a `bool[,]` walkability snapshot built from `Map.IsCellColliderSolid` (empty → walkable, `hasCollider` → blocked, unresolved data → walkable), with `WorldToCell`/`CellToWorld` delegated to `MapGridMath` (map-relative, per-`MapGridType` — isometric/dual-grid come free; DualGrid projection is forced to Square because its display lattice is offset from the walkable logical cells).
+- **`PathfinderComponent`** (`Engine/ECS/Components/`) — request API (`RequestPath(Vector2)` bumps an internal id; `ClearTarget()` cancels in-flight), live-readable agent settings (`MoveSpeed = 100f` px/s read every frame, `MovementMode {Auto, Kinematic, PhysicsBody}`, `AllowDiagonals`, `StoppingDistance = 4f`, `PathSmoothing = true`, `AllowAgentOverlap = true`), system-owned read-only state (`State`, `CurrentPath` world-space waypoints, `PathCompleted` event). Settings serialize via reflection; runtime state is getter-only and auto-skipped by `ComponentSerializer`.
+- **Systems** (`SystemsManager.cs:140-144`, both `FrameUpdate`, `UsedInEditor = false`): `KinematicPathfindingSystem` writes `TransformComponent.WorldPosition` at `MoveSpeed * dt` (entities moved this way must not have Dynamic/Kinematic Aether bodies — `PhysicsSystem` post-step would overwrite them); `PhysicsPathfindingSystem` steers `body.LinearVelocity` toward the next waypoint at `MoveSpeed / 64` m/s per frame (velocity persists across physics sub-steps; steering leads the next `Step` by one frame), physics owns position. Registration between `PhysicsSystem` and `ScriptComponentSystem` gives the "request in frame N, enacted frame N+1" contract.
+
+Caching: `Map.Version` (`Map.cs:501`) bumps on every grid/data/tile-size mutation; the systems rebuild the `NavigationGrid` snapshot only when it changes. `AllowAgentOverlap = false` builds a per-frame overlay of other pathfinders' cells passed as `AStarOptions.ExtraBlockedCells` — traversal AND smoothing respect it, but the goal cell stays enterable; there are no cell reservations (simultaneous movers may touch for a frame). Deliberately out of v1: multi-map/z-level pathfinding, real avoidance (reservations/steering), physics acceleration curves, and editor debug draw of `CurrentPath` (no debug-draw hook exists in the engine yet).
 
 ## See also
 

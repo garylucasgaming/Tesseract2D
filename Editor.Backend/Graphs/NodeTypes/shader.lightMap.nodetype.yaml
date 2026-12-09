@@ -1,0 +1,13 @@
+Id: shader.lightMap
+DisplayName: Light Map
+Category: Shader/Lighting
+Description: Samples the reserved EngineLightMap built-in at screen UV, scaled by Strength. The B5 lighting renderer binds it; until then the engine binds nothing and the preview can attach a debug texture (unset keeps the white fallback).
+Inputs:
+  - Id: strength
+    Name: Strength
+    Type: data:number
+Outputs:
+  - Id: light
+    Name: Light
+    Type: data:float3
+Properties: []

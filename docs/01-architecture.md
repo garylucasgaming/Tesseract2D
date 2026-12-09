@@ -8,7 +8,7 @@
 
 | Path | Role | Status |
 |---|---|---|
-| `Engine/` (`Engine.Core`) | ECS, rendering, physics, serialization, databases, UI, runtime/utilities (`net8.0`, MonoGame DesktopGL `3.8.4.1`) | Working |
+| `Engine/` (`Engine.Core`) | ECS, rendering, physics, serialization, databases, UI, runtime/utilities (`net8.0`, MonoGame DesktopGL `3.8.*`) | Working |
 | `Engine.Content/` | Content pipeline builder exe + `DynamicBuilder` | Partial |
 | `Editor/` (`Engine.Editor`) | Frozen WinForms editor + `MonoGame.Forms.DX` viewport | Partial (frozen) |
 | `Engine.Desktop.Host/` & `Engine.Desktop/` | Reusable DesktopGL shell (`DesktopGame`, `MonoGameFrameRenderer`) + sample CLI wrapper (`Source/<Name>.Desktop` generated per project) | Working / Partial |

@@ -1,0 +1,10 @@
+Id: shader.vertexColor
+DisplayName: Vertex Color
+Category: Shader/Input
+Description: The vertex-tinted COLOR0 from SpriteBatch (SpriteComponent.Colour). The master multiplies the final color by it automatically; use this node when an effect needs the tint earlier in the graph.
+Inputs: []
+Outputs:
+  - Id: color
+    Name: Color
+    Type: data:float4
+Properties: []

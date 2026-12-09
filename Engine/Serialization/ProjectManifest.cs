@@ -24,6 +24,14 @@ namespace Engine.Core.Serialization
         /// </summary>
         public int TargetWidth { get; set; } = 1280;
         public int TargetHeight { get; set; } = 720;
+
+        /// <summary>
+        /// B5 polish: render the lighting system's lightmap (and Tier 2 normals
+        /// target) at full viewport resolution instead of the half-res default
+        /// (locked lighting decision 8). Sharper falloff edges and per-pixel
+        /// Tier 2 detail at ~4× the lighting fill cost. Default false = half-res.
+        /// </summary>
+        public bool LightmapFullResolution { get; set; }
     }
 
     public sealed class EditorPreferencesDto

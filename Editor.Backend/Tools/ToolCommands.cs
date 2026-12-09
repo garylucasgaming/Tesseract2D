@@ -89,6 +89,23 @@ public static class ToolCommands
                 session.ApplyReload();
                 return Serialize(ListTools(registry, session));
             });
+
+        var creation = new ToolCreationService(registry);
+        catalog.Register(
+            CreateMetadata(
+                "tools.create",
+                "Create Tool",
+                new[] { "id", "title" },
+                new[] { EditorEventTypes.ToolManifestsChanged },
+                "tools:manage",
+                requiresEditorMode: true),
+            (input, _) =>
+            {
+                var request = Deserialize<CreateToolRequest>(input);
+                var manifest = creation.Create(request);
+                session.ApplyReload();
+                return Serialize(manifest);
+            });
     }
 
     private static IReadOnlyList<ToolManifestDto> ListTools(ToolRegistry registry, ToolSession session)

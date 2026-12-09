@@ -1,0 +1,22 @@
+Id: shader.math.smoothstep
+DisplayName: SmoothStep
+Category: Shader/Math
+Description: Smooth 0..1 ramp between Edge0 and Edge1 evaluated at X.
+Inputs:
+  - Id: edge0
+    Name: Edge0
+    Type: data:number
+    Required: true
+  - Id: edge1
+    Name: Edge1
+    Type: data:number
+    Required: true
+  - Id: x
+    Name: X
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []

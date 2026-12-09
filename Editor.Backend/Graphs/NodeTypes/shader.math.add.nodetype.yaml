@@ -1,0 +1,18 @@
+Id: shader.math.add
+DisplayName: Add
+Category: Shader/Math
+Description: Adds two values. Vector inputs are allowed; the wider type wins.
+Inputs:
+  - Id: a
+    Name: A
+    Type: data:number
+    Required: true
+  - Id: b
+    Name: B
+    Type: data:number
+    Required: true
+Outputs:
+  - Id: value
+    Name: Value
+    Type: data:number
+Properties: []
