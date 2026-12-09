@@ -1,16 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
 
 // ---------------------------------------------------------------------------
-// Scene Graph tool (Phase 2): a node canvas projected from the live scene.
+// Scene Graph tool (Phase 3): a node canvas projected from the live scene.
 // Canvas primitives (view state, pan, wheel zoom, pointer capture) are forked
 // from GraphEditorTool.jsx; node cards are scene-shaped instead of graph-asset
-// shaped. Phase 1 added the read-only projection + selection sync; Phase 2 adds
+// shaped. Phase 1 added the read-only projection + selection sync; Phase 2 added
 // field editing through the existing `property.set` write path — expanded rows
 // render inspector-style inputs inside a foreignObject, commits patch the row
 // from the command response (echo suppression), and play-mode gating stays
 // backend-owned exactly like the inspector (CommandDispatcher rejects mutating
 // commands while playing; the row surfaces that error inline).
+// Phase 3 adds structure mutations, still through the existing scene commands
+// only (SceneGraphToolService stays read-only): right-click canvas/node menus
+// (entity.add, component.add, lifecycle.addSystem/addManager), drag-to-rehook
+// component membership (component.add on the target, then component.remove on
+// the source — add first so a failed rehook never deletes the component),
+// entity.delete with a confirm when component data is lost, and inline header
+// rename (entity.rename). The Phase-1 echo marker is extended: mutations arm
+// it so the tool's own SceneHierarchyChanged reloads exactly once without a
+// values-only refresh on top.
 // ---------------------------------------------------------------------------
 
 // Scene refresh signals. Their payloads are never used as scene state — the
@@ -40,6 +49,10 @@ const FIELD_LOAD_CHUNK = 8;
 // Values-only refresh coalescing: one burst of PropertyChanged events costs a
 // single property.get sweep, ~250ms after the burst starts.
 const VALUES_REFRESH_DEBOUNCE_MS = 250;
+// How long a mutation's echo marker stays valid. Refresh events arriving after
+// this window are treated as sibling refreshes (marker consumed, values sweep
+// still runs) so a dropped event cannot permanently silence the sweep.
+const MUTATION_ECHO_WINDOW_MS = 5000;
 
 const GO_WIDTH = 200;
 const COMP_WIDTH = 176;
@@ -85,6 +98,19 @@ function shortTypeName(typeName) {
 function clampText(text, maxChars) {
   const value = String(text ?? '');
   return value.length <= maxChars ? value : `${value.slice(0, Math.max(0, maxChars - 1))}…`;
+}
+
+// Fixed-position popups (context menu, type picker) open at the cursor and can
+// overflow the viewport edge they are nearest to; measure after open and shift
+// back inside. Re-clamping a shifted popup is a no-op (position never changes
+// size), so the layout effect cannot loop.
+function clampPopupPosition(position, rect) {
+  const maxLeft = Math.max(4, window.innerWidth - rect.width - 4);
+  const maxTop = Math.max(4, window.innerHeight - rect.height - 4);
+  return {
+    x: Math.max(4, Math.min(position.x, maxLeft)),
+    y: Math.max(4, Math.min(position.y, maxTop)),
+  };
 }
 
 // GameEvent values are "target|component|method" tokens; render the chain
@@ -191,6 +217,103 @@ function duplicateComponentIndex(node) {
   if (hash < 0) return null;
   const suffix = typeName.slice(hash + 1);
   return /^\d+$/.test(suffix) ? Number(suffix) : null;
+}
+
+// Hook/unhook (Phase 3) resolves through component.add/component.remove, which
+// address a component by (entityId, type name) — the commands cannot distinguish
+// two attached instances of the same type (the same Phase 2 limitation that
+// forces `#n>0` cards read-only). Membership drags are therefore restricted to
+// components whose type appears exactly once on their owner; duplicate-typed
+// cards keep their Phase 2 behavior (read-only fields, no membership writes).
+function isUniquelyTypedComponent(node, nodes) {
+  if (node?.kind !== 'component' || duplicateComponentIndex(node) !== null) return false;
+  const rest = String(node.id || '').slice('comp:'.length);
+  const separator = rest.indexOf(':');
+  if (separator <= 0) return false;
+  const typeName = rest.slice(separator + 1);
+  return !(nodes || []).some((other) => other !== node
+    && other.kind === 'component'
+    && other.ownerId === node.ownerId
+    && String(other.typeName || '') === typeName);
+}
+
+// Which GameObjects a dragged component card may re-hook onto. Targets that
+// already carry the same type are excluded — component.add rejects duplicates
+// — and the current owner is not a target at all (dropping on it just
+// repositions the card).
+function hookPlan(node, nodes) {
+  if (!node || node.kind !== 'component' || !node.ownerId) return null;
+  if (!isUniquelyTypedComponent(node, nodes)) {
+    return { typeName: node.typeName, ownerGuid: node.entityGuid, active: false,
+      canHook: false, validTargets: new Set(), blockedTargets: new Set() };
+  }
+  const typeName = String(node.typeName || '');
+  const validTargets = new Set();
+  const blockedTargets = new Set();
+  for (const candidate of nodes || []) {
+    if (candidate.kind !== 'gameObject') continue;
+    if (candidate.entityGuid === node.entityGuid) {
+      blockedTargets.add(candidate.id); // the owner — drop means "just move"
+      continue;
+    }
+    const attached = (candidate.componentTypeNames || [])
+      .some((name) => String(name).toLowerCase() === typeName.toLowerCase());
+    (attached ? blockedTargets : validTargets).add(candidate.id);
+  }
+  return { typeName, ownerGuid: node.entityGuid, active: true,
+    canHook: validTargets.size > 0, validTargets, blockedTargets };
+}
+
+// Positions are keyed by node id and survive reloads: dragged positions live in
+// `overrides` and layer over the deterministic auto-layout, so a mutation's
+// SceneHierarchyChanged rebuild never moves a card the user placed. When a
+// mutation changes a component's node id — re-hooking rebuilds
+// `comp:<ownerGuid>:<Type>` under the new owner, and removing the first instance
+// of a duplicated type re-numbers the `#n` suffixes — the override is re-homed
+// by (ownerId + typeName). The typeName-alone fallback additionally requires
+// the type to have existed exactly once scene-wide (rehookComponent carries the
+// dropped position explicitly, so the fallback only serves the duplicate
+// re-numbering case, where the same-owner match always applies); unconstrained,
+// it could re-home a position onto an unrelated card of the same type. Overrides
+// for nodes that no longer exist are dropped so stale ids can never leak into a
+// new scene's projection.
+function reconcileOverrides(previousNodes, nextNodes, overrides) {
+  const migrated = { ...overrides };
+  const nextById = new Map((nextNodes || []).map((node) => [node.id, node]));
+  for (const id of Object.keys(migrated)) {
+    if (!nextById.has(id)) delete migrated[id];
+  }
+  const previousById = new Map((previousNodes || []).map((node) => [node.id, node]));
+  // How many component cards carried each type before the rebuild: the
+  // typeName-alone fallback is only safe when the answer is exactly one.
+  const typeCounts = new Map();
+  for (const node of previousNodes || []) {
+    if (node.kind !== 'component') continue;
+    const key = String(node.typeName || '');
+    typeCounts.set(key, (typeCounts.get(key) || 0) + 1);
+  }
+  const claimed = new Set(Object.keys(migrated));
+  for (const [oldId, position] of Object.entries(overrides)) {
+    if (nextById.has(oldId)) continue;
+    const oldNode = previousById.get(oldId);
+    if (!oldNode || oldNode.kind !== 'component') continue;
+    const typeNameKey = String(oldNode.typeName || '');
+    const sameOwner = (nextNodes || []).find((node) => node.kind === 'component'
+      && node.ownerId === oldNode.ownerId
+      && String(node.typeName || '') === typeNameKey
+      && !claimed.has(node.id));
+    const anyType = sameOwner || ((typeCounts.get(typeNameKey) || 0) === 1
+      ? (nextNodes || []).find((node) => node.kind === 'component'
+        && String(node.typeName || '') === typeNameKey
+        && !claimed.has(node.id))
+      : null);
+    const match = sameOwner || anyType;
+    if (match) {
+      migrated[match.id] = position;
+      claimed.add(match.id);
+    }
+  }
+  return migrated;
 }
 
 // Rows a card shows in summary/expanded disclosure. Systems and managers have
@@ -686,21 +809,45 @@ export default function SceneGraphTool() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [canvasSize, setCanvasSize] = useState({ width: 900, height: 520 });
+  // Phase 3 mutation surface: the context menu (canvas or node), the add-type
+  // picker it opens (component/system/manager lists fetched at open so they are
+  // always current), inline header rename, and the drop target under a dragged
+  // component card.
+  const [contextMenu, setContextMenu] = useState(null); // { x, y, nodeId }
+  const [typePicker, setTypePicker] = useState(null); // { kind, title, x, y, targetNodeId, types, filter }
+  const [renaming, setRenaming] = useState(null); // { nodeId, value }
+  const [dropTargetId, setDropTargetId] = useState(null); // GO node under a dragged component
+  // Popup affordances: measured clamping (M3), keyboard navigation for the
+  // type picker's filter + list (L4).
+  const contextMenuRef = useRef(null);
+  const typePickerRef = useRef(null);
+  const typeFilterRef = useRef(null);
+  const typeListRef = useRef(null);
+  const [pickerHighlight, setPickerHighlight] = useState(-1); // -1 = auto: first enabled row
 
   const mountedRef = useRef(true);
   const svgRef = useRef(null);
   const graphRef = useRef(null);
   const fieldsRef = useRef({});
+  const overridesRef = useRef({});
   // Sequence stamp per `${nodeId}:${fieldName}` send: a late response from an
   // older overlapping property.set must not clobber a newer write's result.
   const editSeqRef = useRef({});
-  const layoutRef = useRef(new Map());
   const canvasSizeRef = useRef(canvasSize);
   const selfSelectionRef = useRef(null);
   const selfActivateRef = useRef(null);
   const sceneRequestRef = useRef(0);
   const graphRequestRef = useRef(0);
   const loadingFieldsRef = useRef(new Set());
+  const renameInputRef = useRef(null);
+  const renameCancelledRef = useRef(false);
+  // Phase-3 echo marker (extends the Phase-1 selfActivateRef pattern): armed by
+  // every mutating command this tool issues, consumed by the refresh event the
+  // backend publishes for it. While armed, the structural reload still happens
+  // (it is the point of the marker) but the values-only sweep is skipped — the
+  // rebuild resets the affected cards anyway. Cleared on failure so a rejected
+  // send (play mode) can never wedge the marker.
+  const mutationEchoRef = useRef(null);
 
   const layout = useMemo(
     () => autoLayout(graph?.nodes || [], modes, fields),
@@ -708,9 +855,19 @@ export default function SceneGraphTool() {
 
   useEffect(() => {
     graphRef.current = graph;
-    layoutRef.current = layout;
     fieldsRef.current = fields;
-  }, [graph, layout, fields]);
+  }, [graph, fields]);
+
+  useEffect(() => {
+    overridesRef.current = overrides;
+  }, [overrides]);
+
+  // Rendered positions = auto-layout ∪ dragged overrides. Rendering and every
+  // coordinate consumer (drop-target hit-testing, centerOnNode) must agree on
+  // this merged map — the bare auto-layout would send a dragged card's glow,
+  // its drop zone, and search-jump targeting back to the pre-drag spot. The
+  // sync effect lives next to the `positions` memo (declared below).
+  const mergedPositionsRef = useRef(new Map());
 
   // Node ids collide across scenes (system:/manager: ids exist in nearly every
   // scene), so per-node state — dragged positions, disclosure modes, cached
@@ -752,6 +909,14 @@ export default function SceneGraphTool() {
     return sendCommand('scenegraph.list', {})
       .then((dto) => {
         if (!mountedRef.current || token !== graphRequestRef.current) return;
+        // Dragged positions survive the projection rebuild; component ids that
+        // changed under a mutation (re-hook, duplicate re-numbering) get their
+        // override re-homed by owner+type (reconcileOverrides).
+        const nextNodes = Array.isArray(dto?.nodes) ? dto.nodes : [];
+        if (graphRef.current) {
+          const migrated = reconcileOverrides(graphRef.current.nodes, nextNodes, overridesRef.current);
+          setOverrides(migrated);
+        }
         setGraph(dto ?? null);
         setSelectedEntityId(dto?.selectedId ? String(dto.selectedId) : '');
         setError('');
@@ -773,7 +938,7 @@ export default function SceneGraphTool() {
 
   // Center a node in the canvas without changing zoom (search jump + selection sync).
   const centerOnNode = useCallback((nodeId) => {
-    const position = layoutRef.current.get(nodeId);
+    const position = mergedPositionsRef.current.get(nodeId);
     if (!position) return;
     const size = canvasSizeRef.current;
     setView((current) => ({
@@ -1126,10 +1291,26 @@ export default function SceneGraphTool() {
         // While our own activation round-trip is pending it reloads everything;
         // sibling hierarchy/lifecycle events from that same activation are noise.
         if (selfActivateRef.current !== null) return;
+        // A mutation this tool issued just published its refresh: consume the
+        // marker, reload once, and skip the values-only sweep (the structural
+        // rebuild resets the affected cards). Stale markers older than the echo
+        // window cannot wedge the sweep — a lost event degrades to a normal
+        // sibling refresh.
+        let selfMutation = false;
+        if (mutationEchoRef.current) {
+          // Benign cost of a lost echo: the single values-only sweep is skipped
+          // alongside the structural reload, which already reset the affected
+          // cards; the window expiry demotes any stale leftover marker back to
+          // a normal sibling refresh, so the sweep cannot be silenced forever.
+          if (Date.now() - mutationEchoRef.current < MUTATION_ECHO_WINDOW_MS) {
+            selfMutation = true;
+          }
+          mutationEchoRef.current = null;
+        }
         void loadGraph();
         // Hierarchy edits (component add/remove, rename) also change field
         // values on already-loaded cards — refresh them alongside the structure.
-        if (name === 'SceneHierarchyChanged') scheduleValuesRefresh();
+        if (!selfMutation && name === 'SceneHierarchyChanged') scheduleValuesRefresh();
       }
     });
 
@@ -1199,6 +1380,8 @@ export default function SceneGraphTool() {
   const onBackgroundPointerDown = useCallback((event) => {
     if (event.button !== 0 && event.button !== 1) return;
     setActiveNodeId('');
+    setContextMenu(null);
+    setTypePicker(null);
     setPan({ clientX: event.clientX, clientY: event.clientY, view: { ...view } });
     event.currentTarget.setPointerCapture(event.pointerId);
   }, [view]);
@@ -1226,18 +1409,50 @@ export default function SceneGraphTool() {
           y: Math.round((point.y - dragNode.offsetY / view.zoom) * 10) / 10,
         },
       }));
+      // Membership drag (Phase 3): while a re-hookable component card moves,
+      // track which GameObject card is under the cursor so it can glow as the
+      // drop target. Only uniquely-typed components take part — the backend
+      // component commands address instances by type name only.
+      const nodes = graphRef.current?.nodes || [];
+      const draggedNode = nodes.find((candidate) => candidate.id === dragNode.id);
+      const plan = hookPlan(draggedNode, nodes);
+      let nextTarget = null;
+      if (plan?.active && point) {
+        // Hit-test against the RENDERED positions (layout ∪ overrides), not the
+        // bare auto-layout — a dragged or previously moved GameObject card must
+        // accept drops where it is painted, not where it was laid out.
+        for (const [nodeId, position] of mergedPositionsRef.current) {
+          if (!position || !plan.validTargets.has(nodeId)) continue;
+          if (point.x >= position.x && point.x <= position.x + position.width
+            && point.y >= position.y && point.y <= position.y + position.height) {
+            nextTarget = nodeId; // last match wins (topmost painted card)
+          }
+        }
+      }
+      setDropTargetId((current) => (current === nextTarget ? current : nextTarget));
     }
   }, [pan, dragNode, view, svgWorldPoint]);
 
   const endPointer = useCallback(() => {
     setPan(null);
     setDragNode(null);
+    setDropTargetId(null);
   }, []);
 
-  const onPointerUp = useCallback(() => {
+  const onPointerUp = useCallback((event) => {
+    const hooking = dragNode && dropTargetId;
     setPan(null);
     setDragNode(null);
-  }, []);
+    setDropTargetId(null);
+    if (!hooking) return;
+    const nodes = graphRef.current?.nodes || [];
+    const draggedNode = nodes.find((candidate) => candidate.id === dragNode.id);
+    const targetNode = nodes.find((candidate) => candidate.id === dropTargetId);
+    const plan = hookPlan(draggedNode, nodes);
+    if (plan?.active && plan.validTargets.has(dropTargetId) && targetNode?.kind === 'gameObject') {
+      void rehookComponent(draggedNode, targetNode);
+    }
+  }, [dragNode, dropTargetId, rehookComponent]);
 
   const startNodeDrag = useCallback((node, position, event) => {
     if (event.button !== 0) return;
@@ -1310,6 +1525,452 @@ export default function SceneGraphTool() {
       });
   }, [selectedEntityId]);
 
+  // --- mutations (Phase 3) ----------------------------------------------------
+  //
+  // Every structural edit routes through the existing scene commands —
+  // entity.*, component.*, lifecycle.* — exactly what the hierarchy/inspector/
+  // Managers & Systems tools issue. SceneGraphToolService stays read-only, and
+  // the emitted SceneHierarchyChanged/SceneLifecycleChanged events refresh the
+  // graph (and hierarchy/inspector) with no extra sync code. Play mode needs no
+  // frontend gate: the dispatcher rejects mutating commands and the failure
+  // surfaces in the tool's inline error line like any other command failure.
+
+  const runMutation = useCallback((commandId, input, fallback) => {
+    setError('');
+    mutationEchoRef.current = Date.now();
+    return sendCommand(commandId, input).catch((failure) => {
+      mutationEchoRef.current = null;
+      if (mountedRef.current) {
+        setError(failureMessage(failure, fallback));
+      }
+      throw failure; // callers that chain sends stop after a failed step
+    });
+  }, []);
+
+  // Drag-to-rehook. `component.add` instantiates a FRESH component with
+  // constructor defaults (EditorSceneSession.AddComponent) — it does not move
+  // the old instance — so between the attach and the detach the old instance's
+  // field values are replayed onto the new one through the existing
+  // property.get/property.set write path:
+  //   1. component.add on the target (attach first so a later failure can
+  //      never delete the component; worst case it exists on both GameObjects
+  //      and the inline error line says so),
+  //   2. sweep the source's fields (scenegraph.get + property.describe +
+  //      property.get) and property.set each replayable value on the target,
+  //   3. component.remove on the source (failure already surfaced by
+  //      runMutation; the duplicated instance is the visible consequence).
+  // Replay policy mirrors the card's own edit classification: a field is
+  // replayed only when it is visible (ShowIf parity), not read-only (schema or
+  // live value DTO), and hosts a widget the card can edit (editableWidgetFor).
+  // Everything else — read-only rows, hidden-by-condition rows, complex widgets
+  // (GameEvent cascades, color/asset/entity pickers, collections, flagsMask,
+  // enumButtons, angle/radial) — keeps the fresh instance's default. Values
+  // round-trip as invariant strings (PropertySchemaService's value formatter /
+  // TryConvert accept the same token both ways), so the swept value is sent
+  // back verbatim. Individual failed writes never abort the rehook (the
+  // component is attached by then); failures and policy skips are summarized
+  // in the inline error line.
+  const rehookComponent = useCallback(async (node, targetNode) => {
+    const typeName = String(node.typeName || '');
+    if (!typeName || !node.entityGuid || !targetNode?.entityGuid) return;
+    if (targetNode.entityGuid === node.entityGuid) return;
+    try {
+      await runMutation('component.add', {
+        entityId: targetNode.entityGuid,
+        componentType: typeName,
+      }, `Failed to attach '${typeName}' to '${targetNode.name || 'GameObject'}'.`);
+    } catch {
+      return; // nothing was removed — the card simply stays where it was
+    }
+
+    // Sweep the old instance's values in bounded chunks (the same loader the
+    // cards use). A failed read means that field cannot be replayed — the new
+    // instance keeps its default for it.
+    const replayFailures = [];
+    const policySkips = [];
+    let rows = [];
+    try {
+      const detail = await sendCommand('scenegraph.get', { id: node.id });
+      const schema = await sendCommand('property.describe', {
+        typeName: detail.componentTypeName,
+      });
+      const browsable = (schema?.fields || []).filter((field) => field.browsable);
+      const swept = await mapBounded(browsable, (field) => sendCommand('property.get', {
+        entityId: detail.entityId,
+        componentTypeName: detail.componentTypeName,
+        propertyName: field.name,
+      }).then(
+        (value) => ({ field, value }),
+        () => null,
+      ));
+      rows = swept.filter(Boolean).map(({ field, value }) => ({
+        name: field.name,
+        field,
+        readOnly: Boolean(value?.readOnly || field.readOnly || field.layout?.readOnly),
+        allowedValues: Array.isArray(value?.allowedValues)
+          ? value.allowedValues
+          : Array.isArray(field.allowedValues) ? field.allowedValues : null,
+        value: value?.value ?? '',
+        error: false,
+      }));
+    } catch {
+      policySkips.push('(field sweep failed)');
+    }
+
+    for (const row of rows.filter((candidate) => {
+      if (!isFieldVisible(candidate.field, rows)) return false; // hidden: leave default
+      if (candidate.readOnly || !editableWidgetFor(candidate)) {
+        policySkips.push(candidate.name);
+        return false;
+      }
+      return true;
+    })) {
+      try {
+        await sendCommand('property.set', {
+          entityId: targetNode.entityGuid,
+          componentTypeName: typeName,
+          propertyName: row.name,
+          rawValue: String(row.value ?? ''),
+        });
+      } catch {
+        replayFailures.push(row.name);
+      }
+    }
+
+    // Surface the sweep outcome after the final mutation send (runMutation
+    // clears the error line at the start of each send).
+    const summarize = (label, names) => (names.length
+      ? `Re-hooked '${typeName}' — ${label}: ${names.join(', ')}.`
+      : '');
+    let detachFailure = null;
+    try {
+      await runMutation('component.remove', {
+        entityId: node.entityGuid,
+        componentType: typeName,
+      }, `Failed to detach '${typeName}' from its previous GameObject.`);
+    } catch (failure) {
+      detachFailure = failureMessage(failure, `Failed to detach '${typeName}'.`);
+    }
+
+    // Carry the dropped card's position to the rebuilt node id explicitly —
+    // `comp:<targetGuid>:<Type>` is exactly the id the projection rebuilds
+    // (component.add rejects duplicate types, so no `#n` suffix exists yet).
+    const newNodeId = `comp:${targetNode.entityGuid}:${typeName}`;
+    setOverrides((current) => {
+      const position = current[node.id];
+      if (position === undefined) return current;
+      const next = { ...current };
+      delete next[node.id];
+      next[newNodeId] = position;
+      return next;
+    });
+
+    const summary = replayFailures.length
+      ? summarize('failed to copy', replayFailures)
+      : summarize('kept defaults (read-only or not editable here)', policySkips);
+    if (mountedRef.current) {
+      setError(detachFailure
+        ? (summary ? `${detachFailure} ${summary}` : detachFailure)
+        : summary);
+    }
+  }, [runMutation]);
+
+  const addGameObject = useCallback(() => {
+    void runMutation('entity.add', { name: 'New GameObject' }, 'Failed to add the GameObject.');
+  }, [runMutation]);
+
+  // The add-type picker fetches its list at open so it is always current:
+  // component types mirror the inspector's add-component dropdown
+  // (component.types.list, already-attached entries disabled — component.add
+  // rejects a second instance of a type), systems/managers mirror the Managers
+  // & Systems tool (lifecycle.list available* lists, already-added entries
+  // disabled).
+  const openTypePicker = useCallback((kind, x, y, targetNodeId) => {
+    setContextMenu(null);
+    setTypePicker({ kind, title: '', x, y, targetNodeId, types: [], filter: '' });
+    const target = targetNodeId
+      ? (graphRef.current?.nodes || []).find((node) => node.id === targetNodeId)
+      : null;
+    const attached = new Set((target?.componentTypeNames || [])
+      .map((name) => String(name).toLowerCase()));
+    const isAttached = (typeName) => attached.has(String(typeName || '').toLowerCase())
+      || attached.has(shortTypeName(typeName).toLowerCase());
+    const fetchTypes = kind === 'component'
+      ? sendCommand('component.types.list').then((dto) => ({
+        title: 'ADD COMPONENT',
+        types: (Array.isArray(dto?.types) ? dto.types : []).map((type) => {
+          const value = type.fullName || type.name;
+          const alreadyAttached = Boolean(target?.entityGuid)
+            && (isAttached(type.name) || isAttached(type.fullName));
+          return {
+            key: value,
+            label: shortTypeName(type.name),
+            value,
+            disabled: alreadyAttached,
+            disabledLabel: 'already attached',
+          };
+        }),
+      }))
+      : sendCommand('lifecycle.list').then((dto) => {
+        const list = kind === 'system' ? dto?.availableSystems : dto?.availableManagers;
+        const command = kind === 'system' ? 'lifecycle.addSystem' : 'lifecycle.addManager';
+        return {
+          title: kind === 'system' ? 'ADD SYSTEM' : 'ADD MANAGER',
+          types: (Array.isArray(list) ? list : []).map((type) => ({
+            key: type.fullName,
+            label: type.name,
+            value: type.fullName,
+            disabled: Boolean(type.alreadyAdded),
+            disabledLabel: 'already added',
+            command,
+          })),
+        };
+      });
+    fetchTypes
+      .then((result) => {
+        if (!mountedRef.current) return;
+        setTypePicker((current) => (current && current.kind === kind
+          ? { ...current, title: result.title, types: result.types }
+          : current));
+      })
+      .catch((failure) => {
+        if (!mountedRef.current) return;
+        setTypePicker(null);
+        setError(failureMessage(failure, 'Failed to list types.'));
+      });
+  }, []);
+
+  // Type-picker keyboard support (L4): the filter input owns focus on open,
+  // ↑/↓ move the highlight across enabled rows (wrapping), Enter commits the
+  // highlighted row. -1 means "auto": the first enabled visible row.
+  const movePickerHighlight = useCallback((delta) => {
+    if (!typePicker) return;
+    const needle = typePicker.filter.trim().toLowerCase();
+    const visible = typePicker.types.filter((entry) => !needle
+      || entry.label.toLowerCase().includes(needle)
+      || String(entry.value).toLowerCase().includes(needle));
+    const enabled = visible
+      .map((entry, index) => (entry.disabled ? -1 : index))
+      .filter((index) => index >= 0);
+    if (enabled.length === 0) return;
+    const startIndex = pickerHighlight >= 0 && pickerHighlight < visible.length
+      ? pickerHighlight
+      : enabled[0];
+    const position = enabled.indexOf(startIndex);
+    const next = position < 0
+      ? (delta > 0 ? enabled[0] : enabled[enabled.length - 1])
+      : enabled[(position + delta + enabled.length) % enabled.length];
+    setPickerHighlight(next);
+  }, [typePicker, pickerHighlight]);
+
+  const activePickerEntry = (() => {
+    if (!typePicker) return null;
+    const needle = typePicker.filter.trim().toLowerCase();
+    const visible = typePicker.types.filter((entry) => !needle
+      || entry.label.toLowerCase().includes(needle)
+      || String(entry.value).toLowerCase().includes(needle));
+    if (visible.length === 0) return null;
+    const index = pickerHighlight >= 0 && pickerHighlight < visible.length
+      ? pickerHighlight
+      : visible.findIndex((entry) => !entry.disabled);
+    return index >= 0 ? { entry: visible[index], index } : null;
+  })();
+
+  const pickType = useCallback((entry) => {
+    if (!typePicker || entry.disabled) return;
+    const picker = typePicker;
+    setTypePicker(null);
+    if (picker.kind === 'component') {
+      const target = (graphRef.current?.nodes || [])
+        .find((node) => node.id === picker.targetNodeId);
+      if (!target?.entityGuid) return;
+      void runMutation('component.add', {
+        entityId: target.entityGuid,
+        componentType: entry.value,
+      }, `Failed to attach '${entry.label}'.`);
+      return;
+    }
+    void runMutation(entry.command, { typeName: entry.value }, `Failed to add '${entry.label}'.`);
+  }, [typePicker, runMutation]);
+
+  // Removing a component detaches that instance from the scene (components
+  // cannot exist unowned, so "disconnect" and "delete" are the same write):
+  // component.remove, exactly what the inspector's remove button issues. Game
+  // events on OTHER components that point at this type are left as-is — the
+  // backend performs no cascade-clear on component.remove and the inspector
+  // adds none, so the graph mirrors that behavior instead of inventing extra
+  // clearing logic.
+  const removeComponent = useCallback((node) => {
+    const typeName = String(node.typeName || '');
+    const nodes = graphRef.current?.nodes || [];
+    const owner = nodes.find((candidate) => candidate.id === node.ownerId);
+    if (typeName === 'TransformComponent') {
+      setError('TransformComponent cannot be removed.');
+      return;
+    }
+    if (!isUniquelyTypedComponent(node, nodes)) {
+      setError(`'${typeName}' appears more than once on this GameObject — duplicate-typed components cannot be targeted by name from any tool (component commands address instances by type only).`);
+      return;
+    }
+    setContextMenu(null);
+    if (!window.confirm(
+      `Remove '${typeName}' from '${owner?.name || 'GameObject'}'?`)) return;
+    void runMutation('component.remove', {
+      entityId: node.entityGuid,
+      componentType: typeName,
+    }, `Failed to remove '${typeName}'.`);
+  }, [runMutation]);
+
+  // GameObject delete via entity.delete, matching the hierarchy tool's
+  // command; the graph adds a confirm because the delete destroys component
+  // state — and any GameEvents those components own — along with the node's
+  // membership edges (backend also cascades to child objects).
+  const deleteGameObject = useCallback((node) => {
+    setContextMenu(null);
+    const componentCount = (node.componentTypeNames?.length || 0);
+    const confirmed = window.confirm(componentCount > 0
+      ? `Delete '${node.name || 'GameObject'}'?\n\nIts ${componentCount} component(s) — and any GameEvents they own — are destroyed with it, along with its child objects.`
+      : `Delete '${node.name || 'GameObject'}'?`);
+    if (!confirmed) return;
+    void runMutation('entity.delete', { id: node.entityGuid }, 'Failed to delete the entity.');
+  }, [runMutation]);
+
+  // System/manager removal: same commands the Managers & Systems tool issues.
+  // Core systems are rejected server-side ("core systems cannot be added or
+  // removed") and surface in the inline error line, so no client-side copy of
+  // the removable flag is kept.
+  const removeLifecycleNode = useCallback((node) => {
+    setContextMenu(null);
+    const command = node.kind === 'system' ? 'lifecycle.removeSystem' : 'lifecycle.removeManager';
+    void runMutation(command, { typeName: node.typeName }, `Failed to remove '${node.name}'.`);
+  }, [runMutation]);
+
+  // --- inline rename ----------------------------------------------------------
+
+  const startRename = useCallback((node) => {
+    if (node?.kind !== 'gameObject') return;
+    setContextMenu(null);
+    renameCancelledRef.current = false;
+    setRenaming({ nodeId: node.id, value: node.name || '' });
+  }, []);
+
+  const commitRename = useCallback((node) => {
+    if (renameCancelledRef.current) {
+      renameCancelledRef.current = false;
+      setRenaming(null);
+      return;
+    }
+    const name = String(renaming?.value ?? '').trim();
+    setRenaming(null);
+    if (!node || name === node.name) return;
+    if (!name) {
+      setError('Entity name cannot be empty.');
+      return;
+    }
+    void runMutation('entity.rename', { id: node.entityGuid, name }, 'Failed to rename the entity.');
+  }, [renaming, runMutation]);
+
+  const cancelRename = useCallback(() => {
+    renameCancelledRef.current = true;
+    setRenaming(null);
+  }, []);
+
+  useEffect(() => {
+    if (!renaming) return;
+    renameInputRef.current?.focus();
+    renameInputRef.current?.select();
+  }, [renaming?.nodeId]);
+
+  // F2 renames the active GameObject node (double-click on its header does too).
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'F2' || !activeNodeId || renaming) return;
+      const node = (graphRef.current?.nodes || [])
+        .find((candidate) => candidate.id === activeNodeId);
+      if (node?.kind === 'gameObject') {
+        event.preventDefault();
+        startRename(node);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeNodeId, renaming, startRename]);
+
+  // --- context menu / picker dismissal (HierarchyTool pattern) -----------------
+
+  useEffect(() => {
+    if (!contextMenu && !typePicker) return undefined;
+    const close = () => {
+      setContextMenu(null);
+      setTypePicker(null);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('click', close);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [contextMenu, typePicker]);
+
+  const openContextMenu = useCallback((event, node) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (node) {
+      selectNode(node);
+      setContextMenu({ x: event.clientX, y: event.clientY, nodeId: node.id });
+      return;
+    }
+    setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null });
+  }, [selectNode]);
+
+  const contextTarget = contextMenu?.nodeId
+    ? (graph?.nodes || []).find((node) => node.id === contextMenu.nodeId)
+    : null;
+
+  // Popup clamping (M3): both fixed-position panels measure themselves after
+  // open (and after their content size settles) and shift back inside the
+  // viewport when the cursor was near an edge.
+  useLayoutEffect(() => {
+    const element = contextMenuRef.current;
+    if (!element || !contextMenu) return;
+    const clamped = clampPopupPosition(contextMenu, element.getBoundingClientRect());
+    if (clamped.x !== contextMenu.x || clamped.y !== contextMenu.y) {
+      setContextMenu((current) => (current ? { ...current, x: clamped.x, y: clamped.y } : current));
+    }
+  }, [contextMenu?.x, contextMenu?.y, contextMenu?.nodeId, contextTarget?.kind]);
+
+  useLayoutEffect(() => {
+    const element = typePickerRef.current;
+    if (!element || !typePicker) return;
+    const clamped = clampPopupPosition(typePicker, element.getBoundingClientRect());
+    if (clamped.x !== typePicker.x || clamped.y !== typePicker.y) {
+      setTypePicker((current) => (current ? { ...current, x: clamped.x, y: clamped.y } : current));
+    }
+  }, [typePicker?.x, typePicker?.y, typePicker?.kind, typePicker?.title, typePicker?.types.length]);
+
+  // Type-picker focus + keyboard highlight bookkeeping (L4): the filter input
+  // takes focus when a picker opens, the highlight resets to "auto" whenever
+  // the list or filter changes, and the highlighted row scrolls into view.
+  useEffect(() => {
+    if (!typePicker) return;
+    typeFilterRef.current?.focus();
+  }, [typePicker?.kind]);
+
+  useEffect(() => {
+    setPickerHighlight(-1); // -1 = auto: first enabled visible row
+  }, [typePicker?.kind, typePicker?.filter, typePicker?.types.length]);
+
+  useEffect(() => {
+    if (!typePicker) return;
+    const row = typeListRef.current?.querySelector('[data-highlight="true"]');
+    row?.scrollIntoView({ block: 'nearest' });
+    // typePicker is a dep because filter keystrokes swap row identity while the
+    // highlighted index can stay constant.
+  }, [activePickerEntry?.index, typePicker]);
+
   // --- search -----------------------------------------------------------------
 
   const searchMatches = useMemo(() => {
@@ -1342,9 +2003,26 @@ export default function SceneGraphTool() {
     return merged;
   }, [layout, overrides]);
 
+  // Keep the ref twin of the rendered positions in sync for coordinate
+  // consumers that run outside the render pass (pointer hit-testing,
+  // selection-driven centering).
+  useEffect(() => {
+    mergedPositionsRef.current = positions;
+  }, [positions]);
+
   const nodesById = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
     [nodes]);
+
+  // Membership-drag visuals: one plan per render while a component card is
+  // dragged. Valid GameObject targets glow, the owner and already-typed targets
+  // dim, and everything else recedes.
+  const dragHook = useMemo(() => {
+    if (!dragNode) return null;
+    const draggedNode = nodesById.get(dragNode.id);
+    if (draggedNode?.kind !== 'component') return null;
+    return { plan: hookPlan(draggedNode, nodes), draggedId: draggedNode.id };
+  }, [dragNode, nodesById, nodes]);
 
   const searchNeedle = search.trim().toLowerCase();
   const isMatch = useCallback((node) => (
@@ -1363,15 +2041,23 @@ export default function SceneGraphTool() {
     const x2 = to.x + 14;
     const y2 = to.y;
     const style = EDGE_STYLES[edge.kind] || EDGE_STYLES.membership;
+    // Port dots bookend membership edges, reusing GraphEditorTool's port
+    // language (colored circle, bg-input ring). They are static markers for
+    // now — real wiring interaction arrives with Phase 4 GameEvent pins.
+    const fromColor = fromNode.kind === 'gameObject'
+      ? KIND_COLOR.gameObject : KIND_COLOR[fromNode.kind] || style.stroke;
     return (
-      <path
-        key={`${edge.from}->${edge.to}`}
-        d={`M ${x1} ${y1} C ${x1} ${y1 + 8}, ${x2} ${y2 - 8}, ${x2} ${y2}`}
-        fill="none"
-        strokeWidth={style.width}
-        strokeDasharray={style.dash}
-        style={{ stroke: style.stroke, pointerEvents: 'none' }}
-      />
+      <g key={`${edge.from}->${edge.to}`}>
+        <path
+          d={`M ${x1} ${y1} C ${x1} ${y1 + 8}, ${x2} ${y2 - 8}, ${x2} ${y2}`}
+          fill="none"
+          strokeWidth={style.width}
+          strokeDasharray={style.dash}
+          style={{ stroke: style.stroke, pointerEvents: 'none' }}
+        />
+        <circle cx={x1} cy={y1} r={3} style={{ fill: fromColor, stroke: 'var(--bg-input)', pointerEvents: 'none' }} />
+        <circle cx={x2} cy={y2} r={3} style={{ fill: 'var(--t2d-violet)', stroke: 'var(--bg-input)', pointerEvents: 'none' }} />
+      </g>
     );
   };
 
@@ -1396,13 +2082,27 @@ export default function SceneGraphTool() {
     // a notice pointing edits at the inspector.
     const duplicate = duplicateComponentIndex(node);
     const rows = visibleRows(node, mode, entry);
+    // Membership-drag styling (Phase 3): valid GameObject drop targets glow,
+    // the owner and already-typed targets dim, unrelated nodes recede.
+    let hookState = null; // 'valid' | 'blocked' | 'other'
+    if (dragHook) {
+      if (node.id === dragHook.draggedId) hookState = null;
+      else if (node.kind === 'gameObject') {
+        hookState = dragHook.plan.validTargets.has(node.id) ? 'valid' : 'blocked';
+      } else {
+        hookState = 'other';
+      }
+    }
+    const hookGlow = hookState === 'valid';
+    const opacity = !matches ? 0.35
+      : (hookState === 'blocked' || hookState === 'other' ? 0.4 : 1);
 
     let contentY = position.y + HEADER_HEIGHT + TYPE_LINE_HEIGHT + 3;
 
     return (
       <g
         key={node.id}
-        opacity={matches ? 1 : 0.35}
+        opacity={opacity}
         className={`scene-graph-node${isSelected ? ' is-selected' : ''}`}
       >
         <rect
@@ -1411,29 +2111,72 @@ export default function SceneGraphTool() {
           width={position.width}
           height={height}
           rx={8}
-          strokeWidth={isSelected ? 2 : 1}
+          strokeWidth={hookGlow ? 2 : isSelected ? 2 : 1}
           style={{
             cursor: 'grab',
             fill: isSelected ? 'var(--bg-surface)' : 'var(--bg-panel)',
-            stroke: isSelected ? kindColor : 'var(--border-subtle)',
-            filter: isSelected ? `drop-shadow(0 0 5px ${kindColor})` : undefined,
+            stroke: hookGlow ? 'var(--t2d-green)' : isSelected ? kindColor : 'var(--border-subtle)',
+            filter: hookGlow
+              ? `drop-shadow(0 0 ${node.id === dropTargetId ? 9 : 5}px var(--t2d-green))`
+              : isSelected ? `drop-shadow(0 0 5px ${kindColor})` : undefined,
             transition: 'fill 120ms ease, stroke 120ms ease',
           }}
           onPointerDown={(event) => startNodeDrag(node, position, event)}
-          onDoubleClick={() => {
-            if (mode !== 'expanded') cycleMode(node);
+          onDoubleClick={(event) => {
+            if (mode === 'expanded') return;
+            const point = svgWorldPoint(event);
+            // Double-click on a GameObject header starts the inline rename;
+            // anywhere else it cycles disclosure.
+            if (node.kind === 'gameObject' && point && point.y - position.y <= HEADER_HEIGHT) {
+              startRename(node);
+              return;
+            }
+            cycleMode(node);
           }}
+          onContextMenu={(event) => openContextMenu(event, node)}
         />
         <KindIcon kind={node.kind} x={position.x + 9} y={position.y + 7} />
-        <text
-          x={position.x + 26}
-          y={position.y + 18}
-          fontSize={12}
-          fontWeight={600}
-          style={{ pointerEvents: 'none', fill: 'var(--t2d-text-primary)' }}
-        >
-          {clampText(node.name || '(unnamed)', Math.floor((position.width - 58) / 6.4))}
-        </text>
+        {renaming?.nodeId === node.id ? (
+          <foreignObject
+            x={position.x + 24}
+            y={position.y + 2}
+            width={position.width - 42}
+            height={HEADER_HEIGHT - 4}
+            style={{ pointerEvents: 'auto' }}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <div xmlns="http://www.w3.org/1999/xhtml" style={{ height: '100%' }}>
+              <input
+                ref={renameInputRef}
+                className="sg-rename-input"
+                aria-label="Rename GameObject"
+                value={renaming.value}
+                onChange={(event) => setRenaming((current) => (
+                  current && current.nodeId === node.id
+                    ? { ...current, value: event.target.value }
+                    : current))}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    commitRename(node);
+                  }
+                  if (event.key === 'Escape') cancelRename();
+                }}
+                onBlur={() => commitRename(node)}
+              />
+            </div>
+          </foreignObject>
+        ) : (
+          <text
+            x={position.x + 26}
+            y={position.y + 18}
+            fontSize={12}
+            fontWeight={600}
+            style={{ pointerEvents: 'none', fill: 'var(--t2d-text-primary)' }}
+          >
+            {clampText(node.name || '(unnamed)', Math.floor((position.width - 58) / 6.4))}
+          </text>
+        )}
         <DisclosureChevron
           mode={mode}
           x={position.x + position.width - 15}
@@ -1659,6 +2402,7 @@ export default function SceneGraphTool() {
             onPointerUp={onPointerUp}
             onPointerCancel={endPointer}
             onPointerLeave={endPointer}
+            onContextMenu={(event) => openContextMenu(event, null)}
           >
             <rect
               x={view.x}
@@ -1684,12 +2428,200 @@ export default function SceneGraphTool() {
             {nodes.map(renderNode)}
           </svg>
 
+          {contextMenu && (
+            <div
+              ref={contextMenuRef}
+              className="sg-context-menu"
+              role="menu"
+              aria-label="Scene graph actions"
+              style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {contextTarget ? (
+                <>
+                  {contextTarget.kind === 'gameObject' && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => openTypePicker('component', contextMenu.x, contextMenu.y, contextTarget.id)}
+                      >
+                        Add Component…
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setContextMenu(null);
+                          startRename(contextTarget);
+                        }}
+                      >
+                        Rename
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="sg-danger"
+                        onClick={() => deleteGameObject(contextTarget)}
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                  {contextTarget.kind === 'component' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sg-danger"
+                      disabled={contextTarget.typeName === 'TransformComponent'
+                        || !isUniquelyTypedComponent(contextTarget, nodes)}
+                      title={contextTarget.typeName === 'TransformComponent'
+                        ? 'TransformComponent cannot be removed'
+                        : 'Removes this component from its GameObject'}
+                      onClick={() => removeComponent(contextTarget)}
+                    >
+                      Remove Component
+                    </button>
+                  )}
+                  {contextTarget.kind === 'system' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sg-danger"
+                      onClick={() => removeLifecycleNode(contextTarget)}
+                    >
+                      Remove System
+                    </button>
+                  )}
+                  {contextTarget.kind === 'manager' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sg-danger"
+                      onClick={() => removeLifecycleNode(contextTarget)}
+                    >
+                      Remove Manager
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      addGameObject();
+                    }}
+                  >
+                    Add GameObject
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => openTypePicker('system', contextMenu.x, contextMenu.y, null)}
+                  >
+                    Add System…
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => openTypePicker('manager', contextMenu.x, contextMenu.y, null)}
+                  >
+                    Add Manager…
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      handleRefresh();
+                    }}
+                  >
+                    Refresh
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {typePicker && (
+            <div
+              ref={typePickerRef}
+              className="sg-context-menu sg-type-picker"
+              role="dialog"
+              aria-label={typePicker.title || 'Add type'}
+              style={{ left: `${typePicker.x}px`, top: `${typePicker.y}px` }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <span className="micro-label">{typePicker.title || 'LOADING…'}</span>
+              <input
+                ref={typeFilterRef}
+                className="sg-type-filter"
+                aria-label="Filter types"
+                placeholder="filter types…"
+                value={typePicker.filter}
+                onChange={(event) => setTypePicker((current) => (current
+                  ? { ...current, filter: event.target.value }
+                  : current))}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    movePickerHighlight(1);
+                    return;
+                  }
+                  if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    movePickerHighlight(-1);
+                    return;
+                  }
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    if (activePickerEntry && !activePickerEntry.entry.disabled) {
+                      pickType(activePickerEntry.entry);
+                    }
+                  }
+                }}
+              />
+              <div ref={typeListRef} className="sg-type-list" role="listbox">
+                {typePicker.types.length === 0 && !typePicker.title ? (
+                  <span className="muted">Loading types…</span>
+                ) : typePicker.types.length === 0 ? (
+                  <span className="muted">No types available.</span>
+                ) : (() => {
+                  const needle = typePicker.filter.trim().toLowerCase();
+                  const visible = typePicker.types.filter((entry) => !needle
+                    || entry.label.toLowerCase().includes(needle)
+                    || String(entry.value).toLowerCase().includes(needle));
+                  if (visible.length === 0) return <span className="muted">No matches.</span>;
+                  return visible.map((entry, index) => {
+                    const highlighted = activePickerEntry?.index === index;
+                    return (
+                      <button
+                        key={entry.key}
+                        type="button"
+                        role="option"
+                        aria-selected={highlighted}
+                        data-highlight={highlighted || undefined}
+                        disabled={entry.disabled}
+                        title={entry.disabled ? entry.disabledLabel : undefined}
+                        onClick={() => pickType(entry)}
+                      >
+                        {entry.label}{entry.disabled ? ` (${entry.disabledLabel})` : ''}
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+
           <div className="sg-status">
             <span>{sceneLabel}</span>
             <span className="muted">
               {counts.gameObject} OBJECTS · {counts.component} COMPONENTS · {counts.system} SYSTEMS · {counts.manager} MANAGERS
             </span>
-            <span className="muted">Drag background to pan · wheel to zoom · chevron cycles collapsed → summary → expanded · expanded rows edit inline</span>
+            <span className="muted">Drag background to pan · wheel to zoom · chevron cycles disclosure · double-click a GameObject header or press F2 to rename · right-click for add/remove actions · drag a component card onto another GameObject to re-hook it</span>
           </div>
         </>
       )}

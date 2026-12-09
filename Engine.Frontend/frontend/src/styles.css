@@ -6322,3 +6322,110 @@ input[type="number"] {
 .sg-field select.sg-field-input {
   padding: 0 2px;
 }
+
+/* Phase 3: context menu, add-type picker, inline rename. The menu mirrors the
+   hierarchy tool's popup tokens (fixed, dark panel, active border, hover tint);
+   danger items reuse the shared --danger-text/--border-danger tokens. */
+
+.sg-context-menu {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.96);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.sg-context-menu button {
+  padding: 7px 10px;
+  color: var(--t2d-text-primary);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.sg-context-menu button:hover:not(:disabled) {
+  background: rgba(36, 230, 255, 0.14);
+}
+
+.sg-context-menu button:disabled {
+  color: var(--t2d-text-muted);
+  cursor: default;
+}
+
+/* Keyboard parity with the hierarchy icon buttons: a visible ring for keyboard
+   focus (mouse clicks do not trigger :focus-visible). */
+.sg-context-menu button:focus-visible,
+.sg-type-filter:focus-visible,
+.sg-rename-input:focus-visible {
+  outline: 2px solid var(--t2d-cyan);
+  outline-offset: 1px;
+}
+
+.sg-type-list button[data-highlight='true'] {
+  background: rgba(36, 230, 255, 0.14);
+}
+
+.sg-context-menu button.sg-danger {
+  color: var(--danger-text);
+}
+
+.sg-context-menu button.sg-danger:hover:not(:disabled) {
+  background: rgba(255, 68, 68, 0.12);
+}
+
+.sg-type-picker {
+  min-width: 220px;
+  max-width: 280px;
+}
+
+.sg-type-picker .micro-label {
+  padding: 4px 10px 6px;
+}
+
+.sg-type-filter {
+  margin: 0 4px 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--bg-input);
+  color: var(--t2d-text-primary);
+  font: inherit;
+  font-size: 10px;
+}
+
+.sg-type-filter:focus {
+  border-color: var(--t2d-border-active);
+  outline: none;
+}
+
+.sg-type-list {
+  display: grid;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.sg-rename-input {
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--t2d-text-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sg-rename-input:focus {
+  outline: none;
+}

@@ -71,6 +71,8 @@ Scene commands declare `EditorEventTypes` emissions per command (e.g. `SceneComm
 
 > **Phase 1 deviation (2026-12-08):** System/Manager nodes show the `lifecycle.list` detail line (update policy / assembly) instead of "serialized public fields only" — `PropertySchemaService.GetSchema` resolves `GameComponent`/`GameObject` types only and `property.get` requires an `entityId`, so lifecycle objects have no property path without building a new property pipeline (which the plan forbids). If serialized lifecycle fields are wanted, that pipeline is a Phase 2+ decision, not Phase 1 work.
 
+> **Phase 3 deviation (2026-12-08):** The plan's "cascade-clears GameEvent pins" premise is false — verified: neither the backend (`Engine\ECS\GameObject.cs` `RemoveComponent`, `Editor.Backend\Scenes\EditorSceneSession.cs` `RemoveComponent`) nor the inspector's removal path clears GameEvent triples referencing the removed component. The graph therefore invents no extra clearing and matches real inspector semantics; dangling triples silently no-op at runtime (`Engine\Runtime\GameEvent.cs:52-56` target-lookup miss) but persist in the serialized scene. Recorded in `docs/10-known-issues.md`; fixing the leak engine-side is a separate decision, not graph-tool work. Also: re-hooking a component does not move it — `component.add` instantiates a fresh component, so values are replayed (or confirmed) by the tool; see the re-hook implementation for the chosen policy.
+
 **Verification gate:** stress test at ~200 nodes (scripted scene) before proceeding. This decides whether canvas virtualization is real Phase-1 work or a later concern. The user's manual test read fine at ~25 collapsed nodes.
 
 ## Phase 2 — Field editing
