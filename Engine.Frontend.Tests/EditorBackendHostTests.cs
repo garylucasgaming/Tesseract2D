@@ -209,6 +209,13 @@ public class EditorBackendHostTests : IDisposable
             "entity.rename",
             "scene.activate",
             "scene.list",
+            // Scene Graph tool (read-only projection + layout sidecar; the tool
+            // mutates through the shared commands above, never its own).
+            "scenegraph.get",
+            "scenegraph.layout.get",
+            "scenegraph.layout.set",
+            "scenegraph.list",
+            "scenegraph.validate",
             "selection.set",
             "settings.load",
             "settings.save",
@@ -238,7 +245,7 @@ public class EditorBackendHostTests : IDisposable
             "theme.usercss.set",
         };
 
-        Assert.Equal(187, host.RegisteredCommandIds.Count);
+        Assert.Equal(192, host.RegisteredCommandIds.Count);
         Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal));
 
         var descriptions = await host.Catalog.DescribeAsync();

@@ -17,6 +17,7 @@ public sealed class ToolHeaderAndCommandContractTests
         ("build", "BuildTool", "BuildTool.jsx"),
         ("console", "ConsoleTool", "ConsoleTool.jsx"),
         ("curve-editor", "CurveEditorTool", "CurveEditorTool.jsx"),
+        ("scene-graph", "SceneGraphTool", "SceneGraphTool.jsx"),
         ("timeline-editor", "TimelineEditorTool", "TimelineEditorTool.jsx"),
         ("graph-editor", "GraphEditorTool", "GraphEditorTool.jsx"),
         ("noise-editor", "NoiseEditorTool", "NoiseEditorTool.jsx"),
