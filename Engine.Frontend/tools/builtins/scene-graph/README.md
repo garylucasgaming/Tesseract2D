@@ -13,17 +13,19 @@ project's `Tools/` directory, change `id` and `title`, then run `tools.reload`.
 - `apiVersion`: `1`
 - `surface`: `react` (the pan/zoom node canvas needs custom interaction)
 - `dock`: `center`
-- `permissions`: `scene:read`, `scene:write`, `selection:write`, `property:read`, `tools:manage`
+- `permissions`: `scene:read`, `scene:write`, `selection:write`, `property:read`, `property:write`, `tools:manage`
 
 ## Commands used
 
 - `scenegraph.list`
 - `scenegraph.get`
+- `scenegraph.validate`
 - `scene.list`
 - `scene.activate`
 - `selection.set`
 - `property.describe`
 - `property.get`
+- `property.set`
 - `entity.add`
 - `entity.delete`
 - `entity.rename`
@@ -67,3 +69,23 @@ name only. `entity.delete` confirms when component data is destroyed, and
 GameObject headers rename inline (`entity.rename`, double-click or F2). Every
 mutation emits the standard scene events, so hierarchy/inspector stay in sync,
 and a rejected mutation (play mode) surfaces in the tool's inline error line.
+
+Phase 4 adds GameEvent wiring. Every GameEvent property on a component node is
+an output pin (`scenegraph.list` reads the schema through the shared
+`property.describe` surface and the live value through `property.get`); every
+component card exposes an input port. Dragging from a pin to a target
+component card opens the method dropdown — the same list the inspector's
+GameEvent row shows (`property.get` with the `gameEventComponentTypeName`
+context; no duplicated reflective scan). Selecting a method walks the
+inspector's cascade on the event property (`property.set` target → component →
+method, mirroring `TryConvertGameEvent`'s "an upstream change discards the
+downstream halves" rule). Right-clicking an edge (or clicking it and pressing
+Delete) clears the triple with one empty `property.set` — the inspector's
+target "None" semantics. `scenegraph.validate` re-runs with every graph
+refresh and reports facts only (read-only): duplicate GameObject names, orphan
+entities the hierarchy cannot reach, and per wired triple — missing target
+GameObject/component, methods outside the declared zero-arg `void` list, and
+full-name component keys (the known short-vs-full drift), plus partially
+wired triples. Findings render as badges on the flagged pins and edges with
+tooltips; triples pointing off-canvas render as dashed "dangling" edges
+instead of being dropped.

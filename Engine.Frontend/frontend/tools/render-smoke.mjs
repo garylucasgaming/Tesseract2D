@@ -34,6 +34,11 @@ const colorPickerMarkers = [
   'color-picker-hue',
 ];
 
+const sceneGraphMarkers = [
+  'aria-label="Scene Graph tool"',
+  'No scene open',
+];
+
 function renderedButton(html, ariaLabel) {
   const pattern = new RegExp(`<button\\b[^>]*aria-label="${ariaLabel}"[^>]*>[^<]*</button>`);
   const match = html.match(pattern);
@@ -63,16 +68,25 @@ try {
 
   const { default: EditorShell } = await server.ssrLoadModule('/src/components/EditorShell.jsx');
   const { default: ColorPicker } = await server.ssrLoadModule('/src/components/ColorPicker.jsx');
+  const { default: SceneGraphTool } = await server.ssrLoadModule('/src/components/SceneGraphTool.jsx');
   const html = renderToStaticMarkup(createElement(EditorShell));
   const colorPickerHtml = renderToStaticMarkup(
     createElement(ColorPicker, { token: 'cyan', value: '#24E6FF', onChange: () => {} }),
   );
+  // Mounting SceneGraphTool matters beyond markup: its first render evaluates
+  // every useCallback/useEffect deps array, so a deps array that references a
+  // const declared later in the component body (a TDZ) crashes here even
+  // though vite build and EditorShell never touch it.
+  const sceneGraphHtml = renderToStaticMarkup(createElement(SceneGraphTool));
 
   for (const marker of requiredMarkers) {
     if (!html.includes(marker)) throw new Error(`Rendered HTML is missing: ${marker}`);
   }
   for (const marker of colorPickerMarkers) {
     if (!colorPickerHtml.includes(marker)) throw new Error(`Rendered ColorPicker HTML is missing: ${marker}`);
+  }
+  for (const marker of sceneGraphMarkers) {
+    if (!sceneGraphHtml.includes(marker)) throw new Error(`Rendered SceneGraphTool HTML is missing: ${marker}`);
   }
 
   assertButtonDisabled(html, 'Play simulation', false);
@@ -81,7 +95,8 @@ try {
 
   console.log(
     'RENDER SMOKE PASS: EditorShell SSR rendered Viewport tools, four modes, ' +
-      'simulation controls, Editor-mode disabled states, and ColorPicker controls.',
+      'simulation controls, Editor-mode disabled states, ColorPicker controls, ' +
+      'and mounted SceneGraphTool (hook-deps TDZ check).',
   );
 } catch (error) {
   console.error(`RENDER SMOKE FAIL: ${error?.stack ?? error}`);

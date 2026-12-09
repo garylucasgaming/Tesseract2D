@@ -45,6 +45,15 @@ public static class SceneGraphCommands
                 var request = Deserialize<GetNodeRequest>(input);
                 return Serialize(service.Get(request.Id!));
             });
+
+        // Phase 4: read-only validation pass (dangling triples, duplicate names,
+        // orphan entities). Facts only — the frontend renders badges.
+        catalog.Register(
+            CreateMetadata(
+                "scenegraph.validate",
+                "Validate Scene Graph",
+                Array.Empty<string>()),
+            (_, _) => Serialize(service.Validate()));
     }
 
     private static CommandMetadata CreateMetadata(string id, string title, string[] required)

@@ -24,6 +24,11 @@ namespace Editor.Backend.SceneGraph;
 /// managers the assembly name; GameObject/component nodes are empty.
 /// </param>
 /// <param name="ComponentTypeNames">GameObject nodes: attached component type names; empty otherwise.</param>
+/// <param name="EventPins">
+/// Component nodes: one entry per exposed GameEvent property (Phase 4) — the
+/// wireable output pins. Target fields carry the serialized triple verbatim;
+/// empty when the pin is unwired.
+/// </param>
 public sealed record SceneGraphNodeDto(
     string Id,
     string Kind,
@@ -35,21 +40,64 @@ public sealed record SceneGraphNodeDto(
     int Depth,
     int Order,
     string Detail,
-    IReadOnlyList<string> ComponentTypeNames);
+    IReadOnlyList<string> ComponentTypeNames,
+    IReadOnlyList<SceneGraphEventPinDto>? EventPins = null);
 
 /// <summary>
-/// One graph edge. Phase 1 only emits <see cref="MembershipKind"/> edges
-/// (GameObject → its components); the GameEvent edge kind arrives in Phase 4.
+/// One wireable GameEvent pin on a component node (Phase 4). The triple fields
+/// mirror <c>GameEvent.TargetGameObject / TargetComponentTypeName / MethodName</c>
+/// as serialized; <see cref="Wired"/> is false while the target id is empty.
+/// </summary>
+public sealed record SceneGraphEventPinDto(
+    string PropertyName,
+    string DisplayName,
+    string TargetId,
+    string TargetComponentTypeName,
+    string MethodName,
+    bool Wired);
+
+/// <summary>
+/// One graph edge. Membership edges (GameObject → its components) are emitted
+/// from Phase 1 on; GameEvent edges (Phase 4) run from a component's event pin
+/// to the target component node and carry the flattened triple they serialize.
+/// <see cref="Status"/> is <c>dangling</c> when the target GameObject or
+/// component is no longer in the scene — those edges render dashed instead of
+/// being dropped silently.
 /// </summary>
 public sealed record SceneGraphEdgeDto(
     string From,
     string To,
     string Kind,
-    string Label)
+    string Label,
+    string SourceProperty = "",
+    string TargetGameObjectId = "",
+    string TargetComponentTypeName = "",
+    string MethodName = "",
+    string Status = "ok")
 {
     public const string MembershipKind = "membership";
     public const string GameEventKind = "gameEvent";
+    public const string OkStatus = "ok";
+    public const string DanglingStatus = "dangling";
 }
+
+/// <summary>
+/// One <c>scenegraph.validate</c> finding, mirroring the graph editor's issue
+/// shape (severity/code/message + anchor). <see cref="NodeId"/> anchors node and
+/// pin badges; <see cref="PropertyName"/> disambiguates the pin
+/// (<c>nodeId:propertyName</c> keys on the frontend); <see cref="EdgeId"/> is
+/// <c>from-&gt;to#propertyName</c> for edge badges, empty otherwise.
+/// </summary>
+public sealed record SceneGraphIssueDto(
+    string Severity,
+    string Code,
+    string Message,
+    string NodeId,
+    string PropertyName = "",
+    string EdgeId = "");
+
+/// <summary>Result of <c>scenegraph.validate</c>. Empty issues = healthy graph.</summary>
+public sealed record SceneGraphValidateDto(IReadOnlyList<SceneGraphIssueDto> Issues);
 
 /// <summary>
 /// Full read-only projection of the active scene. <see cref="Status"/> is set

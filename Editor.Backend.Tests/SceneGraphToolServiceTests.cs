@@ -1,6 +1,7 @@
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
 using Editor.Backend.Projects;
+using Editor.Backend.Properties;
 using Editor.Backend.Scenes;
 using Editor.Backend.SceneGraph;
 using Editor.Backend.Session;
@@ -15,11 +16,13 @@ namespace Editor.Backend.Tests;
 /// <summary>
 /// Phase 1 verification gate for the Scene Graph tool: the read-only projection
 /// must hold up at ~200 nodes, key nodes by entity GUID, emit membership edges
-/// per attached component, and stay strictly non-mutating.
+/// per attached component, and stay strictly non-mutating. Phase 4 adds the
+/// GameEvent pin/edge projection and the <c>scenegraph.validate</c> facts.
 /// </summary>
 public sealed class SceneGraphToolServiceTests : IDisposable
 {
     private const string StressScenePath = "Content/Assets/Scenes/Stress.scene";
+    private const string WiringScenePath = "Content/Assets/Scenes/Wiring.scene";
 
     private readonly string _root;
     private readonly UserSettingsService _settings;
@@ -35,6 +38,7 @@ public sealed class SceneGraphToolServiceTests : IDisposable
         _root = Path.Combine(Path.GetTempPath(), $"t2d-scenegraph-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
         SaveStressScene();
+        SaveWiringScene();
 
         _settings = new UserSettingsService(Path.Combine(_root, "settings.json"));
         _eventBus = new EventBus();
@@ -44,7 +48,12 @@ public sealed class SceneGraphToolServiceTests : IDisposable
         _session.OpenProject(ProjectInfo());
 
         _catalog = new CommandCatalog();
-        SceneGraphCommands.Register(_catalog, new SceneGraphToolService(_session));
+        SceneGraphCommands.Register(
+            _catalog,
+            new SceneGraphToolService(
+                _session,
+                new PropertySchemaService(entityId =>
+                    _session.TryGetEntity(entityId, out var entity) ? entity : null)));
         _dispatcher = new CommandDispatcher(_catalog, _eventBus, _dirtyState, _undoStack);
     }
 
@@ -131,7 +140,7 @@ public sealed class SceneGraphToolServiceTests : IDisposable
         // Phase 1 is a read-only projection: no mutation flag, no undo entries,
         // and no event emission for either scene-graph command.
         var described = await _catalog.DescribeAsync();
-        foreach (var id in new[] { "scenegraph.list", "scenegraph.get" })
+        foreach (var id in new[] { "scenegraph.list", "scenegraph.get", "scenegraph.validate" })
         {
             var metadata = Assert.Single(described, item => item.Id == id);
             Assert.False(metadata.MutatesScene);
@@ -214,6 +223,187 @@ public sealed class SceneGraphToolServiceTests : IDisposable
         Assert.Equal(before, _dirtyState.IsDirty);
     }
 
+    [Fact]
+    public async Task WiredGameEventTripleProjectsAsPinAndEdge()
+    {
+        _session.Activate(WiringScenePath);
+        var (source, target) = WireSourceToTarget();
+
+        var list = await Dispatch("scenegraph.list", new { });
+        var nodes = list.GetProperty("nodes").EnumerateArray().ToArray();
+        var sourceNode = Assert.Single(nodes, node =>
+            node.GetProperty("kind").GetString() == "component"
+            && node.GetProperty("id").GetString() == $"comp:{source.Id:D}:InputActionComponent");
+        var pins = sourceNode.GetProperty("eventPins");
+        Assert.Equal(2, pins.GetArrayLength()); // OnPressed + OnReleased
+        var wired = Assert.Single(pins.EnumerateArray(), pin =>
+            pin.GetProperty("propertyName").GetString() == "OnPressed"
+            && pin.GetProperty("wired").GetBoolean());
+        Assert.Equal(target.Id.ToString("D"), wired.GetProperty("targetId").GetString());
+        Assert.Equal("AudioComponent", wired.GetProperty("targetComponentTypeName").GetString());
+        Assert.Equal("Play", wired.GetProperty("methodName").GetString());
+
+        var edges = list.GetProperty("edges").EnumerateArray().ToArray();
+        var eventEdge = Assert.Single(edges, edge => edge.GetProperty("kind").GetString() == "gameEvent");
+        Assert.Equal($"comp:{source.Id:D}:InputActionComponent", eventEdge.GetProperty("from").GetString());
+        Assert.Equal($"comp:{target.Id:D}:AudioComponent", eventEdge.GetProperty("to").GetString());
+        Assert.Equal("OnPressed", eventEdge.GetProperty("sourceProperty").GetString());
+        Assert.Equal(target.Id.ToString("D"), eventEdge.GetProperty("targetGameObjectId").GetString());
+        Assert.Equal("AudioComponent", eventEdge.GetProperty("targetComponentTypeName").GetString());
+        Assert.Equal("Play", eventEdge.GetProperty("methodName").GetString());
+        Assert.Equal("ok", eventEdge.GetProperty("status").GetString());
+
+        // Membership edges are untouched by the event projection.
+        Assert.Equal(
+            nodes.Count(node => node.GetProperty("kind").GetString() == "component"),
+            edges.Count(edge => edge.GetProperty("kind").GetString() == "membership"));
+    }
+
+    [Fact]
+    public async Task ValidateFlagsDanglingTripleFacts()
+    {
+        _session.Activate(WiringScenePath);
+        var (source, target) = WireSourceToTarget();
+        var edgeId = $"comp:{source.Id:D}:InputActionComponent->comp:{target.Id:D}:AudioComponent#OnPressed";
+
+        // Ghost GameObject: not in the scene → danglingTarget, and the edge
+        // still projects (dangling) instead of disappearing.
+        var ghost = new Engine.Core.ECS.GameObject();
+        Assert.True(_session.TryGetComponent(source.Id.ToString("D"), "InputActionComponent", out var component));
+        var wiredEvent = Assert.IsType<InputActionComponent>(component!).OnPressed;
+        wiredEvent.TargetGameObject = ghost;
+
+        var list = await Dispatch("scenegraph.list", new { });
+        var eventEdge = Assert.Single(list.GetProperty("edges").EnumerateArray(),
+            edge => edge.GetProperty("kind").GetString() == "gameEvent");
+        Assert.Equal("dangling", eventEdge.GetProperty("status").GetString());
+
+        var issues = (await Dispatch("scenegraph.validate", new { }))
+            .GetProperty("issues").EnumerateArray().ToArray();
+        var danglingTarget = Assert.Single(issues, issue => issue.GetProperty("code").GetString() == "danglingTarget");
+        Assert.Equal("error", danglingTarget.GetProperty("severity").GetString());
+        Assert.Equal($"comp:{source.Id:D}:InputActionComponent", danglingTarget.GetProperty("nodeId").GetString());
+        Assert.Equal("OnPressed", danglingTarget.GetProperty("propertyName").GetString());
+        Assert.Equal($"{eventEdge.GetProperty("from").GetString()}->{eventEdge.GetProperty("to").GetString()}#OnPressed",
+            danglingTarget.GetProperty("edgeId").GetString());
+
+        // Real GameObject, missing component → danglingComponent.
+        wiredEvent.TargetGameObject = _session.RequireActiveScene().Entities
+            .GetSerializableEntities().First(e => e is not null && e.Id == target.Id);
+        wiredEvent.TargetComponentTypeName = "GhostComponent";
+        issues = (await Dispatch("scenegraph.validate", new { }))
+            .GetProperty("issues").EnumerateArray().ToArray();
+        Assert.Contains(issues, issue => issue.GetProperty("code").GetString() == "danglingComponent");
+
+        // Real component, undeclared method → warning (the runtime also binds
+        // inherited methods, so this stays advisory).
+        wiredEvent.TargetComponentTypeName = "AudioComponent";
+        wiredEvent.MethodName = "Nope";
+        issues = (await Dispatch("scenegraph.validate", new { }))
+            .GetProperty("issues").EnumerateArray().ToArray();
+        var unknownMethod = Assert.Single(issues, issue => issue.GetProperty("code").GetString() == "unknownMethod");
+        Assert.Equal("warning", unknownMethod.GetProperty("severity").GetString());
+        Assert.Equal(edgeId, unknownMethod.GetProperty("edgeId").GetString());
+
+        // Full-name component key: resolves fine at runtime but flags the
+        // known short-vs-full drift as a warning; the edge anchors the short
+        // name's node id.
+        wiredEvent.MethodName = "Play";
+        wiredEvent.TargetComponentTypeName = "Engine.Core.ECS.Components.AudioComponent";
+        list = await Dispatch("scenegraph.list", new { });
+        eventEdge = Assert.Single(list.GetProperty("edges").EnumerateArray(),
+            edge => edge.GetProperty("kind").GetString() == "gameEvent");
+        Assert.Equal("ok", eventEdge.GetProperty("status").GetString());
+        Assert.Equal($"comp:{target.Id:D}:AudioComponent", eventEdge.GetProperty("to").GetString());
+        issues = (await Dispatch("scenegraph.validate", new { }))
+            .GetProperty("issues").EnumerateArray().ToArray();
+        var fullName = Assert.Single(issues, issue => issue.GetProperty("code").GetString() == "fullNameComponent");
+        Assert.Equal("warning", fullName.GetProperty("severity").GetString());
+    }
+
+    [Fact]
+    public async Task ValidateFlagsCaseDriftedTriples()
+    {
+        _session.Activate(WiringScenePath);
+        var (source, target) = WireSourceToTarget();
+        Assert.True(_session.TryGetComponent(source.Id.ToString("D"), "InputActionComponent", out var component));
+        var wiredEvent = Assert.IsType<InputActionComponent>(component!).OnPressed;
+        Assert.Equal(target.Id.ToString("D"), wiredEvent.TargetGameObject?.Id.ToString("D"));
+
+        // Component name that only matches case-insensitively: the resolution
+        // path (TryGetComponent) accepts it, but GameEvent.Invoke's plain `==`
+        // lookup is case-sensitive — the event can never fire.
+        wiredEvent.TargetComponentTypeName = "audioComponent";
+        wiredEvent.MethodName = "Play";
+        var issues = (await Dispatch("scenegraph.validate", new { }))
+            .GetProperty("issues").EnumerateArray().ToArray();
+        var componentDrift = Assert.Single(issues, issue => issue.GetProperty("code").GetString() == "caseDriftComponent");
+        Assert.Equal("error", componentDrift.GetProperty("severity").GetString());
+        Assert.Equal($"comp:{source.Id:D}:InputActionComponent", componentDrift.GetProperty("nodeId").GetString());
+        Assert.Equal("OnPressed", componentDrift.GetProperty("propertyName").GetString());
+
+        // Method name that only matches case-insensitively: GetMethod binds
+        // case-sensitively, so a case-drifted method never fires either.
+        wiredEvent.TargetComponentTypeName = "AudioComponent";
+        wiredEvent.MethodName = "play";
+        issues = (await Dispatch("scenegraph.validate", new { }))
+            .GetProperty("issues").EnumerateArray().ToArray();
+        var methodDrift = Assert.Single(issues, issue => issue.GetProperty("code").GetString() == "caseDriftMethod");
+        Assert.Equal("error", methodDrift.GetProperty("severity").GetString());
+        Assert.Contains("case-sensitiv", methodDrift.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task ValidateFlagsDuplicateNamesAndOrphanEntities()
+    {
+        _session.Activate(WiringScenePath);
+        var (_, target) = WireSourceToTarget();
+        var issues = (await Dispatch("scenegraph.validate", new { }))
+            .GetProperty("issues").EnumerateArray().ToArray();
+
+        // Two "SameName" GameObjects in the fixture → one warning each.
+        var duplicates = issues.Where(issue => issue.GetProperty("code").GetString() == "duplicateGameObjectName").ToArray();
+        Assert.Equal(2, duplicates.Length);
+        Assert.All(duplicates, issue => Assert.Equal("warning", issue.GetProperty("severity").GetString()));
+
+        // Orphan a live entity out-of-band (parent chain runs through an
+        // object the scene does not own) → its components have no nodes. The
+        // finding anchors to the closest REACHABLE ancestor (Target here, via
+        // the phantom parent) so the badge renders on a real card.
+        var scene = _session.RequireActiveScene();
+        var phantom = new Engine.Core.ECS.GameObject { Parent = target };
+        var orphan = scene.Spawn("Orphaned", 0f, 0f);
+        orphan.Parent = phantom;
+        orphan.ParentId = phantom.Id;
+
+        issues = (await Dispatch("scenegraph.validate", new { }))
+            .GetProperty("issues").EnumerateArray().ToArray();
+        var orphanIssue = Assert.Single(issues, issue => issue.GetProperty("code").GetString() == "orphanComponent");
+        Assert.Equal("error", orphanIssue.GetProperty("severity").GetString());
+        Assert.Contains("Orphaned", orphanIssue.GetProperty("message").GetString());
+        Assert.Equal($"go:{target.Id:D}", orphanIssue.GetProperty("nodeId").GetString());
+    }
+
+    /// <summary>
+    /// Activates the wiring fixture and authors the OnPressed triple live (the
+    /// same write the inspector's GameEvent cascade performs), targeting the
+    /// fixture's Target GameObject's AudioComponent.Play. Returns both live
+    /// entities so tests can break the triple in a controlled way.
+    /// </summary>
+    private (Engine.Core.ECS.GameObject Source, Engine.Core.ECS.GameObject Target) WireSourceToTarget()
+    {
+        var source = _session.RequireActiveScene().Entities
+            .GetSerializableEntities().First(entity => entity is not null && entity.Name == "Source");
+        var target = _session.RequireActiveScene().Entities
+            .GetSerializableEntities().First(entity => entity is not null && entity.Name == "Target");
+        Assert.True(_session.TryGetComponent(source.Id.ToString("D"), "InputActionComponent", out var component));
+        var wiredEvent = Assert.IsType<InputActionComponent>(component!).OnPressed;
+        wiredEvent.TargetGameObject = target;
+        wiredEvent.TargetComponentTypeName = "AudioComponent";
+        wiredEvent.MethodName = "Play";
+        return (source, target);
+    }
+
     private async Task<System.Text.Json.JsonElement> Dispatch(string id, object input)
     {
         var result = await _dispatcher.DispatchAsync(new CommandRequest(id, System.Text.Json.JsonSerializer.SerializeToElement(input)));
@@ -228,7 +418,7 @@ public sealed class SceneGraphToolServiceTests : IDisposable
             "1.0.0",
             "1",
             StressScenePath,
-            new[] { StressScenePath },
+            new[] { StressScenePath, WiringScenePath },
             new[] { "Desktop" });
 
     /// <summary>
@@ -236,8 +426,7 @@ public sealed class SceneGraphToolServiceTests : IDisposable
     /// AudioComponent so the projection has membership edges to verify.
     /// </summary>
     private void SaveStressScene()
-    {
-        var context = new EngineContext
+    {        var context = new EngineContext
         {
             CurrentProjectRoot = _root,
             CurrentProjectName = "Demo",
@@ -260,6 +449,31 @@ public sealed class SceneGraphToolServiceTests : IDisposable
         scene.Managers.AddManager(manager);
 
         var fullPath = Path.Combine(_root, StressScenePath.Replace('/', Path.DirectorySeparatorChar));
+        SceneSerializer.SaveScene(scene, fullPath);
+    }
+
+    /// <summary>
+    /// Small fixture for the Phase 4 GameEvent tests: Source (InputActionComponent
+    /// — two GameEvent pins) and Target (AudioComponent — Play/Stop methods),
+    /// plus two same-named GameObjects for the duplicate-name fact.
+    /// </summary>
+    private void SaveWiringScene()
+    {
+        var context = new EngineContext
+        {
+            CurrentProjectRoot = _root,
+            CurrentProjectName = "Demo",
+        };
+        var session = new SessionGlobals(context, new NullInputSource());
+        var scene = new Engine.Core.ECS.GameScene(context, session: session) { SceneName = "Wiring" };
+        var source = scene.Spawn("Source", 0f, 0f);
+        source.AddComponent(new InputActionComponent());
+        var target = scene.Spawn("Target", 1f, 0f);
+        target.AddComponent(new AudioComponent { SoundPath = "clip" });
+        scene.Spawn("SameName", 2f, 0f);
+        scene.Spawn("SameName", 3f, 0f);
+
+        var fullPath = Path.Combine(_root, WiringScenePath.Replace('/', Path.DirectorySeparatorChar));
         SceneSerializer.SaveScene(scene, fullPath);
     }
 }

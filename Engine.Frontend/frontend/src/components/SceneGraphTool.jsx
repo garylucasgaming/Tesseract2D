@@ -49,6 +49,12 @@ const FIELD_LOAD_CHUNK = 8;
 // Values-only refresh coalescing: one burst of PropertyChanged events costs a
 // single property.get sweep, ~250ms after the burst starts.
 const VALUES_REFRESH_DEBOUNCE_MS = 250;
+// GameEvent rows ride that values sweep, but edges/pins are structure — an
+// inspector-authored wire schedules one trailing structural reload per burst.
+const EVENT_STRUCTURE_REFRESH_DEBOUNCE_MS = 400;
+// How long a window click is ignored after a wire drop opens the method
+// picker, so the drop's trailing synthetic click cannot dismiss it.
+const PICKER_CLICK_SUPPRESS_MS = 250;
 // How long a mutation's echo marker stays valid. Refresh events arriving after
 // this window are treated as sibling refreshes (marker consumed, values sweep
 // still runs) so a dropped event cannot permanently silence the sweep.
@@ -83,6 +89,51 @@ const EDGE_STYLES = {
   membership: { stroke: 'var(--t2d-text-muted)', dash: undefined, width: 1.5 },
   gameEvent: { stroke: 'var(--t2d-pink)', dash: '5 3', width: 2 },
 };
+
+// Phase 4 GameEvent wiring geometry. Pin/wire hit radii mirror
+// GraphEditorTool's pending-link constants (screen px, divided by zoom): a
+// drop connects anywhere within EDGE_MAGNET of a component card's input
+// band, so aiming at the card connects without pixel-hunting the port dot.
+const PIN_RADIUS = 4;
+const PIN_HIT_RADIUS = 9;
+const PORT_HIT_RADIUS = 24;
+const EDGE_MAGNET = 48;
+const PIN_LANE_HEIGHT = 18;
+const PIN_STEP = 18;
+// Pin lane overflow (many GameEvents on one 176px card): pins walk leftwards
+// from the right edge, but never past the lane caption's right side
+// ("N events · M wired" occupies ~72px from x+10).
+const PIN_LANE_LEFT_MARGIN = 84;
+const EVENT_COLOR = 'var(--t2d-pink)';
+const WARNING_COLOR = 'var(--t2d-amber)';
+const DANGER_COLOR = 'var(--danger-text)';
+
+// Component cards expose one input port on the left header edge (they are
+// GameEvent targets) and one output pin per GameEvent property in a lane
+// along the card's bottom edge. Both the card renderer and the edge anchors
+// go through these helpers so edges always touch the drawn dots.
+function pinCenter(node, position, propertyName) {
+  const pins = node?.eventPins || [];
+  const index = Math.max(0, pins.findIndex((pin) => pin.propertyName === propertyName));
+  return {
+    x: Math.max(
+      position.x + PIN_LANE_LEFT_MARGIN,
+      position.x + position.width - 10 - index * PIN_STEP),
+    y: position.y + position.height - PIN_LANE_HEIGHT / 2,
+  };
+}
+
+function inputPortCenter(position) {
+  return { x: position.x, y: position.y + 14 };
+}
+
+function eventEdgeKey(edge) {
+  return `${edge.from}->${edge.to}#${edge.sourceProperty || ''}`;
+}
+
+function pinIssueKey(nodeId, propertyName) {
+  return `${nodeId}:${propertyName}`;
+}
 
 function failureMessage(failure, fallback) {
   const message = typeof failure === 'string' ? failure : failure?.message;
@@ -347,6 +398,36 @@ function errorLineCount(entry, shownRows) {
 // duplicate-instance notice both reserve this height.
 const HINT_LINE_HEIGHT = 11;
 
+// Validation badge (Phase 4): a small ! dot anchoring one or more
+// scenegraph.validate findings; the tooltip lists the messages. Errors read
+// red, warnings amber — the same severity language the graph editor uses.
+function IssueBadge({ x, y, issues }) {
+  const hasError = issues.some((issue) => issue.severity === 'error');
+  return (
+    <g>
+      <title>
+        {issues.map((issue) => `${issue.severity}: ${issue.message}`).join('\n')}
+      </title>
+      <circle
+        cx={x}
+        cy={y}
+        r={6}
+        style={{ fill: hasError ? DANGER_COLOR : WARNING_COLOR, pointerEvents: 'all', cursor: 'help' }}
+      />
+      <text
+        x={x}
+        y={y + 2.8}
+        textAnchor="middle"
+        fontSize={8.5}
+        fontWeight={700}
+        style={{ fill: 'var(--bg-panel)', pointerEvents: 'none' }}
+      >
+        !
+      </text>
+    </g>
+  );
+}
+
 function cardHeight(node, mode, entry) {
   let height = HEADER_HEIGHT + TYPE_LINE_HEIGHT + CARD_PAD;
   if (mode !== 'collapsed' && node.kind !== 'system' && node.kind !== 'manager') {
@@ -362,6 +443,9 @@ function cardHeight(node, mode, entry) {
   }
   if (node.kind === 'gameObject' && mode === 'collapsed' && (node.componentTypeNames?.length || 0) > 0) {
     height += FIELD_ROW_HEIGHT; // component-count chip line
+  }
+  if (node.kind === 'component' && (node.eventPins?.length || 0) > 0) {
+    height += PIN_LANE_HEIGHT; // event-pin lane (Phase 4), all disclosure modes
   }
   if (duplicateComponentIndex(node) !== null) {
     height += HINT_LINE_HEIGHT; // duplicate-instance notice, all disclosure modes
@@ -813,10 +897,19 @@ export default function SceneGraphTool() {
   // picker it opens (component/system/manager lists fetched at open so they are
   // always current), inline header rename, and the drop target under a dragged
   // component card.
-  const [contextMenu, setContextMenu] = useState(null); // { x, y, nodeId }
+  const [contextMenu, setContextMenu] = useState(null); // { x, y, nodeId, edge? }
   const [typePicker, setTypePicker] = useState(null); // { kind, title, x, y, targetNodeId, types, filter }
   const [renaming, setRenaming] = useState(null); // { nodeId, value }
   const [dropTargetId, setDropTargetId] = useState(null); // GO node under a dragged component
+  // Phase 4 wiring: a drag from an event pin (source node + property + live
+  // cursor), the component card the wire currently snaps to, and the
+  // gameEvent edge selected for the Delete key.
+  const [pendingWire, setPendingWire] = useState(null); // { sourceNodeId, propertyName, cursorPoint }
+  const [pendingWireTargetId, setPendingWireTargetId] = useState(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState('');
+  const [hoveredEdgeId, setHoveredEdgeId] = useState('');
+  // scenegraph.validate findings, refreshed alongside every graph rebuild.
+  const [issues, setIssues] = useState([]);
   // Popup affordances: measured clamping (M3), keyboard navigation for the
   // type picker's filter + list (L4).
   const contextMenuRef = useRef(null);
@@ -904,6 +997,15 @@ export default function SceneGraphTool() {
       });
   }, []);
 
+  // scenegraph.validate (Phase 4): cheap single-pass fact check, refreshed
+  // with every graph rebuild. Failure clears the badges rather than raising
+  // the tool error line — validation is advisory, not a load.
+  const runValidate = useCallback(() => sendCommand('scenegraph.validate', {}).then((dto) => {
+    if (mountedRef.current) setIssues(Array.isArray(dto?.issues) ? dto.issues : []);
+  }).catch(() => {
+    if (mountedRef.current) setIssues([]);
+  }), []);
+
   const loadGraph = useCallback(() => {
     const token = ++graphRequestRef.current;
     return sendCommand('scenegraph.list', {})
@@ -920,6 +1022,7 @@ export default function SceneGraphTool() {
         setGraph(dto ?? null);
         setSelectedEntityId(dto?.selectedId ? String(dto.selectedId) : '');
         setError('');
+        void runValidate();
       })
       .catch((failure) => {
         if (mountedRef.current && token === graphRequestRef.current) {
@@ -1164,6 +1267,20 @@ export default function SceneGraphTool() {
 
   // --- live value refresh -----------------------------------------------------
 
+  // Inspector-authored GameEvent writes only emit PropertyChanged, which this
+  // tool treats as values-only — so when a values sweep touches a card that
+  // SHOWS a gameEvent row, the edges/pins that sweep cannot rebuild get one
+  // throttled structural reload per burst (declared before refreshFieldValues,
+  // which lists it in its deps).
+  const eventStructureTimerRef = useRef(null);
+  const scheduleEventStructureReload = useCallback(() => {
+    if (eventStructureTimerRef.current) return; // a reload is already armed
+    eventStructureTimerRef.current = setTimeout(() => {
+      eventStructureTimerRef.current = null;
+      void loadGraph();
+    }, EVENT_STRUCTURE_REFRESH_DEBOUNCE_MS);
+  }, [loadGraph]);
+
   // Values-only refresh: re-reads property.get for the rows a card ALREADY
   // shows, so inspector/hierarchy edits stay visible without a scene switch.
   // Structure (nodes/edges) is untouched, collapsed nodes are never
@@ -1181,6 +1298,11 @@ export default function SceneGraphTool() {
 
     for (const [nodeId, entry] of entries) {
       if (!mountedRef.current) return;
+      // A GameEvent row's wiring can be authored by the inspector/hierarchy —
+      // PropertyChanged never rebuilds edges, so arm one structural reload.
+      if (entry.rows.some((row) => row?.field?.kind === 'gameEvent')) {
+        scheduleEventStructureReload();
+      }
       // Same bounded loader the card uses; rows keep their identity so React
       // keys stay stable. A failed read keeps the current row as-is.
       const refreshed = await mapBounded(entry.rows, (row) => sendCommand('property.get', {
@@ -1221,7 +1343,7 @@ export default function SceneGraphTool() {
         };
       });
     }
-  }, []);
+  }, [scheduleEventStructureReload]);
 
   // Burst-coalesced scheduling (trailing ~250ms): a single inspector drag can
   // emit PropertyChanged many times per second — one values refresh per burst.
@@ -1323,6 +1445,10 @@ export default function SceneGraphTool() {
         clearTimeout(valuesRefreshTimerRef.current);
         valuesRefreshTimerRef.current = null;
       }
+      if (eventStructureTimerRef.current) {
+        clearTimeout(eventStructureTimerRef.current);
+        eventStructureTimerRef.current = null;
+      }
     };
     // refreshAll/loadGraph/scheduleValuesRefresh/centerOnNode are stable; the
     // subscription arms once.
@@ -1382,6 +1508,9 @@ export default function SceneGraphTool() {
     setActiveNodeId('');
     setContextMenu(null);
     setTypePicker(null);
+    setPendingWire(null);
+    setPendingWireTargetId(null);
+    setSelectedEdgeId('');
     setPan({ clientX: event.clientX, clientY: event.clientY, view: { ...view } });
     event.currentTarget.setPointerCapture(event.pointerId);
   }, [view]);
@@ -1395,6 +1524,36 @@ export default function SceneGraphTool() {
         x: pan.view.x - (event.clientX - pan.clientX) / pan.view.zoom,
         y: pan.view.y - (event.clientY - pan.clientY) / pan.view.zoom,
       });
+      return;
+    }
+    // Wire drag (Phase 4): the pending edge follows the cursor, and the
+    // component card under it glows as the drop target. Hit-testing runs
+    // against the RENDERED positions (membership drag does the same) — a
+    // moved card must accept drops where it is painted.
+    if (pendingWire) {
+      const point = svgWorldPoint(event);
+      if (!point) return;
+      setPendingWire((current) => (current
+        ? { ...current, cursorPoint: point }
+        : current));
+      let nextTarget = null;
+      const zoomAdjusted = {
+        radius: PORT_HIT_RADIUS / view.zoom,
+        magnet: EDGE_MAGNET / view.zoom,
+      };
+      for (const [nodeId, position] of mergedPositionsRef.current) {
+        if (!position || nodeId === pendingWire.sourceNodeId) continue;
+        const candidate = (graphRef.current?.nodes || []).find((node) => node.id === nodeId);
+        if (candidate?.kind !== 'component') continue;
+        const port = inputPortCenter(position);
+        const dx = Math.abs(port.x - point.x);
+        const dy = Math.abs(port.y - point.y);
+        const near = dx * dx + dy * dy <= zoomAdjusted.radius * zoomAdjusted.radius;
+        const inMagnet = dx <= zoomAdjusted.magnet
+          && point.y >= position.y && point.y <= position.y + position.height;
+        if (near || inMagnet) nextTarget = nodeId; // last match wins (topmost painted card)
+      }
+      setPendingWireTargetId((current) => (current === nextTarget ? current : nextTarget));
       return;
     }
     if (dragNode) {
@@ -1431,28 +1590,33 @@ export default function SceneGraphTool() {
       }
       setDropTargetId((current) => (current === nextTarget ? current : nextTarget));
     }
-  }, [pan, dragNode, view, svgWorldPoint]);
+  }, [pan, pendingWire, dragNode, view, svgWorldPoint]);
 
   const endPointer = useCallback(() => {
     setPan(null);
     setDragNode(null);
     setDropTargetId(null);
+    setPendingWire(null);
+    setPendingWireTargetId(null);
   }, []);
 
-  const onPointerUp = useCallback((event) => {
-    const hooking = dragNode && dropTargetId;
-    setPan(null);
-    setDragNode(null);
-    setDropTargetId(null);
-    if (!hooking) return;
-    const nodes = graphRef.current?.nodes || [];
-    const draggedNode = nodes.find((candidate) => candidate.id === dragNode.id);
-    const targetNode = nodes.find((candidate) => candidate.id === dropTargetId);
-    const plan = hookPlan(draggedNode, nodes);
-    if (plan?.active && plan.validTargets.has(dropTargetId) && targetNode?.kind === 'gameObject') {
-      void rehookComponent(draggedNode, targetNode);
-    }
-  }, [dragNode, dropTargetId, rehookComponent]);
+  // Wire drag start (Phase 4): from an event pin's circle. Duplicate-typed
+  // components never get here — their pins render disabled (writes bind the
+  // first instance; the card already steers those edits to the inspector).
+  const startWire = useCallback((node, pin, origin, event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setActiveNodeId(node.id);
+    setSelectedEdgeId('');
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setPendingWire({
+      sourceNodeId: node.id,
+      propertyName: pin.propertyName,
+      origin,
+      cursorPoint: origin,
+    });
+  }, []);
 
   const startNodeDrag = useCallback((node, position, event) => {
     if (event.button !== 0) return;
@@ -1547,6 +1711,118 @@ export default function SceneGraphTool() {
     });
   }, []);
 
+  // --- GameEvent wiring (Phase 4) ---------------------------------------------
+  //
+  // The write path is the inspector's own: property.set on the event property
+  // with the 'targetId|componentTypeName|methodName' token. TryConvertGameEvent
+  // discards the downstream halves whenever an upstream half changes, so
+  // wiring always walks the same cascade the inspector's three dropdowns
+  // commit — target, then component, then method. Deleting an edge sends an
+  // empty value, which clears the whole triple exactly like the inspector's
+  // "None" target option.
+  //
+  // property.set only emits PropertyChanged, which this tool treats as a
+  // VALUES-only refresh — it never reloads edges or eventPins. That is why
+  // every wiring write below fires an explicit structural loadGraph (also on
+  // partial failure), and why the values-refresh path additionally schedules a
+  // throttled structural reload when it re-reads a gameEvent row (an
+  // inspector-authored wire must move the edges too, not just the card text).
+
+  // Drop on a target component card → the method dropdown, filled from the
+  // schema cascade the inspector's GameEvent row uses (property.get with the
+  // gameEventComponentTypeName context returns the target type's zero-arg
+  // void methods — no duplicated reflective scan).
+  const openMethodPicker = useCallback((wire, targetNodeId, event) => {
+    const nodes = graphRef.current?.nodes || [];
+    const sourceNode = nodes.find((candidate) => candidate.id === wire.sourceNodeId);
+    const targetNode = nodes.find((candidate) => candidate.id === targetNodeId);
+    if (!sourceNode?.entityGuid || !targetNode?.entityGuid) return;
+    pickerClickSuppressedUntilRef.current = Date.now() + PICKER_CLICK_SUPPRESS_MS;
+    setTypePicker({
+      kind: 'method',
+      title: '',
+      x: event.clientX,
+      y: event.clientY,
+      targetNodeId: null,
+      filter: '',
+      types: [],
+      wire: {
+        sourceNodeId: sourceNode.id,
+        propertyName: wire.propertyName,
+        sourceEntityGuid: sourceNode.entityGuid,
+        sourceTypeName: sourceNode.typeName,
+        targetNodeId: targetNode.id,
+        targetEntityGuid: targetNode.entityGuid,
+        targetTypeName: targetNode.typeName,
+      },
+    });
+    sendCommand('property.get', {
+      entityId: sourceNode.entityGuid,
+      componentTypeName: sourceNode.typeName,
+      propertyName: wire.propertyName,
+      gameEventComponentTypeName: targetNode.typeName,
+    }).then((value) => {
+      if (!mountedRef.current) return;
+      const choices = Array.isArray(value?.methodChoices) ? value.methodChoices : [];
+      const current = String(value?.value ?? '').split('|')[2] || '';
+      const methods = choices.includes(current) || !current
+        ? choices
+        : [current, ...choices]; // the serialized method stays selectable even if undeclared
+      setTypePicker((current_) => (current_ && current_.kind === 'method'
+        ? {
+          ...current_,
+          title: methods.length ? `WIRE EVENT → ${shortTypeName(targetNode.typeName)}` : 'NO METHODS AVAILABLE',
+          types: methods.map((method) => ({ key: method, label: method, value: method })),
+        }
+        : current_));
+      if (methods.length === 0) {
+        setError(`'${shortTypeName(targetNode.typeName)}' exposes no zero-arg void methods to wire.`);
+      }
+    }).catch((failure) => {
+      if (!mountedRef.current) return;
+      setTypePicker(null);
+      setError(failureMessage(failure, 'Failed to list methods.'));
+    });
+  }, []);
+
+  const wireEventProperty = useCallback(async (wire, methodName) => {
+    const base = {
+      entityId: wire.sourceEntityGuid,
+      componentTypeName: wire.sourceTypeName,
+      propertyName: wire.propertyName,
+    };
+    try {
+      await runMutation('property.set', { ...base, rawValue: `${wire.targetEntityGuid}||` }, 'Failed to wire the event target.');
+      await runMutation('property.set', { ...base, rawValue: `${wire.targetEntityGuid}|${wire.targetTypeName}|` }, 'Failed to wire the event component.');
+      await runMutation('property.set', { ...base, rawValue: `${wire.targetEntityGuid}|${wire.targetTypeName}|${methodName}` }, 'Failed to wire the event method.');
+    } catch {
+      // A partial wire (target committed, component/method rejected) changed
+      // the serialized triple just the same — reflect it and re-validate, then
+      // let the inline error line explain the failed step.
+      void loadGraph();
+      return;
+    }
+    void loadGraph();
+  }, [runMutation, loadGraph]);
+
+  // Deleting an edge = clearing the triple: one empty property.set, matching
+  // the inspector's target "None" (TryConvertGameEvent clears the component
+  // and method halves whenever the target half resets).
+  const clearEventWire = useCallback((edge) => {
+    setContextMenu(null);
+    setSelectedEdgeId('');
+    const sourceNode = (graphRef.current?.nodes || []).find((candidate) => candidate.id === edge.from);
+    if (!sourceNode?.entityGuid || !edge.sourceProperty) return;
+    runMutation('property.set', {
+      entityId: sourceNode.entityGuid,
+      componentTypeName: sourceNode.typeName,
+      propertyName: edge.sourceProperty,
+      rawValue: '',
+    }, 'Failed to clear the event.').then(() => {
+      void loadGraph();
+    }).catch(() => {});
+  }, [runMutation, loadGraph]);
+
   // Drag-to-rehook. `component.add` instantiates a FRESH component with
   // constructor defaults (EditorSceneSession.AddComponent) — it does not move
   // the old instance — so between the attach and the detach the old instance's
@@ -1570,6 +1846,11 @@ export default function SceneGraphTool() {
   // back verbatim. Individual failed writes never abort the rehook (the
   // component is attached by then); failures and policy skips are summarized
   // in the inline error line.
+  //
+  // Order constraint: this MUST stay declared above onPointerUp — its deps
+  // array is evaluated during the render pass, so any useCallback listed there
+  // has to be initialized first (a deps TDZ here crashes the tool on mount;
+  // the render smoke mounts SceneGraphTool precisely to catch that).
   const rehookComponent = useCallback(async (node, targetNode) => {
     const typeName = String(node.typeName || '');
     if (!typeName || !node.entityGuid || !targetNode?.entityGuid) return;
@@ -1674,6 +1955,33 @@ export default function SceneGraphTool() {
         : summary);
     }
   }, [runMutation]);
+
+  // Pointer release finishes either drag. Sits after rehookComponent (hook
+  // drag) and openMethodPicker (wire drop) because those callbacks must be
+  // initialized before this deps array evaluates — see the order constraint
+  // on rehookComponent above.
+  const onPointerUp = useCallback((event) => {
+    const hooking = dragNode && dropTargetId;
+    const wiring = pendingWire && pendingWireTargetId;
+    setPan(null);
+    setDragNode(null);
+    setDropTargetId(null);
+    setPendingWire(null);
+    setPendingWireTargetId(null);
+    if (hooking) {
+      const nodes = graphRef.current?.nodes || [];
+      const draggedNode = nodes.find((candidate) => candidate.id === dragNode.id);
+      const targetNode = nodes.find((candidate) => candidate.id === dropTargetId);
+      const plan = hookPlan(draggedNode, nodes);
+      if (plan?.active && plan.validTargets.has(dropTargetId) && targetNode?.kind === 'gameObject') {
+        void rehookComponent(draggedNode, targetNode);
+      }
+      return;
+    }
+    if (wiring) {
+      void openMethodPicker(pendingWire, pendingWireTargetId, event);
+    }
+  }, [dragNode, dropTargetId, pendingWire, pendingWireTargetId, rehookComponent, openMethodPicker]);
 
   const addGameObject = useCallback(() => {
     void runMutation('entity.add', { name: 'New GameObject' }, 'Failed to add the GameObject.');
@@ -1780,6 +2088,10 @@ export default function SceneGraphTool() {
     if (!typePicker || entry.disabled) return;
     const picker = typePicker;
     setTypePicker(null);
+    if (picker.kind === 'method') {
+      void wireEventProperty(picker.wire, entry.value);
+      return;
+    }
     if (picker.kind === 'component') {
       const target = (graphRef.current?.nodes || [])
         .find((node) => node.id === picker.targetNodeId);
@@ -1791,7 +2103,7 @@ export default function SceneGraphTool() {
       return;
     }
     void runMutation(entry.command, { typeName: entry.value }, `Failed to add '${entry.label}'.`);
-  }, [typePicker, runMutation]);
+  }, [typePicker, runMutation, wireEventProperty]);
 
   // Removing a component detaches that instance from the scene (components
   // cannot exist unowned, so "disconnect" and "delete" are the same write):
@@ -1896,7 +2208,31 @@ export default function SceneGraphTool() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeNodeId, renaming, startRename]);
 
+  // Delete clears the selected GameEvent edge (click the edge, then Delete).
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+      if (!selectedEdgeId || renaming) return;
+      const edge = (graphRef.current?.edges || [])
+        .find((candidate) => candidate.kind === 'gameEvent' && eventEdgeKey(candidate) === selectedEdgeId);
+      if (!edge) {
+        setSelectedEdgeId('');
+        return;
+      }
+      event.preventDefault();
+      clearEventWire(edge);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedEdgeId, renaming, clearEventWire]);
+
   // --- context menu / picker dismissal (HierarchyTool pattern) -----------------
+
+  // Popup dismissal / picker click-suppression: after a wire drop the method
+  // picker opens from onPointerUp, and the interaction's trailing synthetic
+  // click must not close it the instant it opens (same self-echo idea as the
+  // activation marker). Escape always closes.
+  const pickerClickSuppressedUntilRef = useRef(0);
 
   useEffect(() => {
     if (!contextMenu && !typePicker) return undefined;
@@ -1904,13 +2240,17 @@ export default function SceneGraphTool() {
       setContextMenu(null);
       setTypePicker(null);
     };
+    const onClick = () => {
+      if (Date.now() < pickerClickSuppressedUntilRef.current) return;
+      close();
+    };
     const onKeyDown = (event) => {
       if (event.key === 'Escape') close();
     };
-    window.addEventListener('click', close);
+    window.addEventListener('click', onClick);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('click', close);
+      window.removeEventListener('click', onClick);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [contextMenu, typePicker]);
@@ -1920,10 +2260,10 @@ export default function SceneGraphTool() {
     event.stopPropagation();
     if (node) {
       selectNode(node);
-      setContextMenu({ x: event.clientX, y: event.clientY, nodeId: node.id });
+      setContextMenu({ x: event.clientX, y: event.clientY, nodeId: node.id, edge: null });
       return;
     }
-    setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null });
+    setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null, edge: null });
   }, [selectNode]);
 
   const contextTarget = contextMenu?.nodeId
@@ -2024,12 +2364,55 @@ export default function SceneGraphTool() {
     return { plan: hookPlan(draggedNode, nodes), draggedId: draggedNode.id };
   }, [dragNode, nodesById, nodes]);
 
+  // Validation badges (Phase 4): findings keyed to what they anchor — an edge
+  // (backend edgeId), a pin (`nodeId:propertyName`), or a node header. Only
+  // node/pin-keyed issues with a property-less anchor badge the node itself.
+  const issuesByEdge = useMemo(() => {
+    const map = new Map();
+    for (const issue of issues) {
+      if (!issue.edgeId) continue;
+      if (!map.has(issue.edgeId)) map.set(issue.edgeId, []);
+      map.get(issue.edgeId).push(issue);
+    }
+    return map;
+  }, [issues]);
+
+  const issuesByPin = useMemo(() => {
+    const map = new Map();
+    for (const issue of issues) {
+      if (issue.edgeId || !issue.propertyName || !issue.nodeId) continue;
+      const key = pinIssueKey(issue.nodeId, issue.propertyName);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(issue);
+    }
+    return map;
+  }, [issues]);
+
+  const issuesByNode = useMemo(() => {
+    const map = new Map();
+    for (const issue of issues) {
+      if (issue.edgeId || issue.propertyName || !issue.nodeId) continue;
+      if (!map.has(issue.nodeId)) map.set(issue.nodeId, []);
+      map.get(issue.nodeId).push(issue);
+    }
+    return map;
+  }, [issues]);
+
+  const issueTally = useMemo(() => issues.reduce(
+    (tally, issue) => {
+      if (issue.severity === 'error') tally.errors += 1;
+      else tally.warnings += 1;
+      return tally;
+    },
+    { errors: 0, warnings: 0 }), [issues]);
+
   const searchNeedle = search.trim().toLowerCase();
   const isMatch = useCallback((node) => (
     !searchNeedle || `${node.name} ${node.typeName}`.toLowerCase().includes(searchNeedle)
   ), [searchNeedle]);
 
   const renderEdge = (edge) => {
+    if (edge.kind === 'gameEvent') return renderGameEventEdge(edge);
     const from = positions.get(edge.from);
     const to = positions.get(edge.to);
     const fromNode = nodesById.get(edge.from);
@@ -2057,6 +2440,131 @@ export default function SceneGraphTool() {
         />
         <circle cx={x1} cy={y1} r={3} style={{ fill: fromColor, stroke: 'var(--bg-input)', pointerEvents: 'none' }} />
         <circle cx={x2} cy={y2} r={3} style={{ fill: 'var(--t2d-violet)', stroke: 'var(--bg-input)', pointerEvents: 'none' }} />
+      </g>
+    );
+  };
+
+  // GameEvent edge (Phase 4): colored, directional, labeled with the method
+  // name; hover highlights it, right-click opens the delete menu, click
+  // selects it for the Delete key. Triples pointing off-canvas render dashed
+  // with a dangling badge — toward the target GameObject card when it still
+  // exists, otherwise a short stub, never silently dropped.
+  const renderGameEventEdge = (edge) => {
+    const from = positions.get(edge.from);
+    const sourceNode = nodesById.get(edge.from);
+    if (!from || !sourceNode) return null;
+    const key = eventEdgeKey(edge);
+    const dangling = edge.status === 'dangling';
+    const edgeIssues = issuesByEdge.get(key) || [];
+    const highlight = hoveredEdgeId === key || selectedEdgeId === key;
+    const p1 = pinCenter(sourceNode, from, edge.sourceProperty);
+    let x2; let y2;
+    let to = positions.get(edge.to);
+    let targetNode = nodesById.get(edge.to);
+    if (to && targetNode) {
+      const port = inputPortCenter(to);
+      x2 = port.x;
+      y2 = port.y;
+    } else {
+      const gameObjectPosition = edge.targetGameObjectId
+        ? positions.get(`go:${edge.targetGameObjectId}`)
+        : null;
+      if (gameObjectPosition) {
+        x2 = gameObjectPosition.x;
+        y2 = gameObjectPosition.y + 14;
+      } else {
+        x2 = p1.x + 64;
+        y2 = p1.y;
+      }
+      to = null;
+    }
+    const goingLeft = x2 < p1.x;
+    const midX = (p1.x + x2) / 2;
+    const midY = (p1.y + y2) / 2;
+    const bend = goingLeft ? -1 : 1;
+    const d = `M ${p1.x} ${p1.y} C ${p1.x + 48 * bend} ${p1.y}, ${x2 - 48 * bend} ${y2}, ${x2} ${y2}`;
+    const methodLabel = edge.methodName || '(no method)';
+    const pillWidth = Math.max(30, methodLabel.length * 5.4 + 10);
+    return (
+      <g key={key}>
+        <path
+          d={d}
+          fill="none"
+          strokeWidth={highlight ? 3.2 : EDGE_STYLES.gameEvent.width}
+          strokeDasharray={dangling ? EDGE_STYLES.gameEvent.dash : undefined}
+          style={{
+            stroke: EVENT_COLOR,
+            pointerEvents: 'none',
+            filter: highlight ? `drop-shadow(0 0 5px ${EVENT_COLOR})` : undefined,
+          }}
+        />
+        {/* Directional arrowhead at the target end. */}
+        <path
+          d={`M ${x2 - 6 * bend} ${y2 - 4} L ${x2} ${y2} L ${x2 - 6 * bend} ${y2 + 4}`}
+          fill="none"
+          strokeWidth={1.6}
+          style={{ stroke: EVENT_COLOR, pointerEvents: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' }}
+        />
+        <rect
+          x={midX - pillWidth / 2}
+          y={midY - 7}
+          width={pillWidth}
+          height={14}
+          rx={7}
+          style={{ fill: 'var(--bg-panel)', stroke: EVENT_COLOR, strokeWidth: 0.8, pointerEvents: 'none' }}
+        />
+        <text
+          x={midX}
+          y={midY + 3.4}
+          textAnchor="middle"
+          fontSize={9}
+          style={{ fill: 'var(--t2d-text-primary)', pointerEvents: 'none' }}
+        >
+          {clampText(methodLabel, 24)}
+        </text>
+        {dangling && (
+          <text
+            x={midX}
+            y={midY - 11}
+            textAnchor="middle"
+            fontSize={9}
+            fontWeight={700}
+            style={{ fill: WARNING_COLOR, pointerEvents: 'none' }}
+          >
+            dangling
+          </text>
+        )}
+        {(dangling || edgeIssues.length > 0) && (
+          <IssueBadge
+            x={midX + pillWidth / 2 + 9}
+            y={midY - 8}
+            issues={dangling
+              ? [{ severity: 'error', message: 'Target GameObject or component is no longer in the scene — the edge cannot be re-anchored until it is re-wired.' }, ...edgeIssues]
+              : edgeIssues}
+          />
+        )}
+        {/* Interaction band: hover glow, click-select, right-click menu. */}
+        <path
+          d={d}
+          fill="none"
+          strokeWidth={12}
+          stroke="transparent"
+          style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+          onPointerEnter={() => setHoveredEdgeId(key)}
+          onPointerLeave={() => setHoveredEdgeId((current) => (current === key ? '' : current))}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.stopPropagation();
+            setSelectedEdgeId((current) => (current === key ? '' : key));
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setHoveredEdgeId(key);
+            setSelectedEdgeId(key);
+            setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null, edge });
+          }}
+        />
       </g>
     );
   };
@@ -2094,6 +2602,9 @@ export default function SceneGraphTool() {
       }
     }
     const hookGlow = hookState === 'valid';
+    // Wire-drag glow (Phase 4): the component card the pending event wire
+    // currently snaps to.
+    const wireTargetGlow = pendingWireTargetId === node.id;
     const opacity = !matches ? 0.35
       : (hookState === 'blocked' || hookState === 'other' ? 0.4 : 1);
 
@@ -2111,14 +2622,18 @@ export default function SceneGraphTool() {
           width={position.width}
           height={height}
           rx={8}
-          strokeWidth={hookGlow ? 2 : isSelected ? 2 : 1}
+          strokeWidth={hookGlow || wireTargetGlow ? 2 : isSelected ? 2 : 1}
           style={{
             cursor: 'grab',
             fill: isSelected ? 'var(--bg-surface)' : 'var(--bg-panel)',
-            stroke: hookGlow ? 'var(--t2d-green)' : isSelected ? kindColor : 'var(--border-subtle)',
+            stroke: hookGlow
+              ? 'var(--t2d-green)'
+              : wireTargetGlow ? EVENT_COLOR : isSelected ? kindColor : 'var(--border-subtle)',
             filter: hookGlow
               ? `drop-shadow(0 0 ${node.id === dropTargetId ? 9 : 5}px var(--t2d-green))`
-              : isSelected ? `drop-shadow(0 0 5px ${kindColor})` : undefined,
+              : wireTargetGlow
+                ? `drop-shadow(0 0 ${node.id === pendingWireTargetId ? 8 : 5}px ${EVENT_COLOR})`
+                : isSelected ? `drop-shadow(0 0 5px ${kindColor})` : undefined,
             transition: 'fill 120ms ease, stroke 120ms ease',
           }}
           onPointerDown={(event) => startNodeDrag(node, position, event)}
@@ -2314,6 +2829,106 @@ export default function SceneGraphTool() {
             </>
           );
         })()}
+
+        {/* Event-pin lane (Phase 4): one output pin per GameEvent property.
+            Duplicate-typed cards keep disabled pins — every property command
+            binds the first instance, so wiring them would write the wrong
+            component (the same policy that keeps their fields read-only). */}
+        {node.kind === 'component' && (node.eventPins?.length || 0) > 0 && (() => {
+          const wiredCount = node.eventPins.filter((pin) => pin.wired).length;
+          return (
+            <>
+              <line
+                x1={position.x + 6}
+                y1={position.y + position.height - PIN_LANE_HEIGHT + 3}
+                x2={position.x + position.width - 6}
+                y2={position.y + position.height - PIN_LANE_HEIGHT + 3}
+                strokeDasharray="2 3"
+                style={{ stroke: 'var(--border-subtle)', pointerEvents: 'none' }}
+              />
+              <text
+                x={position.x + 10}
+                y={position.y + position.height - PIN_LANE_HEIGHT / 2 + 3.5}
+                fontSize={9}
+                style={{ fill: EVENT_COLOR, pointerEvents: 'none' }}
+              >
+                {`${node.eventPins.length} event${node.eventPins.length === 1 ? '' : 's'}${wiredCount > 0 ? ` · ${wiredCount} wired` : ''}`}
+              </text>
+              {node.eventPins.map((pin) => {
+                const center = pinCenter(node, position, pin.propertyName);
+                const pinIssues = issuesByPin.get(pinIssueKey(node.id, pin.propertyName)) || [];
+                const disabled = duplicate !== null;
+                const tooltip = [
+                  disabled
+                    ? 'duplicate instance — writes bind the first component (edit in the inspector)'
+                    : pin.wired
+                      ? `${pin.displayName || pin.propertyName} → ${shortTypeName(pin.targetComponentTypeName)}.${pin.methodName || '(no method)'} — drag to re-wire`
+                      : `${pin.displayName || pin.propertyName} — drag to a component card to wire`,
+                  ...pinIssues.map((issue) => `${issue.severity}: ${issue.message}`),
+                ].filter(Boolean).join('\n');
+                return (
+                  <g key={pin.propertyName} style={{ cursor: disabled ? 'not-allowed' : 'crosshair' }}>
+                    <title>{tooltip}</title>
+                    <circle
+                      cx={center.x}
+                      cy={center.y}
+                      r={PIN_RADIUS}
+                      style={{
+                        fill: pin.wired ? EVENT_COLOR : 'var(--bg-input)',
+                        stroke: EVENT_COLOR,
+                        strokeWidth: 1.4,
+                        pointerEvents: 'none',
+                      }}
+                    />
+                    {pinIssues.length > 0 && (
+                      <IssueBadge x={center.x - 9} y={center.y - 7} issues={pinIssues} />
+                    )}
+                    {!disabled && (
+                      <circle
+                        cx={center.x}
+                        cy={center.y}
+                        r={PIN_HIT_RADIUS}
+                        style={{ fill: 'transparent', stroke: 'none' }}
+                        onPointerDown={(event) => startWire(node, pin, center, event)}
+                        // The drop's trailing click must not reach the window
+                        // popup-dismissal listener, or the method picker would
+                        // close the moment it opens.
+                        onClick={(event) => event.stopPropagation()}
+                      />
+                    )}
+                  </g>
+                );
+              })}
+            </>
+          );
+        })()}
+
+        {/* Input port (Phase 4): component cards are GameEvent targets. */}
+        {node.kind === 'component' && (() => {
+          const port = inputPortCenter(position);
+          return (
+            <circle
+              cx={port.x}
+              cy={port.y}
+              r={wireTargetGlow ? 5.5 : 3}
+              style={{
+                fill: wireTargetGlow ? EVENT_COLOR : 'var(--t2d-violet)',
+                stroke: 'var(--bg-input)',
+                strokeWidth: 1,
+                pointerEvents: 'none',
+              }}
+            />
+          );
+        })()}
+
+        {/* Node-level validation badge (e.g. duplicate GameObject name). */}
+        {(issuesByNode.get(node.id) || []).length > 0 && (
+          <IssueBadge
+            x={position.x + position.width - 32}
+            y={position.y + 13}
+            issues={issuesByNode.get(node.id)}
+          />
+        )}
       </g>
     );
   };
@@ -2379,6 +2994,16 @@ export default function SceneGraphTool() {
           )}
         </label>
         <span className="console-filter">{busy ? 'REFRESHING' : editingCount > 0 ? 'EDITING' : 'LIVE'}</span>
+        {issues.length > 0 && (
+          <span
+            className="console-filter"
+            role="status"
+            title="Run by scenegraph.validate after every graph refresh — badges sit on the flagged pins and edges"
+            style={{ color: issueTally.errors > 0 ? DANGER_COLOR : WARNING_COLOR }}
+          >
+            {`${issueTally.errors} ERRORS · ${issueTally.warnings} WARNINGS`}
+          </span>
+        )}
       </div>
 
       {graph && !graph.isLoaded ? (
@@ -2426,6 +3051,25 @@ export default function SceneGraphTool() {
 
             {graph?.edges?.map(renderEdge)}
             {nodes.map(renderNode)}
+
+            {/* Cursor-following pending wire (GraphEditorTool's pending-edge
+                feel): drawn on top of everything while a pin drag is live. */}
+            {pendingWire && (() => {
+              const from = positions.get(pendingWire.sourceNodeId);
+              const sourceNode = nodesById.get(pendingWire.sourceNodeId);
+              if (!from || !sourceNode) return null;
+              const p1 = pinCenter(sourceNode, from, pendingWire.propertyName);
+              const p2 = pendingWire.cursorPoint;
+              return (
+                <path
+                  d={`M ${p1.x} ${p1.y} C ${p1.x + 48} ${p1.y}, ${p2.x - 48} ${p2.y}, ${p2.x} ${p2.y}`}
+                  fill="none"
+                  strokeWidth={2}
+                  strokeDasharray="4 3"
+                  style={{ stroke: EVENT_COLOR, pointerEvents: 'none' }}
+                />
+              );
+            })()}
           </svg>
 
           {contextMenu && (
@@ -2437,7 +3081,22 @@ export default function SceneGraphTool() {
               style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
               onClick={(event) => event.stopPropagation()}
             >
-              {contextTarget ? (
+              {contextMenu.edge ? (
+                <>
+                  <span className="micro-label">
+                    {`EVENT WIRE — ${clampText(contextMenu.edge.methodName || '(no method)', 22)}`}
+                  </span>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="sg-danger"
+                    title="Clears the GameEvent triple (target, component, method) — the same write the inspector's target 'None' performs"
+                    onClick={() => clearEventWire(contextMenu.edge)}
+                  >
+                    Delete Event Wire
+                  </button>
+                </>
+              ) : contextTarget ? (
                 <>
                   {contextTarget.kind === 'gameObject' && (
                     <>

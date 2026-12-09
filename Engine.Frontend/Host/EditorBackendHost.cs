@@ -151,7 +151,7 @@ public sealed class EditorBackendHost : IDisposable
         TimelineCommands.Register(Catalog, new TimelineToolService(SceneSession));
         GraphCommands.Register(Catalog, new GraphToolService(SceneSession));
         // Scene Graph tool (Phase 1): read-only projection of the active scene.
-        SceneGraphCommands.Register(Catalog, new SceneGraphToolService(SceneSession));
+        SceneGraphCommands.Register(Catalog, new SceneGraphToolService(SceneSession, Properties));
         NoiseCommands.Register(Catalog, new NoiseToolService(SceneSession));
         AnimTreeCommands.Register(Catalog, new AnimTreeToolService(SceneSession));
         DialogueCommands.Register(Catalog, new DialogueToolService(SceneSession, Properties));
