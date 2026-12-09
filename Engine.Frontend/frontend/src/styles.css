@@ -6148,6 +6148,86 @@ input[type="number"] {
   min-height: 0;
 }
 
+/* Phase 5 canvas wrapper: hosts the minimap overlay and the toast on top of
+   the pannable canvas (the svg keeps its own flex/scroll behavior). */
+.sg-canvas-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Minimap: semi-transparent theme-token panel in the canvas corner. Pointer
+   events are contained to the box; wheel is swallowed so it cannot zoom or
+   scroll the page while hovering. */
+.sg-minimap {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 6;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  opacity: 0.88;
+  cursor: crosshair;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.sg-minimap svg {
+  display: block;
+}
+
+.sg-minimap:hover {
+  opacity: 1;
+}
+
+/* Destructive-action toast (Phase 5): minimal inline element styled after the
+   tool's context menu; sits above the status bar, never blocks the canvas. */
+.sg-toast {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 70%;
+  padding: 6px 10px;
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.94);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  color: var(--t2d-text-primary);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+
+.sg-toast button {
+  padding: 3px 8px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+}
+
+.sg-toast button:hover {
+  background: rgba(36, 230, 255, 0.14);
+}
+
+.sg-toast button.sg-toast-close {
+  padding: 3px 5px;
+  color: var(--t2d-text-muted);
+  border: 0;
+}
+
+
 .sg-status {
   display: flex;
   align-items: center;

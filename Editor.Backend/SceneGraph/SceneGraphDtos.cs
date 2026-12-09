@@ -99,6 +99,51 @@ public sealed record SceneGraphIssueDto(
 /// <summary>Result of <c>scenegraph.validate</c>. Empty issues = healthy graph.</summary>
 public sealed record SceneGraphValidateDto(IReadOnlyList<SceneGraphIssueDto> Issues);
 
+/// <summary>One saved node position in the <c>.scenegraph</c> sidecar (Phase 5).</summary>
+public sealed record SceneGraphLayoutPointDto(double X, double Y);
+
+/// <summary>
+/// One Unity-style comment box (Phase 5) — pure canvas metadata. Nodes only
+/// visually associate by overlap; a box is never semantic grouping and never
+/// scene data, so the sidecar is its only persistence.
+/// </summary>
+public sealed record SceneGraphGroupBoxDto(
+    string Id,
+    string Title,
+    double X,
+    double Y,
+    double Width,
+    double Height);
+
+/// <summary>
+/// Result of <c>scenegraph.layout.get</c> (Phase 5): the sidecar contents for
+/// the active scene, with stale entries (node ids no longer in the projection)
+/// already dropped. <see cref="Exists"/> is false when no sidecar file exists
+/// yet; a corrupt one is tolerated as empty. Positions/modes are keyed by node
+/// id (<c>go:&lt;guid&gt;</c>, <c>comp:&lt;guid&gt;:&lt;Type&gt;#n</c> — both carry the
+/// entity GUID — and <c>system:/manager:&lt;FullName&gt;</c>), so persistence keys
+/// stay stable for as long as the underlying entity exists.
+/// </summary>
+public sealed record SceneGraphLayoutDto(
+    string ScenePath,
+    bool Exists,
+    IReadOnlyDictionary<string, SceneGraphLayoutPointDto> Nodes,
+    IReadOnlyDictionary<string, string> Modes,
+    IReadOnlyList<SceneGraphGroupBoxDto> Groups);
+
+/// <summary>
+/// Input of <c>scenegraph.layout.set</c> (Phase 5): the layout the frontend
+/// wants persisted. <see cref="ScenePath"/> is required and must match the
+/// active scene — a stale save racing a scene switch must never write the new
+/// scene's sidecar. Entries for node ids outside the live projection are
+/// dropped, so stale GUIDs are never written back to disk.
+/// </summary>
+public sealed record SceneGraphLayoutSetRequest(
+    string? ScenePath,
+    IReadOnlyDictionary<string, SceneGraphLayoutPointDto>? Nodes,
+    IReadOnlyDictionary<string, string>? Modes,
+    IReadOnlyList<SceneGraphGroupBoxDto>? Groups);
+
 /// <summary>
 /// Full read-only projection of the active scene. <see cref="Status"/> is set
 /// only when no scene is open; then the node/edge lists are empty.

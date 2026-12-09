@@ -20,6 +20,15 @@ import { sendCommand, subscribe } from '../bridge.js';
 // rename (entity.rename). The Phase-1 echo marker is extended: mutations arm
 // it so the tool's own SceneHierarchyChanged reloads exactly once without a
 // values-only refresh on top.
+// Phase 5 adds polish: a `.scenegraph` sidecar (next to the scene file) stores
+// node positions, disclosure modes, and comment boxes — keyed by node id, which
+// already carries the entity GUID — loaded once per scene identity and written
+// ONLY by the toolbar's Save Layout action (scenegraph.layout.set; never during
+// drags, never into the .scene file). Group/comment boxes render behind the
+// cards as pure canvas metadata, the minimap jump-navigates, wheel zoom snaps
+// to fixed steps, near-coincident edges fan apart deterministically, and
+// clearing an event wire surfaces a toast with an in-session Undo that re-sets
+// the previous triple through the same property.set cascade.
 // ---------------------------------------------------------------------------
 
 // Scene refresh signals. Their payloads are never used as scene state — the
@@ -72,8 +81,24 @@ const BAND_PER_ROW = 4;
 const COL_GAP = 56;
 const PAD_X = 32;
 const PAD_Y = 28;
-const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 2.5;
+// Sticky zoom (Phase 5): each wheel notch moves exactly one step instead of
+// drifting continuously, so the zoom always lands on a defined level. The
+// step list spans the tool's full zoom range (25%–250%).
+const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5];
+// Group/comment boxes (Phase 5): Unity-style comment boxes rendered BEHIND the
+// node cards — pure canvas metadata, persisted in the sidecar only.
+const GROUP_DEFAULT_WIDTH = 320;
+const GROUP_DEFAULT_HEIGHT = 180;
+const GROUP_MIN_WIDTH = 60;
+const GROUP_MIN_HEIGHT = 40;
+const GROUP_TITLE_HEIGHT = 22;
+// Minimap (Phase 5): semi-transparent corner overview — node dots, group
+// outlines, and the viewport rectangle. Click/drag recenters the canvas.
+const MINIMAP_WIDTH = 176;
+const MINIMAP_HEIGHT = 118;
+const MINIMAP_PAD = 8;
+// Toast (Phase 5): destructive-action feedback with an in-session Undo.
+const TOAST_DURATION_MS = 8000;
 
 const KIND_COLOR = {
   gameObject: 'var(--t2d-cyan)',
@@ -149,6 +174,38 @@ function shortTypeName(typeName) {
 function clampText(text, maxChars) {
   const value = String(text ?? '');
   return value.length <= maxChars ? value : `${value.slice(0, Math.max(0, maxChars - 1))}…`;
+}
+
+// Sticky zoom step selection: zooming out takes the largest step strictly below
+// the current zoom, zooming in the smallest strictly above. The world point
+// under the cursor stays anchored (the onWheel math is unchanged), only the
+// target zoom snaps — so a wheel notch can never land between levels.
+function zoomStepBelow(zoom) {
+  let result = ZOOM_STEPS[0];
+  for (const step of ZOOM_STEPS) {
+    if (step < zoom - 1e-6) result = step;
+    else break;
+  }
+  return result;
+}
+
+function zoomStepAbove(zoom) {
+  let result = ZOOM_STEPS[ZOOM_STEPS.length - 1];
+  for (let index = ZOOM_STEPS.length - 1; index >= 0; index -= 1) {
+    const step = ZOOM_STEPS[index];
+    if (step > zoom + 1e-6) result = step;
+    else break;
+  }
+  return result;
+}
+
+// Edge fan-out (Phase 5): near-coincident edges bend apart by a deterministic
+// per-edge offset so overlapping wires stay readable. The offset is signed and
+// centered on the cluster, and applied to the bezier control points, so
+// endpoints (pins, ports) stay exactly where they are drawn.
+function fanOffset(fan) {
+  if (!fan || fan.total < 2) return 0;
+  return (fan.index - (fan.total - 1) / 2) * 10;
 }
 
 // Fixed-position popups (context menu, type picker) open at the cursor and can
@@ -910,6 +967,17 @@ export default function SceneGraphTool() {
   const [hoveredEdgeId, setHoveredEdgeId] = useState('');
   // scenegraph.validate findings, refreshed alongside every graph rebuild.
   const [issues, setIssues] = useState([]);
+  // Phase 5: group/comment boxes (canvas metadata — persisted in the sidecar,
+  // never in the scene), their selection/interaction state, the layout-save
+  // status chip, and the destructive-action toast with its in-session Undo.
+  const [groups, setGroups] = useState([]);
+  const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [dragGroup, setDragGroup] = useState(null); // { id, offsetX, offsetY } (svg-screen px)
+  const [resizeGroup, setResizeGroup] = useState(null); // { id, originX, originY } (world px)
+  const [editingGroupTitle, setEditingGroupTitle] = useState(null); // { id, value }
+  const [layoutStatus, setLayoutStatus] = useState('');
+  const [layoutSaving, setLayoutSaving] = useState(false);
+  const [toast, setToast] = useState(null); // { id, message, undo? }
   // Popup affordances: measured clamping (M3), keyboard navigation for the
   // type picker's filter + list (L4).
   const contextMenuRef = useRef(null);
@@ -941,6 +1009,25 @@ export default function SceneGraphTool() {
   // rebuild resets the affected cards anyway. Cleared on failure so a rejected
   // send (play mode) can never wedge the marker.
   const mutationEchoRef = useRef(null);
+  // Phase 5 mirrors: group boxes and modes for non-render consumers (the
+  // layout-save payload reads refs so the callback stays stable), plus the
+  // scene identity the sidecar was last loaded for, the box-id counters, and
+  // the toast sequence.
+  const groupsRef = useRef([]);
+  const modesRef = useRef({});
+  const layoutSceneRef = useRef(''); // scene identity the sidecar was last (tried to be) loaded for
+  const layoutStatusTimerRef = useRef(null);
+  const toastSeqRef = useRef(0);
+  const groupBoxSeqRef = useRef(0);
+  const groupTitleCancelledRef = useRef(false);
+
+  useEffect(() => {
+    groupsRef.current = groups;
+  }, [groups]);
+
+  useEffect(() => {
+    modesRef.current = modes;
+  }, [modes]);
 
   const layout = useMemo(
     () => autoLayout(graph?.nodes || [], modes, fields),
@@ -976,6 +1063,12 @@ export default function SceneGraphTool() {
     setModes({});
     setFields({});
     setActiveNodeId('');
+    // The identity effect is the ONE authoritative scene switch signal: it
+    // fires for the switcher's own round-trip and for switches driven by any
+    // other tool (both reach it through loadGraph → setGraph). Everything
+    // session-scoped dies with the scene — including a destructive-action
+    // toast whose armed Undo carries the OLD scene's entity GUIDs.
+    setToast(null);
   }, [graph?.isLoaded, graph?.scenePath]);
 
   useEffect(() => {
@@ -1006,6 +1099,84 @@ export default function SceneGraphTool() {
     if (mountedRef.current) setIssues([]);
   }), []);
 
+  // --- layout sidecar (Phase 5) ------------------------------------------------
+  //
+  // One load per scene identity, gated by loadGraph (see the layoutSceneRef
+  // hook there). The sidecar is optional metadata: a missing or unreadable
+  // file is tolerated silently and the canvas starts from auto-layout. A
+  // response that raced a scene switch is dropped — only a scenePath matching
+  // the currently loaded scene is applied.
+
+  // Applies one scenegraph.layout.get response: positions become overrides,
+  // disclosure modes merge in (only non-default ones are persisted), boxes
+  // restore verbatim. The backend already dropped stale ids and malformed
+  // values; unknown ids would render nowhere anyway.
+  const applyLayout = useCallback((dto) => {
+    const overrides = {};
+    for (const [id, position] of Object.entries(dto?.nodes || {})) {
+      if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
+        overrides[id] = { x: position.x, y: position.y };
+      }
+    }
+    const nextModes = {};
+    for (const [id, mode] of Object.entries(dto?.modes || {})) {
+      if (mode === 'summary' || mode === 'expanded') nextModes[id] = mode;
+    }
+    setOverrides(overrides);
+    setModes(nextModes);
+    setGroups(Array.isArray(dto?.groups)
+      ? dto.groups.filter((box) => box && typeof box.id === 'string' && box.id)
+      : []);
+  }, []);
+
+  const loadLayout = useCallback(() => sendCommand('scenegraph.layout.get', {}).then((dto) => {
+    if (!mountedRef.current) return;
+    if (String(dto?.scenePath || '') !== loadedSceneRef.current) return;
+    applyLayout(dto);
+  }).catch(() => {
+    // No sidecar / backend failure — auto-layout is the correct fallback.
+  }), [applyLayout]);
+
+  // The sidecar is written ONLY by this explicit action — dragging, disclosure
+  // cycling, and box edits never touch the disk (and never the .scene file:
+  // layout.set declares MutatesScene false, so the scene dirty state is
+  // untouched too). A ref guard rejects re-entry (double-click on the button)
+  // so overlapping layout.set dispatches cannot race each other's writes.
+  const layoutSavingRef = useRef(false);
+  const saveLayout = useCallback(() => {
+    const current = graphRef.current;
+    if (!current?.isLoaded || !current.scenePath || layoutSavingRef.current) return;
+    const modes = {};
+    for (const [id, mode] of Object.entries(modesRef.current)) {
+      if (mode === 'summary' || mode === 'expanded') modes[id] = mode;
+    }
+    layoutSavingRef.current = true;
+    setLayoutSaving(true);
+    setLayoutStatus('SAVING');
+    return sendCommand('scenegraph.layout.set', {
+      scenePath: current.scenePath,
+      nodes: overridesRef.current,
+      modes,
+      groups: groupsRef.current,
+    }).then(() => {
+      if (!mountedRef.current) return;
+      setLayoutStatus('SAVED');
+      if (layoutStatusTimerRef.current) clearTimeout(layoutStatusTimerRef.current);
+      layoutStatusTimerRef.current = setTimeout(() => {
+        layoutStatusTimerRef.current = null;
+        if (mountedRef.current) setLayoutStatus('');
+      }, 2000);
+    }).catch((failure) => {
+      if (mountedRef.current) {
+        setLayoutStatus('');
+        setError(failureMessage(failure, 'Failed to save the layout.'));
+      }
+    }).finally(() => {
+      layoutSavingRef.current = false;
+      if (mountedRef.current) setLayoutSaving(false);
+    });
+  }, []);
+
   const loadGraph = useCallback(() => {
     const token = ++graphRequestRef.current;
     return sendCommand('scenegraph.list', {})
@@ -1023,6 +1194,17 @@ export default function SceneGraphTool() {
         setSelectedEntityId(dto?.selectedId ? String(dto.selectedId) : '');
         setError('');
         void runValidate();
+        // Phase 5: the layout sidecar loads once per scene identity — later
+        // graph refreshes keep the in-session layout (dragged positions,
+        // disclosure modes, boxes) untouched.
+        const scenePath = dto?.isLoaded ? String(dto.scenePath || '') : '';
+        if (layoutSceneRef.current !== scenePath) {
+          layoutSceneRef.current = scenePath;
+          setGroups([]);
+          setSelectedGroupId('');
+          setEditingGroupTitle(null);
+          if (scenePath) void loadLayout();
+        }
       })
       .catch((failure) => {
         if (mountedRef.current && token === graphRequestRef.current) {
@@ -1449,6 +1631,10 @@ export default function SceneGraphTool() {
         clearTimeout(eventStructureTimerRef.current);
         eventStructureTimerRef.current = null;
       }
+      if (layoutStatusTimerRef.current) {
+        clearTimeout(layoutStatusTimerRef.current);
+        layoutStatusTimerRef.current = null;
+      }
     };
     // refreshAll/loadGraph/scheduleValuesRefresh/centerOnNode are stable; the
     // subscription arms once.
@@ -1487,13 +1673,126 @@ export default function SceneGraphTool() {
     return screen ? screenToWorld(screen, view) : null;
   }, [view, screenToWorld, svgScreenPoint]);
 
+  // --- group/comment boxes (Phase 5) -------------------------------------------
+  //
+  // Unity-style comment boxes rendered behind the node cards. Pure canvas
+  // metadata: nodes only VISUALLY associate by overlap, the sidecar is their
+  // only persistence, and no scene command is ever issued for them.
+  // Hit-testing order falls out of paint order — pins/edges/nodes paint after
+  // boxes, so a box can never fight a node drag or an edge click; the canvas
+  // pan only starts when the pointer misses every card and box.
+
+  const updateGroupBox = useCallback((id, patch) => {
+    setGroups((current) => current.map((box) => (box.id === id ? { ...box, ...patch } : box)));
+  }, []);
+
+  const createGroupBox = useCallback((point) => {
+    const box = {
+      id: `box:${Date.now().toString(36)}-${(groupBoxSeqRef.current += 1)}`,
+      title: 'Comment',
+      x: Math.round(point.x),
+      y: Math.round(point.y),
+      width: GROUP_DEFAULT_WIDTH,
+      height: GROUP_DEFAULT_HEIGHT,
+    };
+    setGroups((current) => [...current, box]);
+    setSelectedGroupId(box.id);
+    setActiveNodeId('');
+    setSelectedEdgeId('');
+    // A fresh box opens straight into its title edit — the Unity affordance.
+    groupTitleCancelledRef.current = false;
+    setEditingGroupTitle({ id: box.id, value: box.title });
+  }, []);
+
+  const deleteGroupBox = useCallback((id) => {
+    setContextMenu(null);
+    setGroups((current) => current.filter((box) => box.id !== id));
+    setSelectedGroupId((current) => (current === id ? '' : current));
+    setEditingGroupTitle((current) => (current?.id === id ? null : current));
+  }, []);
+
+  const startGroupBoxDrag = useCallback((box, event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const point = svgWorldPoint(event);
+    if (!point) return;
+    setSelectedGroupId(box.id);
+    setSelectedEdgeId('');
+    setActiveNodeId('');
+    event.currentTarget.setPointerCapture(event.pointerId);
+    // Grab offset stored in svg-screen px (same scheme as node drags) so a
+    // mid-drag zoom keeps the box anchored under the cursor.
+    setDragGroup({
+      id: box.id,
+      offsetX: (point.x - box.x) * view.zoom,
+      offsetY: (point.y - box.y) * view.zoom,
+    });
+  }, [svgWorldPoint, view.zoom]);
+
+  const startGroupResize = useCallback((box, event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedGroupId(box.id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    // The box's left/top edge is the resize anchor and never moves, so the
+    // growing width/height is recomputed from the fixed origin each move.
+    setResizeGroup({ id: box.id, originX: box.x, originY: box.y });
+  }, []);
+
+  const startGroupTitleEdit = useCallback((box) => {
+    groupTitleCancelledRef.current = false;
+    setEditingGroupTitle({ id: box.id, value: box.title || '' });
+  }, []);
+
+  const commitGroupTitle = useCallback((box) => {
+    const cancelled = groupTitleCancelledRef.current;
+    groupTitleCancelledRef.current = false;
+    setEditingGroupTitle(null);
+    if (cancelled) return;
+    const title = String(editingGroupTitle?.value ?? '').trim();
+    if (!title || title === box.title) return; // empty reverts; no scene writes here ever
+    updateGroupBox(box.id, { title: title.slice(0, 120) });
+  }, [editingGroupTitle, updateGroupBox]);
+
+  const cancelGroupTitleEdit = useCallback(() => {
+    groupTitleCancelledRef.current = true;
+    setEditingGroupTitle(null);
+  }, []);
+
+  // Double-click on EMPTY canvas creates a comment box (Phase 5). The hit test
+  // keeps the gesture away from cards (their own double-clicks cycle
+  // disclosure or start renames — those events would otherwise bubble here),
+  // away from existing boxes, and away from edges — both edge kinds render a
+  // transparent hit band (a path), so the SVGPathElement check covers the gap
+  // over membership edges as well as the labeled gameEvent wires.
+  const onCanvasDoubleClick = useCallback((event) => {
+    // Edge interaction bands (paths) swallow the point between cards — they
+    // are not "empty canvas" either.
+    if (event.target instanceof SVGPathElement) return;
+    const point = svgWorldPoint(event);
+    if (!point) return;
+    for (const position of mergedPositionsRef.current.values()) {
+      if (position && point.x >= position.x && point.x <= position.x + position.width
+        && point.y >= position.y && point.y <= position.y + position.height) return;
+    }
+    for (const box of groupsRef.current) {
+      if (point.x >= box.x && point.x <= box.x + box.width
+        && point.y >= box.y && point.y <= box.y + box.height) return;
+    }
+    createGroupBox(point);
+  }, [svgWorldPoint, createGroupBox]);
+
   const onWheel = useCallback((event) => {
     event.preventDefault();
     const point = svgWorldPoint(event);
     if (!point) return;
-    const factor = event.deltaY > 0 ? 1.1 : 1 / 1.1;
+    // Sticky zoom (Phase 5): one wheel notch = one defined step, keeping the
+    // world point under the cursor anchored.
     setView((current) => {
-      const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, current.zoom * factor));
+      const zoom = event.deltaY > 0 ? zoomStepBelow(current.zoom) : zoomStepAbove(current.zoom);
+      if (zoom === current.zoom) return current;
       const scale = zoom / current.zoom;
       return {
         zoom,
@@ -1511,6 +1810,7 @@ export default function SceneGraphTool() {
     setPendingWire(null);
     setPendingWireTargetId(null);
     setSelectedEdgeId('');
+    setSelectedGroupId('');
     setPan({ clientX: event.clientX, clientY: event.clientY, view: { ...view } });
     event.currentTarget.setPointerCapture(event.pointerId);
   }, [view]);
@@ -1556,6 +1856,27 @@ export default function SceneGraphTool() {
       setPendingWireTargetId((current) => (current === nextTarget ? current : nextTarget));
       return;
     }
+    // Group box drag/resize (Phase 5): the box follows the pointer the same way
+    // node cards do. These branches never overlap the pan/wire/node branches —
+    // each pointer press enters exactly one mode.
+    if (dragGroup) {
+      const point = svgWorldPoint(event);
+      if (!point) return;
+      updateGroupBox(dragGroup.id, {
+        x: Math.round((point.x - dragGroup.offsetX / view.zoom) * 10) / 10,
+        y: Math.round((point.y - dragGroup.offsetY / view.zoom) * 10) / 10,
+      });
+      return;
+    }
+    if (resizeGroup) {
+      const point = svgWorldPoint(event);
+      if (!point) return;
+      updateGroupBox(resizeGroup.id, {
+        width: Math.max(GROUP_MIN_WIDTH, Math.round(point.x - resizeGroup.originX)),
+        height: Math.max(GROUP_MIN_HEIGHT, Math.round(point.y - resizeGroup.originY)),
+      });
+      return;
+    }
     if (dragNode) {
       const point = svgWorldPoint(event);
       if (!point) return;
@@ -1590,7 +1911,7 @@ export default function SceneGraphTool() {
       }
       setDropTargetId((current) => (current === nextTarget ? current : nextTarget));
     }
-  }, [pan, pendingWire, dragNode, view, svgWorldPoint]);
+  }, [pan, pendingWire, dragGroup, resizeGroup, dragNode, view, svgWorldPoint, updateGroupBox]);
 
   const endPointer = useCallback(() => {
     setPan(null);
@@ -1598,6 +1919,8 @@ export default function SceneGraphTool() {
     setDropTargetId(null);
     setPendingWire(null);
     setPendingWireTargetId(null);
+    setDragGroup(null);
+    setResizeGroup(null);
   }, []);
 
   // Wire drag start (Phase 4): from an event pin's circle. Duplicate-typed
@@ -1805,23 +2128,67 @@ export default function SceneGraphTool() {
     void loadGraph();
   }, [runMutation, loadGraph]);
 
+  // --- destructive-action toast (Phase 5) ---------------------------------------
+  //
+  // No toast system exists elsewhere in the frontend (checked), so this is a
+  // minimal inline element styled after the tool's context menu. The undo is
+  // in-session only: it re-sets the previous triple through the same 3-step
+  // property.set cascade wiring uses — no scene undo integration, because the
+  // property.set itself is already undoable by the scene's own undo stack.
+  const showToast = useCallback((message, undo) => {
+    setToast({ id: (toastSeqRef.current += 1), message, undo: undo || null });
+  }, []);
+
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => {
+      setToast((current) => (current?.id === toast.id ? null : current));
+    }, TOAST_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   // Deleting an edge = clearing the triple: one empty property.set, matching
   // the inspector's target "None" (TryConvertGameEvent clears the component
-  // and method halves whenever the target half resets).
+  // and method halves whenever the target half resets). Phase 5: the cleared
+  // triple is known in-session (it is the edge payload), so a fully wired edge
+  // gets an Undo toast that re-sets it through the same cascade wireEventProperty
+  // walks — a partially wired triple cannot be restored by the cascade and
+  // stays undo-less.
   const clearEventWire = useCallback((edge) => {
     setContextMenu(null);
     setSelectedEdgeId('');
     const sourceNode = (graphRef.current?.nodes || []).find((candidate) => candidate.id === edge.from);
     if (!sourceNode?.entityGuid || !edge.sourceProperty) return;
+    const previous = {
+      sourceNodeId: sourceNode.id,
+      propertyName: edge.sourceProperty,
+      sourceEntityGuid: sourceNode.entityGuid,
+      sourceTypeName: sourceNode.typeName,
+      targetEntityGuid: edge.targetGameObjectId,
+      targetTypeName: edge.targetComponentTypeName,
+      methodName: edge.methodName,
+    };
+    const restorable = Boolean(
+      previous.targetEntityGuid && previous.targetTypeName && previous.methodName);
     runMutation('property.set', {
       entityId: sourceNode.entityGuid,
       componentTypeName: sourceNode.typeName,
       propertyName: edge.sourceProperty,
       rawValue: '',
     }, 'Failed to clear the event.').then(() => {
+      showToast(
+        `Event wire cleared (${previous.methodName || 'no method'} on ${shortTypeName(previous.targetTypeName)})`,
+        restorable
+          ? () => {
+            void wireEventProperty(previous, previous.methodName);
+            dismissToast();
+          }
+          : null);
       void loadGraph();
     }).catch(() => {});
-  }, [runMutation, loadGraph]);
+  }, [runMutation, loadGraph, showToast, dismissToast, wireEventProperty]);
 
   // Drag-to-rehook. `component.add` instantiates a FRESH component with
   // constructor defaults (EditorSceneSession.AddComponent) — it does not move
@@ -1968,6 +2335,8 @@ export default function SceneGraphTool() {
     setDropTargetId(null);
     setPendingWire(null);
     setPendingWireTargetId(null);
+    setDragGroup(null);
+    setResizeGroup(null);
     if (hooking) {
       const nodes = graphRef.current?.nodes || [];
       const draggedNode = nodes.find((candidate) => candidate.id === dragNode.id);
@@ -2208,23 +2577,32 @@ export default function SceneGraphTool() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeNodeId, renaming, startRename]);
 
-  // Delete clears the selected GameEvent edge (click the edge, then Delete).
+  // Delete clears the selected GameEvent edge (click the edge, then Delete) —
+  // or, with no edge selected, deletes the selected comment box (Phase 5).
+  // Editing state guards keep Delete inside a rename/box-title input local.
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-      if (!selectedEdgeId || renaming) return;
-      const edge = (graphRef.current?.edges || [])
-        .find((candidate) => candidate.kind === 'gameEvent' && eventEdgeKey(candidate) === selectedEdgeId);
-      if (!edge) {
-        setSelectedEdgeId('');
+      if (renaming || editingGroupTitle) return;
+      if (selectedEdgeId) {
+        const edge = (graphRef.current?.edges || [])
+          .find((candidate) => candidate.kind === 'gameEvent' && eventEdgeKey(candidate) === selectedEdgeId);
+        if (!edge) {
+          setSelectedEdgeId('');
+          return;
+        }
+        event.preventDefault();
+        clearEventWire(edge);
         return;
       }
-      event.preventDefault();
-      clearEventWire(edge);
+      if (selectedGroupId) {
+        event.preventDefault();
+        deleteGroupBox(selectedGroupId);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedEdgeId, renaming, clearEventWire]);
+  }, [selectedEdgeId, selectedGroupId, renaming, editingGroupTitle, clearEventWire, deleteGroupBox]);
 
   // --- context menu / picker dismissal (HierarchyTool pattern) -----------------
 
@@ -2235,10 +2613,11 @@ export default function SceneGraphTool() {
   const pickerClickSuppressedUntilRef = useRef(0);
 
   useEffect(() => {
-    if (!contextMenu && !typePicker) return undefined;
+    if (!contextMenu && !typePicker && !editingGroupTitle) return undefined;
     const close = () => {
       setContextMenu(null);
       setTypePicker(null);
+      setEditingGroupTitle(null); // Escape cancels a box-title edit too (conventions)
     };
     const onClick = () => {
       if (Date.now() < pickerClickSuppressedUntilRef.current) return;
@@ -2253,17 +2632,22 @@ export default function SceneGraphTool() {
       window.removeEventListener('click', onClick);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [contextMenu, typePicker]);
+  }, [contextMenu, typePicker, editingGroupTitle]);
 
-  const openContextMenu = useCallback((event, node) => {
+  const openContextMenu = useCallback((event, node, group = null) => {
     event.preventDefault();
     event.stopPropagation();
     if (node) {
       selectNode(node);
-      setContextMenu({ x: event.clientX, y: event.clientY, nodeId: node.id, edge: null });
+      setContextMenu({ x: event.clientX, y: event.clientY, nodeId: node.id, edge: null, group: null });
       return;
     }
-    setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null, edge: null });
+    if (group) {
+      setSelectedGroupId(group.id);
+      setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null, edge: null, group });
+      return;
+    }
+    setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null, edge: null, group: null });
   }, [selectNode]);
 
   const contextTarget = contextMenu?.nodeId
@@ -2354,6 +2738,135 @@ export default function SceneGraphTool() {
     () => new Map(nodes.map((node) => [node.id, node])),
     [nodes]);
 
+  // Edge fan-out (Phase 5): edges whose target ports land on the same spot —
+  // overlapping dragged cards, or several pins wired to one target — bend apart
+  // by a deterministic offset. The cluster is keyed on the target card's
+  // quantized position and each member's index is fixed by a stable sort
+  // (source property, then source id), so routing is identical across reloads
+  // and costs one pass over the edges. Membership edges in the normal stacked
+  // layout have distinct targets and never cluster, so the untouched look
+  // stays untouched.
+  const edgeFan = useMemo(() => {
+    const fan = new Map();
+    const clusters = new Map(); // quantized target cell -> edges
+    for (const edge of graph?.edges || []) {
+      const position = positions.get(edge.to);
+      if (!position) continue;
+      const cell = `${Math.round(position.x / 12)},${Math.round(position.y / 12)}`;
+      const list = clusters.get(cell);
+      if (list) list.push(edge);
+      else clusters.set(cell, [edge]);
+    }
+    for (const list of clusters.values()) {
+      if (list.length < 2) continue;
+      list.sort((a, b) => String(a.sourceProperty || '').localeCompare(
+        String(b.sourceProperty || ''), undefined, { sensitivity: 'variant' })
+        || String(a.from).localeCompare(String(b.from), undefined, { sensitivity: 'variant' }));
+      list.forEach((edge, index) => fan.set(eventEdgeKey(edge), { index, total: list.length }));
+    }
+    return fan;
+  }, [graph, positions]);
+
+  // --- minimap (Phase 5) --------------------------------------------------------
+  //
+  // Bounds fit the node cards plus comment boxes into the corner box with world
+  // padding; recomputed only when positions/groups change. The viewport rect is
+  // two multiplies — no per-frame work beyond what the tool already renders.
+  const minimap = useMemo(() => {
+    if (!graph?.isLoaded) return null;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const position of positions.values()) {
+      if (!position) continue;
+      minX = Math.min(minX, position.x);
+      minY = Math.min(minY, position.y);
+      maxX = Math.max(maxX, position.x + position.width);
+      maxY = Math.max(maxY, position.y + position.height);
+    }
+    for (const box of groups) {
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.width);
+      maxY = Math.max(maxY, box.y + box.height);
+    }
+    if (!Number.isFinite(minX)) return null;
+    const pad = 240; // world px around the graph so edge dots never touch the rim
+    const width = Math.max(1, maxX - minX + pad * 2);
+    const height = Math.max(1, maxY - minY + pad * 2);
+    const scale = Math.min(
+      (MINIMAP_WIDTH - MINIMAP_PAD * 2) / width,
+      (MINIMAP_HEIGHT - MINIMAP_PAD * 2) / height);
+    return { minX, minY, scale };
+  }, [graph?.isLoaded, positions, groups]);
+
+  const minimapDots = useMemo(() => {
+    if (!minimap) return [];
+    const dots = [];
+    for (const [nodeId, position] of positions) {
+      if (!position) continue;
+      const node = nodesById.get(nodeId);
+      if (!node) continue;
+      dots.push({
+        key: nodeId,
+        x: MINIMAP_PAD + (position.x + position.width / 2 - minimap.minX) * minimap.scale,
+        y: MINIMAP_PAD + (position.y + position.height / 2 - minimap.minY) * minimap.scale,
+        color: KIND_COLOR[node.kind] || 'var(--t2d-text-muted)',
+      });
+    }
+    return dots;
+  }, [minimap, positions, nodesById]);
+
+  const minimapViewport = minimap
+    ? {
+      x: MINIMAP_PAD + (view.x - minimap.minX) * minimap.scale,
+      y: MINIMAP_PAD + (view.y - minimap.minY) * minimap.scale,
+      width: (canvasSize.width / view.zoom) * minimap.scale,
+      height: (canvasSize.height / view.zoom) * minimap.scale,
+    }
+    : null;
+
+  const minimapDragRef = useRef(false);
+
+  const centerViewOn = useCallback((worldX, worldY) => {
+    setView((current) => ({
+      zoom: current.zoom,
+      x: worldX - canvasSizeRef.current.width / 2 / current.zoom,
+      y: worldY - canvasSizeRef.current.height / 2 / current.zoom,
+    }));
+  }, []);
+
+  const minimapWorldPoint = useCallback((event) => {
+    if (!minimap) return null;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!minimap.scale) return null;
+    return {
+      x: minimap.minX + (event.clientX - rect.left - MINIMAP_PAD) / minimap.scale,
+      y: minimap.minY + (event.clientY - rect.top - MINIMAP_PAD) / minimap.scale,
+    };
+  }, [minimap]);
+
+  const onMinimapPointerDown = useCallback((event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    minimapDragRef.current = true;
+    const point = minimapWorldPoint(event);
+    if (point) centerViewOn(point.x, point.y);
+  }, [minimapWorldPoint, centerViewOn]);
+
+  const onMinimapPointerMove = useCallback((event) => {
+    if (!minimapDragRef.current) return;
+    const point = minimapWorldPoint(event);
+    if (point) centerViewOn(point.x, point.y);
+  }, [minimapWorldPoint, centerViewOn]);
+
+  const onMinimapPointerEnd = useCallback(() => {
+    minimapDragRef.current = false;
+  }, []);
+
   // Membership-drag visuals: one plan per render while a component card is
   // dragged. Valid GameObject targets glow, the owner and already-typed targets
   // dim, and everything else recedes.
@@ -2411,6 +2924,118 @@ export default function SceneGraphTool() {
     !searchNeedle || `${node.name} ${node.typeName}`.toLowerCase().includes(searchNeedle)
   ), [searchNeedle]);
 
+  // Group/comment box (Phase 5): subtle theme-token fill at low opacity,
+  // rounded corners, hover title bar, resize handle — all painted BEFORE the
+  // edges and cards so boxes never intercept node/pin/edge interactions.
+  const renderGroupBox = (box) => {
+    const selected = selectedGroupId === box.id;
+    const editing = editingGroupTitle?.id === box.id;
+    return (
+      <g key={box.id} className={selected ? 'scene-graph-group is-selected' : 'scene-graph-group'}>
+        <title>
+          {`${box.title || 'Comment'} — drag to move, double-click the title to edit, right-click for actions`}
+        </title>
+        <rect
+          x={box.x}
+          y={box.y}
+          width={box.width}
+          height={box.height}
+          rx={10}
+          style={{
+            fill: 'var(--bg-surface)',
+            fillOpacity: 0.14,
+            stroke: selected ? 'var(--t2d-amber)' : 'var(--border-subtle)',
+            strokeWidth: selected ? 2 : 1,
+            cursor: 'move',
+            filter: selected ? 'drop-shadow(0 0 5px var(--t2d-amber))' : undefined,
+            transition: 'stroke 120ms ease',
+          }}
+          onPointerDown={(event) => startGroupBoxDrag(box, event)}
+          onContextMenu={(event) => openContextMenu(event, null, box)}
+          onDoubleClick={(event) => event.stopPropagation()}
+        />
+        {/* Title bar with a slightly stronger wash; the hit rect on top of it
+            carries the drag + title-edit interactions. */}
+        <rect
+          x={box.x}
+          y={box.y}
+          width={box.width}
+          height={GROUP_TITLE_HEIGHT}
+          rx={10}
+          style={{ fill: 'var(--bg-input)', fillOpacity: 0.35, pointerEvents: 'none' }}
+        />
+        {editing ? (
+          <foreignObject
+            x={box.x + 8}
+            y={box.y + 1}
+            width={Math.max(60, box.width - 16)}
+            height={GROUP_TITLE_HEIGHT - 2}
+            style={{ pointerEvents: 'auto' }}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div xmlns="http://www.w3.org/1999/xhtml" style={{ height: '100%' }}>
+              <input
+                className="sg-rename-input"
+                aria-label="Comment box title"
+                autoFocus
+                value={editingGroupTitle.value}
+                onChange={(event) => setEditingGroupTitle((current) => (
+                  current && current.id === box.id
+                    ? { ...current, value: event.target.value }
+                    : current))}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    commitGroupTitle(box);
+                  }
+                  if (event.key === 'Escape') cancelGroupTitleEdit();
+                }}
+                onBlur={() => commitGroupTitle(box)}
+              />
+            </div>
+          </foreignObject>
+        ) : (
+          <>
+            <text
+              x={box.x + 10}
+              y={box.y + 15}
+              fontSize={11}
+              fontWeight={600}
+              style={{ pointerEvents: 'none', fill: 'var(--t2d-amber)' }}
+            >
+              {clampText(box.title || 'Comment', Math.max(4, Math.floor((box.width - 24) / 6.2)))}
+            </text>
+            <rect
+              x={box.x}
+              y={box.y}
+              width={box.width}
+              height={GROUP_TITLE_HEIGHT}
+              rx={10}
+              style={{ fill: 'transparent', cursor: 'text' }}
+              onPointerDown={(event) => startGroupBoxDrag(box, event)}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                startGroupTitleEdit(box);
+              }}
+            />
+          </>
+        )}
+        {/* Resize handle (bottom-right). */}
+        <rect
+          x={box.x + box.width - 11}
+          y={box.y + box.height - 11}
+          width={9}
+          height={9}
+          rx={2}
+          style={{ fill: 'var(--bg-panel)', stroke: 'var(--border-subtle)', cursor: 'nwse-resize' }}
+          onPointerDown={(event) => startGroupResize(box, event)}
+          onDoubleClick={(event) => event.stopPropagation()}
+        />
+      </g>
+    );
+  };
+
   const renderEdge = (edge) => {
     if (edge.kind === 'gameEvent') return renderGameEventEdge(edge);
     const from = positions.get(edge.from);
@@ -2418,12 +3043,19 @@ export default function SceneGraphTool() {
     const fromNode = nodesById.get(edge.from);
     if (!from || !to || !fromNode) return null;
     // Membership edges run from the owner's underside to the component's top,
-    // aligned on the owner's indent line so stacks read as one column.
+    // aligned on the owner's indent line so stacks read as one column. Edges
+    // whose endpoints coincide (overlapping dragged cards) fan apart by their
+    // deterministic cluster offset (Phase 5).
     const x1 = from.x + 14;
     const y1 = from.y + from.height;
     const x2 = to.x + 14;
     const y2 = to.y;
     const style = EDGE_STYLES[edge.kind] || EDGE_STYLES.membership;
+    const bow = fanOffset(edgeFan.get(eventEdgeKey(edge)));
+    const vertical = Math.abs(y2 - y1) >= Math.abs(x2 - x1);
+    const path = vertical
+      ? `M ${x1} ${y1} C ${x1 + bow} ${y1 + 8}, ${x2 + bow} ${y2 - 8}, ${x2} ${y2}`
+      : `M ${x1} ${y1} C ${x1} ${y1 + bow}, ${x2} ${y2 + bow}, ${x2} ${y2}`;
     // Port dots bookend membership edges, reusing GraphEditorTool's port
     // language (colored circle, bg-input ring). They are static markers for
     // now — real wiring interaction arrives with Phase 4 GameEvent pins.
@@ -2432,11 +3064,26 @@ export default function SceneGraphTool() {
     return (
       <g key={`${edge.from}->${edge.to}`}>
         <path
-          d={`M ${x1} ${y1} C ${x1} ${y1 + 8}, ${x2} ${y2 - 8}, ${x2} ${y2}`}
+          d={path}
           fill="none"
           strokeWidth={style.width}
           strokeDasharray={style.dash}
           style={{ stroke: style.stroke, pointerEvents: 'none' }}
+        />
+        {/* Transparent hit band (Phase 5 review): mirrors the gameEvent band's
+            pattern so the pointer "hits" the edge instead of falling through
+            to the background. With no handlers of its own it behaves exactly
+            like the old fall-through (clicks/pan bubble to the svg), but a
+            double-click now targets a path element, which the box-creation
+            guard rejects — a comment box can no longer be born on top of an
+            edge. Painted before the node cards, so it never steals a card's
+            drag. */}
+        <path
+          d={path}
+          fill="none"
+          strokeWidth={10}
+          stroke="transparent"
+          style={{ pointerEvents: 'stroke' }}
         />
         <circle cx={x1} cy={y1} r={3} style={{ fill: fromColor, stroke: 'var(--bg-input)', pointerEvents: 'none' }} />
         <circle cx={x2} cy={y2} r={3} style={{ fill: 'var(--t2d-violet)', stroke: 'var(--bg-input)', pointerEvents: 'none' }} />
@@ -2482,7 +3129,10 @@ export default function SceneGraphTool() {
     const midX = (p1.x + x2) / 2;
     const midY = (p1.y + y2) / 2;
     const bend = goingLeft ? -1 : 1;
-    const d = `M ${p1.x} ${p1.y} C ${p1.x + 48 * bend} ${p1.y}, ${x2 - 48 * bend} ${y2}, ${x2} ${y2}`;
+    // Parallel wires between the same two cards fan apart via their cluster
+    // offset (Phase 5); the label pill sits on the unfanned midpoint.
+    const bow = fanOffset(edgeFan.get(key));
+    const d = `M ${p1.x} ${p1.y} C ${p1.x + 48 * bend} ${p1.y + bow}, ${x2 - 48 * bend} ${y2 + bow}, ${x2} ${y2}`;
     const methodLabel = edge.methodName || '(no method)';
     const pillWidth = Math.max(30, methodLabel.length * 5.4 + 10);
     return (
@@ -2562,7 +3212,7 @@ export default function SceneGraphTool() {
             event.stopPropagation();
             setHoveredEdgeId(key);
             setSelectedEdgeId(key);
-            setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null, edge });
+            setContextMenu({ x: event.clientX, y: event.clientY, nodeId: null, edge, group: null });
           }}
         />
       </g>
@@ -2973,6 +3623,15 @@ export default function SceneGraphTool() {
         <button type="button" className="hierarchy-button" onClick={handleRefresh} disabled={busy}>
           Refresh
         </button>
+        <button
+          type="button"
+          className="hierarchy-button"
+          onClick={saveLayout}
+          disabled={!graph?.isLoaded || layoutSaving}
+          title="Writes the .scenegraph sidecar next to the scene file — node positions, disclosure modes, comment boxes. Explicit only: drags never write."
+        >
+          Save Layout
+        </button>
         <label className="sg-search">
           <span className="micro-label">FIND NODE</span>
           <input
@@ -2994,6 +3653,9 @@ export default function SceneGraphTool() {
           )}
         </label>
         <span className="console-filter">{busy ? 'REFRESHING' : editingCount > 0 ? 'EDITING' : 'LIVE'}</span>
+        {layoutStatus && (
+          <span className="console-filter" role="status">{`LAYOUT ${layoutStatus}`}</span>
+        )}
         {issues.length > 0 && (
           <span
             className="console-filter"
@@ -3016,19 +3678,23 @@ export default function SceneGraphTool() {
         </div>
       ) : (
         <>
-          <svg
-            ref={attachSvg}
-            viewBox={viewBox}
-            className="sg-canvas"
-            style={{ width: '100%', flex: 1, background: 'var(--t2d-canvas)', borderRadius: 6, touchAction: 'none' }}
-            onWheel={onWheel}
-            onPointerDown={onBackgroundPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={endPointer}
-            onPointerLeave={endPointer}
-            onContextMenu={(event) => openContextMenu(event, null)}
-          >
+          {/* Canvas wrapper (Phase 5): hosts the minimap overlay and the
+              destructive-action toast on top of the pannable canvas. */}
+          <div className="sg-canvas-wrap">
+            <svg
+              ref={attachSvg}
+              viewBox={viewBox}
+              className="sg-canvas"
+              style={{ width: '100%', flex: 1, background: 'var(--t2d-canvas)', borderRadius: 6, touchAction: 'none' }}
+              onWheel={onWheel}
+              onPointerDown={onBackgroundPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={endPointer}
+              onPointerLeave={endPointer}
+              onDoubleClick={onCanvasDoubleClick}
+              onContextMenu={(event) => openContextMenu(event, null)}
+            >
             <rect
               x={view.x}
               y={view.y}
@@ -3049,6 +3715,10 @@ export default function SceneGraphTool() {
               </text>
             )}
 
+            {/* Group/comment boxes (Phase 5): painted BEFORE edges and cards so
+                they always sit behind — hit-testing order is pins/edges/nodes
+                first, then boxes, then pan. */}
+            {groups.map(renderGroupBox)}
             {graph?.edges?.map(renderEdge)}
             {nodes.map(renderNode)}
 
@@ -3070,7 +3740,82 @@ export default function SceneGraphTool() {
                 />
               );
             })()}
-          </svg>
+            </svg>
+
+            {/* Minimap (Phase 5): semi-transparent corner overview; click/drag
+                recenters the canvas without changing zoom. */}
+            {minimap && (
+              <div
+                className="sg-minimap"
+                role="img"
+                aria-label="Scene graph minimap"
+                title="Click or drag to move the canvas view"
+                onPointerDown={onMinimapPointerDown}
+                onPointerMove={onMinimapPointerMove}
+                onPointerUp={onMinimapPointerEnd}
+                onPointerCancel={onMinimapPointerEnd}
+                onWheel={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
+              >
+                <svg width={MINIMAP_WIDTH} height={MINIMAP_HEIGHT} viewBox={`0 0 ${MINIMAP_WIDTH} ${MINIMAP_HEIGHT}`}>
+                  {groups.map((box) => (
+                    <rect
+                      key={box.id}
+                      x={MINIMAP_PAD + (box.x - minimap.minX) * minimap.scale}
+                      y={MINIMAP_PAD + (box.y - minimap.minY) * minimap.scale}
+                      width={Math.max(2, box.width * minimap.scale)}
+                      height={Math.max(2, box.height * minimap.scale)}
+                      rx={1.5}
+                      style={{ fill: 'none', stroke: 'var(--t2d-amber)', strokeWidth: 0.8, opacity: 0.5, pointerEvents: 'none' }}
+                    />
+                  ))}
+                  {minimapDots.map((dot) => (
+                    <circle
+                      key={dot.key}
+                      cx={dot.x}
+                      cy={dot.y}
+                      r={2}
+                      style={{ fill: dot.color, opacity: 0.75, pointerEvents: 'none' }}
+                    />
+                  ))}
+                  {minimapViewport && (
+                    <rect
+                      x={minimapViewport.x}
+                      y={minimapViewport.y}
+                      width={minimapViewport.width}
+                      height={minimapViewport.height}
+                      rx={2}
+                      style={{
+                        fill: 'var(--t2d-cyan)',
+                        fillOpacity: 0.08,
+                        stroke: 'var(--t2d-cyan)',
+                        strokeWidth: 1,
+                        pointerEvents: 'none',
+                      }}
+                    />
+                  )}
+                </svg>
+              </div>
+            )}
+
+            {/* Destructive-action toast (Phase 5): brief feedback with an
+                in-session Undo; auto-dismisses, never blocks the canvas. */}
+            {toast && (
+              <div className="sg-toast" role="status">
+                <span>{toast.message}</span>
+                {toast.undo && (
+                  <button type="button" onClick={toast.undo}>
+                    Undo
+                  </button>
+                )}
+                <button type="button" className="sg-toast-close" aria-label="Dismiss toast" onClick={dismissToast}>
+                  ✕
+                </button>
+              </div>
+            )}
+          </div>
 
           {contextMenu && (
             <div
@@ -3094,6 +3839,31 @@ export default function SceneGraphTool() {
                     onClick={() => clearEventWire(contextMenu.edge)}
                   >
                     Delete Event Wire
+                  </button>
+                </>
+              ) : contextMenu.group ? (
+                <>
+                  <span className="micro-label">
+                    {`COMMENT BOX — ${clampText(contextMenu.group.title || 'Comment', 22)}`}
+                  </span>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      startGroupTitleEdit(contextMenu.group);
+                    }}
+                  >
+                    Edit Title
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="sg-danger"
+                    title="Removes the comment box — canvas metadata only; the scene is never touched"
+                    onClick={() => deleteGroupBox(contextMenu.group.id)}
+                  >
+                    Delete Comment Box
                   </button>
                 </>
               ) : contextTarget ? (
@@ -3280,7 +4050,7 @@ export default function SceneGraphTool() {
             <span className="muted">
               {counts.gameObject} OBJECTS · {counts.component} COMPONENTS · {counts.system} SYSTEMS · {counts.manager} MANAGERS
             </span>
-            <span className="muted">Drag background to pan · wheel to zoom · chevron cycles disclosure · double-click a GameObject header or press F2 to rename · right-click for add/remove actions · drag a component card onto another GameObject to re-hook it</span>
+            <span className="muted">Drag background to pan · wheel to zoom · chevron cycles disclosure · double-click a GameObject header or press F2 to rename · right-click for add/remove actions · drag a component card onto another GameObject to re-hook it · double-click empty canvas for a comment box · Save Layout stores positions, disclosure, and boxes next to the scene</span>
           </div>
         </>
       )}

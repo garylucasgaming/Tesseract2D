@@ -20,6 +20,8 @@ project's `Tools/` directory, change `id` and `title`, then run `tools.reload`.
 - `scenegraph.list`
 - `scenegraph.get`
 - `scenegraph.validate`
+- `scenegraph.layout.get`
+- `scenegraph.layout.set`
 - `scene.list`
 - `scene.activate`
 - `selection.set`
@@ -89,3 +91,20 @@ full-name component keys (the known short-vs-full drift), plus partially
 wired triples. Findings render as badges on the flagged pins and edges with
 tooltips; triples pointing off-canvas render as dashed "dangling" edges
 instead of being dropped.
+
+Phase 5 adds layout persistence and canvas polish. A `.scenegraph` sidecar sits
+next to the scene file and stores node positions, disclosure modes, and
+comment boxes, keyed by node id (GameObject/component ids carry the entity
+GUID; systems/managers key by FullName). It loads once per scene
+(`scenegraph.layout.get`; stale entries for entities no longer in the scene are
+dropped server-side and never written back) and is written ONLY by the
+toolbar's **Save Layout** action (`scenegraph.layout.set`) — never during
+drags, and never into the `.scene` file. Both commands stay
+`MutatesScene: false`; the write declares `files:write` because it writes a
+tool-metadata file next to the scene, not scene data. Double-clicking empty
+canvas creates a Unity-style comment box (editable title, drag to move, resize
+handle, Delete/right-click to remove) rendered behind all nodes — pure canvas
+metadata, no semantic grouping. A corner minimap jump-navigates, wheel zoom
+snaps to defined steps, near-coincident edges fan apart deterministically, and
+clearing an event wire shows a toast whose Undo re-sets the previous triple
+in-session.
