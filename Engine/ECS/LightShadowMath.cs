@@ -169,6 +169,14 @@ namespace Engine.Core.ECS
             if(halfAngleRadians <= 0f)
                 return 0f;
 
+            // Full-circle cone (ConeAngle >= 359.5°, halfAngle >= ~179.75°
+            // ≈ 3.1372 rad): the footprint has no angular shaping at all —
+            // the raw Atan2 range would otherwise fade toward the 0/2π seam
+            // exactly like the bug the Tier 1 cone-gradient special case
+            // fixes.
+            if(halfAngleRadians >= 3.1372f)
+                return 1f;
+
             float angularT = MathF.Abs(localAngle) / halfAngleRadians;
             if(angularT >= 1f)
                 return 0f;

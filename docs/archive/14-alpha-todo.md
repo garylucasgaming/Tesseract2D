@@ -20,4 +20,4 @@ Pause rework with pause-preserving audio · richer animation/particles/synth too
 
 ## See also
 
-[00-status-and-scope.md](../00-status-and-scope.md) · [10-known-issues.md](../10-known-issues.md) · [13-refactor-todo.md](../13-refactor-todo.md) · [15-beta-todo.md](../15-beta-todo.md) · [11-health-todo.md](11-health-todo.md)
+[00-status-and-scope.md](../00-status-and-scope.md) · [10-known-issues.md](../10-known-issues.md) · [15-beta-todo.md](../15-beta-todo.md) · [11-health-todo.md](11-health-todo.md)

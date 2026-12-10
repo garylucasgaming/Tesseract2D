@@ -36,9 +36,6 @@ namespace Engine.Core.ECS
                 }
 
             }
-            set
-            {
-            }
         }
 
         [Browsable(false)]
@@ -72,6 +69,10 @@ namespace Engine.Core.ECS
         }
 
         public virtual void OnDisabled()
+        {
+        }
+
+        public virtual void OnDestroy()
         {
         }
 

@@ -8,11 +8,15 @@ namespace Engine.Core.Runtime
 {
     /// <summary>
     /// Runtime form of a <c>.animtree</c> asset: a Unity-Animator-style state
-    /// machine over <c>.sprsheet</c> playback. States bind a spritesheet asset
-    /// (Slice C's <c>AnimTreeComponent</c> drives the entity's existing
-    /// <c>AnimationComponent</c> from them); transitions carry a trigger name,
-    /// component-data conditions, exit time, and a priority. Parameters are not
-    /// stored — conditions reference entity component properties by name.
+    /// machine over <c>.sprsheet</c> playback. States are pure machine nodes
+    /// bound to reusable <see cref="AnimTreeAnimation"/> clips (Slice: states
+    /// and animations are separate node types; legacy trees with inline sheet
+    /// payloads load through synthesized implicit clips — see
+    /// <see cref="ResolveStateAnimation"/>). <c>AnimTreeComponent</c> drives the
+    /// entity's existing <c>AnimationComponent</c> from them; transitions carry
+    /// a trigger name, component-data conditions, exit time, and a priority.
+    /// Parameters are not stored — conditions reference entity component
+    /// properties by name.
     /// </summary>
     public sealed class AnimTree
     {
@@ -21,12 +25,37 @@ namespace Engine.Core.Runtime
         /// <summary>Id of the state playback starts in (the implicit entry node).</summary>
         public string EntryStateId { get; set; } = string.Empty;
 
+        /// <summary>
+        /// Editor canvas position of the implicit Any State node (any-state
+        /// edges are transitions with an empty from-state — the node itself is
+        /// editor-only metadata). Null when absent: trees authored before the
+        /// node existed keep their computed anchor.
+        /// </summary>
+        public float? AnyStateX { get; set; }
+        public float? AnyStateY { get; set; }
+
+        public List<AnimTreeAnimation> Animations { get; } = new();
+
         public List<AnimTreeState> States { get; } = new();
 
         public List<AnimTreeTransition> Transitions { get; } = new();
 
         public AnimTreeState? FindState(string stateId) =>
             States.Find(state => string.Equals(state.Id, stateId, StringComparison.OrdinalIgnoreCase));
+
+        public AnimTreeAnimation? FindAnimation(string animationId) =>
+            Animations.Find(animation =>
+                string.Equals(animation.Id, animationId, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// The animation a state plays: the clip its binding edge points at.
+        /// States bound inline by legacy trees were already given a synthesized
+        /// <see cref="AnimTreeAnimation"/> plus an <see cref="AnimTreeState.AnimationId"/>
+        /// by the loader, so both file shapes resolve through this one call.
+        /// Null when the state has no binding (a validation warning).
+        /// </summary>
+        public AnimTreeAnimation? ResolveStateAnimation(AnimTreeState state) =>
+            string.IsNullOrWhiteSpace(state.AnimationId) ? null : FindAnimation(state.AnimationId);
 
         /// <summary>
         /// Transitions leaving one state ordered by descending priority — the
@@ -106,12 +135,49 @@ namespace Engine.Core.Runtime
         }
     }
 
-    /// <summary>One playback state: a spritesheet asset plus optional playback overrides.</summary>
+    /// <summary>
+    /// One playback state: a pure machine node in the graph. Its animation is
+    /// a separate <see cref="AnimTreeAnimation"/> clip bound by an edge
+    /// (<see cref="AnimationId"/>, one animation per state; one animation can
+    /// serve many states). Fps/Loop/Speed stay here as per-state playback
+    /// overrides — null keeps the bound animation's value.
+    /// </summary>
     public sealed class AnimTreeState
     {
         public string Id { get; set; } = string.Empty;
 
         public string DisplayName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Id of the <see cref="AnimTreeAnimation"/> this state plays, authored
+        /// as a binding edge animation → state in the editor tool. Empty when
+        /// the state has no animation bound yet.
+        /// </summary>
+        public string AnimationId { get; set; } = string.Empty;
+
+        /// <summary>Frames-per-second override; null keeps the bound animation's value.</summary>
+        public float? Fps { get; set; }
+
+        /// <summary>Loop override; null keeps the bound animation's value.</summary>
+        public bool? Loop { get; set; }
+
+        /// <summary>Playback speed override; null keeps the bound animation's value.</summary>
+        public float? Speed { get; set; }
+
+        /// <summary>Editor canvas position of the state node.</summary>
+        public float X { get; set; }
+        public float Y { get; set; }
+    }
+
+    /// <summary>
+    /// One reusable animation clip: everything intrinsic to a playback
+    /// definition — the spritesheet asset, its frame list, playback defaults
+    /// and per-cell events. Bound into states by id so several states can
+    /// share one sheet with different overrides.
+    /// </summary>
+    public sealed class AnimTreeAnimation
+    {
+        public string Id { get; set; } = string.Empty;
 
         /// <summary>Content asset key of the <c>.sprsheet</c> to play (resolved via Spritesheet.TryLoad).</summary>
         public string SheetPath { get; set; } = string.Empty;
@@ -119,19 +185,19 @@ namespace Engine.Core.Runtime
         /// <summary>Slice indices to play in order; empty means every cell of the sheet.</summary>
         public List<int> Frames { get; } = new();
 
-        /// <summary>Frames-per-second override; null keeps the entity's AnimationComponent value.</summary>
+        /// <summary>Frames-per-second default; a state override wins when set.</summary>
         public float? Fps { get; set; }
 
-        /// <summary>Loop override; null keeps the entity's AnimationComponent value.</summary>
+        /// <summary>Loop default; a state override wins when set.</summary>
         public bool? Loop { get; set; }
 
-        /// <summary>Playback speed override; null keeps the entity's AnimationComponent value.</summary>
+        /// <summary>Playback speed default; a state override wins when set.</summary>
         public float? Speed { get; set; }
 
         /// <summary>Per-cell GameEvents, fired when playback crosses the carrying cell.</summary>
         public List<AnimTreeCellEvent> CellEvents { get; } = new();
 
-        /// <summary>Editor canvas position of the state node.</summary>
+        /// <summary>Editor canvas position of the animation node.</summary>
         public float X { get; set; }
         public float Y { get; set; }
 

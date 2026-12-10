@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
+import GraphMinimap from './GraphMinimap.jsx';
 
 const REFRESH_EVENTS = new Set(['ProjectFilesChanged']);
 const SELF_SOURCES = new Set(['noise.save']);
@@ -14,6 +15,14 @@ const NODE_BOTTOM_PAD = 8;
 // connects without pixel-hunting the small port circle.
 const PORT_HIT_RADIUS = 24;
 const EDGE_MAGNET = 48;
+// Grabbing an EXISTING edge within this screen distance (divided by zoom) of
+// one of its endpoints picks the wire up (drag-off re-wire / sever) instead
+// of click-selecting it — middle-of-the-wire presses keep the select gesture.
+const EDGE_ENDPOINT_GRAB = 26;
+// Travel slop for a grabbed edge: a stationary press-release on an endpoint
+// is a click (no-op), never an accidental sever — same rule the scene graph
+// tool applies to its node click-select.
+const NODE_CLICK_SLOP_PX = 4;
 const ROW_SLACK = 8;
 const PROPERTY_ROW_HEIGHT = 34;
 const PROPERTY_EDITOR_PAD = 10;
@@ -44,6 +53,46 @@ function failureMessage(failure, fallback) {
 function finiteNumber(value, fallback) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+// Number input that holds the raw text in local state while the field is
+// focused, so intermediate values ('', '0.', '-') are never snapped back by
+// the controlled value mid-keystroke. A keystroke commits the parsed number
+// only when the text parses to a finite value (empty/partial text keeps the
+// previously committed value); blur/Enter commits the final value. `clamp`
+// normalizes at commit time (never per keystroke).
+function NumberInput({ value, onCommit, clamp, step, min, max, style }) {
+  const [text, setText] = useState(String(value));
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) setText(String(value));
+  }, [value, editing]);
+  const commit = (raw) => {
+    const parsed = Number(raw);
+    if (String(raw).trim() === '' || !Number.isFinite(parsed)) return;
+    onCommit(clamp ? clamp(parsed) : parsed);
+  };
+  return (
+    <input
+      type="number"
+      step={step}
+      min={min}
+      max={max}
+      style={style}
+      value={editing ? text : String(value)}
+      onChange={(event) => {
+        setText(event.target.value);
+        commit(event.target.value);
+      }}
+      onBlur={() => {
+        setEditing(false);
+        commit(text);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+      }}
+    />
+  );
 }
 
 // Live mirror of Engine's NodeGraph.ArePortTypesCompatible so incompatible
@@ -200,6 +249,12 @@ export default function GraphEditorTool() {
     fogAlpha: 0.45,
   });
   const previewTimerRef = useRef(null);
+  // Preview request pipeline: one command in flight at a time, each tagged
+  // with a sequence id so a stale response can never overwrite a newer one.
+  const previewSequenceRef = useRef(0);
+  const previewInFlightRef = useRef(false);
+  const previewOwedRef = useRef(false);
+  const [previewRefreshTick, setPreviewRefreshTick] = useState(0);
 
   const descriptorByType = useMemo(
     () => new Map(nodeTypes.map((descriptor) => [descriptor.id, descriptor])),
@@ -296,6 +351,16 @@ export default function GraphEditorTool() {
 
   const requestPreview = useCallback(async () => {
     if (!edit) return;
+    // Only one preview may run at a time; while one is in flight remember
+    // that a trailing run is owed instead of queueing another command. The
+    // owed run re-enters through the debounce effect below (via
+    // previewRefreshTick) so it uses the latest `edit` state, not this closure.
+    if (previewInFlightRef.current) {
+      previewOwedRef.current = true;
+      return;
+    }
+    previewInFlightRef.current = true;
+    const sequence = ++previewSequenceRef.current;
     setPreviewBusy(true);
     try {
       const result = await sendCommand('noise.preview', {
@@ -324,15 +389,25 @@ export default function GraphEditorTool() {
         ...previewParams,
       });
       if (!mountedRef.current) return;
+      if (sequence !== previewSequenceRef.current) return;
       setPreview(result?.imageDataUrl || null);
       setPreviewInfo(result || null);
       setPreviewError('');
     } catch (failure) {
       if (!mountedRef.current) return;
+      if (sequence !== previewSequenceRef.current) return;
       setPreview(null);
       setPreviewError(failureMessage(failure, 'Preview failed.'));
     } finally {
-      if (mountedRef.current) setPreviewBusy(false);
+      previewInFlightRef.current = false;
+      if (previewOwedRef.current) {
+        previewOwedRef.current = false;
+        // Retrigger the debounce effect so the owed run picks up the latest
+        // state; busy stays on through the trailing request.
+        if (mountedRef.current) setPreviewRefreshTick((tick) => tick + 1);
+      } else if (mountedRef.current) {
+        setPreviewBusy(false);
+      }
     }
   }, [edit, selectedPath, previewParams]);
 
@@ -344,7 +419,7 @@ export default function GraphEditorTool() {
     if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
     previewTimerRef.current = setTimeout(() => { requestPreview(); }, 600);
     return () => clearTimeout(previewTimerRef.current);
-  }, [edit, previewParams, requestPreview]);
+  }, [edit, previewParams, requestPreview, previewRefreshTick]);
 
   const newGraph = useCallback(() => {
     const seedType = nodeTypes.find((type) => type.id === 'noise.perlin')?.id || nodeTypes[0]?.id;
@@ -483,7 +558,10 @@ export default function GraphEditorTool() {
     const factor = event.deltaY > 0 ? 1.1 : 1 / 1.1;
     setView((current) => {
       const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, current.zoom * factor));
-      const scale = zoom / current.zoom;
+      // Anchor factor is OLD/NEW: keeping the cursor's world point at the same
+      // screen spot means (point − x′)·z′ = (point − x)·z. The NEW/OLD ratio
+      // inverted this and slid the camera a full screen-width per wheel notch.
+      const scale = current.zoom / zoom;
       return {
         zoom,
         x: point.x - (point.x - current.x) * scale,
@@ -491,6 +569,35 @@ export default function GraphEditorTool() {
       };
     });
   }, [svgWorldPoint]);
+
+  // Minimap state: node rects for the shared GraphMinimap overlay plus a
+  // recenter callback for its click/drag navigation.
+  const minimapPositions = useMemo(() => {
+    const rects = new Map();
+    for (const node of edit?.nodes || []) {
+      rects.set(node.id, { x: node.x, y: node.y, width: NODE_WIDTH, height: nodeHeight(node) });
+    }
+    return rects;
+  }, [edit]);
+
+  const centerViewOn = useCallback((worldX, worldY) => {
+    setView((current) => ({
+      zoom: current.zoom,
+      x: worldX - canvasSize.width / 2 / current.zoom,
+      y: worldY - canvasSize.height / 2 / current.zoom,
+    }));
+  }, [canvasSize.width, canvasSize.height]);
+
+  const nodesForEdge = useMemo(
+    () => new Map((edit?.nodes || []).map((node) => [node.id, node])),
+    [edit]);
+
+  const minimapDotColor = useCallback((nodeId) => {
+    const node = nodesForEdge.get(nodeId);
+    if (!node) return undefined;
+    const type = String(node.type || '');
+    return (type.startsWith('flow') || type.startsWith('exec')) ? FLOW_COLOR : DATA_COLOR;
+  }, [nodesForEdge]);
 
   const onBackgroundPointerDown = useCallback((event) => {
     if (event.button !== 0 && event.button !== 1) return;
@@ -564,7 +671,30 @@ export default function GraphEditorTool() {
     });
   }, [svgWorldPoint, view]);
 
+  // Wire severing (adapted from SceneGraphTool's wire severing): edges are
+  // removed through the same in-memory write path the Delete-edge button
+  // uses (setEdit; noise.save persists). This tool has no toast/undo system
+  // — the status line is its feedback channel, matching the existing delete.
+  const severEdges = useCallback((predicate, label) => {
+    if (!edit) return;
+    const removed = edit.edges.filter(predicate);
+    if (removed.length === 0) return;
+    setEdit({ ...edit, edges: edit.edges.filter((edge) => !predicate(edge)) });
+    setSelectedEdge(-1);
+    setStatus(`Disconnected ${label}${removed.length > 1 ? ` (${removed.length} links)` : ''}`);
+  }, [edit]);
+
   const startConnect = useCallback((node, port, direction, event) => {
+    // Alt+click a wired port severs every edge touching it (Unreal muscle
+    // memory); an unwired port is a no-op (severEdges returns early).
+    if (event.button === 0 && event.altKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      severEdges(
+        (edge) => edge.from === `${node.id}.${port.id}` || edge.to === `${node.id}.${port.id}`,
+        `${node.id}.${port.id}`);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     setSelectedEdge(-1);
@@ -580,7 +710,44 @@ export default function GraphEditorTool() {
       cursorScreen: screen,
       overPort: null,
     });
-  }, [svgScreenPoint]);
+  }, [svgScreenPoint, severEdges]);
+
+  // Picks an existing edge up at one of its endpoints (see EDGE_ENDPOINT_GRAB
+  // in renderEdge): the wire follows the cursor as a pending link drawn from
+  // the still-anchored opposite end — grabbed at its input end the pending
+  // wire is redrawn from the source output (dropping on another compatible
+  // input re-routes it), grabbed at its output end from the target input
+  // (dropping on another compatible output re-routes it). The release
+  // resolves in onPointerUp: compatible port → re-route, empty space →
+  // sever, stationary press-release → no-op.
+  const startRewire = useCallback((edge, end, event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedEdge(-1);
+    const screen = svgScreenPoint(event);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const [anchorNodeId, anchorPortId] = (end === 'to' ? edge.from : edge.to).split('.');
+    const anchorNode = nodesForEdge.get(anchorNodeId);
+    const anchorPort = (end === 'to' ? anchorNode?.outputs : anchorNode?.inputs)
+      ?.find((candidate) => candidate.id === anchorPortId);
+    setConnect({
+      fromNode: anchorNodeId,
+      fromPort: anchorPortId,
+      fromDirection: end === 'to' ? 'output' : 'input',
+      fromType: anchorPort?.type || 'any',
+      // Cursor lives in svg-screen space and is converted to world at use
+      // time, so zooming mid-drag cannot desync the line from the mouse.
+      cursorScreen: screen,
+      overPort: null,
+      // The grabbed edge's triple: removed on an empty-space drop (sever) or
+      // replaced on a port drop (re-route) — never left dangling.
+      rewire: { from: edge.from, to: edge.to },
+      // Screen-space grab origin: a stationary press-release must not sever
+      // the wire (same slop rule as the scene graph tool's node click).
+      grabX: event.clientX,
+      grabY: event.clientY,
+    });
+  }, [svgScreenPoint, nodesForEdge]);
 
   // While a link is pending, every port hit-test feeds overPort; pointerup
   // over a compatible opposite-direction port creates the edge.
@@ -661,17 +828,76 @@ export default function GraphEditorTool() {
   // captures the pointer on pointerdown, so this fires even when the
   // mouse is released over another window — a node never keeps
   // following the cursor after release.
-  const onPointerUp = useCallback(() => {
-    finishConnect();
+  const onPointerUp = useCallback((event) => {
     setPan(null);
     setDragNode(null);
-  }, [finishConnect]);
+    // A re-wire release resolves before the generic commit: the pending link
+    // carries the grabbed edge's triple, and the release either re-routes it
+    // (compatible port under the cursor — the tool's existing replacement
+    // rule still applies), severs it (empty space, the same in-memory write
+    // the Delete-edge button uses) or — on a stationary press-release —
+    // leaves it untouched (travel slop gate, so a plain click never severs).
+    const rewired = connect?.rewire;
+    if (rewired) {
+      setConnect(null);
+      setSelectedEdge(-1);
+      const travelled = Boolean(event)
+        && Math.hypot(event.clientX - connect.grabX, event.clientY - connect.grabY)
+          > NODE_CLICK_SLOP_PX;
+      if (!travelled) return;
+      if (connect.overPort) {
+        const fromKey = connect.fromDirection === 'output'
+          ? `${connect.fromNode}.${connect.fromPort}`
+          : `${connect.overPort.node}.${connect.overPort.port}`;
+        const toKey = connect.fromDirection === 'output'
+          ? `${connect.overPort.node}.${connect.overPort.port}`
+          : `${connect.fromNode}.${connect.fromPort}`;
+        // Dropping the wire back exactly where it came from is a no-op.
+        if (fromKey === rewired.from && toKey === rewired.to) return;
+        const toNodeId = connect.fromDirection === 'output'
+          ? connect.overPort.node : connect.fromNode;
+        const toPortId = connect.fromDirection === 'output'
+          ? connect.overPort.port : connect.fromPort;
+        setEdit((editCurrent) => {
+          if (!editCurrent) return editCurrent;
+          const toPort = editCurrent.nodes
+            .find((node) => node.id === toNodeId)?.inputs
+            ?.find((port) => port.id === toPortId);
+          // Re-route = move: the grabbed edge is removed from its old triple
+          // first, then the normal replacement rule applies (data inputs
+          // keep a single source, flow inputs fan out).
+          const withoutOld = editCurrent.edges.filter(
+            (edge) => !(edge.from === rewired.from && edge.to === rewired.to));
+          const filtered = isFlowPort(toPort)
+            ? withoutOld
+            : withoutOld.filter((edge) => edge.to !== toKey);
+          return {
+            ...editCurrent,
+            edges: [
+              ...filtered.filter((edge) => !(edge.from === fromKey && edge.to === toKey)),
+              { from: fromKey, to: toKey },
+            ],
+          };
+        });
+        setStatus(`Rewired ${rewired.from} → ${toKey}`);
+        return;
+      }
+      // Dropped into empty space = sever the connection.
+      setEdit((editCurrent) => {
+        if (!editCurrent) return editCurrent;
+        return {
+          ...editCurrent,
+          edges: editCurrent.edges.filter(
+            (edge) => !(edge.from === rewired.from && edge.to === rewired.to)),
+        };
+      });
+      setStatus(`Disconnected ${rewired.from} → ${rewired.to}`);
+      return;
+    }
+    finishConnect();
+  }, [connect, finishConnect]);
 
   // --- render ----------------------------------------------------------------
-
-  const nodesForEdge = useMemo(
-    () => new Map((edit?.nodes || []).map((node) => [node.id, node])),
-    [edit]);
 
   // Live output previews keyed by "nodeId.portId"; recomputed whenever the
   // graph or its properties change, so the values track edits instantly.
@@ -717,22 +943,69 @@ export default function GraphEditorTool() {
     const to = portPosition(toNode, edge.to.split('.')[1], 'input');
     const colors = edgeColors({ ...edge, _nodes: { [edge.from.split('.')[0]]: fromNode } });
     const isSelected = selectedEdge === index;
+    // While this edge is being re-wired (grabbed at an endpoint) its visible
+    // geometry hides and the pending wire takes over; the hit band below
+    // stays mounted so it keeps holding pointer capture for the drag.
+    const rewiring = Boolean(connect?.rewire
+      && connect.rewire.from === edge.from && connect.rewire.to === edge.to);
     const midX = (from.x + to.x) / 2;
+    const d = `M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`;
     return (
-      <path
-        key={`${edge.from}->${edge.to}`}
-        d={`M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`}
-        fill="none"
-        strokeWidth={isSelected ? 3 : 2}
-        strokeDasharray={colors.dash}
-        style={{ cursor: 'pointer', stroke: isSelected ? 'var(--t2d-text-primary)' : colors.stroke }}
-        onPointerDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          setSelectedEdge(index);
-          setSelectedNode('');
-        }}
-      />
+      <g key={`${edge.from}->${edge.to}`}>
+        <path
+          d={d}
+          fill="none"
+          strokeWidth={isSelected ? 3 : 2}
+          strokeDasharray={colors.dash}
+          style={{
+            pointerEvents: 'none',
+            stroke: rewiring
+              ? 'transparent'
+              : isSelected ? 'var(--t2d-text-primary)' : colors.stroke,
+          }}
+        />
+        {/* Interaction band: click-select and endpoint grab. A press within
+            EDGE_ENDPOINT_GRAB of either endpoint picks the wire up instead of
+            selecting it (Alt+click there severs it); a middle-of-the-wire
+            press keeps the existing click-select gesture. Drop resolution
+            lives in onPointerUp: compatible port → re-route, empty space →
+            sever, stationary press-release → no-op. */}
+        <path
+          d={d}
+          fill="none"
+          strokeWidth={10}
+          stroke="transparent"
+          style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+          onPointerDown={(event) => {
+            if (connect || dragNode || pan) return; // a drag is already live
+            const point = svgWorldPoint(event);
+            const grab = EDGE_ENDPOINT_GRAB / view.zoom;
+            const nearFrom = Boolean(point)
+              && Math.hypot(point.x - from.x, point.y - from.y) <= grab;
+            const nearTo = Boolean(point)
+              && Math.hypot(point.x - to.x, point.y - to.y) <= grab;
+            if (event.button !== 0 || (!nearFrom && !nearTo)) {
+              // Middle-of-the-wire press (or a non-primary button): the
+              // existing click-select gesture, unchanged.
+              event.preventDefault();
+              event.stopPropagation();
+              setSelectedEdge(index);
+              setSelectedNode('');
+              return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.altKey) {
+              // Alt+click an edge endpoint severs that connection.
+              severEdges(
+                (candidate) => candidate.from === edge.from && candidate.to === edge.to,
+                `${edge.from} → ${edge.to}`);
+              return;
+            }
+            startRewire(edge, nearTo ? 'to' : 'from', event);
+          }}
+        />
+      </g>
     );
   };
 
@@ -783,7 +1056,7 @@ export default function GraphEditorTool() {
           {nodeTypes.length === 0 && <p className="muted">No node types registered.</p>}
         </aside>
 
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
           {edit ? (
             <>
               <div className="tool-buttons" style={{ flexWrap: 'wrap' }}>
@@ -803,6 +1076,14 @@ export default function GraphEditorTool() {
                 <span className="muted">Drag background to pan, wheel to zoom.</span>
               </div>
 
+              <GraphMinimap
+                positions={minimapPositions}
+                colorFor={minimapDotColor}
+                canvasSize={canvasSize}
+                view={view}
+                onCenterOn={centerViewOn}
+                label="Noise graph minimap"
+              />
               <svg
                 ref={attachSvg}
                 viewBox={viewBox}
@@ -982,11 +1263,10 @@ export default function GraphEditorTool() {
                                     ))}
                                   </select>
                                 ) : property.type === 'number' ? (
-                                  <input
-                                    type="number"
+                                  <NumberInput
                                     style={propInputStyle}
                                     value={finiteNumber(node.properties[property.id], finiteNumber(property.default, 0))}
-                                    onChange={(event) => updateNodeProperty(node.id, property.id, event.target.value)}
+                                    onCommit={(parsed) => updateNodeProperty(node.id, property.id, parsed)}
                                   />
                                 ) : (
                                   <input
@@ -1055,12 +1335,11 @@ export default function GraphEditorTool() {
           {previewParams.mode === 'slice3d' ? (
             <label className="muted" style={{ fontSize: 11 }}>
               z{' '}
-              <input
-                type="number"
+              <NumberInput
                 step="any"
                 style={{ width: 72 }}
                 value={previewParams.z}
-                onChange={(event) => setPreviewParams({ ...previewParams, z: finiteNumber(event.target.value, 0) })}
+                onCommit={(parsed) => setPreviewParams((current) => ({ ...current, z: parsed }))}
               />
             </label>
           ) : null}
@@ -1068,58 +1347,53 @@ export default function GraphEditorTool() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <label className="muted" style={{ fontSize: 11 }}>
                 zMin{' '}
-                <input
-                  type="number"
+                <NumberInput
                   step="any"
                   style={{ width: 56 }}
                   value={previewParams.zMin}
-                  onChange={(event) => setPreviewParams({ ...previewParams, zMin: finiteNumber(event.target.value, 0) })}
+                  onCommit={(parsed) => setPreviewParams((current) => ({ ...current, zMin: parsed }))}
                 />
               </label>
               <label className="muted" style={{ fontSize: 11 }}>
                 zMax{' '}
-                <input
-                  type="number"
+                <NumberInput
                   step="any"
                   style={{ width: 56 }}
                   value={previewParams.zMax}
-                  onChange={(event) => setPreviewParams({ ...previewParams, zMax: finiteNumber(event.target.value, 7) })}
+                  onCommit={(parsed) => setPreviewParams((current) => ({ ...current, zMax: parsed }))}
                 />
               </label>
               <label className="muted" style={{ fontSize: 11 }}>
                 slices{' '}
-                <input
-                  type="number"
+                <NumberInput
                   min="1"
                   max="32"
                   style={{ width: 48 }}
                   value={previewParams.slices}
-                  onChange={(event) => setPreviewParams({ ...previewParams, slices: Math.max(1, Math.round(finiteNumber(event.target.value, 6))) })}
+                  onCommit={(parsed) => setPreviewParams((current) => ({ ...current, slices: Math.max(1, Math.round(parsed)) }))}
                 />
               </label>
               <label className="muted" style={{ fontSize: 11 }}>
                 fog α{' '}
-                <input
-                  type="number"
+                <NumberInput
                   step="0.05"
                   min="0"
                   max="1"
                   style={{ width: 52 }}
                   value={previewParams.fogAlpha}
-                  onChange={(event) => setPreviewParams({ ...previewParams, fogAlpha: Math.min(1, Math.max(0, finiteNumber(event.target.value, 0.45))) })}
+                  onCommit={(parsed) => setPreviewParams((current) => ({ ...current, fogAlpha: Math.min(1, Math.max(0, parsed)) }))}
                 />
               </label>
             </div>
           ) : null}
           <label className="muted" style={{ fontSize: 11 }}>
             span{' '}
-            <input
-              type="number"
+            <NumberInput
               step="1"
               min="1"
               style={{ width: 64 }}
               value={previewParams.span}
-              onChange={(event) => setPreviewParams({ ...previewParams, span: Math.max(1, finiteNumber(event.target.value, 64)) })}
+              onCommit={(parsed) => setPreviewParams((current) => ({ ...current, span: Math.max(1, parsed) }))}
             />{' '}
             tiles across
           </label>

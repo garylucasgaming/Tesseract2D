@@ -80,13 +80,16 @@ public sealed class FrontendViewportRenderer : IDisposable
         // window, which keeps today's free-aspect behavior.
         var gameViewport = _graphicsDevice.Viewport;
 
-        // Letterbox bars: clear the whole back buffer with a darkened canvas, then
-        // restore the game rectangle for every batch below — SpriteBatch builds its
-        // projection from the device viewport and glViewport maps the clipped NDC
-        // cube into the game area, so scene content stays out of the bars without
-        // any scissor state.
+        // Letterbox bars: clear the whole back buffer BLACK, then restore the
+        // game rectangle for every batch below — SpriteBatch builds its
+        // projection from the device viewport and glViewport maps the clipped
+        // NDC cube into the game area, so scene content stays out of the bars
+        // without any scissor state. Black, not a dimmed canvas tint: the
+        // lighting composite multiplies the unlit game area down to pure
+        // black, so any lighter bar tint reads as a light leak along the
+        // letterbox edge (the multiply can never brighten the bars back).
         _graphicsDevice.Viewport = fullViewport;
-        _graphicsDevice.Clear(_theme.Current.Colors["canvas"] * 0.45f);
+        _graphicsDevice.Clear(Color.Black);
         _graphicsDevice.Viewport = gameViewport;
 
         try
@@ -94,7 +97,7 @@ public sealed class FrontendViewportRenderer : IDisposable
             _spriteBatch.Begin();
             try
             {
-                DrawGameAreaChrome(gameViewport);
+                DrawGameAreaChrome(gameViewport, frame.PlayModeActive);
             }
             finally
             {
@@ -161,18 +164,21 @@ public sealed class FrontendViewportRenderer : IDisposable
     }
 
     /// <summary>
-    /// Paints the game-area background and a 1 px game-area outline in device
-    /// coordinates (which are fit-rect-relative). Deliberately does not touch
+    /// Paints the game-area background and, in editor mode only, a 1 px
+    /// game-area outline in device coordinates (which are fit-rect-relative).
+    /// The outline is editor chrome: play mode and final game builds must
+    /// present the authored frame without it. Deliberately does not touch
     /// <see cref="OverlayDrawsLastFrame"/>, which counts selection/gizmo draws only.
     /// </summary>
-    private void DrawGameAreaChrome(XnaViewport gameViewport)
+    private void DrawGameAreaChrome(XnaViewport gameViewport, bool playModeActive)
     {
         var gameRect = new Rectangle(0, 0, gameViewport.Width, gameViewport.Height);
         if (gameRect.Width <= 0 || gameRect.Height <= 0)
             return;
 
         _spriteBatch.Draw(_pixel, gameRect, _theme.Current.Colors["canvas"]);
-        DrawOutline(gameRect, _theme.Current.Colors["borderActive"], 1);
+        if (!playModeActive)
+            DrawOutline(gameRect, _theme.Current.Colors["borderActive"], 1);
     }
 
     public void Dispose()

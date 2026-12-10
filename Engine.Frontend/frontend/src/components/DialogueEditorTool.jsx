@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
+import GraphMinimap from './GraphMinimap.jsx';
 
 const REFRESH_EVENTS = new Set(['ProjectFilesChanged', 'DatabaseChanged']);
 const SELF_SOURCES = new Set(['dialogue.save', 'dialogue.row.set', 'dialogue.sampleDatabase']);
@@ -15,6 +16,15 @@ const NODE_BOTTOM_PAD = 8;
 const PORT_HIT_RADIUS = 24;
 const EDGE_MAGNET = 48;
 const ROW_SLACK = 8;
+// Grabbing an EXISTING edge within this screen distance of one of its
+// endpoints picks the wire up (drag-off re-wire) instead of click-selecting
+// it — middle-of-the-wire presses keep the select gesture. Same pattern as
+// SceneGraphTool's edge bands.
+const EDGE_ENDPOINT_GRAB = 26;
+// A grabbed edge dropped into empty space severs only once the drag has
+// travelled this far; a stationary press-release is a no-op, never an
+// accidental disconnect.
+const WIRE_SEVER_SLOP_PX = 4;
 const PROPERTY_ROW_HEIGHT = 34;
 const PROPERTY_EDITOR_PAD = 10;
 const ZOOM_MIN = 0.4;
@@ -562,7 +572,10 @@ export default function DialogueEditorTool() {
     const factor = event.deltaY > 0 ? 1.1 : 1 / 1.1;
     setView((current) => {
       const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, current.zoom * factor));
-      const scale = zoom / current.zoom;
+      // Anchor factor is OLD/NEW: keeping the cursor's world point at the same
+      // screen spot means (point − x′)·z′ = (point − x)·z. The NEW/OLD ratio
+      // inverted this and slid the camera a full screen-width per wheel notch.
+      const scale = current.zoom / zoom;
       return {
         zoom,
         x: point.x - (point.x - current.x) * scale,
@@ -570,6 +583,34 @@ export default function DialogueEditorTool() {
       };
     });
   }, [svgWorldPoint]);
+
+  // Minimap state: node rects for the shared GraphMinimap overlay plus a
+  // recenter callback for its click/drag navigation.
+  const minimapPositions = useMemo(() => {
+    const rects = new Map();
+    for (const node of edit?.nodes || []) {
+      rects.set(node.id, { x: node.x, y: node.y, width: NODE_WIDTH, height: nodeHeight(node) });
+    }
+    return rects;
+  }, [edit]);
+
+  const centerViewOn = useCallback((worldX, worldY) => {
+    setView((current) => ({
+      zoom: current.zoom,
+      x: worldX - canvasSize.width / 2 / current.zoom,
+      y: worldY - canvasSize.height / 2 / current.zoom,
+    }));
+  }, [canvasSize.width, canvasSize.height]);
+
+  const nodesForEdge = useMemo(
+    () => new Map((edit?.nodes || []).map((node) => [node.id, node])),
+    [edit]);
+
+  const minimapDotColor = useCallback((nodeId) => {
+    const node = nodesForEdge.get(nodeId);
+    if (!node) return undefined;
+    return String(node.type || '') === 'dialogue.line' ? FLOW_COLOR : DATA_COLOR;
+  }, [nodesForEdge]);
 
   const onBackgroundPointerDown = useCallback((event) => {
     if (event.button !== 0 && event.button !== 1) return;
@@ -646,6 +687,26 @@ export default function DialogueEditorTool() {
   const startConnect = useCallback((node, port, direction, event) => {
     event.preventDefault();
     event.stopPropagation();
+    // Alt+click a wired port severs its connection(s) immediately —
+    // Unreal/Blueprint muscle memory, mirroring the scene-graph tool's pin
+    // behavior. The removal is the same local edit the "Delete edge" button
+    // and node deletion use (persisted on the next Save); an unwired port is
+    // a no-op that does not even start a drag.
+    if (event.button === 0 && event.altKey) {
+      const portKey = `${node.id}.${port.id}`;
+      const wired = (edit?.edges || []).some((edge) => (direction === 'output' ? edge.from : edge.to) === portKey);
+      if (wired) {
+        setEdit((current) => (current
+          ? {
+            ...current,
+            edges: current.edges.filter((edge) => (direction === 'output' ? edge.from : edge.to) !== portKey),
+          }
+          : current));
+        setSelectedEdge(-1);
+        setStatus(`Disconnected ${port.name || port.id}.`);
+      }
+      return;
+    }
     setSelectedEdge(-1);
     const screen = svgScreenPoint(event);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -659,7 +720,7 @@ export default function DialogueEditorTool() {
       cursorScreen: screen,
       overPort: null,
     });
-  }, [svgScreenPoint]);
+  }, [svgScreenPoint, edit]);
 
   // While a link is pending, every port hit-test feeds overPort; pointerup
   // over a compatible opposite-direction port creates the edge.
@@ -705,52 +766,82 @@ export default function DialogueEditorTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connect?.cursorScreen?.x, connect?.cursorScreen?.y, view]);
 
-  const finishConnect = useCallback(() => {
+  // Commits the pending gesture. Three outcomes:
+  //   • drop on a compatible port → create (or, for a grabbed edge via
+  //     rewireKey, RE-ANCHOR) the edge through the existing cardinality
+  //     cascade — data inputs replace their current source, flow ports fan out;
+  //   • an edge grabbed at an endpoint and dropped into empty space SEVERS it
+  //     (same local removal the "Delete edge" button performs) — but only once
+  //     the drag has travelled past WIRE_SEVER_SLOP_PX, so a stationary
+  //     press-release on an endpoint is a no-op, never an accidental cut;
+  //   • a fresh startConnect drop in empty space cancels silently (unchanged).
+  const finishConnect = useCallback((dropPoint) => {
     setConnect((current) => {
-      if (!current || !current.overPort) return null;
-      const fromKey = current.fromDirection === 'output'
-        ? `${current.fromNode}.${current.fromPort}`
-        : `${current.overPort.node}.${current.overPort.port}`;
-      const toKey = current.fromDirection === 'output'
-        ? `${current.overPort.node}.${current.overPort.port}`
-        : `${current.fromNode}.${current.fromPort}`;
-      setEdit((editCurrent) => {
-        if (!editCurrent) return editCurrent;
-        // Data inputs keep a single source: replace an existing edge into the
-        // same input; flow outputs fan out freely.
-        const toNodeId = current.fromDirection === 'output' ? current.overPort.node : current.fromNode;
-        const toPortId = current.fromDirection === 'output' ? current.overPort.port : current.fromPort;
-        const toPort = editCurrent.nodes
-          .find((node) => node.id === toNodeId)?.inputs
-          ?.find((port) => port.id === toPortId);
-        const filtered = isFlowPort(toPort)
-          ? editCurrent.edges
-          : editCurrent.edges.filter((edge) => edge.to !== toKey);
-        return {
-          ...editCurrent,
-          edges: [...filtered.filter((edge) => !(edge.from === fromKey && edge.to === toKey)), { from: fromKey, to: toKey }],
-        };
-      });
+      if (!current) return null;
+      if (current.overPort) {
+        const fromKey = current.fromDirection === 'output'
+          ? `${current.fromNode}.${current.fromPort}`
+          : `${current.overPort.node}.${current.overPort.port}`;
+        const toKey = current.fromDirection === 'output'
+          ? `${current.overPort.node}.${current.overPort.port}`
+          : `${current.fromNode}.${current.fromPort}`;
+        setEdit((editCurrent) => {
+          if (!editCurrent) return editCurrent;
+          // Data inputs keep a single source: replace an existing edge into the
+          // same input; flow outputs fan out freely.
+          const toNodeId = current.fromDirection === 'output' ? current.overPort.node : current.fromNode;
+          const toPortId = current.fromDirection === 'output' ? current.overPort.port : current.fromPort;
+          const toPort = editCurrent.nodes
+            .find((node) => node.id === toNodeId)?.inputs
+            ?.find((port) => port.id === toPortId);
+          // A grabbed edge is MOVED, not duplicated: the original edge leaves
+          // the array in the same commit that re-anchors the pending wire.
+          // Dropping back onto the edge's own port pair nets a no-op.
+          const baseEdges = current.rewireKey
+            ? editCurrent.edges.filter((edge) => `${edge.from}->${edge.to}` !== current.rewireKey)
+            : editCurrent.edges;
+          const filtered = isFlowPort(toPort)
+            ? baseEdges
+            : baseEdges.filter((edge) => edge.to !== toKey);
+          return {
+            ...editCurrent,
+            edges: [...filtered.filter((edge) => !(edge.from === fromKey && edge.to === toKey)), { from: fromKey, to: toKey }],
+          };
+        });
+        return null;
+      }
+      if (current.rewireKey) {
+        const travelled = Boolean(dropPoint)
+          && Math.hypot(dropPoint.x - current.grabX, dropPoint.y - current.grabY) > WIRE_SEVER_SLOP_PX;
+        if (travelled) {
+          const severedKey = current.rewireKey;
+          setEdit((editCurrent) => (editCurrent
+            ? {
+              ...editCurrent,
+              edges: editCurrent.edges.filter((edge) => `${edge.from}->${edge.to}` !== severedKey),
+            }
+            : editCurrent));
+          setSelectedEdge(-1);
+          setStatus('Connection severed.');
+        }
+      }
       return null;
     });
   }, []);
 
   // Pointerup ends every gesture: commit a pending link (when hovering a
-  // compatible port) and always release pan / node-drag. Each gesture
+  // compatible port) or sever a dragged-off edge (empty space, after the
+  // travel gate), and always release pan / node-drag. Each gesture
   // captures the pointer on pointerdown, so this fires even when the
   // mouse is released over another window — a node never keeps
   // following the cursor after release.
-  const onPointerUp = useCallback(() => {
-    finishConnect();
+  const onPointerUp = useCallback((event) => {
+    finishConnect({ x: event.clientX, y: event.clientY });
     setPan(null);
     setDragNode(null);
   }, [finishConnect]);
 
   // --- render ----------------------------------------------------------------
-
-  const nodesForEdge = useMemo(
-    () => new Map((edit?.nodes || []).map((node) => [node.id, node])),
-    [edit]);
 
   // Live output previews keyed by "nodeId.portId"; recomputed whenever the
   // graph or its properties change, so the values track edits instantly.
@@ -788,18 +879,77 @@ export default function DialogueEditorTool() {
     const to = portPosition(toNode, edge.to.split('.')[1], 'input');
     const colors = edgeColors({ ...edge, _nodes: { [edge.from.split('.')[0]]: fromNode } });
     const isSelected = selectedEdge === index;
+    const edgeKey = `${edge.from}->${edge.to}`;
+    // While this edge is grabbed at an endpoint its visible geometry hides
+    // and the pending wire takes over; the path stays mounted so it keeps
+    // holding pointer capture for the drag (same trick as SceneGraphTool).
+    const rewiring = connect?.rewireKey === edgeKey;
     const midX = (from.x + to.x) / 2;
     return (
       <path
-        key={`${edge.from}->${edge.to}`}
+        key={edgeKey}
         d={`M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`}
         fill="none"
         strokeWidth={isSelected ? 3 : 2}
         strokeDasharray={colors.dash}
-        style={{ cursor: 'pointer', stroke: isSelected ? 'var(--t2d-text-primary)' : colors.stroke }}
+        style={{
+          cursor: 'pointer',
+          stroke: isSelected ? 'var(--t2d-text-primary)' : colors.stroke,
+          opacity: rewiring ? 0 : undefined,
+        }}
         onPointerDown={(event) => {
+          if (event.button !== 0 || connect) return; // a drag is already live
           event.preventDefault();
           event.stopPropagation();
+          // Alt+click anywhere on the edge severs that connection (same local
+          // removal the "Delete edge" button performs; persisted on Save).
+          if (event.altKey) {
+            setEdit((current) => (current
+              ? { ...current, edges: current.edges.filter((candidate) => `${candidate.from}->${candidate.to}` !== edgeKey) }
+              : current));
+            setSelectedEdge(-1);
+            setStatus('Connection severed.');
+            return;
+          }
+          const point = svgWorldPoint(event);
+          const grab = EDGE_ENDPOINT_GRAB / view.zoom;
+          const fromDist = point ? Math.hypot(point.x - from.x, point.y - from.y) : Infinity;
+          const toDist = point ? Math.hypot(point.x - to.x, point.y - to.y) : Infinity;
+          if (point && (fromDist <= grab || toDist <= grab)) {
+            // Pick the edge up: the grabbed endpoint becomes the moving end of
+            // a pending wire; the OPPOSITE end is the fixed anchor, expressed
+            // in the existing connect vocabulary (an output anchor drags
+            // forward toward inputs, an input anchor drags backward toward
+            // outputs) so the magnet hit-test and the commit cascade are
+            // reused untouched. Either way the edge keeps its identity via
+            // rewireKey until the drop resolves in finishConnect.
+            const grabbedInput = toDist <= fromDist;
+            const anchorNode = grabbedInput ? fromNode : toNode;
+            const anchorDirection = grabbedInput ? 'output' : 'input';
+            const anchorPortId = grabbedInput ? edge.from.split('.')[1] : edge.to.split('.')[1];
+            const anchorPort = (grabbedInput ? anchorNode.outputs : anchorNode.inputs)
+              .find((port) => port.id === anchorPortId);
+            if (!anchorPort) return;
+            setSelectedEdge(-1);
+            setSelectedNode('');
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setConnect({
+              fromNode: anchorNode.id,
+              fromPort: anchorPort.id,
+              fromDirection: anchorDirection,
+              fromType: anchorPort.type,
+              cursorScreen: svgScreenPoint(event),
+              overPort: null,
+              rewireKey: edgeKey,
+              // Screen-space grab origin: a stationary press-release must not
+              // sever the wire — the empty-space drop only counts once the
+              // drag has travelled (WIRE_SEVER_SLOP_PX gate in finishConnect).
+              grabX: event.clientX,
+              grabY: event.clientY,
+            });
+            return;
+          }
+          // Middle-of-the-wire press: the existing click-select gesture.
           setSelectedEdge(index);
           setSelectedNode('');
         }}
@@ -854,7 +1004,7 @@ export default function DialogueEditorTool() {
           {nodeTypes.length === 0 && <p className="muted">No node types registered.</p>}
         </aside>
 
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
           {edit ? (
             <>
               <div className="tool-buttons" style={{ flexWrap: 'wrap' }}>
@@ -895,9 +1045,17 @@ export default function DialogueEditorTool() {
                 <button type="button" onClick={validateGraph} disabled={busy || !selectedPath}>
                   Validate
                 </button>
-                <span className="muted">Drag background to pan, wheel to zoom.</span>
+                <span className="muted">Drag background to pan, wheel to zoom. Alt+click a port or wire to disconnect; drag a wire end to re-route or pull it off.</span>
               </div>
 
+              <GraphMinimap
+                positions={minimapPositions}
+                colorFor={minimapDotColor}
+                canvasSize={canvasSize}
+                view={view}
+                onCenterOn={centerViewOn}
+                label="Dialogue editor minimap"
+              />
               <svg
                 ref={attachSvg}
                 viewBox={viewBox}

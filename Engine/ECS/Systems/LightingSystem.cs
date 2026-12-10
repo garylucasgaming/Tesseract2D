@@ -57,6 +57,7 @@ namespace Engine.Core.ECS.Systems
         } = Query.Has<TransformComponent>().And(Query.Or(
             Query.Has<PointLight2D>(),
             Query.Has<SpotLight2D>(),
+            Query.Has<TextureLight2D>(),
             Query.Has<DirectionalLight2D>(),
             Query.Has<AmbientLight2D>(),
             Query.Has<LightOccluder2D>()));
@@ -100,9 +101,22 @@ namespace Engine.Core.ECS.Systems
         // dirty, because the lightmap baked its N·L term from the old normals.
         private bool _needsAccumulation = true;
 
+        // The camera view the last accumulation was baked with. The lightmap
+        // is a screen-space target: panning or zooming the camera moves every
+        // world object across it without touching any world-space snapshot
+        // (the light anchors below are world-space), so the view matrix
+        // itself must dirty the accumulation — a fully static scene would
+        // otherwise keep its lights frozen in screen space while the world
+        // scrolls underneath them.
+        private Matrix _accumulatedView = Matrix.Identity;
+        private bool _hasAccumulatedView;
+
         private sealed class LightSnapshot
         {
-            public Vector2 Position;
+            // The light's visual anchor (LightAnchor), not the raw pivot: the
+            // anchor also moves when Origin/Size/Scale change, so a Static
+            // light re-accumulates on those edits too.
+            public Vector2 Anchor;
             public float Rotation;
             public Vector3 Color;
             public float Intensity;
@@ -116,6 +130,9 @@ namespace Engine.Core.ECS.Systems
             public bool CastShadows;
             public string ModulationCurve = string.Empty;
             public LightModulationMode ModulationMode;
+            // Texture lights only: an edited mask path must dirty a Static
+            // light even though every shared light field is unchanged.
+            public string TexturePath = string.Empty;
         }
 
         // Keyed by the component instance; a ConditionalWeakTable lets removed
@@ -343,6 +360,21 @@ namespace Engine.Core.ECS.Systems
         /// </summary>
         public Texture2D? LightMapTexture => _lightmap;
 
+        // Texture-light masks load from the same project-content pass as the
+        // sprite textures (SystemsManager.Render calls this next to
+        // SpriteRenderSystem.LoadSprites). Per-component idempotence rides on
+        // TextureLight2D.IsTextureLoaded; a missing/broken path logs its error
+        // there and leaves the texture null (the light is skipped at draw
+        // time, never throws).
+        public void LoadTextureLights(ContentManager contentManager, HashSet<GameObject> gameObjects)
+        {
+            foreach(var entity in gameObjects)
+            {
+                if(entity.GetComponent<TextureLight2D>() is { } light && !light.IsTextureLoaded)
+                    light.LoadTexture(contentManager);
+            }
+        }
+
         public override void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch, SpriteBatchState? batchState = null)
         {
             var device = spriteBatch.GraphicsDevice;
@@ -367,6 +399,15 @@ namespace Engine.Core.ECS.Systems
             // State defaults mirror SpriteBatch.Begin() defaults, which is what
             // hosts open their batches with when they pass no explicit state.
             batchState ??= new SpriteBatchState();
+
+            // SetRenderTarget rewires the viewport to the target's bounds and
+            // SetRenderTarget(null) resets it to the full back buffer — it does
+            // NOT restore the host's letterboxed game viewport (same trap the
+            // tilemap bake saves/restores around, TileMapRenderSystem bake).
+            // Save both and restore before re-opening the host batch, or the
+            // composite and every later draw land misaligned/stretched.
+            var savedViewport = device.Viewport;
+            var savedScissor = device.ScissorRectangle;
 
             // Batch break precedent: SpriteRenderSystem ends the host batch for
             // its effect groups and re-opens it statelessly afterwards; the
@@ -441,6 +482,18 @@ namespace Engine.Core.ECS.Systems
                 //    relative, so the JuiceFX Light Map / screenUv nodes
                 //    normalize with EngineViewportOrigin + a Y flip (see
                 //    JuiceFxNodeRegistry).
+                //
+                //    The accumulation's finally above already unbound the RT,
+                //    which reset the device viewport to the FULL back buffer.
+                //    The composite must multiply exactly the region the sprite
+                //    pass drew into, so restore the host's letterboxed game
+                //    viewport HERE, not only in the outer finally: with a
+                //    project RES letterboxed into a larger host, backbuffer-
+                //    space drawing put the lightmap at the window's top-left —
+                //    lights offset left/up from their objects and an unlit
+                //    strip left uncovered at the right/bottom.
+                device.Viewport = savedViewport;
+                device.ScissorRectangle = savedScissor;
                 var compositeState = new SpriteBatchState
                 {
                     BlendState = MultiplyBlend,
@@ -462,14 +515,21 @@ namespace Engine.Core.ECS.Systems
             }
             finally
             {
-                // Never leave an RT bound: SetRenderTarget(null) also restores
-                // the saved viewport. Re-open the host's batch without any
-                // lighting state so remaining systems, the host's overlays and
-                // the host's finally-End() keep working (SpriteRenderSystem
-                // re-open pattern).
+                // Never leave an RT bound: SetRenderTarget(null) also resets the
+                // viewport to the full back buffer, so restore the host's saved
+                // letterboxed game viewport/scissor explicitly (see the save
+                // above). Re-open the host's batch without any lighting state so
+                // remaining systems, the host's overlays and the host's
+                // finally-End() keep working (SpriteRenderSystem re-open pattern).
                 if(rtBound && !device.IsDisposed)
                 {
                     device.SetRenderTarget(null);
+                }
+
+                if(!device.IsDisposed)
+                {
+                    device.Viewport = savedViewport;
+                    device.ScissorRectangle = savedScissor;
                 }
 
                 batchState.Begin(spriteBatch);
@@ -506,10 +566,22 @@ namespace Engine.Core.ECS.Systems
             if(_lights.Count != _lastLightCount || _occluders.Count != _lastOccluderCount)
                 accumulate = true;
 
+            // Camera-change check: the lightmap is baked in screen space, so
+            // a scrolled/zoomed camera invalidates it even when every light
+            // and occluder snapshot is unchanged (see _accumulatedView).
+            // Exact matrix compare is safe here: the same camera state
+            // rebuilds bit-identical matrices, so an idle camera keeps the
+            // reuse fast path and only actual pan/zoom re-accumulates.
+            var view = batchState.TransformMatrix ?? Matrix.Identity;
+            if(!_hasAccumulatedView || view != _accumulatedView)
+                accumulate = true;
+
             if(_lights.Count > 0 && !accumulate)
                 return; // Reuse the previously accumulated lightmap.
             _needsAccumulation = false;
             _accumulationVersion++;
+            _accumulatedView = view;
+            _hasAccumulatedView = true;
             _lastLightCount = _lights.Count;
             _lastOccluderCount = _occluders.Count;
 
@@ -595,14 +667,18 @@ namespace Engine.Core.ECS.Systems
             _gradientLights.Clear();
             foreach(var (light, transform) in _lights)
             {
-                if(light is not (PointLight2D or SpotLight2D))
+                // Texture lights always stay on the gradient path — the N·L
+                // pass has no texture-mask branch, so they are never handed
+                // to the .fx even when it is loaded.
+                bool textureLight = light is TextureLight2D;
+                if(!textureLight && light is not (PointLight2D or SpotLight2D))
                     continue;
                 if(light.Radius <= 0f)
                     continue;
                 // Without the .fx every point/spot light keeps the gradient
                 // path; with it, only multiplicative lights and (when the
                 // effect lacks the shadow uniforms) additive shadow casters.
-                if(lightingEffect != null
+                if(!textureLight && lightingEffect != null
                     && light.BlendMode != LightBlendMode.Multiplicative
                     && !(light.CastShadows && !shaderShadows))
                 {
@@ -622,6 +698,19 @@ namespace Engine.Core.ECS.Systems
                 DrawGradientLights(device, spriteBatch, batchState, lightTransform, LightBlendMode.Multiplicative);
             }
         }
+
+        // The light's visual anchor: the CENTER of the transform's rendered box
+        // (RenderTopLeft + half size·scale) — the same point the sprite pass
+        // (SpriteRenderSystem.DrawSprite draws with origin = OriginVector) and
+        // the editor gizmo treat as the entity's middle. The gradient / N·L /
+        // shadow passes used to center on raw WorldPosition, which for
+        // TopLeft-origin entities put the light's center at the box's
+        // top-left corner: the visible light started offset from the object by
+        // half its sprite and its reach no longer lined up with the gizmo.
+        // Center-origin entities are unaffected (anchor == WorldPosition).
+        private static Vector2 LightAnchor(TransformComponent transform)
+            => transform.WorldPosition - transform.OriginVector
+               + new Vector2(transform.SizeX, transform.SizeY) * transform.Scale * 0.5f;
 
         // Whether the loaded lighting.fx declares the in-shader shadow uniforms
         // (Phase 5 hook). Hand-edited/older template copies without them keep
@@ -672,7 +761,7 @@ namespace Engine.Core.ECS.Systems
                         float scale = radius * 2f / texture.Width;
                         spriteBatch.Draw(
                             texture,
-                            lightTransform.WorldPosition,
+                            LightAnchor(lightTransform),
                             null,
                             shadowTexture != null ? Color.White : tint,
                             0f,
@@ -703,9 +792,40 @@ namespace Engine.Core.ECS.Systems
                         // same rotation aims both.
                         spriteBatch.Draw(
                             texture,
-                            lightTransform.WorldPosition,
+                            LightAnchor(lightTransform),
                             null,
                             shadowTexture != null ? Color.White : tint,
+                            lightTransform.Rotation,
+                            new Vector2(texture.Width * 0.5f, texture.Height * 0.5f),
+                            scale,
+                            SpriteEffects.None,
+                            0f);
+                        break;
+                    }
+                    case TextureLight2D textureLight:
+                    {
+                        float radius = MathF.Max(textureLight.Radius * radiusFactor, 0f);
+                        if(radius <= 0f)
+                            continue;
+
+                        // Missing/broken mask path: the light is skipped
+                        // silently until the asset loads (LoadTexture logs
+                        // the failure once per attempt).
+                        var texture = textureLight.Texture;
+                        if(texture == null || texture.IsDisposed)
+                            continue;
+
+                        // The mask reaches its edge at the same twice-radius
+                        // extent as the generated gradients; the asset texture
+                        // is drawn directly and is never added to
+                        // _gradientCache (it is owned by the content pipeline,
+                        // not generated here).
+                        float scale = radius * 2f / texture.Width;
+                        spriteBatch.Draw(
+                            texture,
+                            LightAnchor(lightTransform),
+                            null,
+                            tint,
                             lightTransform.Rotation,
                             new Vector2(texture.Width * 0.5f, texture.Height * 0.5f),
                             scale,
@@ -1040,7 +1160,7 @@ namespace Engine.Core.ECS.Systems
                     worldDirection.X * view.M12 + worldDirection.Y * view.M22);
                 float directionLength = direction.Length();
                 direction = directionLength > 1e-6f ? direction / directionLength : new Vector2(1f, 0f);
-                var screenCenter = Vector2.Transform(lightTransform.WorldPosition, view) * _lightmapScale;
+                var screenCenter = Vector2.Transform(LightAnchor(lightTransform), view) * _lightmapScale;
 
                 SetUniform(effect, "LightColor", ToLightColor(light.Color, light.Intensity * intensityFactor));
                 SetUniform(effect, "LightCenter", screenCenter);
@@ -1255,6 +1375,7 @@ namespace Engine.Core.ECS.Systems
 
                 AddLight<PointLight2D>(entity, transform);
                 AddLight<SpotLight2D>(entity, transform);
+                AddLight<TextureLight2D>(entity, transform);
                 AddLight<DirectionalLight2D>(entity, transform);
                 AddLight<AmbientLight2D>(entity, transform);
                 AddOccluder(entity, transform);
@@ -1435,7 +1556,7 @@ namespace Engine.Core.ECS.Systems
             {
                 float mapRotation = light is SpotLight2D ? transform.Rotation : 0f;
                 state.Map = LightShadowMath.BuildShadowMap(
-                    transform.WorldPosition,
+                    LightAnchor(transform),
                     mapRotation,
                     radius,
                     CollectionsMarshal.AsSpan(_occluderEdges),
@@ -1565,9 +1686,12 @@ namespace Engine.Core.ECS.Systems
                 coneAngle = spot.ConeAngle;
                 coneFalloff = spot.ConeFalloff;
             }
+            string texturePath = light is TextureLight2D textureLight
+                ? textureLight.TexturePath ?? string.Empty
+                : string.Empty;
 
             var stale =
-                snapshot.Position != transform.WorldPosition ||
+                snapshot.Anchor != LightAnchor(transform) ||
                 snapshot.Rotation != transform.Rotation ||
                 snapshot.Color != light.Color ||
                 snapshot.Intensity != light.Intensity ||
@@ -1575,6 +1699,7 @@ namespace Engine.Core.ECS.Systems
                 snapshot.FalloffPower != light.FalloffPower ||
                 snapshot.ConeAngle != coneAngle ||
                 snapshot.ConeFalloff != coneFalloff ||
+                snapshot.TexturePath != texturePath ||
                 snapshot.Static != light.Static ||
                 snapshot.Enabled != ((GameComponent)light).isEnabled ||
                 snapshot.BlendMode != light.BlendMode ||
@@ -1595,11 +1720,14 @@ namespace Engine.Core.ECS.Systems
                 coneAngle = spot.ConeAngle;
                 coneFalloff = spot.ConeFalloff;
             }
+            string texturePath = light is TextureLight2D textureLight
+                ? textureLight.TexturePath ?? string.Empty
+                : string.Empty;
 
             _snapshots.Remove((GameComponent)light);
             _snapshots.Add((GameComponent)light, new LightSnapshot
             {
-                Position = transform.WorldPosition,
+                Anchor = LightAnchor(transform),
                 Rotation = transform.Rotation,
                 Color = light.Color,
                 Intensity = light.Intensity,
@@ -1612,7 +1740,8 @@ namespace Engine.Core.ECS.Systems
                 BlendMode = light.BlendMode,
                 CastShadows = light.CastShadows,
                 ModulationCurve = light.ModulationCurve ?? string.Empty,
-                ModulationMode = light.ModulationMode
+                ModulationMode = light.ModulationMode,
+                TexturePath = texturePath
             });
         }
 
@@ -1747,6 +1876,13 @@ namespace Engine.Core.ECS.Systems
             var pixels = new Color[size * size];
             float half = size * 0.5f;
             float halfAngleRadians = MathHelper.Clamp(coneAngleDegrees * 0.5f, 0.5f, 180f) * MathF.PI / 180f;
+            // Full-circle spot (ConeAngle = 360): every texel's angle except
+            // the exact ±180° seam falls inside the cone, but the seam itself
+            // wraps past the half-angle edge and would fade to zero — a hard
+            // line through the back of the disc. The angular term is skipped
+            // entirely so the shape is just the radial falloff (a uniform
+            // disc); partial angles keep the cone shaping below.
+            bool fullCircle = coneAngleDegrees >= 359.5f;
             for(int y = 0; y < size; y++)
             {
                 for(int x = 0; x < size; x++)
@@ -1754,9 +1890,13 @@ namespace Engine.Core.ECS.Systems
                     float dx = x + 0.5f - half;
                     float dy = y + 0.5f - half;
 
-                    float angle = MathF.Atan2(dy, dx); // 0 = +X axis, Y-down space
-                    float angularT = MathF.Abs(angle) / halfAngleRadians;
-                    float angular = angularT >= 1f ? 0f : MathF.Pow(1f - angularT, coneFalloff);
+                    float angular = 1f;
+                    if(!fullCircle)
+                    {
+                        float angle = MathF.Atan2(dy, dx); // 0 = +X axis, Y-down space
+                        float angularT = MathF.Abs(angle) / halfAngleRadians;
+                        angular = angularT >= 1f ? 0f : MathF.Pow(1f - angularT, coneFalloff);
+                    }
 
                     float radialT = MathF.Sqrt(dx * dx + dy * dy) / half;
                     float radial = MathF.Pow(Math.Max(0f, 1f - radialT), falloffPower);

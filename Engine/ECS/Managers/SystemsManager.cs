@@ -24,6 +24,11 @@ namespace Engine.Core.ECS.Managers
         // Stop a very small interval or a long frame from generating an unbounded catch-up burst.
         private const int MaxFixedUpdateCatchUpTicks = 8;
 
+        // Most recent loop delta seen by Update/TickUpdate. EntityUpdate systems
+        // fire from inline mutation events that carry no frame time, so they use
+        // this instead of a hardcoded 0.
+        private float _lastFrameDeltaTime = 0.0f;
+
         public GameScene ContextScene { get; set; } = null!;
 
         public SessionGlobals Session { get; }
@@ -277,6 +282,8 @@ namespace Engine.Core.ECS.Managers
         /// Handles FrameUpdate and processes individual FixedUpdate custom interval clocks.
         public void Update(float deltaTime, bool playModeActive)
         {
+            _lastFrameDeltaTime = deltaTime;
+
             // FrameUpdate: Variable frame rate execution
             ExecuteSystemBucket(SystemUpdatePolicy.FrameUpdate, deltaTime, playModeActive);
 
@@ -356,7 +363,15 @@ namespace Engine.Core.ECS.Managers
                 // Tier 2: the lighting .fx (Effects/lighting) loads from the
                 // same project content root as every other effect asset.
                 if (system is LightingSystem lightingSystemPass)
+                {
                     lightingSystemPass.SetContentManager(cm);
+
+                    // Texture-light masks load in the same project-content
+                    // pass as the sprite textures (project loaded only, like
+                    // SpriteRenderSystem.LoadSprites above).
+                    if(ContextScene?.Context.IsProjectLoaded ?? false)
+                        lightingSystemPass.LoadTextureLights(cm, cachedEntities);
+                }
 
                 if (system is AnimTreeSystem animTreeSystem)
                     animTreeSystem.SetContentManager(cm);
@@ -395,6 +410,7 @@ namespace Engine.Core.ECS.Managers
         /// Runs TickUpdate systems on your locked, rigid simulation step ticker.
         public void TickUpdate(float fixedDeltaTime, bool playModeActive)
         {
+            _lastFrameDeltaTime = fixedDeltaTime;
 
             ExecuteSystemBucket(SystemUpdatePolicy.TickUpdate, fixedDeltaTime, playModeActive);
         }
@@ -491,8 +507,9 @@ namespace Engine.Core.ECS.Managers
                 if(!playModeActive && !system.UsedInEditor)
                     continue;
 
+                float effectiveDeltaTime = deltaTime != 0.0f ? deltaTime : _lastFrameDeltaTime;
                 var singleEntityBatch = new HashSet<GameObject> { entity };
-                system.Update(singleEntityBatch, deltaTime);
+                system.Update(singleEntityBatch, effectiveDeltaTime);
             }
         }
 

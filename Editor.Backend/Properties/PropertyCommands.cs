@@ -48,7 +48,7 @@ public static class PropertyCommands
                     throw new ArgumentException("A component type name is required.", nameof(request.TypeName));
                 }
 
-                return Serialize(service.GetSchema(request.TypeName!));
+                return Serialize(service.GetSchema(request.TypeName!, request.IncludeReadOnly));
             });
 
         catalog.Register(
@@ -164,6 +164,9 @@ public static class PropertyCommands
     private sealed class DescribeRequest
     {
         public string? TypeName { get; set; }
+
+        /// <summary>Condition-picker mode: also describe get-only properties (and [HideInInspector] ones), so read-only runtime state is selectable as a condition source.</summary>
+        public bool IncludeReadOnly { get; set; }
     }
 
     private sealed class PropertyRequest

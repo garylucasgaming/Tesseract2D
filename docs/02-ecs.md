@@ -63,7 +63,7 @@
 
 ## 7. Pathfinding (A* over the Tilemap)
 
-Landed 2026-12-08 per [PATHFINDING_PLAN.md](PATHFINDING_PLAN.md). Three layers:
+Landed 2026-12-08. Three layers:
 
 - **`Engine/Gameplay/Pathfinding/`** — `AStarPathfinder` is pure and map-agnostic (binary min-heap, flat `int[]` cost arrays, Manhattan/octile heuristics, corner-cut prevention, 4096-node budget → `Failed`, flag-gated Bresenham LOS smoothing; `FindNearestWalkableCell` ring search resolves blocked goals/starts). `NavigationGrid` is the only tilemap-coupled layer: a `bool[,]` walkability snapshot built from `Map.IsCellColliderSolid` (empty → walkable, `hasCollider` → blocked, unresolved data → walkable), with `WorldToCell`/`CellToWorld` delegated to `MapGridMath` (map-relative, per-`MapGridType` — isometric/dual-grid come free; DualGrid projection is forced to Square because its display lattice is offset from the walkable logical cells).
 - **`PathfinderComponent`** (`Engine/ECS/Components/`) — request API (`RequestPath(Vector2)` bumps an internal id; `ClearTarget()` cancels in-flight), live-readable agent settings (`MoveSpeed = 100f` px/s read every frame, `MovementMode {Auto, Kinematic, PhysicsBody}`, `AllowDiagonals`, `StoppingDistance = 4f`, `PathSmoothing = true`, `AllowAgentOverlap = true`), system-owned read-only state (`State`, `CurrentPath` world-space waypoints, `PathCompleted` event). Settings serialize via reflection; runtime state is getter-only and auto-skipped by `ComponentSerializer`.

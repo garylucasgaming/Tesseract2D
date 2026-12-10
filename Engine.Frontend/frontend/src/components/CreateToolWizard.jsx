@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { sendCommand } from '../bridge.js';
 
 // Four-step "Create Tool" wizard (see docs/TOOL_WIZARD_PLAN.md Phase 3). It is
@@ -36,6 +36,30 @@ const EMPTY_DRAFT = {
   views: [],
   defaultVisible: false,
 };
+
+// Data-view source ids used by the built-in declarative tool manifests
+// (Editor.Backend/Tools/BuiltInToolManifests.cs). There is no backend registry
+// of sources — ids are free-form strings — so keep this list in sync if the
+// built-in manifests gain new sources; custom ids still render as declared.
+const KNOWN_SOURCES = [
+  { id: 'scene.hierarchy', description: 'Entity tree of the open scene' },
+  { id: 'selection.properties', description: 'Properties of the current selection' },
+  { id: 'files.entries', description: 'Project file entries' },
+  { id: 'console.entries', description: 'Console log entries' },
+];
+
+// `command.describe` resolves to a flat array of command entries. Catalog
+// commands report `available: true`; metadata-only tool.json contributions
+// (Tier 3, no loaded handler) report `available: false` and are left out of
+// the autocomplete list even though they can still be typed freely.
+function describeCommandOptions(payload) {
+  if (!Array.isArray(payload)) return [];
+  return payload
+    .filter((entry) => entry?.available !== false)
+    .map((entry) => ({ id: String(entry?.id || ''), title: String(entry?.title || '') }))
+    .filter((option) => option.id)
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
 
 function failureMessage(failure, fallback) {
   return failure?.message || fallback;
@@ -109,6 +133,7 @@ export default function CreateToolWizard() {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [idTouched, setIdTouched] = useState(false);
   const [knownIds, setKnownIds] = useState([]);
+  const [knownCommands, setKnownCommands] = useState([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -126,6 +151,14 @@ export default function CreateToolWizard() {
       })
       .catch(() => {
         if (active) setKnownIds([]);
+      });
+    sendCommand('command.describe', {})
+      .then((payload) => {
+        if (!active) return;
+        setKnownCommands(describeCommandOptions(payload));
+      })
+      .catch(() => {
+        if (active) setKnownCommands([]);
       });
     return () => { active = false; };
   }, []);
@@ -301,51 +334,85 @@ export default function CreateToolWizard() {
             Minimal v1 views render top to bottom. Buttons bind an existing editor
             command; everything else can be hand-edited in tool.json later.
           </p>
-          {draft.views.map((view, index) => (
-            <div className="tool-wizard-view" key={index}>
-              <span className="tool-wizard-view-kind">{view.kind}</span>
-              {view.kind === 'button' ? (
-                <>
-                  <input
-                    aria-label={`View ${index + 1} label`}
-                    placeholder="Label"
-                    value={view.label || ''}
-                    onChange={(event) => updateView(index, { label: event.target.value })}
-                  />
-                  <input
-                    aria-label={`View ${index + 1} command`}
-                    placeholder="command.id"
-                    spellCheck="false"
-                    value={view.command || ''}
-                    onChange={(event) => updateView(index, { command: event.target.value })}
-                  />
-                </>
-              ) : view.kind === 'status' ? (
-                <input
-                  aria-label={`View ${index + 1} label`}
-                  placeholder="Status text"
-                  value={view.label || ''}
-                  onChange={(event) => updateView(index, { label: event.target.value })}
-                />
-              ) : (
-                <input
-                  aria-label={`View ${index + 1} source`}
-                  placeholder="data source"
-                  spellCheck="false"
-                  value={view.source || ''}
-                  onChange={(event) => updateView(index, { source: event.target.value })}
-                />
-              )}
-              <button
-                type="button"
-                className="hierarchy-button"
-                aria-label={`Remove view ${index + 1}`}
-                onClick={() => removeView(index)}
-              >
-                Remove
-              </button>
-            </div>
-          ))}
+          <datalist id="tool-wizard-command-ids">
+            {knownCommands.map((command) => (
+              <option key={command.id} value={command.id} label={command.title} />
+            ))}
+          </datalist>
+          <datalist id="tool-wizard-source-ids">
+            {KNOWN_SOURCES.map((source) => (
+              <option key={source.id} value={source.id} label={source.description} />
+            ))}
+          </datalist>
+          {draft.views.map((view, index) => {
+            const commandId = view.kind === 'button' ? (view.command || '').trim() : '';
+            const unknownCommand = commandId
+              && !knownCommands.some((command) => command.id === commandId);
+            const sourceId = view.kind !== 'button' && view.kind !== 'status'
+              ? (view.source || '').trim()
+              : '';
+            const unknownSource = sourceId
+              && !KNOWN_SOURCES.some((source) => source.id === sourceId);
+            return (
+              <Fragment key={index}>
+                <div className="tool-wizard-view">
+                  <span className="tool-wizard-view-kind">{view.kind}</span>
+                  {view.kind === 'button' ? (
+                    <>
+                      <input
+                        aria-label={`View ${index + 1} label`}
+                        placeholder="Label"
+                        value={view.label || ''}
+                        onChange={(event) => updateView(index, { label: event.target.value })}
+                      />
+                      <input
+                        aria-label={`View ${index + 1} command`}
+                        placeholder="command.id"
+                        spellCheck="false"
+                        list="tool-wizard-command-ids"
+                        value={view.command || ''}
+                        onChange={(event) => updateView(index, { command: event.target.value })}
+                      />
+                    </>
+                  ) : view.kind === 'status' ? (
+                    <input
+                      aria-label={`View ${index + 1} label`}
+                      placeholder="Status text"
+                      value={view.label || ''}
+                      onChange={(event) => updateView(index, { label: event.target.value })}
+                    />
+                  ) : (
+                    <input
+                      aria-label={`View ${index + 1} source`}
+                      placeholder="data source"
+                      spellCheck="false"
+                      list="tool-wizard-source-ids"
+                      value={view.source || ''}
+                      onChange={(event) => updateView(index, { source: event.target.value })}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="hierarchy-button"
+                    aria-label={`Remove view ${index + 1}`}
+                    onClick={() => removeView(index)}
+                  >
+                    Remove
+                  </button>
+                </div>
+                {unknownCommand && (
+                  <p className="tool-wizard-uniqueness" role="status">
+                    {`'${commandId}' is not a known command id — it may still come from a tool.json contributed command.`}
+                  </p>
+                )}
+                {unknownSource && (
+                  <p className="tool-wizard-uniqueness" role="status">
+                    {`'${sourceId}' is not a source id used by a built-in tool — custom ids render as declared placeholder text.`}
+                  </p>
+                )}
+              </Fragment>
+            );
+          })}
           <div className="tool-wizard-add-view">
             <span className="micro-label">ADD VIEW</span>
             {VIEW_KINDS.map((kind) => (

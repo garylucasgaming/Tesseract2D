@@ -92,7 +92,8 @@ public static class NoiseCommands
                 "noise.preview",
                 "Preview Noise",
                 Array.Empty<string>(),
-                emittedEvents: Array.Empty<string>()),
+                emittedEvents: Array.Empty<string>(),
+                runsOnWorker: true),
             (input, _) =>
             {
                 var request = Deserialize<NoisePreviewRequest>(input);
@@ -104,7 +105,8 @@ public static class NoiseCommands
         string id,
         string title,
         string[] required,
-        string[] emittedEvents)
+        string[] emittedEvents,
+        bool runsOnWorker = false)
         => new(
             Id: id,
             Title: title,
@@ -113,7 +115,8 @@ public static class NoiseCommands
             EmittedEvents: emittedEvents,
             Permissions: new[] { "files:read", "files:write" },
             Undoable: false,
-            MutatesScene: false);
+            MutatesScene: false,
+            RunsOnWorker: runsOnWorker);
 
     private static T Deserialize<T>(JsonElement input)
         where T : class

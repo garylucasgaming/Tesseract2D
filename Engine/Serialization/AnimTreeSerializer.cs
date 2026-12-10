@@ -21,16 +21,29 @@ namespace Engine.Core.Serialization
         /// <summary>Id of the state playback starts in (the implicit entry node).</summary>
         public string EntryStateId { get; set; } = string.Empty;
 
+        /// <summary>
+        /// Editor canvas position of the implicit Any State node. Additive
+        /// fields — trees without them stay loadable (the editor falls back to
+        /// its computed anchor), so the format version stays at 1.
+        /// </summary>
+        public float? AnyStateX { get; set; }
+        public float? AnyStateY { get; set; }
+
+        public List<AnimTreeAnimationDto> Animations { get; set; } = new();
+
         public List<AnimTreeStateDto> States { get; set; } = new();
 
         public List<AnimTreeTransitionDto> Transitions { get; set; } = new();
     }
 
-    public sealed class AnimTreeStateDto
+    /// <summary>
+    /// One animation clip node (new shape): everything intrinsic to the
+    /// playback definition. States reference it by id — see
+    /// <see cref="AnimTreeStateDto.AnimationId"/>.
+    /// </summary>
+    public sealed class AnimTreeAnimationDto
     {
         public string Id { get; set; } = string.Empty;
-
-        public string DisplayName { get; set; } = string.Empty;
 
         /// <summary>Content asset key of the sheet texture (resolved via Spritesheet.TryLoad).</summary>
         public string SheetPath { get; set; } = string.Empty;
@@ -38,19 +51,60 @@ namespace Engine.Core.Serialization
         /// <summary>Slice indices to play in order; empty means every cell of the sheet.</summary>
         public List<int> Frames { get; set; } = new();
 
-        /// <summary>Playback overrides; null keeps the entity's AnimationComponent value.</summary>
+        /// <summary>Playback defaults; a state override wins when set.</summary>
         public float? Fps { get; set; }
         public bool? Loop { get; set; }
         public float? Speed { get; set; }
 
         public List<AnimTreeCellEventDto> CellEvents { get; set; } = new();
 
-        /// <summary>Editor canvas position of the state node.</summary>
+        /// <summary>Editor canvas position of the animation node.</summary>
         public float X { get; set; }
         public float Y { get; set; }
 
         /// <summary>When true, cells that carry events are exposed as typed output ports on the node.</summary>
         public bool ExposeCellPorts { get; set; }
+    }
+
+    /// <summary>
+    /// One playback state. The legacy inline fields (SheetPath, Frames,
+    /// CellEvents, ExposeCellPorts) are load-only: trees authored before
+    /// animations were separate nodes carry the payload on the state, and the
+    /// loader synthesizes an implicit <see cref="AnimTreeAnimationDto"/> from
+    /// it. Saves never write them — the tool migrates such trees to the new
+    /// shape on save.
+    /// </summary>
+    public sealed class AnimTreeStateDto
+    {
+        public string Id { get; set; } = string.Empty;
+
+        public string DisplayName { get; set; } = string.Empty;
+
+        /// <summary>Id of the animation this state plays; empty when unbound.</summary>
+        public string AnimationId { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Legacy inline clip payload (load-only, never written on save): when
+        /// present the loader moves it onto a synthesized implicit animation.
+        /// </summary>
+        public string SheetPath { get; set; } = string.Empty;
+
+        /// <summary>Slice indices to play in order; empty means every cell of the sheet.</summary>
+        public List<int> Frames { get; set; } = new();
+
+        public List<AnimTreeCellEventDto> CellEvents { get; set; } = new();
+
+        /// <summary>When true, cells that carry events are exposed as typed output ports on the node.</summary>
+        public bool ExposeCellPorts { get; set; }
+
+        /// <summary>Playback overrides; null keeps the bound animation's value.</summary>
+        public float? Fps { get; set; }
+        public bool? Loop { get; set; }
+        public float? Speed { get; set; }
+
+        /// <summary>Editor canvas position of the state node.</summary>
+        public float X { get; set; }
+        public float Y { get; set; }
     }
 
     /// <summary>
@@ -68,6 +122,31 @@ namespace Engine.Core.Serialization
         public string TargetComponentTypeName { get; set; } = string.Empty;
 
         public string MethodName { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// Save-side shape of one state: the pure machine node plus its binding
+    /// and overrides. The legacy inline payload fields of
+    /// <see cref="AnimTreeStateDto"/> are load-only and never written — saving
+    /// a legacy tree through this serializer migrates it to the new shape.
+    /// </summary>
+    public sealed class AnimTreeStateSaveDto
+    {
+        public string Id { get; set; } = string.Empty;
+
+        public string DisplayName { get; set; } = string.Empty;
+
+        /// <summary>Id of the animation this state plays; empty when unbound.</summary>
+        public string AnimationId { get; set; } = string.Empty;
+
+        /// <summary>Playback overrides; null keeps the bound animation's value.</summary>
+        public float? Fps { get; set; }
+        public bool? Loop { get; set; }
+        public float? Speed { get; set; }
+
+        /// <summary>Editor canvas position of the state node.</summary>
+        public float X { get; set; }
+        public float Y { get; set; }
     }
 
     public sealed class AnimTreeTransitionDto
@@ -109,6 +188,30 @@ namespace Engine.Core.Serialization
         public string Value { get; set; } = string.Empty;
     }
 
+    /// <summary>
+    /// The new-shape file contract: animations are their own list and states
+    /// reference them by id. Written by <see cref="AnimTreeSerializer.Save"/>;
+    /// <see cref="AnimTreeDataDto"/> remains the load contract so legacy trees
+    /// with inline state payloads keep loading (hybrid format).
+    /// </summary>
+    public sealed class AnimTreeSaveDataDto
+    {
+        public int Version { get; set; } = SerializationVersion.Current;
+
+        public string Name { get; set; } = string.Empty;
+
+        public string EntryStateId { get; set; } = string.Empty;
+
+        public float? AnyStateX { get; set; }
+        public float? AnyStateY { get; set; }
+
+        public List<AnimTreeAnimationDto> Animations { get; set; } = new();
+
+        public List<AnimTreeStateSaveDto> States { get; set; } = new();
+
+        public List<AnimTreeTransitionDto> Transitions { get; set; } = new();
+    }
+
     public static class AnimTreeSerializer
     {
         private static readonly ISerializer Serializer = new SerializerBuilder()
@@ -127,31 +230,32 @@ namespace Engine.Core.Serialization
             if (string.IsNullOrWhiteSpace(absoluteFilePath))
                 throw new ArgumentException("An animation tree file path is required.", nameof(absoluteFilePath));
 
-            var dto = new AnimTreeDataDto
+            var dto = new AnimTreeSaveDataDto
             {
                 Name = tree.Name,
                 EntryStateId = tree.EntryStateId,
+                AnyStateX = tree.AnyStateX,
+                AnyStateY = tree.AnyStateY,
             };
 
-            foreach (var state in tree.States)
+            foreach (var animation in tree.Animations)
             {
-                var stateDto = new AnimTreeStateDto
+                var animationDto = new AnimTreeAnimationDto
                 {
-                    Id = state.Id,
-                    DisplayName = state.DisplayName,
-                    SheetPath = state.SheetPath,
-                    Fps = state.Fps,
-                    Loop = state.Loop,
-                    Speed = state.Speed,
-                    X = state.X,
-                    Y = state.Y,
-                    ExposeCellPorts = state.ExposeCellPorts,
+                    Id = animation.Id,
+                    SheetPath = animation.SheetPath,
+                    Fps = animation.Fps,
+                    Loop = animation.Loop,
+                    Speed = animation.Speed,
+                    X = animation.X,
+                    Y = animation.Y,
+                    ExposeCellPorts = animation.ExposeCellPorts,
                 };
 
-                stateDto.Frames.AddRange(state.Frames);
-                foreach (var cellEvent in state.CellEvents)
+                animationDto.Frames.AddRange(animation.Frames);
+                foreach (var cellEvent in animation.CellEvents)
                 {
-                    stateDto.CellEvents.Add(new AnimTreeCellEventDto
+                    animationDto.CellEvents.Add(new AnimTreeCellEventDto
                     {
                         CellIndex = cellEvent.CellIndex,
                         TargetGameObjectId = cellEvent.TargetGameObjectId,
@@ -160,7 +264,22 @@ namespace Engine.Core.Serialization
                     });
                 }
 
-                dto.States.Add(stateDto);
+                dto.Animations.Add(animationDto);
+            }
+
+            foreach (var state in tree.States)
+            {
+                dto.States.Add(new AnimTreeStateSaveDto
+                {
+                    Id = state.Id,
+                    DisplayName = state.DisplayName,
+                    AnimationId = state.AnimationId,
+                    Fps = state.Fps,
+                    Loop = state.Loop,
+                    Speed = state.Speed,
+                    X = state.X,
+                    Y = state.Y,
+                });
             }
 
             foreach (var transition in tree.Transitions)
@@ -224,7 +343,46 @@ namespace Engine.Core.Serialization
             {
                 Name = dto.Name,
                 EntryStateId = dto.EntryStateId,
+                AnyStateX = dto.AnyStateX,
+                AnyStateY = dto.AnyStateY,
             };
+
+            foreach (var animationDto in dto.Animations ?? new List<AnimTreeAnimationDto>())
+            {
+                var animation = new AnimTreeAnimation
+                {
+                    Id = animationDto.Id,
+                    SheetPath = animationDto.SheetPath,
+                    Fps = animationDto.Fps,
+                    Loop = animationDto.Loop,
+                    Speed = animationDto.Speed,
+                    X = animationDto.X,
+                    Y = animationDto.Y,
+                    ExposeCellPorts = animationDto.ExposeCellPorts,
+                };
+
+                animation.Frames.AddRange(animationDto.Frames ?? new List<int>());
+                foreach (var cellEvent in animationDto.CellEvents ?? new List<AnimTreeCellEventDto>())
+                {
+                    animation.CellEvents.Add(new AnimTreeCellEvent
+                    {
+                        CellIndex = cellEvent.CellIndex,
+                        TargetGameObjectId = cellEvent.TargetGameObjectId,
+                        TargetComponentTypeName = cellEvent.TargetComponentTypeName,
+                        MethodName = cellEvent.MethodName,
+                    });
+                }
+
+                tree.Animations.Add(animation);
+            }
+
+            // Legacy states authored their clip inline (SheetPath etc. on the
+            // state). The loader synthesizes one implicit animation per such
+            // state with a stable derived id, so the runtime model is uniform:
+            // every bound state resolves through ResolveStateAnimation.
+            var takenAnimationIds = tree.Animations
+                .Select(animation => animation.Id)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             foreach (var stateDto in dto.States ?? new List<AnimTreeStateDto>())
             {
@@ -232,25 +390,53 @@ namespace Engine.Core.Serialization
                 {
                     Id = stateDto.Id,
                     DisplayName = stateDto.DisplayName,
-                    SheetPath = stateDto.SheetPath,
                     Fps = stateDto.Fps,
                     Loop = stateDto.Loop,
                     Speed = stateDto.Speed,
                     X = stateDto.X,
                     Y = stateDto.Y,
-                    ExposeCellPorts = stateDto.ExposeCellPorts,
                 };
 
-                state.Frames.AddRange(stateDto.Frames ?? new List<int>());
-                foreach (var cellEvent in stateDto.CellEvents ?? new List<AnimTreeCellEventDto>())
+                if (HasInlineAnimationPayload(stateDto))
                 {
-                    state.CellEvents.Add(new AnimTreeCellEvent
+                    // The inline payload always wins for its own state; when
+                    // the authored/hybrid id collides with another animation a
+                    // numeric suffix keeps the synthesized clip distinct.
+                    var baseId = string.IsNullOrWhiteSpace(stateDto.AnimationId)
+                        ? $"anim-{state.Id}"
+                        : stateDto.AnimationId.Trim();
+                    var implicitId = UniqueAnimationId(baseId, takenAnimationIds);
+                    var implicitAnimation = new AnimTreeAnimation
                     {
-                        CellIndex = cellEvent.CellIndex,
-                        TargetGameObjectId = cellEvent.TargetGameObjectId,
-                        TargetComponentTypeName = cellEvent.TargetComponentTypeName,
-                        MethodName = cellEvent.MethodName,
-                    });
+                        Id = implicitId,
+                        SheetPath = stateDto.SheetPath,
+                        // Overrides stay on the state, exactly as legacy trees
+                        // played them; the synthesized clip carries no playback
+                        // values of its own. Placed to the left of the state
+                        // node so the migrated graph shows both nodes instead
+                        // of stacking them.
+                        X = stateDto.X - 240f,
+                        Y = stateDto.Y,
+                        ExposeCellPorts = stateDto.ExposeCellPorts,
+                    };
+                    implicitAnimation.Frames.AddRange(stateDto.Frames ?? new List<int>());
+                    foreach (var cellEvent in stateDto.CellEvents ?? new List<AnimTreeCellEventDto>())
+                    {
+                        implicitAnimation.CellEvents.Add(new AnimTreeCellEvent
+                        {
+                            CellIndex = cellEvent.CellIndex,
+                            TargetGameObjectId = cellEvent.TargetGameObjectId,
+                            TargetComponentTypeName = cellEvent.TargetComponentTypeName,
+                            MethodName = cellEvent.MethodName,
+                        });
+                    }
+
+                    tree.Animations.Add(implicitAnimation);
+                    state.AnimationId = implicitId;
+                }
+                else
+                {
+                    state.AnimationId = stateDto.AnimationId?.Trim() ?? string.Empty;
                 }
 
                 tree.States.Add(state);
@@ -283,6 +469,35 @@ namespace Engine.Core.Serialization
             }
 
             return tree;
+        }
+
+        /// <summary>
+        /// Whether a state carries the legacy inline clip payload; empty values
+        /// (a state saved in the new shape, with the fields at their defaults)
+        /// never synthesize an animation.
+        /// </summary>
+        private static bool HasInlineAnimationPayload(AnimTreeStateDto stateDto) =>
+            !string.IsNullOrWhiteSpace(stateDto.SheetPath) ||
+            (stateDto.Frames is { Count: > 0 }) ||
+            (stateDto.CellEvents is { Count: > 0 }) ||
+            stateDto.ExposeCellPorts;
+
+        /// <summary>
+        /// Stable id for a synthesized implicit animation: derived from the
+        /// state id (or the authored binding id in a hybrid file), with a
+        /// numeric suffix when it would collide with an existing animation.
+        /// </summary>
+        private static string UniqueAnimationId(string baseId, ISet<string> takenIds)
+        {
+            var candidate = baseId;
+            var index = 2;
+            while (!takenIds.Add(candidate))
+            {
+                candidate = $"{baseId}{index}";
+                index++;
+            }
+
+            return candidate;
         }
     }
 }

@@ -59,6 +59,24 @@ public sealed class PropertySchemaServiceTests
     }
 
     [Fact]
+    public void DescribeConditionPickerModeAddsGetOnlyAndInspectorHiddenMembers()
+    {
+        // The condition-picker mode (includeReadOnly) lifts the two
+        // Inspector-only exclusions — get-only properties and [HideInInspector]
+        // members — so read-only runtime state like StateComponent.CurrentState
+        // is selectable as a condition source. The default describe keeps them
+        // hidden, so the Inspector's rendering is unchanged.
+        var picker = _service.GetSchema(typeof(PropertySchemaFixtureComponent).FullName!, includeReadOnly: true);
+
+        Assert.Contains(picker.Fields, field => field.Name == "ReadOnlyValue" && field.ReadOnly);
+        Assert.Contains(picker.Fields, field => field.Name == "HiddenByInspector");
+
+        var strict = _service.GetSchema(typeof(PropertySchemaFixtureComponent).FullName!);
+        Assert.DoesNotContain(strict.Fields, field => field.Name == "ReadOnlyValue");
+        Assert.DoesNotContain(strict.Fields, field => field.Name == "HiddenByInspector");
+    }
+
+    [Fact]
     public void DescribeAssignsDistinctKindsForSupportedValueKinds()
     {
         var schema = _service.GetSchema(typeof(PropertySchemaFixtureComponent).FullName!);

@@ -155,8 +155,16 @@ float4 LightPS(SpritePixelInput input) : COLOR
         float2 fragDir = toFrag / max(dist, 1e-4);
         float cross = LightDirection.x * fragDir.y - LightDirection.y * fragDir.x;
         float angle = atan2(abs(cross), dot(LightDirection, fragDir));
-        float angularT = abs(angle) / max(ConeAngleRadians, 1e-4);
-        float angular = angularT >= 1.0 ? 0.0 : pow(saturate(1.0 - angularT), ConeFalloff);
+        // Full-circle spot (ConeAngle = 360): the back seam's angle wraps
+        // past the ±π cone edge and would fade to zero through the disc; the
+        // angular term is skipped entirely so the spot lights as a uniform
+        // disc, matching the Tier 1 cone gradient's full-circle special case.
+        float angular = 1.0;
+        if(ConeAngleRadians < 3.13)
+        {
+            float angularT = abs(angle) / max(ConeAngleRadians, 1e-4);
+            angular = angularT >= 1.0 ? 0.0 : pow(saturate(1.0 - angularT), ConeFalloff);
+        }
         float3 L = normalize(float3(-toFrag, max(LightHeight, 1e-4)));
         result = LightColor * (falloff * angular * shadow * saturate(dot(n, L)));
     }

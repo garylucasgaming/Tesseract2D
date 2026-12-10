@@ -31,7 +31,7 @@ public sealed class PropertySchemaService
         _entityResolver = entityResolver;
     }
 
-    public PropertySchemaDto GetSchema(string typeName)
+    public PropertySchemaDto GetSchema(string typeName, bool includeReadOnly = false)
     {
         if (string.IsNullOrWhiteSpace(typeName))
         {
@@ -43,7 +43,7 @@ public sealed class PropertySchemaService
             ?? throw new InvalidOperationException($"Unknown component type '{typeName}'.");
 
         var annotated = TryBuildAnnotatedSchema(type);
-        var fields = GetMembers(type)
+        var fields = GetMembers(type, includeReadOnly)
             .Select(member => MergeAnnotations(CreateField(member), annotated))
             .ToArray();
 
@@ -275,10 +275,10 @@ public sealed class PropertySchemaService
         }
     }
 
-    private static IReadOnlyList<PropertyMember> GetMembers(Type type)
+    private static IReadOnlyList<PropertyMember> GetMembers(Type type, bool includeReadOnly = false)
     {
         var fields = type.GetFields(Flags)
-            .Where(field => IsExposed(field) && !field.IsInitOnly && !field.IsLiteral)
+            .Where(field => IsExposed(field, includeReadOnly) && !field.IsInitOnly && !field.IsLiteral)
             .Select(field => new PropertyMember(
                 field.Name,
                 field.FieldType,
@@ -292,8 +292,8 @@ public sealed class PropertySchemaService
             .Where(property =>
                 property.GetIndexParameters().Length == 0 &&
                 property.GetMethod is { IsPublic: true } &&
-                property.SetMethod is { IsPublic: true } &&
-                IsExposed(property))
+                (property.SetMethod is { IsPublic: true } || includeReadOnly) &&
+                IsExposed(property, includeReadOnly))
             .Select(property => new PropertyMember(
                 property.Name,
                 property.PropertyType,
@@ -301,7 +301,7 @@ public sealed class PropertySchemaService
                 target => property.GetValue(target),
                 (target, value) => property.SetValue(target, value),
                 CanRead: true,
-                CanWrite: true));
+                CanWrite: property.SetMethod is { IsPublic: true }));
 
         return fields
             .Concat(properties)
@@ -321,11 +321,14 @@ public sealed class PropertySchemaService
             return null;
         }
 
+        // Strict mode: property.set/get only reach writable members, so a
+        // get-only property can be described as a condition source without
+        // becoming assignable.
         return GetMembers(type).FirstOrDefault(member =>
             string.Equals(member.Name, propertyName, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool IsExposed(MemberInfo member)
+    private static bool IsExposed(MemberInfo member, bool includeReadOnly = false)
     {
         if (member.Name is "gameObject" or "Parent")
         {
@@ -345,7 +348,10 @@ public sealed class PropertySchemaService
             }
 
             // Inspector-only exclusion; matches ComponentInspectorSchemaBuilder.
-            if (attribute is HideInInspectorAttribute)
+            // The condition-picker path (includeReadOnly) lifts it so read-only
+            // runtime state like StateComponent.CurrentState is selectable —
+            // the Inspector itself keeps hiding those members.
+            if (attribute is HideInInspectorAttribute && !includeReadOnly)
             {
                 return false;
             }

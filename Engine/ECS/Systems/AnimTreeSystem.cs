@@ -38,6 +38,12 @@ namespace Engine.Core.ECS.Systems
             /// <summary>Seconds the current state has been active — the timer transition gate.</summary>
             public float TimeInSeconds;
 
+            /// <summary>
+            /// The StateComponent state observed on the previous tick — the diff
+            /// that drives the Drive From State jump (null clears the tracking).
+            /// </summary>
+            public string? LastObservedStateComponentState;
+
             public bool WarnedNoAnim;
             public bool WarnedNoSheet;
             public bool WarnedNoStates;
@@ -115,6 +121,15 @@ namespace Engine.Core.ECS.Systems
                 if (track.Tree is null)
                     continue;
 
+                // Drive From State: StateComponent is the authority, so an
+                // external state change overrides the pending exit-time/trigger
+                // evaluation as if that transition had fired.
+                var stateComponent = component.DriveFromState
+                    ? component.gameObject?.GetComponent<StateComponent>()
+                    : null;
+                if (stateComponent is not null && TryJumpFromStateComponent(component, animation, stateComponent, track))
+                    continue;
+
                 var state = track.Tree.FindState(component.CurrentStateId);
                 if (state is null)
                 {
@@ -142,6 +157,12 @@ namespace Engine.Core.ECS.Systems
                 TrackProgress(animation, state, track);
                 FireCellEvents(entity, component, state, track);
                 EvaluateTransitions(component, animation, state, track);
+
+                // Record the StateComponent's post-tick state: transitions may
+                // have written back into it, and that write-back must not read
+                // as an external change on the next tick.
+                if (stateComponent is not null)
+                    track.LastObservedStateComponentState = stateComponent.CurrentState;
             }
 
             // Drop tracking for entities that left the query (destroyed/disabled).
@@ -171,6 +192,7 @@ namespace Engine.Core.ECS.Systems
             track.TimeInSeconds = 0f;
             track.WarnedNoSheet = false;
             track.WarnedNoStates = false;
+            track.LastObservedStateComponentState = null;
             track.TreePath = treePath ?? track.TreePath;
         }
 
@@ -180,25 +202,42 @@ namespace Engine.Core.ECS.Systems
             track.Tree = component.TryGetAnimTree(out var tree, ContextScene?.Context) ? tree : null;
             track.LoadFailed = track.Tree is null;
             // TryGetAnimTree already logged a warning for the missing/broken file.
+
+            // Drive From State population runs on track (re)initialization only:
+            // TryGetAnimTree reloads per call, so merging every tick would be
+            // churn — AddState no-ops on duplicates, but the sync point still
+            // belongs here, not in the per-tick path.
+            if (track.Tree is not null && component.DriveFromState)
+                MergeStatesIntoStateComponent(component, track.Tree);
         }
 
         /// <summary>
-        /// State entry: the tree owns playback while playing — the state's sheet
-        /// and frames are authoritative; null overrides keep the animation's
-        /// current values (the authored semantics of AnimTreeState).
+        /// State entry: the tree owns playback while playing — the bound
+        /// animation's sheet and frames are authoritative, and the state's
+        /// non-null overrides win over the animation's defaults (null keeps the
+        /// AnimationComponent's current value, the authored semantics of
+        /// AnimTreeState).
         /// </summary>
         private static void EnterState(AnimTreeComponent component, AnimationComponent animation, AnimTreeState state, PlaybackTrack track)
         {
+            var clip = track.Tree?.ResolveStateAnimation(state);
+
             component.BeginState(state.Id);
 
-            animation.SpriteSheetPath = state.SheetPath;
-            animation.Frames = new List<int>(state.Frames);
+            animation.SpriteSheetPath = clip?.SheetPath ?? string.Empty;
+            animation.Frames = clip is null ? new List<int>() : new List<int>(clip.Frames);
             if (state.Fps.HasValue)
                 animation.Fps = state.Fps.Value;
+            else if (clip?.Fps is { } fps)
+                animation.Fps = fps;
             if (state.Loop.HasValue)
                 animation.Loop = state.Loop.Value;
+            else if (clip?.Loop is { } loop)
+                animation.Loop = loop;
             if (state.Speed.HasValue)
                 animation.Speed = state.Speed.Value;
+            else if (clip?.Speed is { } speed)
+                animation.Speed = speed;
             animation.CurrentFrame = 0;
             animation.Playing = true;
 
@@ -208,6 +247,81 @@ namespace Engine.Core.ECS.Systems
             track.FramesPlayed = 0f;
             track.LastAdvanced = 0;
             track.TimeInSeconds = 0f;
+
+            WriteBackToStateComponent(component, state);
+        }
+
+        /// <summary>
+        /// Drive From State write-back: tree auto-transitions (exit time, timer,
+        /// conditions) publish the entered state into the entity's
+        /// StateComponent. SetState no-ops when the name is unregistered or
+        /// already current, so the write-back never echoes and tree states with
+        /// no registered name simply do not map.
+        /// </summary>
+        private static void WriteBackToStateComponent(AnimTreeComponent component, AnimTreeState state)
+        {
+            if (!component.DriveFromState)
+                return;
+
+            var stateComponent = component.gameObject?.GetComponent<StateComponent>();
+            if (stateComponent is null)
+                return;
+
+            stateComponent.SetState(StateName(state));
+        }
+
+        /// <summary>
+        /// Drive From State jump: when the entity's StateComponent changed state
+        /// since the last tick, the tree enters the state whose authored name
+        /// (DisplayName when set, else Id) matches the new CurrentState. The
+        /// diff is consumed even when nothing matches, so a state the tree
+        /// reached by its own write-back never echoes back as an external
+        /// change. Returns true when a jump happened; the caller skips the rest
+        /// of the tick, mirroring the transition path.
+        /// </summary>
+        private static bool TryJumpFromStateComponent(AnimTreeComponent component, AnimationComponent animation, StateComponent stateComponent, PlaybackTrack track)
+        {
+            var current = stateComponent.CurrentState;
+            if (string.Equals(current, track.LastObservedStateComponentState, StringComparison.Ordinal))
+                return false;
+
+            track.LastObservedStateComponentState = current; // consumed regardless of the outcome
+            if (string.IsNullOrWhiteSpace(current) || track.Tree is null)
+                return false;
+
+            var target = FindStateByName(track.Tree, current);
+            if (target is null || string.Equals(target.Id, component.CurrentStateId, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            EnterState(component, animation, target, track);
+            return true;
+        }
+
+        /// <summary>The StateComponent-facing name of a tree state: DisplayName when authored, else the Id.</summary>
+        private static string StateName(AnimTreeState state) =>
+            string.IsNullOrWhiteSpace(state.DisplayName) ? state.Id : state.DisplayName;
+
+        /// <summary>
+        /// Drive From State lookup: the tree state whose authored name equals the
+        /// StateComponent name exactly (ordinal, like StateComponent matching).
+        /// </summary>
+        private static AnimTreeState? FindStateByName(AnimTree tree, string name) =>
+            tree.States.FirstOrDefault(state => string.Equals(StateName(state), name, StringComparison.Ordinal));
+
+        /// <summary>
+        /// Drive From State population: merges the tree's state names into the
+        /// entity's StateComponent so SetState write-back finds them. Merge,
+        /// never replace: AddState only registers missing names, so hand-added
+        /// extras stay.
+        /// </summary>
+        private static void MergeStatesIntoStateComponent(AnimTreeComponent component, AnimTree tree)
+        {
+            var stateComponent = component.gameObject?.GetComponent<StateComponent>();
+            if (stateComponent is null)
+                return;
+
+            foreach (var state in tree.States)
+                stateComponent.AddState(StateName(state));
         }
 
         /// <summary>
@@ -247,19 +361,22 @@ namespace Engine.Core.ECS.Systems
         }
 
         /// <summary>
-        /// Slice E: fires the state's per-cell GameEvents when playback crossed
-        /// an event-bearing cell this tick. Runs after AnimationSystem, so the
-        /// crossings come from the wrap-aware cumulative count
-        /// <see cref="TrackProgress"/> just advanced — absolute position
+        /// Slice E: fires the bound animation's per-cell GameEvents when
+        /// playback crossed an event-bearing cell this tick. Runs after
+        /// AnimationSystem, so the crossings come from the wrap-aware cumulative
+        /// count <see cref="TrackProgress"/> just advanced — absolute position
         /// <c>(start, end]</c> maps to cells via modulo, so a cell fires exactly
         /// once per crossing, dwelling on it never re-fires, and loop
-        /// wrap-around keeps firing on every pass.
+        /// wrap-around keeps firing on every pass. A shared animation fires its
+        /// events in whichever state is playing it.
         /// </summary>
         private void FireCellEvents(GameObject entity, AnimTreeComponent component, AnimTreeState state, PlaybackTrack track)
         {
             var advanced = track.LastAdvanced;
             track.LastAdvanced = 0; // consume: dwell ticks (no diff) must not re-fire
-            if (advanced <= 0 || state.CellEvents.Count == 0)
+            var clip = track.Tree?.ResolveStateAnimation(state);
+            var cellEvents = clip?.CellEvents;
+            if (advanced <= 0 || cellEvents is null || cellEvents.Count == 0)
                 return;
 
             var frameCount = ResolveFrameCount(state, track);
@@ -271,7 +388,7 @@ namespace Engine.Core.ECS.Systems
             for (var absolute = start + 1; absolute <= end; absolute++)
             {
                 var cellIndex = (int)(absolute % frameCount);
-                foreach (var cellEvent in state.CellEvents)
+                foreach (var cellEvent in cellEvents)
                 {
                     if (cellEvent.CellIndex != cellIndex)
                         continue;
@@ -372,21 +489,24 @@ namespace Engine.Core.ECS.Systems
             AnimTreeConditionEvaluator.AreSatisfied(component.gameObject, transition.Conditions);
 
         /// <summary>
-        /// Authored Frames win; empty means every cell of the state's sheet in
-        /// row-major order — the same rule AnimationSystem applies.
+        /// Authored Frames win; empty means every cell of the bound
+        /// animation's sheet in row-major order — the same rule
+        /// AnimationSystem applies.
         /// </summary>
         private int ResolveFrameCount(AnimTreeState state, PlaybackTrack track)
         {
-            if (state.Frames.Count > 0)
-                return state.Frames.Count;
+            var clip = track.Tree?.ResolveStateAnimation(state);
+            if (clip is not null && clip.Frames.Count > 0)
+                return clip.Frames.Count;
 
-            var sheet = EnsureSheet(state.SheetPath, track);
+            var sheetPath = clip?.SheetPath;
+            var sheet = EnsureSheet(sheetPath, track);
             if (sheet is null)
             {
-                if (!track.WarnedNoSheet && !string.IsNullOrWhiteSpace(state.SheetPath))
+                if (!track.WarnedNoSheet && !string.IsNullOrWhiteSpace(sheetPath))
                 {
                     track.WarnedNoSheet = true;
-                    Utilities.Log.Warning($"[AnimTree] No .sprsheet loaded for key '{state.SheetPath}'; exit-time fractions fall back to hard completion.");
+                    Utilities.Log.Warning($"[AnimTree] No .sprsheet loaded for key '{sheetPath}'; exit-time fractions fall back to hard completion.");
                 }
                 return 0;
             }

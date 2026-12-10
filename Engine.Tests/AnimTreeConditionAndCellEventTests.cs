@@ -47,21 +47,38 @@ public class AnimTreeConditionAndCellEventTests
     }
 
     private static AnimTreeState State(
+        AnimTree tree,
         string id,
         int[]? frames = null,
         float? fps = null,
-        bool? loop = null)
+        bool? loop = null,
+        AnimTreeCellEvent[]? cellEvents = null)
     {
+        // Cell events live on the animation clip now: they fire in whichever
+        // state is playing that clip.
+        var animation = new AnimTreeAnimation
+        {
+            Id = $"anim-{id}",
+            SheetPath = "player/idle",
+        };
+        if (frames is not null)
+            animation.Frames.AddRange(frames);
+        if (cellEvents is not null)
+        {
+            foreach (var cellEvent in cellEvents)
+                animation.CellEvents.Add(cellEvent);
+        }
+
+        tree.Animations.Add(animation);
         var state = new AnimTreeState
         {
             Id = id,
             DisplayName = id.ToUpperInvariant(),
-            SheetPath = "player/idle",
+            AnimationId = animation.Id,
             Fps = fps,
             Loop = loop,
         };
-        if (frames is not null)
-            state.Frames.AddRange(frames);
+        tree.States.Add(state);
         return state;
     }
 
@@ -202,8 +219,8 @@ public class AnimTreeConditionAndCellEventTests
     public void ComponentDataConditionDrivesIdleToLand()
     {
         var tree = new AnimTree { Name = "Landing", EntryStateId = "idle" };
-        tree.States.Add(State("idle", new[] { 0, 1 }, fps: 10f, loop: true));
-        tree.States.Add(State("land", new[] { 2, 3 }, fps: 10f, loop: true));
+        State(tree, "idle", new[] { 0, 1 }, fps: 10f, loop: true);
+        State(tree, "land", new[] { 2, 3 }, fps: 10f, loop: true);
         var transition = new AnimTreeTransition { FromStateId = "idle", ToStateId = "land", ExitTimeFraction = 0f };
         transition.Conditions.Add(Condition("ProbeComponent", "IsGrounded", "IsTrue", ""));
         tree.Transitions.Add(transition);
@@ -224,9 +241,9 @@ public class AnimTreeConditionAndCellEventTests
     public void HighestPrioritySatisfiedTransitionWins()
     {
         var tree = new AnimTree { Name = "Priority", EntryStateId = "idle" };
-        tree.States.Add(State("idle", new[] { 0, 1 }, fps: 10f, loop: true));
-        tree.States.Add(State("high", new[] { 2, 3 }, fps: 10f, loop: true));
-        tree.States.Add(State("low", new[] { 0 }, fps: 10f, loop: true));
+        State(tree, "idle", new[] { 0, 1 }, fps: 10f, loop: true);
+        State(tree, "high", new[] { 2, 3 }, fps: 10f, loop: true);
+        State(tree, "low", new[] { 0 }, fps: 10f, loop: true);
 
         var gated = new AnimTreeTransition { FromStateId = "idle", ToStateId = "high", Priority = 10, ExitTimeFraction = 0f };
         gated.Conditions.Add(Condition("ProbeComponent", "IsGrounded", "IsTrue", ""));
@@ -252,8 +269,8 @@ public class AnimTreeConditionAndCellEventTests
     public void TimerTransitionFiresAfterTheAuthoredDuration()
     {
         var tree = new AnimTree { Name = "Timed", EntryStateId = "idle" };
-        tree.States.Add(State("idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true));
-        tree.States.Add(State("done", new[] { 0 }, fps: 10f, loop: true));
+        State(tree, "idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true);
+        State(tree, "done", new[] { 0 }, fps: 10f, loop: true);
         tree.Transitions.Add(new AnimTreeTransition
         {
             FromStateId = "idle",
@@ -279,9 +296,9 @@ public class AnimTreeConditionAndCellEventTests
     public void AnyStateTransitionLeavesWhateverStateIsCurrent()
     {
         var tree = new AnimTree { Name = "AnyState", EntryStateId = "idle" };
-        tree.States.Add(State("idle", new[] { 0, 1 }, fps: 10f, loop: true));
-        tree.States.Add(State("attack", new[] { 2, 3 }, fps: 10f, loop: true));
-        tree.States.Add(State("hurt", new[] { 0 }, fps: 10f, loop: true));
+        State(tree, "idle", new[] { 0, 1 }, fps: 10f, loop: true);
+        State(tree, "attack", new[] { 2, 3 }, fps: 10f, loop: true);
+        State(tree, "hurt", new[] { 0 }, fps: 10f, loop: true);
         tree.Transitions.Add(new AnimTreeTransition { FromStateId = "idle", ToStateId = "attack", Trigger = "Attack", ExitTimeFraction = 0f });
 
         // Any-state edge on a timer: fires from whichever state is active.
@@ -317,10 +334,11 @@ public class AnimTreeConditionAndCellEventTests
     public void CellEventsFireExactlyOncePerCrossingAndWrapAround()
     {
         var tree = new AnimTree { Name = "Cells", EntryStateId = "idle" };
-        var state = State("idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true);
-        state.CellEvents.Add(new AnimTreeCellEvent { CellIndex = 1, TargetGameObjectId = Guid.Empty, TargetComponentTypeName = "ProbeComponent", MethodName = "OnTick" });
-        state.CellEvents.Add(new AnimTreeCellEvent { CellIndex = 3, TargetGameObjectId = Guid.Empty, TargetComponentTypeName = "ProbeComponent", MethodName = "OnSwing" });
-        tree.States.Add(state);
+        State(tree, "idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true, cellEvents: new[]
+        {
+            new AnimTreeCellEvent { CellIndex = 1, TargetGameObjectId = Guid.Empty, TargetComponentTypeName = "ProbeComponent", MethodName = "OnTick" },
+            new AnimTreeCellEvent { CellIndex = 3, TargetGameObjectId = Guid.Empty, TargetComponentTypeName = "ProbeComponent", MethodName = "OnSwing" },
+        });
 
         var context = ProjectWithTree("combat", tree);
         var (scene, _, component, probe) = Rig(context);
@@ -340,9 +358,10 @@ public class AnimTreeConditionAndCellEventTests
         var tree = new AnimTree { Name = "Cells", EntryStateId = "idle" };
         // Non-looping: AnimationSystem parks on the last frame, so the tree
         // dwells there — the cleanest dwell scenario.
-        var state = State("idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: false);
-        state.CellEvents.Add(new AnimTreeCellEvent { CellIndex = 1, TargetGameObjectId = Guid.Empty, TargetComponentTypeName = "ProbeComponent", MethodName = "OnTick" });
-        tree.States.Add(state);
+        State(tree, "idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: false, cellEvents: new[]
+        {
+            new AnimTreeCellEvent { CellIndex = 1, TargetGameObjectId = Guid.Empty, TargetComponentTypeName = "ProbeComponent", MethodName = "OnTick" },
+        });
 
         var context = ProjectWithTree("combat", tree);
         var (scene, _, component, probe) = Rig(context);
@@ -392,12 +411,13 @@ public class AnimTreeConditionAndCellEventTests
         scene.Systems.animTreeSystem.SheetResolver = _ => Sheet();
 
         var tree = new AnimTree { Name = "Cells", EntryStateId = "idle" };
-        var state = State("idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true);
         // Cell 1 targets the tree's own entity (Guid.Empty); cell 2 targets the
         // other entity by Guid, like a timeline Event action would.
-        state.CellEvents.Add(new AnimTreeCellEvent { CellIndex = 1, TargetGameObjectId = Guid.Empty, TargetComponentTypeName = "ProbeComponent", MethodName = "OnTick" });
-        state.CellEvents.Add(new AnimTreeCellEvent { CellIndex = 2, TargetGameObjectId = other.Id, TargetComponentTypeName = "ProbeComponent", MethodName = "OnSwing" });
-        tree.States.Add(state);
+        State(tree, "idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true, cellEvents: new[]
+        {
+            new AnimTreeCellEvent { CellIndex = 1, TargetGameObjectId = Guid.Empty, TargetComponentTypeName = "ProbeComponent", MethodName = "OnTick" },
+            new AnimTreeCellEvent { CellIndex = 2, TargetGameObjectId = other.Id, TargetComponentTypeName = "ProbeComponent", MethodName = "OnSwing" },
+        });
         AnimTreeSerializer.Save(tree, AnimTree.ResolvePath("combat", context)!);
 
         component.Play();

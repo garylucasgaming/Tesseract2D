@@ -20,7 +20,6 @@ A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** f
 | [09 — Build & Content](docs/09-build-and-content.md) | Solutions, build targets, prerequisites, content pipeline |
 | [10 — Known Issues](docs/10-known-issues.md) | Consolidated gotchas with source citations |
 | [11 — Engine Health TODO](docs/archive/11-health-todo.md) | Archived hardening pass; no active work |
-| [13 — Refactor Backlog](docs/13-refactor-todo.md) | Non-scheduled engine/runtime refactor inventory, not a target checklist |
 | [14 — Alpha TODO (archived)](docs/archive/14-alpha-todo.md) | Archived task list for Alpha v1 — realized 2026-12-04 |
 | [15 — Beta TODO](docs/15-beta-todo.md) | Beta v1 planning queue; starts only after Alpha acceptance |
 

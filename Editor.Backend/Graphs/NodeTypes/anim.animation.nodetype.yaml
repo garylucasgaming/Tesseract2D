@@ -1,0 +1,26 @@
+Id: anim.animation
+DisplayName: Animation
+Category: Animation
+Description: One reusable animation clip (a .sprsheet playback definition); drag from a State node's flow out port onto its flow in port to bind the clip as that state's animation (or drag the in port back onto a state), and cells that carry GameEvents can be exposed as typed output ports.
+Inputs:
+  - Id: in
+    Name: In
+    Type: flow
+Properties:
+  - Id: sheetPath
+    Name: Sprite Sheet
+    Type: string
+    Default: ""
+  - Id: fps
+    Name: Fps
+    Type: number
+  - Id: loop
+    Name: Loop
+    Type: bool
+  - Id: speed
+    Name: Speed
+    Type: number
+  - Id: exposeCellPorts
+    Name: Expose Cell Ports
+    Type: bool
+    Default: false

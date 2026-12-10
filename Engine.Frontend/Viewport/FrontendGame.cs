@@ -76,6 +76,17 @@ public sealed class FrontendGame : Game
         _tilemapOverlayState = tilemapOverlayState;
         // Do not pin a back-buffer size: the shell-owned slot drives the window size.
         _graphics = new GraphicsDeviceManager(this);
+        // DesktopGL wipes the default framebuffer the moment any render target
+        // is bound: the back buffer's default RenderTargetUsage is Discard and
+        // the GL path actually invalidates it on target switches, while DirectX
+        // hosts keep the contents. The editor frame interleaves render-target
+        // passes with back-buffer draws (the lighting pass binds its lightmap
+        // right after the world flush; tilemap chunk bakes bind mid-batch), so
+        // the back buffer must be preserved or everything drawn before the
+        // switch is lost — the "tilemap renders black" bug.
+        _graphics.PreparingDeviceSettings += (_, args) =>
+            args.GraphicsDeviceInformation.PresentationParameters.RenderTargetUsage =
+                RenderTargetUsage.PreserveContents;
 
         Content.RootDirectory = "Content";
         IsMouseVisible = true;

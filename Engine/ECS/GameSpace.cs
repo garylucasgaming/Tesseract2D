@@ -23,7 +23,7 @@ namespace Engine.Core.ECS
         [System.Text.Json.Serialization.JsonIgnore]
         public GameScene? ActiveScene
         {
-            get; private set;
+            get; internal set;
         }
 
        

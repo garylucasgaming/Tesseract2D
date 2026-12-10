@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
+import GraphMinimap from './GraphMinimap.jsx';
 
 const REFRESH_EVENTS = new Set(['ProjectFilesChanged']);
 const SELF_SOURCES = new Set(['animtree.save']);
@@ -15,10 +16,25 @@ const PREVIEW_PAD = 6;
 const READOUT_HEIGHT = 26;
 const PORT_HIT_RADIUS = 24;
 const EDGE_MAGNET = 48;
+// Grabbing an EXISTING transition within this screen distance of one of its
+// endpoints picks it up into a pending wire (re-wire / sever drag) instead of
+// click-selecting it — middle-of-the-wire presses keep the select gesture.
+const EDGE_ENDPOINT_GRAB = 26;
+// A stationary press-release on a grabbed transition endpoint must not sever:
+// the empty-space drop only counts once the drag has travelled past this
+// screen-space slop (same rule as SceneGraphTool's NODE_CLICK_SLOP_PX).
+const EDGE_CLICK_SLOP_PX = 4;
 const ROW_SLACK = 8;
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 2.5;
 const DEFAULT_FPS = 8;
+
+// The Any State is a real node (draggable, persisted X/Y) rather than a
+// computed anchor; any-state edges still serialize as transitions with an
+// empty from-state. Its node id is editor-local — edges never store it.
+const ANY_STATE_NODE = 'anyState';
+const ANY_STATE_WIDTH = 120;
+const ANY_STATE_HEIGHT = 48;
 
 const FLOW_COLOR = 'var(--neon-cyan)';
 const EVENT_COLOR = 'var(--neon-magenta)';
@@ -26,6 +42,9 @@ const ERROR_COLOR = 'var(--danger-text)';
 const WARNING_COLOR = 'var(--neon-amber)';
 const FRAME_COLOR = 'var(--neon-amber)';
 const ENTRY_COLOR = 'var(--neon-green)';
+// Binding edges (animation → state) are dashed purple so they never read as
+// state-to-state transitions, which are solid cyan.
+const BINDING_COLOR = 'var(--neon-purple)';
 
 const OPERATORS = ['==', '!=', '>', '<', 'IsTrue', 'IsFalse'];
 // Data conditions poll component properties, so only value kinds the runtime
@@ -92,18 +111,38 @@ function cellRectangle(index, cellWidth, cellHeight, spacing, margin, columns) {
   };
 }
 
-// Ports are derived live from the state itself (descriptor flow ports plus one
-// typed event port per event-bearing cell when ExposeCellPorts is on), matching
-// what AnimTreeToolService computes when the document is saved/reopened.
+// Ports are derived live from the node itself (the descriptor's flow ports),
+// matching what AnimTreeToolService computes when the document is
+// saved/reopened. Cell-event ports live on animation nodes only.
 function statePorts(state, descriptor) {
   const inputs = (descriptor?.inputs?.length
     ? descriptor.inputs
     : [{ id: 'in', name: 'In', type: 'flow' }]
   ).map((port) => ({ id: port.id, name: port.name, type: port.type, required: Boolean(port.required) }));
-  const outputs = [{ id: 'out', name: 'Out', type: 'flow' }];
-  if (state.exposeCellPorts) {
+  const outputs = (descriptor?.outputs?.length
+    ? descriptor.outputs
+    : [{ id: 'out', name: 'Out', type: 'flow' }]
+  ).map((port) => ({ id: port.id, name: port.name, type: port.type }));
+  return { inputs, outputs };
+}
+
+// Animation nodes bind into states through their single flow in port: a
+// state's out port connects to the animation's in port (the binding reads
+// "this state tells that animation to play"); the reverse drag works too.
+// When ExposeCellPorts is on, each event-bearing cell adds a typed event
+// output port — the same ports AnimTreeToolService derives for the node.
+function animationPorts(animation, descriptor) {
+  const inputs = (descriptor?.inputs?.length
+    ? descriptor.inputs
+    : [{ id: 'in', name: 'In', type: 'flow' }]
+  ).map((port) => ({ id: port.id, name: port.name, type: port.type, required: Boolean(port.required) }));
+  const outputs = (Array.isArray(descriptor?.outputs)
+    ? descriptor.outputs
+    : []
+  ).map((port) => ({ id: port.id, name: port.name, type: port.type }));
+  if (animation.exposeCellPorts) {
     const seen = new Set();
-    (state.cellEvents || []).forEach((cellEvent) => {
+    (animation.cellEvents || []).forEach((cellEvent) => {
       if (seen.has(cellEvent.cellIndex)) return;
       seen.add(cellEvent.cellIndex);
       outputs.push({
@@ -116,7 +155,16 @@ function statePorts(state, descriptor) {
   return { inputs, outputs };
 }
 
+// States are compact machine nodes: header, ports and one readout line with
+// the bound animation's name.
 function stateNodeHeight(state, ports) {
+  const rows = Math.max(ports.inputs.length, ports.outputs.length, 1);
+  return HEADER_HEIGHT + rows * PORT_ROW_HEIGHT + NODE_BOTTOM_PAD + READOUT_HEIGHT;
+}
+
+// Animation nodes carry the film-strip preview (moved off the state node when
+// clips became their own node type).
+function animationNodeHeight(animation, ports) {
   const rows = Math.max(ports.inputs.length, ports.outputs.length, 1);
   return HEADER_HEIGHT + rows * PORT_ROW_HEIGHT + NODE_BOTTOM_PAD + PREVIEW_HEIGHT + READOUT_HEIGHT;
 }
@@ -131,14 +179,16 @@ function portPosition(ports, nodeId, portId, direction, nodeX, nodeY) {
 }
 
 // Frontend frame stepping: same accumulator idea as AnimationSystem but
-// recomputed per paint — the backend only serves the sheet texture.
-function stepFrame(tick, state, detail) {
-  const frames = Array.isArray(state.frames) && state.frames.length > 0 ? state.frames : null;
+// recomputed per paint — the backend only serves the sheet texture. Runs on
+// the ANIMATION's defaults now; a state's overrides feed through at runtime,
+// not in the clip preview.
+function stepFrame(tick, animation, detail) {
+  const frames = Array.isArray(animation.frames) && animation.frames.length > 0 ? animation.frames : null;
   const sheetCells = Math.max(1, (detail?.columns || 0) * (detail?.rows || 0));
   const frameCount = frames ? frames.length : sheetCells;
-  const fps = Math.max(0.1, finiteNumber(state.fps, DEFAULT_FPS)) * Math.max(0, finiteNumber(state.speed, 1));
+  const fps = Math.max(0.1, finiteNumber(animation.fps, DEFAULT_FPS)) * Math.max(0, finiteNumber(animation.speed, 1));
   const elapsedFrames = Math.floor((tick * TICK_MS * fps) / 1000);
-  const playing = state.loop === false ? Math.min(elapsedFrames, frameCount - 1) : elapsedFrames % frameCount;
+  const playing = animation.loop === false ? Math.min(elapsedFrames, frameCount - 1) : elapsedFrames % frameCount;
   const index = Math.max(0, Math.min(playing, frameCount - 1));
   return frames ? frames[index] : index;
 }
@@ -157,6 +207,13 @@ function nextStateId(states) {
   return `state${index}`;
 }
 
+function nextAnimationId(animations) {
+  const ids = new Set(animations.map((animation) => animation.id));
+  let index = 1;
+  while (ids.has(`animation${index}`)) index += 1;
+  return `animation${index}`;
+}
+
 export default function AnimationTreeTool() {
   const [trees, setTrees] = useState([]);
   const [nodeTypes, setNodeTypes] = useState([]);
@@ -167,6 +224,7 @@ export default function AnimationTreeTool() {
   const [selectedPath, setSelectedPath] = useState('');
   const [edit, setEdit] = useState(null);
   const [selectedState, setSelectedState] = useState('');
+  const [selectedAnimation, setSelectedAnimation] = useState('');
   const [selectedEdge, setSelectedEdge] = useState(-1);
   const [selectedCell, setSelectedCell] = useState(-1);
   const [issues, setIssues] = useState([]);
@@ -188,14 +246,18 @@ export default function AnimationTreeTool() {
     () => new Map(nodeTypes.map((descriptor) => [descriptor.id, descriptor])),
     [nodeTypes]);
   const stateDescriptor = descriptorByType.get('anim.state') || null;
+  const animationDescriptor = descriptorByType.get('anim.animation') || null;
 
-  const portsByState = useMemo(() => {
+  const portsByNode = useMemo(() => {
     const map = new Map();
     (edit?.states || []).forEach((state) => {
       map.set(state.id, statePorts(state, stateDescriptor));
     });
+    (edit?.animations || []).forEach((animation) => {
+      map.set(animation.id, animationPorts(animation, animationDescriptor));
+    });
     return map;
-  }, [edit, stateDescriptor]);
+  }, [edit, stateDescriptor, animationDescriptor]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -261,9 +323,9 @@ export default function AnimationTreeTool() {
   }, [loadTrees]);
 
   // Sheet details (texture data URL + grid) for every bound sheet feed the
-  // animated state previews and the inspector film strip.
+  // animated animation-node previews and the inspector film strip.
   const sheetSignature = useMemo(
-    () => [...new Set((edit?.states || []).map((state) => state.sheetPath).filter(Boolean))].sort().join('|'),
+    () => [...new Set((edit?.animations || []).map((animation) => animation.sheetPath).filter(Boolean))].sort().join('|'),
     [edit]);
   useEffect(() => {
     const keys = sheetSignature ? sheetSignature.split('|') : [];
@@ -301,6 +363,9 @@ export default function AnimationTreeTool() {
   // Schemas for every component type referenced by a condition, so the edge
   // inspector can offer property/operator/value dropdowns. `property.describe`
   // is the same command the Inspector uses — no dedicated backend command.
+  // `includeReadOnly` is the condition-picker mode: get-only properties like
+  // StateComponent.CurrentState (the runtime condition getter reads them, the
+  // Inspector itself keeps hiding them) become selectable sources.
   const conditionTypeSignature = useMemo(
     () => [...new Set((edit?.transitions || [])
       .flatMap((transition) => transition.conditions || [])
@@ -312,7 +377,7 @@ export default function AnimationTreeTool() {
   useEffect(() => {
     const typeNames = conditionTypeSignature ? conditionTypeSignature.split('|') : [];
     let cancelled = false;
-    Promise.all(typeNames.map((typeName) => sendCommand('property.describe', { typeName })
+    Promise.all(typeNames.map((typeName) => sendCommand('property.describe', { typeName, includeReadOnly: true })
       .then((schema) => [typeName, schema])
       .catch(() => [typeName, null])))
       .then((entries) => {
@@ -334,18 +399,30 @@ export default function AnimationTreeTool() {
       setEdit({
         name: tree?.name || '',
         entryStateId: tree?.entryStateId || '',
+        // Null until the Any State node has a persisted position — older trees
+        // keep the computed anchor until the node is dragged.
+        anyState: { x: tree?.anyStateX ?? null, y: tree?.anyStateY ?? null },
+        animations: (tree?.animations || []).map((animation) => ({
+          id: animation.id,
+          sheetPath: animation.sheetPath || '',
+          frames: Array.isArray(animation.frames) ? [...animation.frames] : [],
+          fps: animation.fps ?? null,
+          loop: animation.loop ?? null,
+          speed: animation.speed ?? null,
+          cellEvents: (animation.cellEvents || []).map((cellEvent) => ({ ...cellEvent })),
+          x: finiteNumber(animation.x, 0),
+          y: finiteNumber(animation.y, 0),
+          exposeCellPorts: Boolean(animation.exposeCellPorts),
+        })),
         states: (tree?.states || []).map((state) => ({
           id: state.id,
           displayName: state.displayName || '',
-          sheetPath: state.sheetPath || '',
-          frames: Array.isArray(state.frames) ? [...state.frames] : [],
+          animationId: state.animationId || '',
           fps: state.fps ?? null,
           loop: state.loop ?? null,
           speed: state.speed ?? null,
-          cellEvents: (state.cellEvents || []).map((cellEvent) => ({ ...cellEvent })),
           x: finiteNumber(state.x, 0),
           y: finiteNumber(state.y, 0),
-          exposeCellPorts: Boolean(state.exposeCellPorts),
         })),
         transitions: (tree?.transitions || []).map((transition) => ({
           fromStateId: transition.fromStateId,
@@ -358,6 +435,7 @@ export default function AnimationTreeTool() {
         })),
       });
       setSelectedState('');
+      setSelectedAnimation('');
       setSelectedEdge(-1);
       setSelectedCell(-1);
       setIssues(Array.isArray(opened?.issues) ? opened.issues : []);
@@ -372,10 +450,46 @@ export default function AnimationTreeTool() {
   const newTree = useCallback(() => {
     setSelectedPath('');
     setSelectedState('');
+    setSelectedAnimation('');
     setSelectedEdge(-1);
     setSelectedCell(-1);
     setIssues([]);
-    setEdit({ name: 'NewAnimTree', entryStateId: '', states: [], transitions: [] });
+    // New trees start with an Any State node, one starter animation clip and
+    // one starter state pre-bound to it — a fresh tree plays with zero extra
+    // authoring beyond picking a sheet on the animation. Entry stays
+    // implicit: select the state and press "Set as entry".
+    const starterAnimationId = nextAnimationId([]);
+    setEdit({
+      name: 'NewAnimTree',
+      entryStateId: '',
+      anyState: { x: 0, y: 0 },
+      animations: [{
+        id: starterAnimationId,
+        sheetPath: '',
+        frames: [],
+        // Concrete defaults matching AnimationComponent's own defaults
+        // (Engine\ECS\Components\AnimationComponent.cs:17-19) so the clip
+        // plays immediately in the node preview and at runtime.
+        fps: DEFAULT_FPS,
+        loop: true,
+        speed: 1,
+        cellEvents: [],
+        x: -260,
+        y: 0,
+        exposeCellPorts: false,
+      }],
+      states: [{
+        id: nextStateId([]),
+        displayName: '',
+        animationId: starterAnimationId,
+        fps: null,
+        loop: null,
+        speed: null,
+        x: 240,
+        y: 0,
+      }],
+      transitions: [],
+    });
     setStatus('New animation tree — save to write the .animtree file.');
   }, []);
 
@@ -388,23 +502,34 @@ export default function AnimationTreeTool() {
         relativePath: selectedPath || null,
         name: edit.name,
         entryStateId: edit.entryStateId || '',
-        states: edit.states.map((state) => ({
-          id: state.id,
-          displayName: state.displayName,
-          sheetPath: state.sheetPath,
-          frames: state.frames,
-          fps: state.fps,
-          loop: state.loop,
-          speed: state.speed,
-          cellEvents: (state.cellEvents || []).map((cellEvent) => ({
+        anyStateX: edit.anyState?.x ?? null,
+        anyStateY: edit.anyState?.y ?? null,
+        animations: edit.animations.map((animation) => ({
+          id: animation.id,
+          sheetPath: animation.sheetPath,
+          frames: animation.frames,
+          fps: animation.fps,
+          loop: animation.loop,
+          speed: animation.speed,
+          cellEvents: (animation.cellEvents || []).map((cellEvent) => ({
             cellIndex: cellEvent.cellIndex,
             targetGameObjectId: cellEvent.targetGameObjectId || '',
             targetComponentTypeName: cellEvent.targetComponentTypeName || '',
             methodName: cellEvent.methodName || '',
           })),
+          x: animation.x,
+          y: animation.y,
+          exposeCellPorts: animation.exposeCellPorts,
+        })),
+        states: edit.states.map((state) => ({
+          id: state.id,
+          displayName: state.displayName,
+          animationId: state.animationId,
+          fps: state.fps,
+          loop: state.loop,
+          speed: state.speed,
           x: state.x,
           y: state.y,
-          exposeCellPorts: state.exposeCellPorts,
         })),
         transitions: edit.transitions.map((transition) => ({
           fromStateId: transition.fromStateId,
@@ -456,16 +581,44 @@ export default function AnimationTreeTool() {
       const world = screenToWorld({ x: canvasSize.width / 2, y: canvasSize.height / 2 }, view);
       const id = nextStateId(current.states);
       setSelectedState(id);
+      setSelectedAnimation('');
       setSelectedEdge(-1);
       return {
         ...current,
         states: [...current.states, {
           id,
           displayName: '',
+          // Unbound until a binding edge is dragged from an animation node;
+          // the validation surfaces it as a warning.
+          animationId: '',
+          // Playback values come from the bound animation; overrides stay
+          // null until authored.
+          fps: null,
+          loop: null,
+          speed: null,
+          x: Math.round(world.x * 10) / 10,
+          y: Math.round(world.y * 10) / 10,
+        }],
+      };
+    });
+  }, [view, canvasSize]);
+
+  const addAnimation = useCallback(() => {
+    setEdit((current) => {
+      if (!current) return current;
+      const world = screenToWorld({ x: canvasSize.width / 2, y: canvasSize.height / 2 }, view);
+      const id = nextAnimationId(current.animations || []);
+      setSelectedAnimation(id);
+      setSelectedState('');
+      setSelectedEdge(-1);
+      return {
+        ...current,
+        animations: [...(current.animations || []), {
+          id,
           sheetPath: '',
           frames: [],
           // Concrete defaults matching AnimationComponent's own defaults
-          // (Engine\ECS\Components\AnimationComponent.cs:17-19) so new states
+          // (Engine\ECS\Components\AnimationComponent.cs:17-19) so new clips
           // play immediately in the node preview and at runtime.
           fps: DEFAULT_FPS,
           loop: true,
@@ -483,6 +636,14 @@ export default function AnimationTreeTool() {
     setEdit((current) => (!current ? current : {
       ...current,
       states: current.states.map((state) => (state.id === stateId ? { ...state, ...patch } : state)),
+    }));
+  }, []);
+
+  const updateAnimation = useCallback((animationId, patch) => {
+    setEdit((current) => (!current ? current : {
+      ...current,
+      animations: (current.animations || []).map((animation) => (
+        animation.id === animationId ? { ...animation, ...patch } : animation)),
     }));
   }, []);
 
@@ -511,9 +672,36 @@ export default function AnimationTreeTool() {
             transition.fromStateId !== selectedState && transition.toStateId !== selectedState),
         };
       }
+      if (selectedAnimation) {
+        setSelectedAnimation('');
+        // Deleting a clip clears the bindings of the states that played it —
+        // a dangling animationId would only surface as a validation error.
+        return {
+          ...current,
+          animations: (current.animations || []).filter((animation) => animation.id !== selectedAnimation),
+          states: current.states.map((state) => (
+            state.animationId === selectedAnimation ? { ...state, animationId: '' } : state)),
+        };
+      }
       return current;
     });
-  }, [edit, selectedState, selectedEdge]);
+  }, [edit, selectedState, selectedAnimation, selectedEdge]);
+
+  // Severing a transition removes it from the in-memory document — the same
+  // write the Delete key / inspector "Delete transition" button uses. There is
+  // no undo stack in this tool (edits live until the explicit Save), so the
+  // status line is the feedback channel.
+  const severTransition = useCallback((index) => {
+    setEdit((current) => {
+      if (!current || index < 0 || index >= current.transitions.length) return current;
+      return {
+        ...current,
+        transitions: current.transitions.filter((_, transitionIndex) => transitionIndex !== index),
+      };
+    });
+    setSelectedEdge(-1); // edge identity is the array index — it just shifted
+    setStatus('Transition severed — Save to persist.');
+  }, []);
 
   // --- viewport mapping (same canvas math as GraphEditorTool) ----------------
 
@@ -540,7 +728,10 @@ export default function AnimationTreeTool() {
     const factor = event.deltaY > 0 ? 1.1 : 1 / 1.1;
     setView((current) => {
       const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, current.zoom * factor));
-      const scale = zoom / current.zoom;
+      // Anchor factor is OLD/NEW: keeping the cursor's world point at the same
+      // screen spot means (point − x′)·z′ = (point − x)·z. The NEW/OLD ratio
+      // inverted this and slid the camera a full screen-width per wheel notch.
+      const scale = current.zoom / zoom;
       return {
         zoom,
         x: point.x - (point.x - current.x) * scale,
@@ -549,9 +740,83 @@ export default function AnimationTreeTool() {
     });
   }, [svgWorldPoint]);
 
+  // The Any State node's position: the persisted canvas position when the
+  // tree carries one, else the computed anchor to the left of the leftmost
+  // state node (older trees have no position; this keeps their rendering).
+  // Declared before minimapPositions, whose deps array evaluates during
+  // render — a later const here would be a TDZ ReferenceError (the same
+  // ordering constraint SceneGraphTool documents at its deps-array comment).
+  const anyStateAnchor = useMemo(() => {
+    if (edit?.anyState && edit.anyState.x != null && edit.anyState.y != null) {
+      return { x: edit.anyState.x, y: edit.anyState.y };
+    }
+    const states = edit?.states || [];
+    if (!states.length) return { x: 0, y: 0 };
+    const minX = Math.min(...states.map((state) => state.x));
+    const minY = Math.min(...states.map((state) => state.y));
+    // The node's top-left is offset so its out port lands on the old
+    // point-anchor — pre-node trees keep their edge geometry.
+    return { x: minX - 90 - ANY_STATE_WIDTH, y: minY + HEADER_HEIGHT + 40 - ANY_STATE_HEIGHT / 2 };
+  }, [edit]);
+
+  // Minimap state: node rects for the shared GraphMinimap overlay plus a
+  // recenter callback for its click/drag navigation. Entry state dots
+  // highlight; animation nodes pick their own color.
+  const minimapPositions = useMemo(() => {
+    const rects = new Map();
+    // The Any State node navigates like a state on the minimap.
+    rects.set(ANY_STATE_NODE, {
+      x: anyStateAnchor.x,
+      y: anyStateAnchor.y,
+      width: ANY_STATE_WIDTH,
+      height: ANY_STATE_HEIGHT,
+    });
+    for (const state of edit?.states || []) {
+      rects.set(state.id, {
+        x: state.x,
+        y: state.y,
+        width: NODE_WIDTH,
+        height: stateNodeHeight(state, portsByNode.get(state.id) || { inputs: [], outputs: [] }),
+      });
+    }
+    for (const animation of edit?.animations || []) {
+      rects.set(animation.id, {
+        x: animation.x,
+        y: animation.y,
+        width: NODE_WIDTH,
+        height: animationNodeHeight(animation, portsByNode.get(animation.id) || { inputs: [], outputs: [] }),
+      });
+    }
+    return rects;
+  }, [edit, portsByNode, anyStateAnchor]);
+
+  const centerViewOn = useCallback((worldX, worldY) => {
+    setView((current) => ({
+      zoom: current.zoom,
+      x: worldX - canvasSize.width / 2 / current.zoom,
+      y: worldY - canvasSize.height / 2 / current.zoom,
+    }));
+  }, [canvasSize.width, canvasSize.height]);
+
+  const stateById = useMemo(
+    () => new Map((edit?.states || []).map((state) => [state.id, state])),
+    [edit]);
+
+  const animationById = useMemo(
+    () => new Map((edit?.animations || []).map((animation) => [animation.id, animation])),
+    [edit]);
+
+  const minimapDotColor = useCallback((nodeId) => {
+    if (nodeId === ANY_STATE_NODE) return ENTRY_COLOR;
+    const state = stateById.get(nodeId);
+    if (state) return edit?.entryStateId === state.id ? ENTRY_COLOR : FLOW_COLOR;
+    return animationById.has(nodeId) ? EVENT_COLOR : undefined;
+  }, [stateById, animationById, edit]);
+
   const onBackgroundPointerDown = useCallback((event) => {
     if (event.button !== 0 && event.button !== 1) return;
     setSelectedState('');
+    setSelectedAnimation('');
     setSelectedEdge(-1);
     setSelectedCell(-1);
     setPan({ clientX: event.clientX, clientY: event.clientY, view: { ...view } });
@@ -572,6 +837,29 @@ export default function AnimationTreeTool() {
     if (dragNode) {
       const point = svgWorldPoint(event);
       if (!point) return;
+      if (dragNode.id === ANY_STATE_NODE) {
+        setEdit((current) => (!current ? current : {
+          ...current,
+          anyState: {
+            x: Math.round((point.x - dragNode.offsetX / view.zoom) * 10) / 10,
+            y: Math.round((point.y - dragNode.offsetY / view.zoom) * 10) / 10,
+          },
+        }));
+        return;
+      }
+      if (dragNode.kind === 'animation') {
+        setEdit((current) => (!current ? current : {
+          ...current,
+          animations: (current.animations || []).map((animation) => (animation.id === dragNode.id
+            ? {
+              ...animation,
+              x: Math.round((point.x - dragNode.offsetX / view.zoom) * 10) / 10,
+              y: Math.round((point.y - dragNode.offsetY / view.zoom) * 10) / 10,
+            }
+            : animation)),
+        }));
+        return;
+      }
       setEdit((current) => (!current ? current : {
         ...current,
         states: current.states.map((state) => (state.id === dragNode.id
@@ -600,52 +888,179 @@ export default function AnimationTreeTool() {
     event.preventDefault();
     event.stopPropagation();
     setSelectedState(state.id);
+    setSelectedAnimation('');
     setSelectedEdge(-1);
     const point = svgWorldPoint(event);
     if (!point) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setDragNode({
       id: state.id,
+      kind: 'state',
       offsetX: (point.x - state.x) * view.zoom,
       offsetY: (point.y - state.y) * view.zoom,
     });
   }, [svgWorldPoint, view]);
 
-  const startConnect = useCallback((state, port, direction, event) => {
+  // Animation nodes drag exactly like states (their own document list); the
+  // inspector selection follows so the clip is editable after the drag.
+  const startAnimationDrag = useCallback((animation, event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedAnimation(animation.id);
+    setSelectedState('');
+    setSelectedEdge(-1);
+    const point = svgWorldPoint(event);
+    if (!point) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragNode({
+      id: animation.id,
+      kind: 'animation',
+      offsetX: (point.x - animation.x) * view.zoom,
+      offsetY: (point.y - animation.y) * view.zoom,
+    });
+  }, [svgWorldPoint, view]);
+
+  // The Any State node drags like a state but stores its position on the
+  // tree document (edit.anyState) instead of a state record; it has no
+  // inspector, so nothing is selected — the drag is the whole gesture.
+  const startAnyStateDrag = useCallback((node, event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedState('');
+    setSelectedEdge(-1);
+    const point = svgWorldPoint(event);
+    if (!point) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragNode({
+      id: ANY_STATE_NODE,
+      offsetX: (point.x - node.x) * view.zoom,
+      offsetY: (point.y - node.y) * view.zoom,
+    });
+  }, [svgWorldPoint, view]);
+
+  const startConnect = useCallback((node, port, direction, event, options) => {
+    // A link whose endpoints are a state and an animation node authors a
+    // BINDING edge (it sets the state's AnimationId) instead of a transition;
+    // finishConnect resolves that from the dropped endpoint, so both drag
+    // directions work: state.out → animation.in (or the reverse).
+    const isAnimationNode = Boolean(options?.animation);
+    // Alt+click a wired flow port severs its connection(s) immediately —
+    // Unreal/Blueprint muscle memory (SceneGraphTool parity). On an animation
+    // node it unbinds every state playing that clip; on state ports it severs
+    // transitions. Cell event ports are visual only (nothing links to them),
+    // so they are a no-op.
+    if (event.button === 0 && event.altKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!isFlowPort(port)) return;
+      if (isAnimationNode) {
+        const bound = (edit?.states || []).filter((state) => state.animationId === node.id).length;
+        if (bound === 0) {
+          setStatus('No state is bound to that animation.');
+          return;
+        }
+        setEdit((current) => (!current ? current : {
+          ...current,
+          states: current.states.map((state) => (
+            state.animationId === node.id ? { ...state, animationId: '' } : state)),
+        }));
+        setStatus(`Unbound ${bound} state${bound === 1 ? '' : 's'} — Save to persist.`);
+        return;
+      }
+      const side = direction === 'input' ? 'toStateId' : 'fromStateId';
+      // Count synchronously from the current document: the setEdit updater
+      // runs at commit time, so a counter mutated inside it is too late here.
+      const removed = (edit?.transitions || [])
+        .filter((transition) => transition[side] === node.id).length;
+      if (removed === 0) {
+        setStatus('No transition connected on that port.');
+        return;
+      }
+      setEdit((current) => (!current ? current : {
+        ...current,
+        transitions: current.transitions.filter((transition) => transition[side] !== node.id),
+      }));
+      setSelectedEdge(-1);
+      setStatus(`Severed ${removed} transition${removed === 1 ? '' : 's'} — Save to persist.`);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     setSelectedEdge(-1);
+    if (isAnimationNode) {
+      setSelectedAnimation(node.id);
+      setSelectedState('');
+    } else {
+      setSelectedState(node.id);
+      setSelectedAnimation('');
+    }
     const screen = svgScreenPoint(event);
     event.currentTarget.setPointerCapture(event.pointerId);
     setConnect({
-      fromState: state.id,
+      fromNode: node.id,
       fromPort: port.id,
       fromDirection: direction,
       fromType: port.type,
       cursorScreen: screen,
       overPort: null,
     });
+  }, [svgScreenPoint, edit]);
+
+  // Grabbing an existing transition at one of its endpoints: the edge follows
+  // the cursor as a pending wire drawn from its FIXED endpoint (SceneGraphTool
+  // re-wire parity). The connect drag is reused wholesale — overPort magnet
+  // hit-testing and finishConnect's direction normalization both work
+  // unchanged — with rewireIndex marking it as a re-wire instead of a fresh
+  // link. Resolution happens in onPointerUp: compatible port → the transition
+  // is re-targeted, empty space → severed, stationary press-release → no-op.
+  const startRewire = useCallback((transition, index, end, event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedEdge(-1);
+    const screen = svgScreenPoint(event);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setConnect({
+      rewireIndex: index,
+      // Fixed side: grabbed 'from' (out) end → wire runs from the target's
+      // 'in' port; grabbed 'to' (in) end → wire runs from the source's 'out'
+      // port. For an any-state edge (fromStateId '') the fixed 'out' end is
+      // the Any State node's out port (see the pending-wire rendering).
+      fromNode: end === 'from' ? transition.toStateId : transition.fromStateId,
+      fromPort: end === 'from' ? 'in' : 'out',
+      fromDirection: end === 'from' ? 'input' : 'output',
+      fromType: 'flow',
+      cursorScreen: screen,
+      overPort: null,
+      // Screen-space grab origin: a stationary press-release must not sever —
+      // the empty-space drop only counts past EDGE_CLICK_SLOP_PX of travel.
+      grabX: event.clientX,
+      grabY: event.clientY,
+    });
   }, [svgScreenPoint]);
 
   // While a link is pending, every port hit-test feeds overPort; pointerup
-  // over a compatible opposite-direction port creates the transition.
+  // over a compatible opposite-direction port creates the transition, or the
+  // animation binding when one endpoint is an animation node (resolved in
+  // finishConnect). Animation→animation pairs are excluded — a binding always
+  // has a state on one side.
   const pendingTargets = useMemo(() => {
     if (!connect || !edit) return [];
-    return edit.states.flatMap((state) => {
-      const ports = portsByState.get(state.id) || { inputs: [], outputs: [] };
-      return [
-        ...ports.inputs.map((port) => ({ state, port, direction: 'input' })),
-        ...ports.outputs.map((port) => ({ state, port, direction: 'output' })),
-      ];
-    }).filter((target) => {
-      if (target.state.id === connect.fromState) return false;
+    const candidates = [...edit.states.map((state) => ({ node: state, ports: portsByNode.get(state.id) || { inputs: [], outputs: [] } })),
+      ...(edit.animations || []).map((animation) => ({ node: animation, ports: portsByNode.get(animation.id) || { inputs: [], outputs: [] } }))];
+    return candidates.flatMap(({ node, ports }) => [
+      ...ports.inputs.map((port) => ({ node, port, direction: 'input' })),
+      ...ports.outputs.map((port) => ({ node, port, direction: 'output' })),
+    ]).filter((target) => {
+      if (target.node.id === connect.fromNode) return false;
+      // No animation→animation links: bindings pair an animation with a state.
+      if (animationById.has(connect.fromNode) && animationById.has(target.node.id)) return false;
       if (target.direction === connect.fromDirection) return false;
       const [fromType, toType] = connect.fromDirection === 'output'
         ? [connect.fromType, target.port.type]
         : [target.port.type, connect.fromType];
       return portTypesCompatible(fromType, toType);
     });
-  }, [connect, edit, portsByState]);
+  }, [connect, edit, portsByNode, animationById]);
 
   useEffect(() => {
     if (!connect || !connect.cursorScreen) return;
@@ -653,9 +1068,9 @@ export default function AnimationTreeTool() {
     let best = null;
     let bestScore = Infinity;
     for (const target of pendingTargets) {
-      const node = target.state;
+      const node = target.node;
       const position = portPosition(
-        portsByState.get(node.id), node.id, target.port.id, target.direction, node.x, node.y);
+        portsByNode.get(node.id), node.id, target.port.id, target.direction, node.x, node.y);
       const score = portHitScore(world, position, view.zoom);
       if (score !== null && score < bestScore) {
         bestScore = score;
@@ -663,34 +1078,84 @@ export default function AnimationTreeTool() {
       }
     }
     const overPort = best
-      ? { state: best.state.id, port: best.port.id, direction: best.direction }
+      ? { node: best.node.id, port: best.port.id, direction: best.direction }
       : null;
     setConnect((current) => (current && current.overPort !== overPort
       ? { ...current, overPort }
       : current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connect?.cursorScreen?.x, connect?.cursorScreen?.y, view, pendingTargets, portsByState]);
+  }, [connect?.cursorScreen?.x, connect?.cursorScreen?.y, view, pendingTargets, portsByNode]);
 
   // Transitions are state-to-state: dropping a compatible flow link replaces
   // any existing transition between the same pair (the edge inspector edits
-  // trigger/conditions/priority). Cell event ports stay visual only — 'event'
-  // ports are deliberately not compatible with any receiver port.
+  // trigger/conditions/priority). When either endpoint is an animation node
+  // the link is a BINDING instead: it sets the state's AnimationId (no
+  // pair-duplicate rule — one animation per state, the last drop wins). Both
+  // drag directions land here: state.out → animation.in, or the animation's
+  // in port dragged back onto a state. A re-wired transition dropped on an
+  // animation is refused (transitions connect states only), as is the Any
+  // State node — it is a transition source, not a state that plays clips.
+  // A grabbed transition released over a compatible port is RE-TARGETED
+  // instead of created (fromStateId/toStateId rewritten, trigger/conditions
+  // kept — the animtree.save write path serializes arbitrary endpoints), but
+  // the one-transition-per-pair rule still holds: a drop landing on an
+  // existing pair is refused with a status note, never silently merged.
   const finishConnect = useCallback(() => {
     setConnect((current) => {
       if (!current || !current.overPort) return null;
-      const fromState = current.fromDirection === 'output' ? current.fromState : current.overPort.state;
-      const toState = current.fromDirection === 'output' ? current.overPort.state : current.fromState;
+      const fromNode = current.fromDirection === 'output' ? current.fromNode : current.overPort.node;
+      const toNode = current.fromDirection === 'output' ? current.overPort.node : current.fromNode;
+      const rewireIndex = current.rewireIndex ?? null;
+      const animationId = animationById.has(fromNode) ? fromNode
+        : animationById.has(toNode) ? toNode : null;
+      if (animationId != null) {
+        const stateId = animationId === fromNode ? toNode : fromNode;
+        if (rewireIndex != null) {
+          setStatus('Transitions connect states only — an animation is bound by dragging a state onto it.');
+          return null;
+        }
+        if (!stateId) {
+          setStatus('The Any State node cannot play an animation — bind a real state instead.');
+          return null;
+        }
+        setEdit((editCurrent) => {
+          if (!editCurrent) return editCurrent;
+          if (!editCurrent.states.some((state) => state.id === stateId)) return editCurrent;
+          setStatus(`Bound animation ${animationId} → state ${stateId}`);
+          return {
+            ...editCurrent,
+            states: editCurrent.states.map((state) => (
+              state.id === stateId ? { ...state, animationId: animationId } : state)),
+          };
+        });
+        return null;
+      }
       setEdit((editCurrent) => {
         if (!editCurrent) return editCurrent;
-        if (editCurrent.transitions.some((transition) =>
-          transition.fromStateId === fromState && transition.toStateId === toState)) {
-          return editCurrent;
+        const duplicate = editCurrent.transitions.some((transition, index) =>
+          index !== rewireIndex
+          && transition.fromStateId === fromNode && transition.toStateId === toNode);
+        if (rewireIndex != null) {
+          if (duplicate) {
+            setStatus('A transition already exists between those states — drop refused.');
+            return editCurrent;
+          }
+          if (rewireIndex >= editCurrent.transitions.length) return editCurrent;
+          setStatus(`Transition re-targeted: ${fromNode || 'any state'} → ${toNode}`);
+          return {
+            ...editCurrent,
+            transitions: editCurrent.transitions.map((transition, index) => (
+              index === rewireIndex
+                ? { ...transition, fromStateId: fromNode, toStateId: toNode }
+                : transition)),
+          };
         }
+        if (duplicate) return editCurrent;
         return {
           ...editCurrent,
           transitions: [...editCurrent.transitions, {
-            fromStateId: fromState,
-            toStateId: toState,
+            fromStateId: fromNode,
+            toStateId: toNode,
             trigger: '',
             conditions: [],
             exitTimeFraction: 1,
@@ -701,13 +1166,25 @@ export default function AnimationTreeTool() {
       });
       return null;
     });
-  }, []);
+  }, [animationById]);
 
-  const onPointerUp = useCallback(() => {
+  const onPointerUp = useCallback((event) => {
+    // Capture the pending connect before finishConnect clears it: a grabbed
+    // transition (rewireIndex) released with no compatible port under the
+    // cursor drops into empty space = sever, the same removal path the Delete
+    // key uses. A fresh startConnect drag (no rewireIndex) still cancels
+    // silently, and a stationary press-release (no travel) is a no-op, not an
+    // accidental sever.
+    const pending = connect;
     finishConnect();
     setPan(null);
     setDragNode(null);
-  }, [finishConnect]);
+    if (pending?.rewireIndex != null && !pending.overPort && event
+      && Math.hypot(event.clientX - pending.grabX, event.clientY - pending.grabY)
+      > EDGE_CLICK_SLOP_PX) {
+      severTransition(pending.rewireIndex);
+    }
+  }, [connect, finishConnect, severTransition]);
 
   // Any-state edges (empty from-state) leave whatever state is current and are
   // evaluated in the same priority order as ordinary transitions. They target
@@ -740,23 +1217,16 @@ export default function AnimationTreeTool() {
 
   // --- render ----------------------------------------------------------------
 
-  const stateById = useMemo(
-    () => new Map((edit?.states || []).map((state) => [state.id, state])),
-    [edit]);
-
-  // Any-state edges originate from a fixed "Any state" anchor placed to the
-  // left of the leftmost state node.
-  const anyStateAnchor = useMemo(() => {
-    const states = edit?.states || [];
-    if (!states.length) return { x: 0, y: 0 };
-    const minX = Math.min(...states.map((state) => state.x));
-    const minY = Math.min(...states.map((state) => state.y));
-    return { x: minX - 90, y: minY + HEADER_HEIGHT + 40 };
-  }, [edit]);
+  // Out port of the Any State node: where its any-state edges originate.
+  const anyStatePort = useMemo(() => ({
+    x: anyStateAnchor.x + ANY_STATE_WIDTH,
+    y: anyStateAnchor.y + ANY_STATE_HEIGHT / 2,
+  }), [anyStateAnchor]);
 
   const viewBox = `${view.x} ${view.y} ${canvasSize.width / view.zoom} ${canvasSize.height / view.zoom}`;
 
   const selectedStateModel = edit?.states.find((state) => state.id === selectedState) || null;
+  const selectedAnimationModel = (edit?.animations || []).find((animation) => animation.id === selectedAnimation) || null;
   const selectedTransition = edit && selectedEdge >= 0 && selectedEdge < edit.transitions.length
     ? edit.transitions[selectedEdge]
     : null;
@@ -768,56 +1238,83 @@ export default function AnimationTreeTool() {
     const isAnyState = !fromState;
     const from = fromState
       ? portPosition(
-        portsByState.get(fromState.id), fromState.id, 'out', 'output', fromState.x, fromState.y)
-      : anyStateAnchor;
+        portsByNode.get(fromState.id), fromState.id, 'out', 'output', fromState.x, fromState.y)
+      : anyStatePort;
     const to = portPosition(
-      portsByState.get(toState.id), toState.id, 'in', 'input', toState.x, toState.y);
+      portsByNode.get(toState.id), toState.id, 'in', 'input', toState.x, toState.y);
     const isSelected = selectedEdge === index;
+    // While this transition is grabbed at an endpoint its visible geometry
+    // hides and the pending wire takes over; the hit band below stays mounted
+    // so it keeps holding pointer capture for the drag.
+    const rewiring = connect?.rewireIndex === index;
     const midX = (from.x + to.x) / 2;
     const midY = (from.y + to.y) / 2;
-    // The anchor marker renders once, on the first any-state edge.
-    const showAnyStateMarker = isAnyState &&
-      index === (edit?.transitions || []).findIndex((candidate) => !candidate.fromStateId);
     return (
       <g key={`${transition.fromStateId}->${transition.toStateId}-${index}`}>
-        {showAnyStateMarker && (
-          <g>
-            <circle cx={from.x} cy={from.y} r={9} style={{ fill: 'var(--bg-input)', stroke: ENTRY_COLOR, strokeWidth: 2 }} />
-            <text
-              x={from.x}
-              y={from.y - 16}
-              textAnchor="middle"
-              fontSize={10}
-              style={{ pointerEvents: 'none', fill: ENTRY_COLOR }}
-            >
-              Any state
-            </text>
-          </g>
+        {rewiring ? null : (
+          <>
+            <path
+              d={`M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`}
+              fill="none"
+              strokeWidth={isSelected ? 3 : 2}
+              style={{ pointerEvents: 'none', stroke: isSelected ? 'var(--t2d-text-primary)' : FLOW_COLOR }}
+            />
+            {transition.trigger && (
+              <text
+                x={midX}
+                y={midY - 6}
+                textAnchor="middle"
+                fontSize={10}
+                style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
+              >
+                {transition.trigger}
+              </text>
+            )}
+          </>
         )}
+        {/* Interaction band: click-select plus endpoint grab — a press within
+            EDGE_ENDPOINT_GRAB of an endpoint picks the transition up into a
+            pending wire instead of selecting it (an any-state edge only at its
+            'in' end: the 'out' end is the virtual shared anchor). Alt+click
+            near an endpoint severs it outright; middle-of-the-wire presses
+            keep the select gesture. The band stays mounted while rewiring so
+            pointer capture survives the visible geometry hiding; the drop
+            resolves in onPointerUp: compatible port → retarget, empty space →
+            sever, stationary press-release → no-op. */}
         <path
           d={`M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`}
           fill="none"
-          strokeWidth={isSelected ? 3 : 2}
-          style={{ cursor: 'pointer', stroke: isSelected ? 'var(--t2d-text-primary)' : FLOW_COLOR }}
+          strokeWidth={12}
+          stroke="transparent"
+          style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
           onPointerDown={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            setSelectedEdge(index);
-            setSelectedState('');
-            setSelectedCell(-1);
+            if (event.button !== 0 || connect) return; // a wire drag is already live
+            const point = svgWorldPoint(event);
+            if (!point) return;
+            const grab = EDGE_ENDPOINT_GRAB / view.zoom;
+            // Any-state edges: the 'from' endpoint is the shared anchor, not
+            // this edge's own port, so it never grabs.
+            const nearFrom = !isAnyState
+              && Math.hypot(point.x - from.x, point.y - from.y) <= grab;
+            const nearTo = Math.hypot(point.x - to.x, point.y - to.y) <= grab;
+            if (event.altKey && (nearFrom || nearTo)) {
+              event.preventDefault();
+              event.stopPropagation();
+              severTransition(index);
+              return;
+            }
+            if (!nearFrom && !nearTo) {
+              // Middle-of-the-wire press: the existing click-select gesture.
+              event.preventDefault();
+              event.stopPropagation();
+              setSelectedEdge(index);
+              setSelectedState('');
+              setSelectedCell(-1);
+              return;
+            }
+            startRewire(transition, index, nearFrom ? 'from' : 'to', event);
           }}
         />
-        {transition.trigger && (
-          <text
-            x={midX}
-            y={midY - 6}
-            textAnchor="middle"
-            fontSize={10}
-            style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
-          >
-            {transition.trigger}
-          </text>
-        )}
       </g>
     );
   };
@@ -860,13 +1357,27 @@ export default function AnimationTreeTool() {
                 {descriptor.displayName || 'State'}
               </button>
             ))}
+            {nodeTypes.filter((descriptor) => descriptor.id === 'anim.animation').map((descriptor) => (
+              <button
+                key={descriptor.id}
+                type="button"
+                onClick={addAnimation}
+                disabled={busy || !edit}
+                title={descriptor.description}
+              >
+                {descriptor.displayName || 'Animation'}
+              </button>
+            ))}
           </div>
+          <p className="muted" style={{ fontSize: 11 }}>
+            Drag a State node's out port onto an Animation node's In port to bind it.
+          </p>
           <p className="muted" style={{ fontSize: 11 }}>
             Entry is implicit: select a state and press “Set as entry”.
           </p>
         </aside>
 
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
           {edit ? (
             <>
               <div className="tool-buttons" style={{ flexWrap: 'wrap' }}>
@@ -889,6 +1400,14 @@ export default function AnimationTreeTool() {
                 <span className="muted">Drag background to pan, wheel to zoom.</span>
               </div>
 
+              <GraphMinimap
+                positions={minimapPositions}
+                colorFor={minimapDotColor}
+                canvasSize={canvasSize}
+                view={view}
+                onCenterOn={centerViewOn}
+                label="Animation tree minimap"
+              />
               <svg
                 ref={attachSvg}
                 viewBox={viewBox}
@@ -910,20 +1429,89 @@ export default function AnimationTreeTool() {
 
                 {edit.transitions.map(renderTransition)}
 
-                {connect && connect.cursorScreen && (() => {
-                  const fromState = stateById.get(connect.fromState);
-                  if (!fromState) return null;
+                {/* Binding edges: state → animation, authored by dragging a
+                    state's out port onto an animation's in port (or dragging
+                    the animation's in port back onto a state). Derived live
+                    from the states' AnimationId (no stored edge list), dashed
+                    purple so they never read as transitions. Alt+click severs
+                    a binding by clearing the state's AnimationId. */}
+                {(edit.states || []).map((state) => {
+                  if (!state.animationId) return null;
+                  const animation = animationById.get(state.animationId);
+                  if (!animation) return null; // validation surfaces unknown bindings
                   const from = portPosition(
-                    portsByState.get(fromState.id), fromState.id,
-                    connect.fromPort, connect.fromDirection, fromState.x, fromState.y);
+                    portsByNode.get(state.id), state.id, 'out', 'output', state.x, state.y);
+                  const to = portPosition(
+                    portsByNode.get(animation.id), animation.id, 'in', 'input', animation.x, animation.y);
+                  const midX = (from.x + to.x) / 2;
+                  const midY = (from.y + to.y) / 2;
+                  return (
+                    <g key={`binding-${state.id}`}>
+                      <path
+                        d={`M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`}
+                        fill="none"
+                        strokeWidth={2}
+                        strokeDasharray="6 4"
+                        style={{ pointerEvents: 'none', stroke: BINDING_COLOR }}
+                      />
+                      <text
+                        x={midX}
+                        y={midY - 6}
+                        textAnchor="middle"
+                        fontSize={10}
+                        style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
+                      >
+                        bind
+                      </text>
+                      <path
+                        d={`M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`}
+                        fill="none"
+                        strokeWidth={12}
+                        stroke="transparent"
+                        style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+                        onPointerDown={(event) => {
+                          if (event.button !== 0 || connect) return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          if (event.altKey) {
+                            updateState(state.id, { animationId: '' });
+                            setStatus(`Unbound state ${state.id} — Save to persist.`);
+                            return;
+                          }
+                          setSelectedState(state.id);
+                          setSelectedAnimation('');
+                          setSelectedEdge(-1);
+                        }}
+                      />
+                    </g>
+                  );
+                })}
+
+                {connect && connect.cursorScreen && (() => {
+                  // A rewired any-state edge (grabbed at its 'in' end) has no
+                  // fixed source state — the wire originates at the virtual
+                  // shared anchor instead. A fresh startConnect drag always
+                  // has a real node here (state, animation or the Any State).
+                  const fromState = stateById.get(connect.fromNode)
+                    || animationById.get(connect.fromNode);
+                  const from = fromState
+                    ? portPosition(
+                      portsByNode.get(fromState.id), fromState.id,
+                      connect.fromPort, connect.fromDirection, fromState.x, fromState.y)
+                    : anyStatePort;
                   const overState = connect.overPort
-                    ? stateById.get(connect.overPort.state)
+                    ? stateById.get(connect.overPort.node)
+                      || animationById.get(connect.overPort.node)
                     : null;
                   const over = overState
                     ? portPosition(
-                      portsByState.get(overState.id), overState.id,
+                      portsByNode.get(overState.id), overState.id,
                       connect.overPort.port, connect.overPort.direction, overState.x, overState.y)
                     : screenToWorld(connect.cursorScreen, view);
+                  // A wire hovering an animation port is a binding (purple);
+                  // hovering a state port stays flow-colored until the drop.
+                  const overIsBinding = Boolean(
+                    connect.overPort && animationById.get(connect.overPort.node));
                   return (
                     <line
                       x1={from.x}
@@ -932,22 +1520,66 @@ export default function AnimationTreeTool() {
                       y2={over.y}
                       strokeDasharray="5 4"
                       strokeWidth={2}
-                      style={{ stroke: connect.overPort ? FLOW_COLOR : 'var(--t2d-text-muted)' }}
+                      style={{ stroke: connect.overPort
+                        ? (overIsBinding ? BINDING_COLOR : FLOW_COLOR)
+                        : 'var(--t2d-text-muted)' }}
                     />
                   );
                 })()}
 
+                {/* The Any State node: always present (the entry-style implicit
+                    node), draggable, with one flow out port — any-state edges
+                    wire from it exactly like state out ports, via startConnect
+                    with a synthetic empty-id state (empty from-state = any-state
+                    transition in the runtime model). */}
+                <g key={ANY_STATE_NODE}>
+                  <rect
+                    x={anyStateAnchor.x}
+                    y={anyStateAnchor.y}
+                    width={ANY_STATE_WIDTH}
+                    height={ANY_STATE_HEIGHT}
+                    rx={6}
+                    strokeWidth={1}
+                    style={{ cursor: 'grab', fill: 'var(--bg-panel)', stroke: ENTRY_COLOR }}
+                    onPointerDown={(event) => startAnyStateDrag(anyStateAnchor, event)}
+                  />
+                  <text
+                    x={anyStateAnchor.x + 10}
+                    y={anyStateAnchor.y + 16}
+                    fontSize={12}
+                    style={{ pointerEvents: 'none', fill: ENTRY_COLOR }}
+                  >
+                    Any State
+                  </text>
+                  <circle
+                    cx={anyStateAnchor.x + ANY_STATE_WIDTH}
+                    cy={anyStateAnchor.y + ANY_STATE_HEIGHT / 2}
+                    r={6}
+                    style={{
+                      cursor: 'crosshair',
+                      fill: FLOW_COLOR,
+                      stroke: 'var(--bg-input)',
+                    }}
+                    onPointerDown={(event) => startConnect({ id: '' }, { id: 'out', type: 'flow' }, 'output', event)}
+                  />
+                  <text
+                    x={anyStateAnchor.x + ANY_STATE_WIDTH - 10}
+                    y={anyStateAnchor.y + ANY_STATE_HEIGHT / 2 + 4}
+                    textAnchor="end"
+                    fontSize={10}
+                    style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
+                  >
+                    Out
+                  </text>
+                </g>
+
                 {edit.states.map((state) => {
-                  const ports = portsByState.get(state.id) || { inputs: [], outputs: [] };
+                  const ports = portsByNode.get(state.id) || { inputs: [], outputs: [] };
                   const isSelected = selectedState === state.id;
                   const isEntry = edit.entryStateId === state.id;
-                  const detail = sheetDetails[state.sheetPath];
-                  const frameIndex = stepFrame(tick, state, detail);
-                  const eventCells = [...new Set((state.cellEvents || []).map((cellEvent) => cellEvent.cellIndex))];
+                  const boundAnimation = animationById.get(state.animationId);
                   const portRows = Math.max(ports.inputs.length, ports.outputs.length, 1);
                   const height = stateNodeHeight(state, ports);
-                  const previewTop = state.y + HEADER_HEIGHT + portRows * PORT_ROW_HEIGHT + NODE_BOTTOM_PAD;
-                  const previewWidth = NODE_WIDTH - PREVIEW_PAD * 2;
                   return (
                     <g key={state.id}>
                       <rect
@@ -1036,10 +1668,110 @@ export default function AnimationTreeTool() {
                         </text>
                       ))}
 
+                      {/* Readout: the bound animation (read-only — the binding
+                          is authored by the dashed edge, not a field here). */}
+                      <text
+                        x={state.x + 10}
+                        y={state.y + HEADER_HEIGHT + portRows * PORT_ROW_HEIGHT + NODE_BOTTOM_PAD + 12}
+                        fontSize={9}
+                        style={{ pointerEvents: 'none', fill: boundAnimation ? BINDING_COLOR : WARNING_COLOR }}
+                      >
+                        {boundAnimation ? `▶ ${boundAnimation.id}` : 'no animation bound'}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {edit.animations.map((animation) => {
+                  const ports = portsByNode.get(animation.id) || { inputs: [], outputs: [] };
+                  const isSelected = selectedAnimation === animation.id;
+                  const detail = sheetDetails[animation.sheetPath];
+                  const frameIndex = stepFrame(tick, animation, detail);
+                  const eventCells = [...new Set((animation.cellEvents || []).map((cellEvent) => cellEvent.cellIndex))];
+                  const portRows = Math.max(ports.inputs.length, ports.outputs.length, 1);
+                  const height = animationNodeHeight(animation, ports);
+                  const previewTop = animation.y + HEADER_HEIGHT + portRows * PORT_ROW_HEIGHT + NODE_BOTTOM_PAD;
+                  const previewWidth = NODE_WIDTH - PREVIEW_PAD * 2;
+                  return (
+                    <g key={animation.id}>
+                      <rect
+                        x={animation.x}
+                        y={animation.y}
+                        width={NODE_WIDTH}
+                        height={height}
+                        rx={6}
+                        strokeWidth={isSelected ? 2 : 1}
+                        style={{
+                          cursor: 'grab',
+                          fill: isSelected ? 'var(--bg-surface)' : 'var(--bg-panel)',
+                          stroke: isSelected ? 'var(--neon-amber)' : 'var(--border-subtle)',
+                        }}
+                        onPointerDown={(event) => startAnimationDrag(animation, event)}
+                      />
+                      <text
+                        x={animation.x + 10}
+                        y={animation.y + 16}
+                        fontSize={12}
+                        style={{ pointerEvents: 'none', fill: EVENT_COLOR }}
+                      >
+                        {animation.id}
+                      </text>
+                      {ports.inputs.map((port, index) => (
+                        <circle
+                          key={`in-${port.id}`}
+                          cx={animation.x}
+                          cy={animation.y + HEADER_HEIGHT + index * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2}
+                          r={6}
+                          style={{
+                            cursor: 'crosshair',
+                            fill: isFlowPort(port) ? FLOW_COLOR : EVENT_COLOR,
+                            stroke: 'var(--bg-input)',
+                          }}
+                          onPointerDown={(event) => startConnect(animation, port, 'input', event, { animation: true })}
+                        />
+                      ))}
+                      {ports.outputs.map((port, index) => (
+                        <circle
+                          key={`out-${port.id}`}
+                          cx={animation.x + NODE_WIDTH}
+                          cy={animation.y + HEADER_HEIGHT + index * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2}
+                          r={6}
+                          style={{
+                            cursor: 'crosshair',
+                            fill: isFlowPort(port) ? FLOW_COLOR : EVENT_COLOR,
+                            stroke: 'var(--bg-input)',
+                          }}
+                          onPointerDown={(event) => startConnect(animation, port, 'output', event, { animation: true })}
+                        />
+                      ))}
+                      {ports.inputs.map((port, index) => (
+                        <text
+                          key={`in-label-${port.id}`}
+                          x={animation.x + 10}
+                          y={animation.y + HEADER_HEIGHT + index * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2 + 4}
+                          fontSize={10}
+                          style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
+                        >
+                          {port.name || port.id}
+                        </text>
+                      ))}
+                      {ports.outputs.map((port, index) => (
+                        <text
+                          key={`out-label-${port.id}`}
+                          x={animation.x + NODE_WIDTH - 10}
+                          y={animation.y + HEADER_HEIGHT + index * PORT_ROW_HEIGHT + PORT_ROW_HEIGHT / 2 + 4}
+                          textAnchor="end"
+                          fontSize={10}
+                          style={{ pointerEvents: 'none', fill: isFlowPort(port) ? 'var(--t2d-text-muted)' : EVENT_COLOR }}
+                        >
+                          {port.name || port.id}
+                        </text>
+                      ))}
+
                       {/* Animated film-strip preview: the current cell of the
                           bound sheet, stepped on the shared frontend clock. */}
                       <svg
-                        x={state.x + PREVIEW_PAD}
+                        x={animation.x + PREVIEW_PAD}
                         y={previewTop}
                         width={previewWidth}
                         height={PREVIEW_HEIGHT}
@@ -1052,7 +1784,7 @@ export default function AnimationTreeTool() {
                             return (
                               <text x={32} y={36} textAnchor="middle" fontSize={8}
                                 style={{ fill: 'var(--t2d-text-muted)' }}>
-                                {state.sheetPath ? 'no preview' : 'no sheet'}
+                                {animation.sheetPath ? 'no preview' : 'no sheet'}
                               </text>
                             );
                           }
@@ -1086,25 +1818,25 @@ export default function AnimationTreeTool() {
                       </svg>
 
                       <text
-                        x={state.x + PREVIEW_PAD}
+                        x={animation.x + PREVIEW_PAD}
                         y={previewTop + PREVIEW_HEIGHT + 12}
                         fontSize={9}
                         style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
                       >
                         {(() => {
-                          const frames = state.frames.length > 0 ? state.frames.length : 'all';
-                          const fps = finiteNumber(state.fps, DEFAULT_FPS);
-                          const speed = finiteNumber(state.speed, 1);
-                          return `${frames} frames · ${fps} fps${speed !== 1 ? ` ×${speed}` : ''}${state.loop === false ? '' : ' · loop'}${eventCells.length ? ` · ${eventCells.length} cell event(s)` : ''}`;
+                          const frames = animation.frames.length > 0 ? animation.frames.length : 'all';
+                          const fps = finiteNumber(animation.fps, DEFAULT_FPS);
+                          const speed = finiteNumber(animation.speed, 1);
+                          return `${frames} frames · ${fps} fps${speed !== 1 ? ` ×${speed}` : ''}${animation.loop === false ? '' : ' · loop'}${eventCells.length ? ` · ${eventCells.length} cell event(s)` : ''}`;
                         })()}
                       </text>
                       <text
-                        x={state.x + PREVIEW_PAD}
+                        x={animation.x + PREVIEW_PAD}
                         y={previewTop + PREVIEW_HEIGHT + 22}
                         fontSize={9}
                         style={{ pointerEvents: 'none', fill: 'var(--t2d-text-muted)' }}
                       >
-                        {state.sheetPath || 'no sheet bound'}
+                        {animation.sheetPath || 'no sheet bound'}
                       </text>
                     </g>
                   );
@@ -1124,14 +1856,21 @@ export default function AnimationTreeTool() {
               {selectedStateModel ? (
                 <StateInspector
                   state={selectedStateModel}
-                  detail={sheetDetails[selectedStateModel.sheetPath]}
-                  sheetKeys={sheetKeys}
-                  componentTypes={componentTypes}
+                  boundAnimation={animationById.get(selectedStateModel.animationId) || null}
                   isEntry={edit.entryStateId === selectedStateModel.id}
-                  selectedCell={selectedCell}
-                  onSelectCell={setSelectedCell}
                   onUpdate={(patch) => updateState(selectedStateModel.id, patch)}
                   onSetEntry={() => setEntryState(selectedStateModel.id)}
+                  onDelete={deleteSelected}
+                />
+              ) : selectedAnimationModel ? (
+                <AnimationInspector
+                  animation={selectedAnimationModel}
+                  detail={sheetDetails[selectedAnimationModel.sheetPath]}
+                  sheetKeys={sheetKeys}
+                  componentTypes={componentTypes}
+                  selectedCell={selectedCell}
+                  onSelectCell={setSelectedCell}
+                  onUpdate={(patch) => updateAnimation(selectedAnimationModel.id, patch)}
                   onDelete={deleteSelected}
                 />
               ) : selectedTransition ? (
@@ -1152,8 +1891,8 @@ export default function AnimationTreeTool() {
                 />
               ) : (
                 <p className="muted">
-                  Select a state to edit its sheet, cell events and ports, or a transition to edit
-                  its trigger and conditions.
+                  Select a state, an animation clip, or a transition to edit it — bindings
+                  are authored by dragging a state's out port onto an animation's In port.
                 </p>
               )}
             </>
@@ -1250,19 +1989,8 @@ function FilmStrip({ detail, frames, eventCells, selectedCell, onSelectCell }) {
 }
 
 function StateInspector({
-  state, detail, sheetKeys, componentTypes, isEntry,
-  selectedCell, onSelectCell, onUpdate, onSetEntry, onDelete,
+  state, boundAnimation, isEntry, onUpdate, onSetEntry, onDelete,
 }) {
-  const eventCells = [...new Set((state.cellEvents || []).map((cellEvent) => cellEvent.cellIndex))];
-  const frames = Array.isArray(state.frames) ? state.frames : [];
-
-  const updateCellEvent = (index, patch) => {
-    onUpdate({
-      cellEvents: state.cellEvents.map((cellEvent, cellIndex) => (
-        cellIndex === index ? { ...cellEvent, ...patch } : cellEvent)),
-    });
-  };
-
   return (
     <div style={{ display: 'flex', gap: 12, maxHeight: 260, overflowY: 'auto' }}>
       <div style={{ width: 200, flexShrink: 0 }}>
@@ -1275,11 +2003,86 @@ function StateInspector({
             onChange={(event) => onUpdate({ displayName: event.target.value })}
           />
         </label>
-        <label style={{ display: 'block', fontSize: 10, color: 'var(--t2d-text-muted)', marginTop: 4 }}>
+        <p style={{ fontSize: 10, color: boundAnimation ? BINDING_COLOR : WARNING_COLOR, margin: '6px 0 0' }}>
+          {boundAnimation
+            ? `Bound animation: ${boundAnimation.id}`
+            : 'No animation bound — drag this state\u2019s out port onto an Animation node\u2019s In port.'}
+        </p>
+        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+          <label style={{ flex: 1, fontSize: 10, color: 'var(--t2d-text-muted)' }}>
+            Fps override
+            <input
+              style={inputStyle}
+              type="number"
+              value={state.fps ?? ''}
+              placeholder={boundAnimation?.fps != null ? String(boundAnimation.fps) : 'animation'}
+              onChange={(event) => onUpdate({ fps: event.target.value === '' ? null : finiteNumber(event.target.value, null) })}
+            />
+          </label>
+          <label style={{ flex: 1, fontSize: 10, color: 'var(--t2d-text-muted)' }}>
+            Loop override
+            <select
+              style={inputStyle}
+              value={state.loop === null || state.loop === undefined ? '' : String(state.loop)}
+              onChange={(event) => onUpdate({
+                loop: event.target.value === '' ? null : event.target.value === 'true',
+              })}
+            >
+              <option value="">animation</option>
+              <option value="true">on</option>
+              <option value="false">off</option>
+            </select>
+          </label>
+          <label style={{ flex: 1, fontSize: 10, color: 'var(--t2d-text-muted)' }}>
+            Speed override
+            <input
+              style={inputStyle}
+              type="number"
+              step="0.1"
+              value={state.speed ?? ''}
+              placeholder="animation"
+              onChange={(event) => onUpdate({ speed: event.target.value === '' ? null : finiteNumber(event.target.value, null) })}
+            />
+          </label>
+        </div>
+        <p className="muted" style={{ fontSize: 10, marginTop: 4 }}>
+          Empty fields play the bound animation's own values.
+        </p>
+        <div className="tool-buttons" style={{ flexWrap: 'wrap', marginTop: 6 }}>
+          <button type="button" onClick={onSetEntry} disabled={isEntry}>Set as entry</button>
+          <button type="button" onClick={onDelete}>Delete state</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// The animation clip inspector: the sheet picker, frame list, playback
+// defaults, ExposeCellPorts toggle and the per-cell GameEvent editor (moved
+// here from the state inspector when clips became their own node type).
+function AnimationInspector({
+  animation, detail, sheetKeys, componentTypes,
+  selectedCell, onSelectCell, onUpdate, onDelete,
+}) {
+  const eventCells = [...new Set((animation.cellEvents || []).map((cellEvent) => cellEvent.cellIndex))];
+  const frames = Array.isArray(animation.frames) ? animation.frames : [];
+
+  const updateCellEvent = (index, patch) => {
+    onUpdate({
+      cellEvents: animation.cellEvents.map((cellEvent, cellIndex) => (
+        cellIndex === index ? { ...cellEvent, ...patch } : cellEvent)),
+    });
+  };
+
+  return (
+    <div style={{ display: 'flex', gap: 12, maxHeight: 260, overflowY: 'auto' }}>
+      <div style={{ width: 200, flexShrink: 0 }}>
+        <span className="micro-label cyan">ANIMATION {animation.id}</span>
+        <label style={{ display: 'block', fontSize: 10, color: 'var(--t2d-text-muted)' }}>
           Sprite sheet (.sprsheet)
           <select
             style={inputStyle}
-            value={state.sheetPath}
+            value={animation.sheetPath}
             onChange={(event) => onUpdate({ sheetPath: event.target.value })}
           >
             <option value="">— none —</option>
@@ -1303,7 +2106,7 @@ function StateInspector({
             <input
               style={inputStyle}
               type="number"
-              value={state.fps ?? ''}
+              value={animation.fps ?? ''}
               placeholder="default"
               onChange={(event) => onUpdate({ fps: event.target.value === '' ? null : finiteNumber(event.target.value, null) })}
             />
@@ -1312,7 +2115,7 @@ function StateInspector({
             Loop
             <select
               style={inputStyle}
-              value={state.loop === null || state.loop === undefined ? '' : String(state.loop)}
+              value={animation.loop === null || animation.loop === undefined ? '' : String(animation.loop)}
               onChange={(event) => onUpdate({
                 loop: event.target.value === '' ? null : event.target.value === 'true',
               })}
@@ -1328,7 +2131,7 @@ function StateInspector({
               style={inputStyle}
               type="number"
               step="0.1"
-              value={state.speed ?? ''}
+              value={animation.speed ?? ''}
               placeholder="1"
               onChange={(event) => onUpdate({ speed: event.target.value === '' ? null : finiteNumber(event.target.value, null) })}
             />
@@ -1337,12 +2140,12 @@ function StateInspector({
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, fontSize: 10, color: 'var(--t2d-text-muted)' }}>
           <input
             type="checkbox"
-            checked={state.exposeCellPorts}
+            checked={animation.exposeCellPorts}
             onChange={(event) => onUpdate({ exposeCellPorts: event.target.checked })}
           />
           Expose cell ports (typed event outputs)
         </label>
-        {state.exposeCellPorts && (
+        {animation.exposeCellPorts && (
           <p className="muted" style={{ fontSize: 10, marginTop: 2 }}>
             {eventCells.length > 0
               ? `Exposing ${eventCells.length} event cell${eventCells.length === 1 ? '' : 's'} as typed port${eventCells.length === 1 ? '' : 's'} on the node.`
@@ -1350,8 +2153,7 @@ function StateInspector({
           </p>
         )}
         <div className="tool-buttons" style={{ flexWrap: 'wrap', marginTop: 6 }}>
-          <button type="button" onClick={onSetEntry} disabled={isEntry}>Set as entry</button>
-          <button type="button" onClick={onDelete}>Delete state</button>
+          <button type="button" onClick={onDelete}>Delete animation</button>
         </div>
       </div>
 
@@ -1369,7 +2171,7 @@ function StateInspector({
             ? `Cell ${selectedCell} selected — this list is the source of truth for cell events.`
             : 'Click a cell above to select it, then add its GameEvent.'}
         </p>
-        {(state.cellEvents || []).map((cellEvent, index) => (
+        {(animation.cellEvents || []).map((cellEvent, index) => (
           <div key={`${cellEvent.cellIndex}-${index}`} className="tool-buttons" style={{ flexWrap: 'wrap', gap: 4 }}>
             <label style={{ width: 56, fontSize: 10, color: 'var(--t2d-text-muted)' }}>
               Cell
@@ -1412,7 +2214,7 @@ function StateInspector({
             </label>
             <button
               type="button"
-              onClick={() => onUpdate({ cellEvents: state.cellEvents.filter((_, cellIndex) => cellIndex !== index) })}
+              onClick={() => onUpdate({ cellEvents: animation.cellEvents.filter((_, cellIndex) => cellIndex !== index) })}
             >
               ✕
             </button>
@@ -1423,7 +2225,7 @@ function StateInspector({
             type="button"
             disabled={selectedCell < 0}
             onClick={() => onUpdate({
-              cellEvents: [...(state.cellEvents || []), {
+              cellEvents: [...(animation.cellEvents || []), {
                 cellIndex: selectedCell,
                 targetGameObjectId: '',
                 targetComponentTypeName: '',

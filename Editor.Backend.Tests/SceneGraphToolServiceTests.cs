@@ -370,11 +370,18 @@ public sealed class SceneGraphToolServiceTests : IDisposable
         // object the scene does not own) → its components have no nodes. The
         // finding anchors to the closest REACHABLE ancestor (Target here, via
         // the phantom parent) so the badge renders on a real card.
+        // SetParent is used only for orphan → phantom. The phantom → Target
+        // link is written out-of-band via reflection: SetParent registers
+        // children into the live parent graph, and adding phantom to
+        // Target.Children would let GetHierarchy reach the orphan, erasing the
+        // orphanComponent finding this test asserts on. Parent's setter is
+        // private since BF2, which is exactly why the corruption must go
+        // around the canonical entry point.
         var scene = _session.RequireActiveScene();
-        var phantom = new Engine.Core.ECS.GameObject { Parent = target };
+        var phantom = new Engine.Core.ECS.GameObject();
+        typeof(Engine.Core.ECS.GameObject).GetProperty("Parent")!.SetValue(phantom, target);
         var orphan = scene.Spawn("Orphaned", 0f, 0f);
-        orphan.Parent = phantom;
-        orphan.ParentId = phantom.Id;
+        orphan.SetParent(phantom);
 
         issues = (await Dispatch("scenegraph.validate", new { }))
             .GetProperty("issues").EnumerateArray().ToArray();

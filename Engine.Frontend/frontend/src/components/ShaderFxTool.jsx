@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
+import GraphMinimap from './GraphMinimap.jsx';
 import { ShaderParameterControl } from './ShaderParameterEditor.jsx';
 
 // JuiceFX tool — a clone of GraphEditorTool (the generic graph editor is
@@ -557,7 +558,10 @@ export default function ShaderFxTool() {
     const factor = event.deltaY > 0 ? 1.1 : 1 / 1.1;
     setView((current) => {
       const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, current.zoom * factor));
-      const scale = zoom / current.zoom;
+      // Anchor factor is OLD/NEW: keeping the cursor's world point at the same
+      // screen spot means (point − x′)·z′ = (point − x)·z. The NEW/OLD ratio
+      // inverted this and slid the camera a full screen-width per wheel notch.
+      const scale = current.zoom / zoom;
       return {
         zoom,
         x: point.x - (point.x - current.x) * scale,
@@ -565,6 +569,36 @@ export default function ShaderFxTool() {
       };
     });
   }, [svgWorldPoint]);
+
+  // Minimap state: node rects for the shared GraphMinimap overlay plus a
+  // recenter callback for its click/drag navigation.
+  const minimapPositions = useMemo(() => {
+    const rects = new Map();
+    for (const node of edit?.nodes || []) {
+      rects.set(node.id, { x: node.x, y: node.y, width: NODE_WIDTH, height: nodeHeight(node) });
+    }
+    return rects;
+  }, [edit]);
+
+  const centerViewOn = useCallback((worldX, worldY) => {
+    setView((current) => ({
+      zoom: current.zoom,
+      x: worldX - canvasSize.width / 2 / current.zoom,
+      y: worldY - canvasSize.height / 2 / current.zoom,
+    }));
+  }, [canvasSize.width, canvasSize.height]);
+
+  const nodesForEdge = useMemo(
+    () => new Map((edit?.nodes || []).map((node) => [node.id, node])),
+    [edit]);
+
+  const minimapDotColor = useCallback((nodeId) => {
+    const node = nodesForEdge.get(nodeId);
+    if (!node) return undefined;
+    const type = String(node.type || '');
+    if (type.startsWith('shader.param.')) return CODE_COLOR;
+    return (type.startsWith('flow') || type.startsWith('exec')) ? FLOW_COLOR : DATA_COLOR;
+  }, [nodesForEdge]);
 
   const onBackgroundPointerDown = useCallback((event) => {
     if (event.button !== 0 && event.button !== 1) return;
@@ -743,10 +777,6 @@ export default function ShaderFxTool() {
 
   // --- render ----------------------------------------------------------------
 
-  const nodesForEdge = useMemo(
-    () => new Map((edit?.nodes || []).map((node) => [node.id, node])),
-    [edit]);
-
   // Nodes an error diagnostic points at (compile errors are mapped back
   // through the emitter's line map) get a red stroke on the canvas.
   const errorNodeIds = useMemo(
@@ -874,7 +904,7 @@ export default function ShaderFxTool() {
           {nodeTypes.length === 0 && <p className="muted">No shader node types registered.</p>}
         </aside>
 
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
           {edit ? (
             <>
               <div className="tool-buttons" style={{ flexWrap: 'wrap' }}>
@@ -894,6 +924,14 @@ export default function ShaderFxTool() {
                 <span className="muted">Drag background to pan, wheel to zoom. No undo in v1.</span>
               </div>
 
+              <GraphMinimap
+                positions={minimapPositions}
+                colorFor={minimapDotColor}
+                canvasSize={canvasSize}
+                view={view}
+                onCenterOn={centerViewOn}
+                label="Shader graph minimap"
+              />
               <svg
                 ref={attachSvg}
                 viewBox={viewBox}

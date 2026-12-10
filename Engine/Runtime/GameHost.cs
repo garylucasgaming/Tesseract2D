@@ -57,6 +57,7 @@ namespace Engine.Core.Runtime
         public SessionGlobals Session { get; }
         public IFrameRenderer Renderer { get; }
         public SceneManager Scenes { get; }
+        public GameSpace Space { get; } = new();
 
         /// <summary>
         /// Primary active scene: the lowest load order among active scenes.
@@ -453,6 +454,7 @@ namespace Engine.Core.Runtime
         private void RefreshPrimaryScene()
         {
             Context.ActiveScene = Scenes.PrimaryActiveScene;
+            Space.ActiveScene = Scenes.PrimaryActiveScene;
         }
 
         private void SetHotReloadState(HotReloadState state)

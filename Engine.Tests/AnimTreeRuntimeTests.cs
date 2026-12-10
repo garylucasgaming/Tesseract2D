@@ -13,7 +13,9 @@ namespace Engine.Tests;
 /// Slice C runtime tests: AnimTreeComponent/AnimTreeSystem drive the sibling
 /// AnimationComponent on state entry, and trigger / completion / exit-time
 /// transitions chain states. Trees are written to a scratch AnimTrees folder and
-/// loaded through the asset key, exactly as in play mode.
+/// loaded through the asset key, exactly as in play mode. States bind separate
+/// animation clips; a legacy tree with inline sheet payloads loads through a
+/// synthesized implicit clip and must play identically.
 /// </summary>
 public class AnimTreeRuntimeTests
 {
@@ -30,23 +32,41 @@ public class AnimTreeRuntimeTests
         return sheet;
     }
 
+    /// <summary>
+    /// Adds a bound pair to the tree: one animation clip (the sheet payload)
+    /// plus one state referencing it, mirroring the editor's binding edge.
+    /// </summary>
     private static AnimTreeState State(
+        AnimTree tree,
         string id,
         string sheetPath = "player/idle",
         int[]? frames = null,
         float? fps = null,
-        bool? loop = null)
+        bool? loop = null,
+        float? speed = null)
     {
+        var animation = new AnimTreeAnimation
+        {
+            Id = $"anim-{id}",
+            SheetPath = sheetPath,
+            Fps = null,
+            Loop = null,
+            Speed = null,
+        };
+        if (frames is not null)
+            animation.Frames.AddRange(frames);
+        tree.Animations.Add(animation);
+
         var state = new AnimTreeState
         {
             Id = id,
             DisplayName = id.ToUpperInvariant(),
-            SheetPath = sheetPath,
+            AnimationId = animation.Id,
             Fps = fps,
             Loop = loop,
+            Speed = speed,
         };
-        if (frames is not null)
-            state.Frames.AddRange(frames);
+        tree.States.Add(state);
         return state;
     }
 
@@ -96,8 +116,8 @@ public class AnimTreeRuntimeTests
     private static AnimTree IdleAttackTree()
     {
         var tree = new AnimTree { Name = "Combat", EntryStateId = "idle" };
-        tree.States.Add(State("idle", "player/idle", new[] { 0, 1 }, fps: 12f, loop: true));
-        tree.States.Add(State("attack", "player/attack", new[] { 2, 3 }, fps: 24f, loop: false));
+        State(tree, "idle", "player/idle", new[] { 0, 1 }, fps: 12f, loop: true);
+        State(tree, "attack", "player/attack", new[] { 2, 3 }, fps: 24f, loop: false);
         tree.Transitions.Add(Transition("idle", "attack", trigger: "Attack", exitTime: 0f));
         return tree;
     }
@@ -127,10 +147,9 @@ public class AnimTreeRuntimeTests
     public void StateOverridesApplyOnEntryAndNullsKeepAnimationValues()
     {
         var tree = new AnimTree { Name = "Overrides", EntryStateId = "idle" };
-        tree.States.Add(State("idle", "player/idle", new[] { 0, 1 }, fps: 12f, loop: true));
-        var attack = State("attack", "player/attack", new[] { 2, 3 }, fps: 24f);
+        State(tree, "idle", "player/idle", new[] { 0, 1 }, fps: 12f, loop: true);
+        var attack = State(tree, "attack", "player/attack", new[] { 2, 3 }, fps: 24f);
         attack.Speed = 2f; // Loop stays null: the animation's current value survives.
-        tree.States.Add(attack);
         tree.Transitions.Add(Transition("idle", "attack", trigger: "Attack"));
 
         var context = ProjectWithTree("combat", tree);
@@ -149,6 +168,118 @@ public class AnimTreeRuntimeTests
         Assert.True(animation.Loop); // null override keeps the idle state's value
         Assert.True(animation.Playing);
         Assert.Equal(0, animation.CurrentFrame);
+    }
+
+    // --- shared clips ----------------------------------------------------------
+
+    [Fact]
+    public void SharedAnimationServesTwoStatesWithDifferentOverrides()
+    {
+        // Walk/Run reuse one clip; the states differ only in playback
+        // overrides — the reuse win of separating states from animations.
+        var tree = new AnimTree { Name = "Shared", EntryStateId = "walk" };
+        var sharedClip = new AnimTreeAnimation
+        {
+            Id = "anim-move",
+            SheetPath = "player/move",
+            Fps = 8f,
+            Loop = true,
+            Speed = 1f,
+        };
+        sharedClip.Frames.AddRange(new[] { 0, 1, 2, 3 });
+        tree.Animations.Add(sharedClip);
+
+        var walk = new AnimTreeState { Id = "walk", DisplayName = "WALK", AnimationId = "anim-move" };
+        var run = new AnimTreeState { Id = "run", DisplayName = "RUN", AnimationId = "anim-move", Fps = 24f, Speed = 1.5f };
+        tree.States.Add(walk);
+        tree.States.Add(run);
+        tree.Transitions.Add(Transition("walk", "run", trigger: "Run"));
+
+        var context = ProjectWithTree("combat", tree);
+        var (scene, animation, component) = Rig(context);
+
+        component.Play();
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal("walk", component.CurrentStateId);
+        Assert.Equal(new[] { 0, 1, 2, 3 }, animation.Frames);
+        Assert.Equal(8f, animation.Fps); // animation defaults when the state overrides nothing
+        Assert.Equal(1f, animation.Speed);
+        Assert.True(animation.Loop);
+
+        component.SetTrigger("Run");
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal("run", component.CurrentStateId);
+        Assert.Equal("player/move", animation.SpriteSheetPath); // same clip
+        Assert.Equal(new[] { 0, 1, 2, 3 }, animation.Frames);
+        Assert.Equal(24f, animation.Fps); // state override wins
+        Assert.Equal(1.5f, animation.Speed);
+        Assert.True(animation.Loop); // null override keeps the clip's loop
+    }
+
+    [Fact]
+    public void LegacyInlineStateStillPlaysEndToEnd()
+    {
+        // A tree authored in the pre-split format (SheetPath on the state)
+        // loads through a synthesized implicit animation and plays unchanged.
+        var context = new EngineContext
+        {
+            CurrentProjectRoot = Path.Combine(Path.GetTempPath(), $"animtree-runtime-{Guid.NewGuid():N}"),
+            CurrentProjectName = "Demo",
+            PlayState = true,
+        };
+        Directory.CreateDirectory(context.AnimTreesPath);
+        File.WriteAllText(AnimTree.ResolvePath("combat", context)!,
+            "Version: 1\n" +
+            "Name: Legacy\n" +
+            "EntryStateId: idle\n" +
+            "States:\n" +
+            "- Id: idle\n" +
+            "  DisplayName: IDLE\n" +
+            "  SheetPath: player/idle\n" +
+            "  Frames:\n" +
+            "  - 0\n" +
+            "  - 1\n" +
+            "  Fps: 12\n" +
+            "  Loop: true\n" +
+            "  CellEvents: []\n" +
+            "  X: 10\n" +
+            "  Y: 20\n" +
+            "  ExposeCellPorts: false\n" +
+            "- Id: attack\n" +
+            "  DisplayName: ATTACK\n" +
+            "  SheetPath: player/attack\n" +
+            "  Frames:\n" +
+            "  - 2\n" +
+            "  - 3\n" +
+            "  Fps: 24\n" +
+            "  Loop: false\n" +
+            "  CellEvents: []\n" +
+            "  X: 300\n" +
+            "  Y: 20\n" +
+            "  ExposeCellPorts: false\n" +
+            "Transitions:\n" +
+            "- FromStateId: idle\n" +
+            "  ToStateId: attack\n" +
+            "  Trigger: Attack\n" +
+            "  ExitTimeFraction: 0\n" +
+            "  Priority: 0\n");
+
+        var (scene, animation, component) = Rig(context);
+
+        component.Play();
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal("idle", component.CurrentStateId);
+        Assert.Equal("player/idle", animation.SpriteSheetPath);
+        Assert.Equal(new[] { 0, 1 }, animation.Frames);
+        Assert.Equal(12f, animation.Fps);
+
+        component.SetTrigger("Attack");
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal("attack", component.CurrentStateId);
+        Assert.Equal("player/attack", animation.SpriteSheetPath);
+        Assert.Equal(new[] { 2, 3 }, animation.Frames);
+        Assert.Equal(24f, animation.Fps);
+        Assert.False(animation.Loop);
     }
 
     // --- trigger transitions -------------------------------------------------
@@ -196,8 +327,8 @@ public class AnimTreeRuntimeTests
     public void CompletionTransitionFiresWhenANonLoopingStateFinishes()
     {
         var tree = new AnimTree { Name = "Chained", EntryStateId = "idle" };
-        tree.States.Add(State("idle", "player/idle", new[] { 0, 1 }, fps: 10f, loop: false));
-        tree.States.Add(State("done", "player/done", new[] { 0 }, fps: 10f, loop: true));
+        State(tree, "idle", "player/idle", new[] { 0, 1 }, fps: 10f, loop: false);
+        State(tree, "done", "player/done", new[] { 0 }, fps: 10f, loop: true);
         tree.Transitions.Add(Transition("idle", "done", exitTime: 1f)); // no trigger: pure completion
 
         var context = ProjectWithTree("combat", tree);
@@ -219,8 +350,8 @@ public class AnimTreeRuntimeTests
     public void ExitTimeFractionGatesALoopingTransition()
     {
         var tree = new AnimTree { Name = "LoopChain", EntryStateId = "idle" };
-        tree.States.Add(State("idle", "player/idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true));
-        tree.States.Add(State("done", "player/done", new[] { 0 }, fps: 10f, loop: true));
+        State(tree, "idle", "player/idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true);
+        State(tree, "done", "player/done", new[] { 0 }, fps: 10f, loop: true);
         tree.Transitions.Add(Transition("idle", "done", exitTime: 0.5f));
 
         var context = ProjectWithTree("combat", tree);
@@ -294,6 +425,130 @@ public class AnimTreeRuntimeTests
         var stop = new GameEvent { TargetGameObject = tree.gameObject, TargetComponentTypeName = "AnimTreeComponent", MethodName = "Stop" };
         stop.Invoke();
         Assert.False(tree.IsPlaying);
+    }
+
+    // --- drive from StateComponent -------------------------------------------
+
+    [Fact]
+    public void StateEntryMergesNamesAndWritesBackIntoStateComponent()
+    {
+        var context = ProjectWithTree("combat", IdleAttackTree());
+        var (scene, animation, tree) = Rig(context);
+        var state = tree.gameObject!.GetComponent<StateComponent>()!;
+        state.AddState("Handmade"); // hand-authored extras survive the merge
+
+        tree.Play();
+        scene.Update(0.016f, playModeActive: true);
+
+        // Track initialization merged the tree's state names (DisplayName when
+        // authored, else Id) into the StateComponent without replacing the
+        // hand-added one, and the entered idle state was written back.
+        Assert.Contains("IDLE", state.States);
+        Assert.Contains("ATTACK", state.States);
+        Assert.Contains("Handmade", state.States);
+        Assert.Equal("IDLE", state.CurrentState);
+
+        // The attack transition's write-back follows the tree.
+        tree.SetTrigger("Attack");
+        scene.Update(0.016f, playModeActive: true);
+
+        Assert.Equal("attack", tree.CurrentStateId);
+        Assert.Equal("player/attack", animation.SpriteSheetPath);
+        Assert.Equal("ATTACK", state.CurrentState);
+    }
+
+    [Fact]
+    public void StateComponentChangeJumpsTheTree()
+    {
+        var context = ProjectWithTree("combat", IdleAttackTree());
+        var (scene, animation, tree) = Rig(context);
+        var state = tree.gameObject!.GetComponent<StateComponent>()!;
+
+        tree.Play();
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal("idle", tree.CurrentStateId);
+
+        // External state change: the tree jumps to the matching state as if
+        // that transition had fired, and the write-back no-ops (already current).
+        state.SetState("ATTACK");
+        scene.Update(0.016f, playModeActive: true);
+
+        Assert.Equal("attack", tree.CurrentStateId);
+        Assert.Equal("player/attack", animation.SpriteSheetPath);
+        Assert.Equal(new[] { 2, 3 }, animation.Frames);
+        Assert.Equal("ATTACK", state.CurrentState);
+    }
+
+    [Fact]
+    public void StateComponentChangeOverridesPendingExitTime()
+    {
+        var treeDef = new AnimTree { Name = "Override", EntryStateId = "idle" };
+        State(treeDef, "idle", "player/idle", new[] { 0, 1, 2, 3 }, fps: 10f, loop: true);
+        State(treeDef, "done", "player/done", new[] { 0 }, fps: 10f, loop: true);
+        State(treeDef, "attack", "player/attack", new[] { 2, 3 }, fps: 24f, loop: false);
+        treeDef.Transitions.Add(Transition("idle", "done", exitTime: 0.5f));
+
+        var context = ProjectWithTree("combat", treeDef);
+        var (scene, _, tree) = Rig(context);
+        var state = tree.gameObject!.GetComponent<StateComponent>()!;
+
+        tree.Play();
+        scene.Update(0.1f, playModeActive: true); // 1 of 4 frames: exit time pending
+        Assert.Equal("idle", tree.CurrentStateId);
+
+        state.SetState("ATTACK");
+        scene.Update(0.1f, playModeActive: true);
+
+        Assert.Equal("attack", tree.CurrentStateId);
+        Assert.Equal("ATTACK", state.CurrentState);
+    }
+
+    [Fact]
+    public void DriveFromStateOffKeepsTheOldBehavior()
+    {
+        var context = ProjectWithTree("combat", IdleAttackTree());
+        var (scene, _, tree) = Rig(context);
+        tree.DriveFromState = false;
+        var state = tree.gameObject!.GetComponent<StateComponent>()!;
+        state.AddState("ATTACK");
+
+        tree.Play();
+        scene.Update(0.016f, playModeActive: true);
+
+        // No merge, no write-back: the tree plays exactly as before.
+        Assert.Equal("idle", tree.CurrentStateId);
+        Assert.Null(state.CurrentState);
+        Assert.DoesNotContain("IDLE", state.States);
+
+        // External state changes are ignored too.
+        state.SetState("ATTACK");
+        scene.Update(0.016f, playModeActive: true);
+
+        Assert.Equal("idle", tree.CurrentStateId);
+    }
+
+    [Fact]
+    public void ParameterlessSetStateFiresDefaultStateAndEmptyDefaultNoOps()
+    {
+        var context = ProjectWithTree("combat", IdleAttackTree());
+        var (scene, _, tree) = Rig(context);
+        var state = tree.gameObject!.GetComponent<StateComponent>()!;
+
+        tree.Play();
+        scene.Update(0.016f, playModeActive: true); // merge registered the tree names
+        Assert.Equal(string.Empty, state.DefaultState);
+        Assert.Equal("IDLE", state.CurrentState); // entry write-back
+
+        state.SetState(); // empty default: no-op, no event
+        Assert.Equal("IDLE", state.CurrentState);
+
+        var setEvent = new GameEvent { TargetGameObject = tree.gameObject, TargetComponentTypeName = "StateComponent", MethodName = "SetState" };
+        setEvent.Invoke();
+        Assert.Equal("IDLE", state.CurrentState);
+
+        state.DefaultState = "ATTACK";
+        setEvent.Invoke();
+        Assert.Equal("ATTACK", state.CurrentState);
     }
 
     // --- coexistence ---------------------------------------------------------

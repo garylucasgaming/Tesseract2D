@@ -127,10 +127,18 @@ public class AnimTreeToolBundleTests
         var state = File.ReadAllText(Path.Combine(directory, "anim.state.nodetype.yaml"));
         Assert.Contains("Id: anim.state", state, StringComparison.Ordinal);
         Assert.Contains("Type: flow", state, StringComparison.Ordinal);
-        Assert.Contains("exposeCellPorts", state, StringComparison.Ordinal);
+
+        var animation = File.ReadAllText(Path.Combine(directory, "anim.animation.nodetype.yaml"));
+        Assert.Contains("Id: anim.animation", animation, StringComparison.Ordinal);
+        Assert.Contains("Type: flow", animation, StringComparison.Ordinal);
+        Assert.Contains("exposeCellPorts", animation, StringComparison.Ordinal);
 
         var entry = File.ReadAllText(Path.Combine(directory, "anim.entry.nodetype.yaml"));
         Assert.Contains("Id: anim.entry", entry, StringComparison.Ordinal);
+
+        var anyState = File.ReadAllText(Path.Combine(directory, "anim.any.nodetype.yaml"));
+        Assert.Contains("Id: anim.any", anyState, StringComparison.Ordinal);
+        Assert.Contains("Type: flow", anyState, StringComparison.Ordinal);
     }
 
     private static string ReadAnimationTreeSource()

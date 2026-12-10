@@ -49,6 +49,10 @@ namespace Engine.Core.ECS
         [HideInInspector]
         public GameScene ContextScene { get; set; } = null!;
 
+        // Marks an object as torn down so Destroy() cannot run twice on the same tree (re-entrant OnDestroy callbacks, double destroy).
+        [HideInInspector]
+        public bool _isDestroyed = false;
+
         public event Action<GameObject, GameComponent>? OnComponentAdded;
         public event Action<GameObject, GameComponent>? OnComponentRemoved;
         public event Action<GameObject, bool>? ActiveEvent;
@@ -65,7 +69,7 @@ namespace Engine.Core.ECS
         [HideInInspector]
         public GameObject? Parent
         {
-            get; set;
+            get; private set;
         }
 
         [HideInInspector]
@@ -124,10 +128,8 @@ namespace Engine.Core.ECS
             if(child is null || !Children.Contains(child))
                 return;
 
-            child.Parent = null;
-            child.ParentId = Guid.Empty;
-            Children.Remove(child);
-            child.ParentChangedEvent?.Invoke(child, null);
+            // SetParent(null) detaches the old parent, writes ParentId, and fires ParentChangedEvent.
+            child.SetParent(null);
         }
 
         public List<GameObject> GetChildGameObjects()
@@ -311,7 +313,7 @@ namespace Engine.Core.ECS
         public void RemoveComponent<T>() where T : GameComponent
         {
             if(typeof(T) == typeof(TransformComponent))
-                return;
+                throw new InvalidOperationException("TransformComponent is critical to the engine and cannot be removed.");
 
             var componentToRemove = GetComponent<T>();
             if(componentToRemove == null)
@@ -323,23 +325,27 @@ namespace Engine.Core.ECS
             if(storedKey == null)
                 return;
 
-            componentToRemove.gameObject = null;
-            componentToRemove.isEnabled = false;
-            Components.Remove(storedKey);
-            OnComponentRemoved?.Invoke(this, componentToRemove);
+            DetachComponent(componentToRemove, storedKey);
         }
 
         public void RemoveComponent(GameComponent component)
         {
             if(component.GetType() == typeof(TransformComponent))
-                return;
+                throw new InvalidOperationException("TransformComponent is critical to the engine and cannot be removed.");
 
             if(Components.ContainsKey(component.GetType()))
             {
-                component.gameObject = null;
-                Components.Remove(component.GetType());
-                OnComponentRemoved?.Invoke(this, component);
+                DetachComponent(component, component.GetType());
             }
+        }
+
+        // Shared detach path so the generic and non-generic RemoveComponent disable and unhook identically.
+        private void DetachComponent(GameComponent component, Type storedKey)
+        {
+            component.gameObject = null;
+            component.isEnabled = false;
+            Components.Remove(storedKey);
+            OnComponentRemoved?.Invoke(this, component);
         }
 
 
@@ -375,8 +381,11 @@ namespace Engine.Core.ECS
 
         public void Destroy()
         {
-            if(ContextScene == null)
+            // Guard against double-destroy and re-entrant OnDestroy callbacks tearing down the same tree twice.
+            if(ContextScene == null || _isDestroyed)
                 return;
+
+            _isDestroyed = true;
 
             // 1. Notify systems manager immediately to wipe it out of all warm hashes
             ContextScene.Systems?.OnEntityDestroyed(this);
@@ -387,22 +396,28 @@ namespace Engine.Core.ECS
                 if(kvp.Value is ScriptComponent script)
                 {
                     // Reset lifecycle flags just in case
-                   
+                    
                     script.hasStarted = false;
                 }
             }
 
-            // 3. Unlink relationships dynamically from the hierarchy tree
-            Parent?.RemoveChild(this);
+            // 3. Fire OnDestroy on this object's components while hierarchy links are still valid
+            foreach(var component in Components.Values)
+            {
+                component.OnDestroy();
+            }
 
-            // Unlink any children cleanly so they return to root scene level or drop out safely
+            // 4. Recursively destroy all children so the whole subtree leaves the hierarchy and scene registry
             var currentChildren = new List<GameObject>(Children);
             foreach(var child in currentChildren)
             {
-                RemoveChild(child);
+                child.Destroy();
             }
 
-            // 4. Finally, pull the plug out of the underlying registry bucket array
+            // 5. Unlink relationships dynamically from the hierarchy tree
+            Parent?.RemoveChild(this);
+
+            // 6. Finally, pull the plug out of the underlying registry bucket array
             ContextScene.Entities.RemoveEntity(this);
         }
 

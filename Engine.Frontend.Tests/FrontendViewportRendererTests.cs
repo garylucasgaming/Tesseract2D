@@ -33,11 +33,14 @@ public class FrontendViewportRendererTests
         // Source-contract: bars are cleared over the full back buffer, batches run
         // with the device viewport on the game rectangle, and the full viewport is
         // restored in finally so the placeholder and next clear cover the window.
+        // Bars are black (the lighting multiply drives unlit scene pixels to black,
+        // so any lighter bar tint reads as a light leak at the letterbox edge), and
+        // the game-area chrome knows play mode so the 1 px outline stays editor-only.
         var source = ReadRendererSource();
         Assert.Contains("var fullViewport = new XnaViewport(0, 0, backBuffer.BackBufferWidth, backBuffer.BackBufferHeight)", source, StringComparison.Ordinal);
-        Assert.Contains("_graphicsDevice.Clear(_theme.Current.Colors[\"canvas\"] * 0.45f)", source, StringComparison.Ordinal);
+        Assert.Contains("_graphicsDevice.Clear(Color.Black);", source, StringComparison.Ordinal);
         Assert.Contains("_graphicsDevice.Viewport = gameViewport;", source, StringComparison.Ordinal);
-        Assert.Contains("DrawGameAreaChrome(gameViewport)", source, StringComparison.Ordinal);
+        Assert.Contains("DrawGameAreaChrome(gameViewport, frame.PlayModeActive)", source, StringComparison.Ordinal);
         Assert.Contains("var viewMatrix = camera.GetViewMatrix(gameViewport)", source, StringComparison.Ordinal);
         Assert.Contains("_graphicsDevice.Viewport = fullViewport;", source, StringComparison.Ordinal);
     }

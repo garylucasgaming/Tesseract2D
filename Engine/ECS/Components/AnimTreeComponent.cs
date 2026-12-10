@@ -2,6 +2,7 @@ using Engine.Core.ECS.Attributes;
 using Engine.Core.Runtime;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 
 namespace Engine.Core.ECS.Components
 {
@@ -45,6 +46,22 @@ namespace Engine.Core.ECS.Components
         /// </summary>
         [ToggleButton]
         public bool AutoPlay { get; set; }
+
+        /// <summary>
+        /// When on, the tree and the entity's <see cref="StateComponent"/> drive
+        /// each other: a StateComponent change makes the tree jump to the
+        /// matching state (overriding pending exit-time/trigger evaluation), and
+        /// tree auto-transitions write the entered state back into it. Triggers
+        /// keep working either way.
+        /// </summary>
+        [HelpBox("Drive the tree from the entity's StateComponent: its state changes jump the tree, and tree transitions write back into it.")]
+        [ToggleButton]
+        public bool DriveFromState { get; set; } = true;
+
+        /// <summary>Sibling StateComponent this tree drives and writes back to (UI lifecycle pattern, like UIImageComponent.Sprite). Runtime wiring only: never serialized.</summary>
+        [Browsable(false)]
+        [Ignore]
+        public StateComponent? State { get; set; }
 
         /// <summary>True while the tree drives the sibling AnimationComponent.</summary>
         public bool IsPlaying => _isPlaying;
@@ -99,6 +116,22 @@ namespace Engine.Core.ECS.Components
 
         /// <summary>Parameterless GameEvent-callable form: fires <see cref="DefaultTrigger"/>.</summary>
         public void SetTrigger() => SetTrigger(DefaultTrigger);
+
+        /// <summary>
+        /// Ensures the sibling StateComponent exists — added on first enable,
+        /// grabbed afterwards — following the UIImageComponent.Sprite lifecycle.
+        /// </summary>
+        public override void OnEnabled()
+        {
+            if (!gameObject.HasComponent<StateComponent>())
+            {
+                State = gameObject.AddComponent<StateComponent>();
+            }
+            else
+            {
+                State = gameObject.GetComponent<StateComponent>();
+            }
+        }
 
         /// <summary>AnimTreeSystem-only: records the entered state (runtime state, not serialized).</summary>
         internal void BeginState(string stateId) => _currentStateId = stateId ?? string.Empty;

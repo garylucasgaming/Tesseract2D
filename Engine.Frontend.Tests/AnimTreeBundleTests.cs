@@ -12,14 +12,16 @@ namespace Engine.Frontend.Tests;
 
 /// <summary>
 /// Behavioral tests for the animation tree asset backend: the
-/// <c>animtree.*</c> commands it dispatches, save/open round trips, and the
-/// validation rejections (unknown sheet keys, dangling transitions, missing
-/// entry state).
+/// <c>animtree.*</c> commands it dispatches, save/open round trips (animations
+/// are their own list; states bind them by id), legacy trees without an
+/// Animations list opening through synthesized implicit clips, and the
+/// validation rejections (unknown sheets, unknown/missing bindings, duplicate
+/// animation ids, dangling transitions, missing entry state).
 /// </summary>
 public class AnimTreeBundleTests
 {
     [Fact]
-    public async Task SaveAndOpenRoundTripKeepsStatesTransitionsAndEntry()
+    public async Task SaveAndOpenRoundTripKeepsAnimationsStatesTransitionsAndEntry()
     {
         using var host = new EditorBackendHost(SettingsPath());
         var root = CreateProject(out var scenePath);
@@ -32,22 +34,22 @@ public class AnimTreeBundleTests
         {
             name = "Player",
             entryStateId = "idle",
-            states = new object[]
+            anyStateX = 30f,
+            anyStateY = 40f,
+            animations = new object[]
             {
                 new
                 {
-                    id = "idle",
-                    displayName = "Idle",
+                    id = "anim-idle",
                     sheetPath = "player/idle",
                     frames = new[] { 0, 1 },
                     loop = true,
-                    x = 10f,
+                    x = -260f,
                     y = 20f,
                 },
                 new
                 {
-                    id = "attack",
-                    displayName = "Attack",
+                    id = "anim-attack",
                     sheetPath = "player/attack",
                     fps = 24f,
                     speed = 1.5f,
@@ -62,6 +64,26 @@ public class AnimTreeBundleTests
                             methodName = "Enable",
                         },
                     },
+                    x = -260f,
+                    y = 220f,
+                },
+            },
+            states = new object[]
+            {
+                new
+                {
+                    id = "idle",
+                    displayName = "Idle",
+                    animationId = "anim-idle",
+                    x = 10f,
+                    y = 20f,
+                },
+                new
+                {
+                    id = "attack",
+                    displayName = "Attack",
+                    animationId = "anim-attack",
+                    fps = 12f,
                     x = 220f,
                     y = 20f,
                 },
@@ -97,6 +119,11 @@ public class AnimTreeBundleTests
         Assert.True(File.Exists(fullPath));
         Assert.EndsWith(".animtree", fullPath, StringComparison.OrdinalIgnoreCase);
 
+        // The saved file is the new shape: states carry no inline clip payload.
+        var savedText = File.ReadAllText(fullPath);
+        Assert.Contains("Animations:", savedText, StringComparison.Ordinal);
+        Assert.Contains("AnimationId: anim-idle", savedText, StringComparison.Ordinal);
+
         var open = await Dispatch(host, "animtree.open", new { path = relativePath });
         Assert.True(open.Success, open.Error);
         Assert.Empty(IssuesOf(open));
@@ -104,19 +131,32 @@ public class AnimTreeBundleTests
         var tree = open.Output.GetProperty("tree");
         Assert.Equal("Player", tree.GetProperty("name").GetString());
         Assert.Equal("idle", tree.GetProperty("entryStateId").GetString());
+        Assert.Equal(30f, tree.GetProperty("anyStateX").GetSingle());
+        Assert.Equal(40f, tree.GetProperty("anyStateY").GetSingle());
+
+        var animations = tree.GetProperty("animations");
+        Assert.Equal(2, animations.GetArrayLength());
+        Assert.Equal("anim-idle", animations[0].GetProperty("id").GetString());
+        Assert.Equal("player/idle", animations[0].GetProperty("sheetPath").GetString());
+        Assert.Equal(2, animations[0].GetProperty("frames").GetArrayLength());
+        Assert.Equal(JsonValueKind.True, animations[0].GetProperty("loop").ValueKind);
+        Assert.Equal(24f, animations[1].GetProperty("fps").GetSingle());
+        Assert.True(animations[1].GetProperty("exposeCellPorts").GetBoolean());
+        Assert.Equal("Hitbox", animations[1].GetProperty("cellEvents")[0].GetProperty("targetComponentTypeName").GetString());
+        // The animation node exposes its descriptor ports plus the
+        // event-bearing cell port.
+        Assert.Contains(animations[1].GetProperty("outputPorts").EnumerateArray(),
+            port => port.GetProperty("id").GetString() == "cell3");
+        Assert.Contains(animations[0].GetProperty("outputPorts").EnumerateArray(),
+            port => port.GetProperty("id").GetString() == "out");
 
         var states = tree.GetProperty("states");
         Assert.Equal(2, states.GetArrayLength());
         Assert.Equal("idle", states[0].GetProperty("id").GetString());
-        Assert.Equal("player/idle", states[0].GetProperty("sheetPath").GetString());
-        Assert.Equal(2, states[0].GetProperty("frames").GetArrayLength());
-        Assert.Equal(JsonValueKind.True, states[0].GetProperty("loop").ValueKind);
-        Assert.Equal(24f, states[1].GetProperty("fps").GetSingle());
-        Assert.True(states[1].GetProperty("exposeCellPorts").GetBoolean());
-        Assert.Equal("Hitbox", states[1].GetProperty("cellEvents")[0].GetProperty("targetComponentTypeName").GetString());
-        // The state node exposes its descriptor ports plus the event-bearing cell port.
-        Assert.Contains(states[1].GetProperty("outputPorts").EnumerateArray(),
-            port => port.GetProperty("id").GetString() == "cell3");
+        Assert.Equal("anim-idle", states[0].GetProperty("animationId").GetString());
+        Assert.Equal(12f, states[1].GetProperty("fps").GetSingle()); // per-state override
+        Assert.Equal("anim-attack", states[1].GetProperty("animationId").GetString());
+        // The state node keeps its descriptor ports; the clip payload left it.
         Assert.Contains(states[0].GetProperty("inputPorts").EnumerateArray(),
             port => port.GetProperty("id").GetString() == "in");
 
@@ -131,7 +171,72 @@ public class AnimTreeBundleTests
         Assert.Contains("Id: anim.state", descriptor, StringComparison.Ordinal);
         Assert.Contains("Type: flow", descriptor, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(
+            RepositoryRoot, "Editor.Backend", "Graphs", "NodeTypes", "anim.animation.nodetype.yaml")));
+        Assert.True(File.Exists(Path.Combine(
             RepositoryRoot, "Editor.Backend", "Graphs", "NodeTypes", "anim.entry.nodetype.yaml")));
+        Assert.True(File.Exists(Path.Combine(
+            RepositoryRoot, "Editor.Backend", "Graphs", "NodeTypes", "anim.any.nodetype.yaml")));
+    }
+
+    [Fact]
+    public async Task LegacyDocumentWithoutAnimationsOpensThroughImplicitClips()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var root = CreateProject(out var scenePath);
+        host.EventBus.Publish(ProjectOpened(root, scenePath));
+
+        WriteSheet(root, "player/idle");
+        var legacyPath = WriteLegacyTree(root);
+
+        var open = await Dispatch(host, "animtree.open", new { path = legacyPath });
+        Assert.True(open.Success, open.Error);
+        var tree = open.Output.GetProperty("tree");
+
+        // The legacy state's inline payload resolved into one implicit
+        // animation with a stable derived id; the state carries the binding.
+        var animations = tree.GetProperty("animations");
+        Assert.Equal(1, animations.GetArrayLength());
+        Assert.Equal("anim-idle", animations[0].GetProperty("id").GetString());
+        Assert.Equal("player/idle", animations[0].GetProperty("sheetPath").GetString());
+        // Playback values stay on the state as overrides; the implicit clip
+        // carries none of its own.
+        Assert.Equal(JsonValueKind.Null, animations[0].GetProperty("fps").ValueKind);
+        var states = tree.GetProperty("states");
+        Assert.Equal("anim-idle", states[0].GetProperty("animationId").GetString());
+        Assert.Equal(12f, states[0].GetProperty("fps").GetSingle());
+
+        // Saving the opened document through the tool migrates it: the new
+        // file has the Animations list and the state references the clip.
+        var saved = await Dispatch(host, "animtree.save", new
+        {
+            name = tree.GetProperty("name").GetString(),
+            entryStateId = tree.GetProperty("entryStateId").GetString(),
+            animations = new object[]
+            {
+                new
+                {
+                    id = "anim-idle",
+                    sheetPath = "player/idle",
+                    fps = 12f,
+                    x = -240f,
+                    y = 20f,
+                },
+            },
+            states = new object[]
+            {
+                new { id = "idle", displayName = "Idle", animationId = "anim-idle", x = 10f, y = 20f },
+            },
+            transitions = Array.Empty<object>(),
+        });
+        Assert.True(saved.Success, saved.Error);
+        var migratedPath = saved.Output.GetProperty("relativePath").GetString()!;
+        var migratedText = File.ReadAllText(Path.Combine(root, migratedPath.Replace('/', Path.DirectorySeparatorChar)));
+        Assert.Contains("Animations:", migratedText, StringComparison.Ordinal);
+        Assert.Contains("AnimationId: anim-idle", migratedText, StringComparison.Ordinal);
+
+        var reopened = await Dispatch(host, "animtree.open", new { path = migratedPath });
+        Assert.True(reopened.Success, reopened.Error);
+        Assert.Equal(1, reopened.Output.GetProperty("tree").GetProperty("animations").GetArrayLength());
     }
 
     [Fact]
@@ -149,7 +254,118 @@ public class AnimTreeBundleTests
 
         var issue = Assert.Single(IssuesOf(validate), issue => issue.GetProperty("code").GetString() == "unknownSheet");
         Assert.Equal("error", issue.GetProperty("severity").GetString());
+        Assert.Equal("anim-idle", issue.GetProperty("stateId").GetString());
+    }
+
+    [Fact]
+    public async Task ValidateWarnsWhenAnAnimationHasNoSheet()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var root = CreateProject(out var scenePath);
+        host.EventBus.Publish(ProjectOpened(root, scenePath));
+
+        var path = await SaveTree(host, entryStateId: "idle", sheetPath: "");
+
+        var validate = await Dispatch(host, "animtree.validate", new { path });
+        Assert.True(validate.Success, validate.Error);
+
+        var issue = Assert.Single(IssuesOf(validate), issue => issue.GetProperty("code").GetString() == "missingSheet");
+        Assert.Equal("warning", issue.GetProperty("severity").GetString());
+        Assert.Equal("anim-idle", issue.GetProperty("stateId").GetString());
+    }
+
+    [Fact]
+    public async Task ValidateWarnsWhenAStateHasNoBinding()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var root = CreateProject(out var scenePath);
+        host.EventBus.Publish(ProjectOpened(root, scenePath));
+
+        WriteSheet(root, "player/idle");
+        var result = await Dispatch(host, "animtree.save", new
+        {
+            name = "Tree",
+            entryStateId = "idle",
+            animations = new object[] { new { id = "anim-idle", sheetPath = "player/idle", x = 0f, y = 0f } },
+            states = new object[]
+            {
+                new { id = "idle", displayName = "Idle", animationId = "anim-idle", x = 0f, y = 0f },
+                new { id = "loose", displayName = "Loose", x = 200f, y = 0f },
+            },
+            transitions = Array.Empty<object>(),
+        });
+        Assert.True(result.Success, result.Error);
+        var path = result.Output.GetProperty("relativePath").GetString()!;
+
+        var validate = await Dispatch(host, "animtree.validate", new { path });
+        Assert.True(validate.Success, validate.Error);
+
+        var issue = Assert.Single(IssuesOf(validate), issue => issue.GetProperty("code").GetString() == "missingAnimation");
+        Assert.Equal("warning", issue.GetProperty("severity").GetString());
+        Assert.Equal("loose", issue.GetProperty("stateId").GetString());
+    }
+
+    [Fact]
+    public async Task ValidateRejectsUnknownAnimationBindings()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var root = CreateProject(out var scenePath);
+        host.EventBus.Publish(ProjectOpened(root, scenePath));
+
+        WriteSheet(root, "player/idle");
+        var result = await Dispatch(host, "animtree.save", new
+        {
+            name = "Tree",
+            entryStateId = "idle",
+            animations = new object[] { new { id = "anim-idle", sheetPath = "player/idle", x = 0f, y = 0f } },
+            states = new object[]
+            {
+                new { id = "idle", displayName = "Idle", animationId = "anim-ghost", x = 0f, y = 0f },
+            },
+            transitions = Array.Empty<object>(),
+        });
+        Assert.True(result.Success, result.Error);
+        var path = result.Output.GetProperty("relativePath").GetString()!;
+
+        var validate = await Dispatch(host, "animtree.validate", new { path });
+        Assert.True(validate.Success, validate.Error);
+
+        var issue = Assert.Single(IssuesOf(validate), issue => issue.GetProperty("code").GetString() == "unknownAnimation");
+        Assert.Equal("error", issue.GetProperty("severity").GetString());
         Assert.Equal("idle", issue.GetProperty("stateId").GetString());
+    }
+
+    [Fact]
+    public async Task ValidateRejectsDuplicateAnimationIds()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var root = CreateProject(out var scenePath);
+        host.EventBus.Publish(ProjectOpened(root, scenePath));
+
+        WriteSheet(root, "player/idle");
+        var result = await Dispatch(host, "animtree.save", new
+        {
+            name = "Tree",
+            entryStateId = "idle",
+            animations = new object[]
+            {
+                new { id = "anim-idle", sheetPath = "player/idle", x = 0f, y = 0f },
+                new { id = "anim-idle", sheetPath = "player/idle", x = 0f, y = 200f },
+            },
+            states = new object[]
+            {
+                new { id = "idle", displayName = "Idle", animationId = "anim-idle", x = 0f, y = 0f },
+            },
+            transitions = Array.Empty<object>(),
+        });
+        Assert.True(result.Success, result.Error);
+        var path = result.Output.GetProperty("relativePath").GetString()!;
+
+        var validate = await Dispatch(host, "animtree.validate", new { path });
+        Assert.True(validate.Success, validate.Error);
+
+        var issue = Assert.Single(IssuesOf(validate), issue => issue.GetProperty("code").GetString() == "duplicateAnimationId");
+        Assert.Equal("error", issue.GetProperty("severity").GetString());
     }
 
     [Fact]
@@ -200,10 +416,15 @@ public class AnimTreeBundleTests
         {
             name = "Timers",
             entryStateId = "idle",
+            animations = new object[]
+            {
+                new { id = "anim-idle", sheetPath = "player/idle", x = 0f, y = -200f },
+                new { id = "anim-attack", sheetPath = "player/attack", x = 0f, y = 200f },
+            },
             states = new object[]
             {
-                new { id = "idle", displayName = "Idle", sheetPath = "player/idle", x = 0f, y = 0f },
-                new { id = "attack", displayName = "Attack", sheetPath = "player/attack", x = 200f, y = 0f },
+                new { id = "idle", displayName = "Idle", animationId = "anim-idle", x = 0f, y = 0f },
+                new { id = "attack", displayName = "Attack", animationId = "anim-attack", x = 200f, y = 0f },
             },
             transitions = new object[]
             {
@@ -218,10 +439,15 @@ public class AnimTreeBundleTests
 
         var open = await Dispatch(host, "animtree.open", new { path = relativePath });
         Assert.True(open.Success, open.Error);
-        var transitions = open.Output.GetProperty("tree").GetProperty("transitions");
+        var tree = open.Output.GetProperty("tree");
+        var transitions = tree.GetProperty("transitions");
         Assert.Equal(2, transitions.GetArrayLength());
         Assert.Equal(0.5f, transitions[0].GetProperty("timerSeconds").GetSingle());
         Assert.Equal(string.Empty, transitions[1].GetProperty("fromStateId").GetString());
+        // No Any State position sent: the fields stay null so the editor keeps
+        // its computed anchor for this tree.
+        Assert.Equal(JsonValueKind.Null, tree.GetProperty("anyStateX").ValueKind);
+        Assert.Equal(JsonValueKind.Null, tree.GetProperty("anyStateY").ValueKind);
 
         // The any-state edge is not dangling; unknown condition targets surface
         // as warnings so the runtime's evaluate-false contract stays visible.
@@ -233,7 +459,8 @@ public class AnimTreeBundleTests
         {
             name = "Warn",
             entryStateId = "idle",
-            states = new object[] { new { id = "idle", displayName = "Idle", sheetPath = "player/idle", x = 0f, y = 0f } },
+            animations = new object[] { new { id = "anim-idle", sheetPath = "player/idle", x = 0f, y = -200f } },
+            states = new object[] { new { id = "idle", displayName = "Idle", animationId = "anim-idle", x = 0f, y = 0f } },
             transitions = new object[]
             {
                 new
@@ -268,9 +495,13 @@ public class AnimTreeBundleTests
         {
             name = "Tree",
             entryStateId,
+            animations = new object[]
+            {
+                new { id = "anim-idle", sheetPath, x = 0f, y = -200f },
+            },
             states = new object[]
             {
-                new { id = "idle", displayName = "Idle", sheetPath, x = 0f, y = 0f },
+                new { id = "idle", displayName = "Idle", animationId = "anim-idle", x = 0f, y = 0f },
             },
             transitions = toStateId is null
                 ? Array.Empty<object>()
@@ -283,6 +514,31 @@ public class AnimTreeBundleTests
         var validate = await Dispatch(host, "animtree.validate", new { path = relativePath });
         Assert.True(validate.Success, validate.Error);
         return relativePath;
+    }
+
+    /// <summary>Writes a pre-split .animtree (inline sheet payload on the state, no Animations list).</summary>
+    private static string WriteLegacyTree(string rootPath)
+    {
+        var fullPath = Path.Combine(rootPath, "Content", "Assets", "AnimTrees", "legacy.animtree");
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath,
+            "Version: 1\n" +
+            "Name: Legacy\n" +
+            "EntryStateId: idle\n" +
+            "States:\n" +
+            "- Id: idle\n" +
+            "  DisplayName: Idle\n" +
+            "  SheetPath: player/idle\n" +
+            "  Frames: []\n" +
+            "  Fps: 12\n" +
+            "  Loop: \n" +
+            "  Speed: \n" +
+            "  CellEvents: []\n" +
+            "  X: 10\n" +
+            "  Y: 20\n" +
+            "  ExposeCellPorts: false\n" +
+            "Transitions: []\n");
+        return "Content/Assets/AnimTrees/legacy.animtree";
     }
 
     private static IEnumerable<JsonElement> IssuesOf(CommandResult result)

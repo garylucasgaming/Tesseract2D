@@ -245,6 +245,48 @@ public class CommandDispatcherTests
     }
 
     [Fact]
+    public async Task WorkerFlaggedCommandRunsHandlerOnAThreadPoolThread()
+    {
+        var onThreadPool = false;
+        const string workerId = "worker.command";
+        var catalog = new CommandCatalog();
+        catalog.Register(CreateWorkerMetadata(workerId), (input, context) =>
+        {
+            onThreadPool = Thread.CurrentThread.IsThreadPoolThread;
+            return JsonSerializer.SerializeToElement(new { applied = true });
+        });
+        var (dispatcher, _, _) = CreateDispatcher(catalog);
+
+        var result = await dispatcher.DispatchAsync(
+            new CommandRequest(workerId, JsonSerializer.SerializeToElement(new { })));
+
+        Assert.True(result.Success);
+        Assert.True(result.Output.TryGetProperty("applied", out var applied));
+        Assert.True(applied.ValueKind == JsonValueKind.True);
+        Assert.True(onThreadPool);
+    }
+
+    [Fact]
+    public async Task NonFlaggedCommandRunsHandlerInlineOnTheCallingThread()
+    {
+        var handlerThreadId = 0;
+        var catalog = new CommandCatalog();
+        catalog.Register(CreateReadOnlyMetadata("read.only.command"), (input, context) =>
+        {
+            handlerThreadId = Environment.CurrentManagedThreadId;
+            return JsonSerializer.SerializeToElement(new { ok = true });
+        });
+        var (dispatcher, _, _) = CreateDispatcher(catalog);
+
+        var callerThreadId = Environment.CurrentManagedThreadId;
+        var result = await dispatcher.DispatchAsync(
+            new CommandRequest("read.only.command", JsonSerializer.SerializeToElement(new { })));
+
+        Assert.True(result.Success);
+        Assert.Equal(callerThreadId, handlerThreadId);
+    }
+
+    [Fact]
     public void PushClearsRedoStack()
     {
         var undoStack = new UndoStack();
@@ -494,6 +536,17 @@ public class CommandDispatcherTests
         Undoable: false,
         MutatesScene: false,
         RequiresEditorMode: true);
+
+    private static CommandMetadata CreateWorkerMetadata(string id) => new(
+        Id: id,
+        Title: id,
+        InputSchema: JsonSerializer.SerializeToElement(new { type = "object" }),
+        OutputShape: JsonSerializer.SerializeToElement(new { type = "object" }),
+        EmittedEvents: Array.Empty<string>(),
+        Permissions: new[] { "commands:execute" },
+        Undoable: false,
+        MutatesScene: false,
+        RunsOnWorker: true);
 
     private static (CommandDispatcher Dispatcher, DirtyState DirtyState, UndoStack UndoStack) CreateDispatcher(CommandCatalog catalog)
     {

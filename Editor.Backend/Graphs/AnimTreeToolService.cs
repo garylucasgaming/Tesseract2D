@@ -21,7 +21,9 @@ namespace Editor.Backend.Graphs;
 public sealed class AnimTreeToolService
 {
     public const string StateNodeType = "anim.state";
+    public const string AnimationNodeType = "anim.animation";
     public const string EntryNodeType = "anim.entry";
+    public const string AnyStateNodeType = "anim.any";
 
     private readonly EditorSceneSession _session;
     private readonly NodeTypeRegistry _nodeTypes;
@@ -95,10 +97,18 @@ public sealed class AnimTreeToolService
         ArgumentNullException.ThrowIfNull(request);
 
         var name = RequireName(request.Name);
+        if ((request.AnyStateX.HasValue && !float.IsFinite(request.AnyStateX.Value)) ||
+            (request.AnyStateY.HasValue && !float.IsFinite(request.AnyStateY.Value)))
+        {
+            throw new ArgumentException("The Any State node has a non-finite position.", nameof(request));
+        }
+
         var tree = new AnimTree
         {
             Name = name,
             EntryStateId = request.EntryStateId?.Trim() ?? string.Empty,
+            AnyStateX = request.AnyStateX,
+            AnyStateY = request.AnyStateY,
         };
 
         foreach (var requestState in request.States ?? new List<SaveAnimTreeStateRequest>())
@@ -114,32 +124,57 @@ public sealed class AnimTreeToolService
                 throw new ArgumentException($"State '{requestState.Id}' has a non-finite position.", nameof(request));
             }
 
-            var state = new AnimTreeState
+            tree.States.Add(new AnimTreeState
             {
                 Id = requestState.Id.Trim(),
                 DisplayName = requestState.DisplayName?.Trim() ?? string.Empty,
-                SheetPath = requestState.SheetPath?.Trim() ?? string.Empty,
+                AnimationId = requestState.AnimationId?.Trim() ?? string.Empty,
                 Fps = requestState.Fps,
                 Loop = requestState.Loop,
                 Speed = requestState.Speed,
                 X = requestState.X,
                 Y = requestState.Y,
-                ExposeCellPorts = requestState.ExposeCellPorts,
+            });
+        }
+
+        foreach (var requestAnimation in request.Animations ?? new List<SaveAnimTreeAnimationRequest>())
+        {
+            if (string.IsNullOrWhiteSpace(requestAnimation.Id))
+            {
+                throw new ArgumentException("Every animation tree animation needs an id.", nameof(request));
+            }
+
+            if (float.IsNaN(requestAnimation.X) || float.IsInfinity(requestAnimation.X) ||
+                float.IsNaN(requestAnimation.Y) || float.IsInfinity(requestAnimation.Y))
+            {
+                throw new ArgumentException($"Animation '{requestAnimation.Id}' has a non-finite position.", nameof(request));
+            }
+
+            var animation = new AnimTreeAnimation
+            {
+                Id = requestAnimation.Id.Trim(),
+                SheetPath = requestAnimation.SheetPath?.Trim() ?? string.Empty,
+                Fps = requestAnimation.Fps,
+                Loop = requestAnimation.Loop,
+                Speed = requestAnimation.Speed,
+                X = requestAnimation.X,
+                Y = requestAnimation.Y,
+                ExposeCellPorts = requestAnimation.ExposeCellPorts,
             };
 
-            state.Frames.AddRange(requestState.Frames ?? new List<int>());
-            foreach (var cellEvent in requestState.CellEvents ?? new List<SaveAnimTreeCellEventRequest>())
+            animation.Frames.AddRange(requestAnimation.Frames ?? new List<int>());
+            foreach (var cellEvent in requestAnimation.CellEvents ?? new List<SaveAnimTreeCellEventRequest>())
             {
-                state.CellEvents.Add(new AnimTreeCellEvent
+                animation.CellEvents.Add(new AnimTreeCellEvent
                 {
                     CellIndex = cellEvent.CellIndex,
-                    TargetGameObjectId = ParseTargetId(cellEvent.TargetGameObjectId, state.Id),
+                    TargetGameObjectId = ParseTargetId(cellEvent.TargetGameObjectId, animation.Id),
                     TargetComponentTypeName = cellEvent.TargetComponentTypeName?.Trim() ?? string.Empty,
                     MethodName = cellEvent.MethodName?.Trim() ?? string.Empty,
                 });
             }
 
-            tree.States.Add(state);
+            tree.Animations.Add(animation);
         }
 
         foreach (var requestTransition in request.Transitions ?? new List<SaveAnimTreeTransitionRequest>())
@@ -212,24 +247,36 @@ public sealed class AnimTreeToolService
         relativePath.Replace('\\', '/'),
         tree.Name,
         tree.EntryStateId,
-        tree.States.Select(state => new AnimTreeDocumentStateDto(
-            state.Id,
-            state.DisplayName,
-            state.SheetPath,
-            state.Frames.ToList(),
-            state.Fps,
-            state.Loop,
-            state.Speed,
-            state.CellEvents.Select(cellEvent => new AnimTreeCellEventDto(
+        tree.AnyStateX,
+        tree.AnyStateY,
+        tree.Animations.Select(animation => new AnimTreeDocumentAnimationDto(
+            animation.Id,
+            animation.SheetPath,
+            animation.Frames.ToList(),
+            animation.Fps,
+            animation.Loop,
+            animation.Speed,
+            animation.CellEvents.Select(cellEvent => new AnimTreeCellEventDto(
                 cellEvent.CellIndex,
                 cellEvent.TargetGameObjectId,
                 cellEvent.TargetComponentTypeName,
                 cellEvent.MethodName)).ToList(),
+            animation.X,
+            animation.Y,
+            animation.ExposeCellPorts,
+            InputPortsFor(AnimationNodeType, _nodeTypes),
+            OutputPortsFor(animation, _nodeTypes))).ToList(),
+        tree.States.Select(state => new AnimTreeDocumentStateDto(
+            state.Id,
+            state.DisplayName,
+            state.AnimationId,
+            state.Fps,
+            state.Loop,
+            state.Speed,
             state.X,
             state.Y,
-            state.ExposeCellPorts,
-            InputPortsFor(state),
-            OutputPortsFor(state))).ToList(),
+            PortsFromDescriptor(StateNodeType, _nodeTypes, descriptor => descriptor.Inputs),
+            PortsFromDescriptor(StateNodeType, _nodeTypes, descriptor => descriptor.Outputs))).ToList(),
         tree.Transitions.Select(transition => new AnimTreeDocumentTransitionDto(
             transition.FromStateId,
             transition.ToStateId,
@@ -244,21 +291,21 @@ public sealed class AnimTreeToolService
             transition.Priority)).ToList());
 
     /// <summary>
-    /// Static descriptor ports plus — when the state exposes them — one typed
-    /// output port per event-bearing cell, so the editor renders the same ports
-    /// validation assumes. Port ids are index-stable cell indices.
+    /// Static descriptor ports plus — when the animation exposes them — one
+    /// typed output port per event-bearing cell, so the editor renders the
+    /// same ports validation assumes. Port ids are index-stable cell indices.
     /// </summary>
-    private List<NodeTypePortDto> OutputPortsFor(AnimTreeState state)
+    private static List<NodeTypePortDto> OutputPortsFor(AnimTreeAnimation animation, NodeTypeRegistry nodeTypes)
     {
         var ports = new List<NodeTypePortDto>();
-        if (_nodeTypes.TryGet(StateNodeType, out var descriptor) && descriptor is not null)
+        if (nodeTypes.TryGet(AnimationNodeType, out var descriptor) && descriptor is not null)
         {
             ports.AddRange(descriptor.Outputs);
         }
 
-        if (state.ExposeCellPorts)
+        if (animation.ExposeCellPorts)
         {
-            foreach (var cellIndex in state.CellEvents.Select(cellEvent => cellEvent.CellIndex).Distinct().OrderBy(index => index))
+            foreach (var cellIndex in animation.CellEvents.Select(cellEvent => cellEvent.CellIndex).Distinct().OrderBy(index => index))
             {
                 ports.Add(new NodeTypePortDto
                 {
@@ -272,12 +319,16 @@ public sealed class AnimTreeToolService
         return ports;
     }
 
-    private List<NodeTypePortDto> InputPortsFor(AnimTreeState state)
+    private List<NodeTypePortDto> InputPortsFor(string nodeType, NodeTypeRegistry nodeTypes) =>
+        PortsFromDescriptor(nodeType, nodeTypes, descriptor => descriptor.Inputs);
+
+    private static List<NodeTypePortDto> PortsFromDescriptor(
+        string nodeType, NodeTypeRegistry nodeTypes, Func<NodeTypeDescriptor, IEnumerable<NodeTypePortDto>> select)
     {
         var ports = new List<NodeTypePortDto>();
-        if (_nodeTypes.TryGet(StateNodeType, out var descriptor) && descriptor is not null)
+        if (nodeTypes.TryGet(nodeType, out var descriptor) && descriptor is not null)
         {
-            ports.AddRange(descriptor.Inputs);
+            ports.AddRange(select(descriptor));
         }
 
         return ports;
@@ -318,22 +369,55 @@ public sealed class AnimTreeToolService
 
         var sheetKeys = SheetKeys();
 
-        foreach (var state in tree.States)
+        foreach (var group in tree.Animations
+                     .GroupBy(animation => animation.Id, StringComparer.OrdinalIgnoreCase)
+                     .Where(group => group.Count() > 1))
         {
-            if (string.IsNullOrWhiteSpace(state.SheetPath))
+            issues.Add(new AnimTreeIssueDto(
+                "error",
+                "duplicateAnimationId",
+                $"Animation id '{group.Key}' is used by {group.Count()} animations.",
+                group.Key));
+        }
+
+        var animationIds = tree.Animations.Select(animation => animation.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var animation in tree.Animations)
+        {
+            if (string.IsNullOrWhiteSpace(animation.SheetPath))
             {
                 issues.Add(new AnimTreeIssueDto(
                     "warning",
                     "missingSheet",
-                    $"State '{state.Id}' has no sprite sheet bound.",
-                    state.Id));
+                    $"Animation '{animation.Id}' has no sprite sheet bound.",
+                    animation.Id));
             }
-            else if (!sheetKeys.Contains(state.SheetPath))
+            else if (!sheetKeys.Contains(animation.SheetPath))
             {
                 issues.Add(new AnimTreeIssueDto(
                     "error",
                     "unknownSheet",
-                    $"State '{state.Id}' references spritesheet '{state.SheetPath}' which does not exist in the project.",
+                    $"Animation '{animation.Id}' references spritesheet '{animation.SheetPath}' which does not exist in the project.",
+                    animation.Id));
+            }
+        }
+
+        foreach (var state in tree.States)
+        {
+            if (string.IsNullOrWhiteSpace(state.AnimationId))
+            {
+                issues.Add(new AnimTreeIssueDto(
+                    "warning",
+                    "missingAnimation",
+                    $"State '{state.Id}' has no animation bound — drag from an animation node's out port.",
+                    state.Id));
+            }
+            else if (!animationIds.Contains(state.AnimationId))
+            {
+                issues.Add(new AnimTreeIssueDto(
+                    "error",
+                    "unknownAnimation",
+                    $"State '{state.Id}' references animation '{state.AnimationId}' which does not exist in the tree.",
                     state.Id));
             }
         }
@@ -403,7 +487,7 @@ public sealed class AnimTreeToolService
 
                 try
                 {
-                    var schema = propertySchemas.GetSchema(condition.ComponentType);
+                    var schema = propertySchemas.GetSchema(condition.ComponentType, includeReadOnly: true);
                     if (!schema.Fields.Any(field => string.Equals(field.Name, condition.PropertyName, StringComparison.Ordinal)))
                     {
                         issues.Add(new AnimTreeIssueDto(
@@ -516,7 +600,7 @@ public sealed class AnimTreeToolService
         return candidate;
     }
 
-    private static Guid ParseTargetId(string? raw, string stateId)
+    private static Guid ParseTargetId(string? raw, string nodeId)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
@@ -525,7 +609,7 @@ public sealed class AnimTreeToolService
 
         return Guid.TryParse(raw, out var id)
             ? id
-            : throw new ArgumentException($"State '{stateId}' has a cell event with a non-Guid targetGameObjectId.", nameof(stateId));
+            : throw new ArgumentException($"Node '{nodeId}' has a cell event with a non-Guid targetGameObjectId.", nameof(nodeId));
     }
 
     private static string RequireName(string? name)
@@ -570,12 +654,15 @@ public sealed record AnimTreeDocumentDto(
     string RelativePath,
     string Name,
     string EntryStateId,
+    float? AnyStateX,
+    float? AnyStateY,
+    IReadOnlyList<AnimTreeDocumentAnimationDto> Animations,
     IReadOnlyList<AnimTreeDocumentStateDto> States,
     IReadOnlyList<AnimTreeDocumentTransitionDto> Transitions);
 
-public sealed record AnimTreeDocumentStateDto(
+/// <summary>One reusable animation clip in the editing document (the file's Animations list, legacy trees included — the loader synthesizes implicit clips for inline legacy states).</summary>
+public sealed record AnimTreeDocumentAnimationDto(
     string Id,
-    string DisplayName,
     string SheetPath,
     IReadOnlyList<int> Frames,
     float? Fps,
@@ -585,6 +672,18 @@ public sealed record AnimTreeDocumentStateDto(
     float X,
     float Y,
     bool ExposeCellPorts,
+    IReadOnlyList<NodeTypePortDto> InputPorts,
+    IReadOnlyList<NodeTypePortDto> OutputPorts);
+
+public sealed record AnimTreeDocumentStateDto(
+    string Id,
+    string DisplayName,
+    string AnimationId,
+    float? Fps,
+    bool? Loop,
+    float? Speed,
+    float X,
+    float Y,
     IReadOnlyList<NodeTypePortDto> InputPorts,
     IReadOnlyList<NodeTypePortDto> OutputPorts);
 
@@ -627,14 +726,23 @@ public sealed class SaveAnimTreeRequest
     public string? RelativePath { get; set; }
     public string? Name { get; set; }
     public string? EntryStateId { get; set; }
+
+    /// <summary>
+    /// Canvas position of the implicit Any State node; null keeps the file
+    /// positionless so the editor falls back to its computed anchor.
+    /// </summary>
+    public float? AnyStateX { get; set; }
+    public float? AnyStateY { get; set; }
+
+    public List<SaveAnimTreeAnimationRequest>? Animations { get; set; }
     public List<SaveAnimTreeStateRequest>? States { get; set; }
     public List<SaveAnimTreeTransitionRequest>? Transitions { get; set; }
 }
 
-public sealed class SaveAnimTreeStateRequest
+/// <summary>One reusable animation clip; mirrors the old inline state shape.</summary>
+public sealed class SaveAnimTreeAnimationRequest
 {
     public string? Id { get; set; }
-    public string? DisplayName { get; set; }
     public string? SheetPath { get; set; }
     public List<int>? Frames { get; set; }
     public float? Fps { get; set; }
@@ -644,6 +752,22 @@ public sealed class SaveAnimTreeStateRequest
     public float X { get; set; }
     public float Y { get; set; }
     public bool ExposeCellPorts { get; set; }
+}
+
+public sealed class SaveAnimTreeStateRequest
+{
+    public string? Id { get; set; }
+    public string? DisplayName { get; set; }
+
+    /// <summary>Id of the animation this state plays (authored as a binding edge); empty when unbound.</summary>
+    public string? AnimationId { get; set; }
+
+    /// <summary>Playback overrides; null keeps the bound animation's value.</summary>
+    public float? Fps { get; set; }
+    public bool? Loop { get; set; }
+    public float? Speed { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
 }
 
 public sealed class SaveAnimTreeCellEventRequest

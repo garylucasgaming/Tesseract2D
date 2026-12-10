@@ -1,0 +1,8 @@
+Id: anim.any
+DisplayName: Any State
+Category: Animation
+Description: Any-state source node of an animation tree; its flow output points to a state the runtime can enter from whatever state is current (a transition with an empty from-state).
+Outputs:
+  - Id: out
+    Name: Out
+    Type: flow

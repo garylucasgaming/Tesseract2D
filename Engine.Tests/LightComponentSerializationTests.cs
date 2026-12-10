@@ -89,6 +89,40 @@ public class LightComponentSerializationTests
     }
 
     [Fact]
+    public void TextureLight2D_RoundTripsAllFields()
+    {
+        var source = new TextureLight2D
+        {
+            Color = new Vector3(0.2f, 0.3f, 0.9f),
+            Intensity = 1.25f,
+            Radius = 384f,
+            Static = true,
+            BlendMode = LightBlendMode.Additive,
+            CastShadows = false,
+            ModulationCurve = "builtin/pulse",
+            ModulationMode = LightModulationMode.Both,
+            TexturePath = "Assets/Textures/Lights/softglow"
+        };
+
+        var exported = ComponentSerializer.ExportComponent(source);
+        Assert.Equal("Additive", exported["BlendMode"]);
+        Assert.Equal("Assets/Textures/Lights/softglow", exported["TexturePath"]);
+
+        var target = new TextureLight2D();
+        ComponentSerializer.ImportComponent(target, exported);
+
+        Assert.Equal(source.Color, target.Color);
+        Assert.Equal(source.Intensity, target.Intensity);
+        Assert.Equal(source.Radius, target.Radius);
+        Assert.Equal(source.Static, target.Static);
+        Assert.Equal(source.BlendMode, target.BlendMode);
+        Assert.Equal(source.CastShadows, target.CastShadows);
+        Assert.Equal(source.ModulationCurve, target.ModulationCurve);
+        Assert.Equal(source.ModulationMode, target.ModulationMode);
+        Assert.Equal(source.TexturePath, target.TexturePath);
+    }
+
+    [Fact]
     public void DirectionalLight2D_RoundTripsAllFields()
     {
         var source = new DirectionalLight2D
@@ -166,6 +200,7 @@ public class LightComponentSerializationTests
         {
             new PointLight2D(),
             new SpotLight2D(),
+            new TextureLight2D(),
             new DirectionalLight2D(),
             new AmbientLight2D()
         })

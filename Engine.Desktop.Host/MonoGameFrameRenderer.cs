@@ -16,7 +16,11 @@ namespace Engine.Desktop.Host
     /// </summary>
     public sealed class MonoGameFrameRenderer : IFrameRenderer
     {
-        private static readonly Color BarColor = new(24, 26, 32);
+        // Pure black: the lighting composite multiplies the unlit game area
+        // down to black, so any lighter bar tint reads as a light leak along
+        // the letterbox edge (same artifact the editor viewport had with its
+        // dimmed-canvas bar clear).
+        private static readonly Color BarColor = Color.Black;
 
         private readonly GraphicsDevice _graphicsDevice;
         private readonly ContentManager _content;

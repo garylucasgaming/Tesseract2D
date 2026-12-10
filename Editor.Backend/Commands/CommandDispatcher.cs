@@ -80,7 +80,9 @@ public sealed class CommandDispatcher
         JsonElement output;
         try
         {
-            output = handler(request.Input, context);
+            output = metadata.RunsOnWorker
+                ? await Task.Run(() => handler(request.Input, context), cancellationToken)
+                : handler(request.Input, context);
         }
         catch (OperationCanceledException)
         {

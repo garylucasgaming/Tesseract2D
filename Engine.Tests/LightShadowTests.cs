@@ -272,6 +272,17 @@ public class LightShadowTests
     }
 
     [Fact]
+    public void ConeFalloff_FullCircleIsUniform()
+    {
+        // 359.5° cone → halfAngle 179.75°; matches the CreateConeGradient
+        // special case, so the shadow footprint has no back-seam dark line.
+        const float fullCircleHalfAngle = 179.75f * MathF.PI / 180f;
+        Assert.Equal(1f, LightShadowMath.ConeFalloff(0f, fullCircleHalfAngle, 1f), 5);
+        Assert.Equal(1f, LightShadowMath.ConeFalloff(MathF.PI, fullCircleHalfAngle, 1f), 5);
+        Assert.Equal(1f, LightShadowMath.ConeFalloff(-2.5f, fullCircleHalfAngle, 3f), 5);
+    }
+
+    [Fact]
     public void ShadowFactor_ScalesVisibilityByStrength()
     {
         Assert.Equal(1f, LightShadowMath.ShadowFactor(1f, 1f), 5);

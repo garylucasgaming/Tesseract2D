@@ -28,7 +28,7 @@ Persistent guidance for AI agents working in this repository. Start with [README
 ## Status and to-do doc conventions
 
 - `docs/00-status-and-scope.md` is the **single canonical status source**. Other docs should point to it instead of repeating subsystem status paragraphs.
-- `docs/15-beta-todo.md` is the only active queue; `docs/archive/14-alpha-todo.md` is the archived Alpha v1 queue (historical, no new work); `docs/13-refactor-todo.md` is a non-scheduled backlog, not a checklist. `docs/archive/11-health-todo.md` is historical and must not gain active work.
+- `docs/15-beta-todo.md` is the only active queue and also holds the unscheduled refactor backlog (the former `docs/13-refactor-todo.md`, consolidated into it 2026-12-10); `docs/archive/14-alpha-todo.md` is the archived Alpha v1 queue (historical, no new work). `docs/archive/11-health-todo.md` is historical and must not gain active work.
 - To-do item shape: `### [ ] A# — title`, one **Status** line (criterion, what landed, what remains), then 1–3 bullets with target files/`path:line` anchors and verification. Keep each bullet to 1–3 lines; no multi-paragraph history or repeated suite totals.
 - Completed items collapse to one line (`- [x] A# — title — outcome`) under an Archived heading. Accepted items keep their acceptance date.
 - Do not hardcode volatile test totals or tool counts unless a test/contract enforces them; link to the suite or record instead.

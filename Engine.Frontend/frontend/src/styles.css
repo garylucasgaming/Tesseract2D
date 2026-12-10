@@ -6403,6 +6403,84 @@ input[type="number"] {
   padding: 0 2px;
 }
 
+/* Inspector-parity widget rows on component cards (enumButtons, flagsMask,
+   colorPicker swatch, unit suffix). Compact variants of the inspector rows
+   (styles.css .inspector-enumbuttons-row etc.) sized for the fixed 20px
+   foreignObject field row: no wrap, clipped overflow, smaller type. */
+.sg-enumbuttons-row,
+.sg-flags-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sg-enumbuttons-row button {
+  flex: none;
+  max-width: 72px;
+  height: 14px;
+  padding: 0 5px;
+  overflow: hidden;
+  color: var(--t2d-text-muted);
+  border: 1px solid var(--border-muted);
+  border-radius: 5px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+  font: inherit;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sg-enumbuttons-row button.is-active {
+  color: var(--t2d-cyan);
+  border-color: var(--t2d-cyan);
+  background: rgba(36, 230, 255, 0.12);
+}
+
+.sg-flags-row .inspector-flag-option {
+  font-size: 8px;
+  letter-spacing: 0.03em;
+}
+
+.sg-flags-row input[type="checkbox"] {
+  width: 11px;
+  height: 11px;
+  margin: 0;
+  accent-color: var(--t2d-cyan);
+}
+
+.sg-field .sg-field-color {
+  flex: none;
+  width: 18px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--border-muted);
+  border-radius: 3px;
+  background: var(--bg-input);
+  cursor: pointer;
+}
+
+.sg-field .inspector-unit {
+  flex: none;
+}
+
+.sg-angle-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sg-angle-row .sg-field-input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Phase 3: context menu, add-type picker, inline rename. The menu mirrors the
    hierarchy tool's popup tokens (fixed, dark panel, active border, hover tint);
    danger items reuse the shared --danger-text/--border-danger tokens. */

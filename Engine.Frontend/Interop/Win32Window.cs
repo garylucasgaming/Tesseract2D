@@ -170,8 +170,12 @@ internal static class Win32Window
         // the OS move loop takes over, mirroring a native title-bar drag.
         RestoreIfMaximized(window);
 
+        // WebView2 158.0.4370.61 fail-fasts (0xC000041D user-callback exception)
+        // when the modal move loop starts re-entrantly inside a WebView2
+        // web-message callback. Post instead of SendMessage so the drag begins
+        // from the next normal pump iteration, outside the WebView2 callback.
         _ = ReleaseCapture();
-        _ = SendMessage(window, WM_NCLBUTTONDOWN, new IntPtr(HTCAPTION), IntPtr.Zero);
+        _ = PostMessage(window, WM_NCLBUTTONDOWN, new IntPtr(HTCAPTION), IntPtr.Zero);
     }
 
     public static void Minimize(IntPtr window)

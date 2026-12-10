@@ -18,7 +18,7 @@ This was a prioritized, dependency-ordered hardening list for the engine as it s
 | P0-1…P0-10 | Completed; recorded in git history |
 | P1-1, P1-1b | `Engine.Tests` + `Engine.Tests/TestContent/Fonts/` (see the suite) |
 | P1-2…P1-9 | Completed in engine/ECS/serialization |
-| P1-10 physics sync | Completed; collision-callback signature deferred to [13-refactor-todo.md](../13-refactor-todo.md) §4 |
+| P1-10 physics sync | Completed; collision-callback signature deferred — now BF8 in [15-beta-todo.md](../15-beta-todo.md) |
 | P2-1…P2-5 | Completed; now engine runtime (`Engine/Runtime/EngineContext.cs`, `GameHost.cs`, `SessionGlobals.cs`) |
 | P2-6 commands/dirty state | Alpha command surface + dirty work (see [14-alpha-todo.md](14-alpha-todo.md)) |
 | P2-7 inspector metadata | Alpha property-schema work / React Inspector (see [14-alpha-todo.md](14-alpha-todo.md)) |
@@ -36,6 +36,6 @@ This was a prioritized, dependency-ordered hardening list for the engine as it s
 
 - [00-status-and-scope.md](../00-status-and-scope.md) — canonical maturity/status
 - [14-alpha-todo.md](14-alpha-todo.md) — archived Alpha v1 queue
-- [13-refactor-todo.md](../13-refactor-todo.md) — non-scheduled backlog (P1-10 callback deferral)
+- [15-beta-todo.md](../15-beta-todo.md) — active queue (P1-10 callback deferral now BF8; former refactor backlog consolidated there)
 - [10-known-issues.md](../10-known-issues.md) — original issue source
 - [15-beta-todo.md](../15-beta-todo.md) — target features and scope decisions
