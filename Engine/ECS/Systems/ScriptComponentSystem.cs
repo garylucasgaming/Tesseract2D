@@ -22,26 +22,37 @@ namespace Engine.Core.ECS.Systems
             UsedInEditor = false;
         }
 
+        // BF28: GameObject → ScriptComponent pairs are resolved once and reused
+        // across frames instead of a GetComponent call per entity per frame. A
+        // pair is invalidated when its component detaches (DetachComponent
+        // nulls gameObject) or its entity leaves this system's warm cache
+        // (destroy cascade / editor bare delete / scene cache rebuild) —
+        // a stale pair can never outlive its owner.
+        private readonly Dictionary<GameObject, ScriptComponent> _scriptCache = new();
+        private readonly List<GameObject> _staleBuffer = new();
 
-        
+        /// <summary>BF28 diagnostic accessor: is this entity's script pair cached?</summary>
+        public bool HasCachedScript(GameObject gameObject) => _scriptCache.ContainsKey(gameObject);
 
         public override void Update(HashSet<GameObject> gameObjects, float deltaTime)
         {
+            PruneStalePairs(gameObjects);
 
             foreach(var gameObject in gameObjects)
-            {   
-                
-                var comp = gameObject.GetComponent<ScriptComponent>();
+            {
+                if(!TryGetCachedScript(gameObject, out var comp))
+                    continue;
+
                 if(!gameObject.isActive)
                 {
-                   
+
                     if(comp.hasStarted)
                     {
                         comp.hasStarted = false;
                     }
                 }
 
-                
+
                 if(!comp.hasStarted && gameObject.isActive)
                 {
                     comp.Start();
@@ -54,15 +65,48 @@ namespace Engine.Core.ECS.Systems
 
                     comp.Update();
                 }
-                
-               
-                
+            }
+        }
 
+        // BF28: drops pairs whose entity left the warm cache or whose component
+        // detached. Runs every frame over the cached set (a few hundred pairs
+        // at most) with no GetComponent calls.
+        private void PruneStalePairs(HashSet<GameObject> currentEntities)
+        {
+            if(_scriptCache.Count == 0)
+                return;
 
-
+            _staleBuffer.Clear();
+            foreach(var pair in _scriptCache)
+            {
+                if(!currentEntities.Contains(pair.Key) || pair.Value.gameObject == null)
+                    _staleBuffer.Add(pair.Key);
             }
 
+            foreach(var stale in _staleBuffer)
+                _scriptCache.Remove(stale);
+        }
 
+        // BF28: returns the cached pair or resolves and caches it. Returns
+        // false when the entity has no live ScriptComponent.
+        private bool TryGetCachedScript(GameObject gameObject, out ScriptComponent script)
+        {
+            if(_scriptCache.TryGetValue(gameObject, out var cached) && cached.gameObject != null)
+            {
+                script = cached;
+                return true;
+            }
+
+            var resolved = gameObject.GetComponent<ScriptComponent>();
+            if(resolved == null || resolved.gameObject == null)
+            {
+                script = null!;
+                return false;
+            }
+
+            _scriptCache[gameObject] = resolved;
+            script = resolved;
+            return true;
         }
     }
 }

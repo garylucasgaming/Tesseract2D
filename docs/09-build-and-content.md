@@ -1,16 +1,15 @@
 # 09 — Build & Content
 
-**Status:** `Partial` (core, editor, content builder, Desktop boot/CI, auto backend content build on project open in Photino host, Windows DesktopGL packaging); `Stub` (iOS/Android hosts, `Engine.Gameplay`); `Experimental` (Web, Multiplatform); `Unused/WIP` (`GISM`, `BuildContent.targets`).
+**Status:** `Partial` (core, editor, content builder, Desktop boot/CI, auto backend content build on project open in Photino host, Windows DesktopGL packaging); `Stub` (iOS/Android hosts, `Engine.Gameplay`); `Experimental` (Web, Multiplatform); `Unused/WIP` (`GISM`).
 
 ## 1. Solutions & Projects
 
-- **Solutions:** `Tesseract2D.sln` (14 projects; excludes `Engine.Multiplatform` and `GISM`); `Editor/Editor.sln` (`Engine.Editor`); `Engine.Web/Engine.Web.sln` (`Engine.Web`); `Engine.Multiplatform/Engine.Multiplatform.sln` (isolated KNI experiment). `SolutionGenerator` writes per-project `<Project>.sln` + `Source/<Name>.Gameplay` + `Source/<Name>.Desktop` (`Engine/Serialization/SolutionGenerator.cs:23-190`).
+- **Solutions:** `Tesseract2D.sln` (13 projects; excludes `Engine.Multiplatform` and `GISM`); `Engine.Web/Engine.Web.sln` (`Engine.Web`); `Engine.Multiplatform/Engine.Multiplatform.sln` (isolated KNI experiment). `SolutionGenerator` writes per-project `<Project>.sln` + `Source/<Name>.Gameplay` + `Source/<Name>.Desktop` (`Engine/Serialization/SolutionGenerator.cs:23-190`). The `Editor/Editor.sln` WinForms solution was removed with the editor (2026-12-11).
 - **No FNA exists in this repo.** Web/Multiplatform use KNI/nkast `4.2.9001`; everything else uses MonoGame `3.8.x`. `GISM/` is abandoned—do not build or extend.
 
 | Project | Target / Output | Dependencies & Role |
 |---|---|---|
 | `Engine.Core` | `net8.0` library | MonoGame.Framework.DesktopGL `3.8.*`, Aether.Physics2D `2.2.0`, NLua, Tommy, YamlDotNet (`Engine/Engine.Core.csproj:3-17`). |
-| `Engine.Editor` | `net8.0-windows` WinExe | MonoGame.Forms.DX `3.2.1`, references `Engine.Content` + `Engine.Core` (`Editor/Engine.Editor.csproj:3-27`). |
 | `Engine.Content` | `net8.0` Exe | MonoGame.Framework.Content.Pipeline `3.8.5-preview.*`, references `Engine.Core` (`Engine.Content/Engine.Content.csproj:2-27`). |
 | `Engine.Desktop.Host` | `net8.0` library | Reusable DesktopGL shell (`DesktopGame`, `MonoGameFrameRenderer`, `DesktopLogFile`, `Engine.Desktop.Host/DesktopGame.cs:46-162`). |
 | `Engine.Desktop` | `net8.0` WinExe | Sample CLI wrapper over `Engine.Desktop.Host` (`Engine.Desktop/Program.cs:1-10`). |
@@ -26,16 +25,15 @@
 ```powershell
 ./scripts/build.ps1
 dotnet run --project Engine.Frontend/Engine.Frontend.csproj
-dotnet run --project Editor/Engine.Editor.csproj
 ```
 
 ## 3. Content Pipeline & Packaging
 
 - **`DynamicBuilder` (`Engine.Content/Builder/DynamicBuilder.cs:29-56`):** Includes `*`, `""`, `*.spritefont`, and `IncludeCopy` for `*.yml`, `*.cs`, `*.scene`, `*.prefab`, `*.data` (`*.database` is omitted; `*.lua` commented out).
-- **Invocation & Paths:** Both WinForms (`Editor/Form1.cs:388-420`) and Photino (`EditorContentBuildService.cs:50-127`, triggered on project open via `EditorBackendHost.cs:223-298`) set `WorkingDirectory` = `SourceDirectory` = `<project>/Content/Assets`, `OutputDirectory` = `<project>/Content/Bin`, `Platform` = `DesktopGL`, while runtime `Content.RootDirectory` is `<project>/Content/Bin/Content` and `AssetManager.GetAbsolutePhysicalPath` expects `<BinPath>/Content/Assets/<type>/<key>.xnb` (`Engine/Utilities/AssetManager.cs:105-121`).
+- **Invocation & Paths:** The Photino host (`EditorContentBuildService.cs:50-127`, triggered on project open via `EditorBackendHost.cs:223-298`) sets `WorkingDirectory` = `SourceDirectory` = `<project>/Content/Assets`, `OutputDirectory` = `<project>/Content/Bin`, `Platform` = `DesktopGL`, while runtime `Content.RootDirectory` is `<project>/Content/Bin/Content` and `AssetManager.GetAbsolutePhysicalPath` expects `<BinPath>/Content/Assets/<type>/<key>.xnb` (`Engine/Utilities/AssetManager.cs:105-121`). The original WinForms invocation (`Editor/Form1.cs:388-420`) is archived at [archive/07-editor-internals.md](archive/07-editor-internals.md).
 - **Dev-Branch Hot Content Pipeline (`Experimental`):** Author's out-of-tree MonoGame dev branch auto-registers new project files in `.mgcb` and hot-reloads assets without project rebuilds. `Engine/Utilities/MockGame.cs` exists solely to satisfy that loader's `Game` parameter—do not delete or wire it.
 - **Editor Packaging (`Build` tool):** `build.run { target: "desktopgl" }` runs `EditorContentBuildService`, recreates `<project>/Build/desktopgl`, and executes `dotnet publish <project>/Source/<Name>.Desktop/<Name>.Desktop.csproj -c Release -o <project>/Build/desktopgl` (`Editor.Backend/Builds/ProjectBuildService.cs`). Content build errors log without aborting publish.
-- **Dead Config:** `Engine.Content/BuildContent.targets` (`___SafeGameName___` placeholders) is unimported; checked-in mobile/multiplatform `.mgcb` files are empty.
+- **Dead Config (resolved, BF21):** the unimported `Engine.Content/BuildContent.targets` (`___SafeGameName___` placeholders) was deleted on 2026-12-10; checked-in mobile/multiplatform `.mgcb` files are empty.
 
 ## See also
 

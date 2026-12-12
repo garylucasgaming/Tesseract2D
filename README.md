@@ -15,8 +15,8 @@ A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** f
 | [04 — Databases & DataComponents](docs/04-databases.md) | The ScriptableObject-analogue data system |
 | [05 — Runtime](docs/05-runtime.md) | Boot flow, runtime services, and what is not yet wired up |
 | [06 — Authoring Guide](docs/06-authoring-guide.md) | Writing components, systems, scripts, managers, and data in C# and YAML |
-| [07 — Editor Internals](docs/07-editor-internals.md) | How the WinForms editor is built and how it touches the engine |
-| [08 — React Editor Boundary](docs/08-react-editor-boundary.md) | What a non-WinForms editor would need from the engine |
+| [07 — Editor Internals (archived)](docs/archive/07-editor-internals.md) | Historical: how the removed WinForms editor touched the engine (BF32, 2026-12-11) |
+| [08 — React Editor Boundary](docs/08-react-editor-boundary.md) | The Photino/React host, the sole editor: what it needs from the engine |
 | [09 — Build & Content](docs/09-build-and-content.md) | Solutions, build targets, prerequisites, content pipeline |
 | [10 — Known Issues](docs/10-known-issues.md) | Consolidated gotchas with source citations |
 | [11 — Engine Health TODO](docs/archive/11-health-todo.md) | Archived hardening pass; no active work |
@@ -30,7 +30,7 @@ A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** f
 ```text
 Engine/                  Engine.Core — the actual engine (class library, net8.0)
 Engine.Content/          MonoGame content builder tool
-Editor/                  WinForms editor (net8.0-windows, MonoGame.Forms.DX)
+Editor/                  Removed 2026-12-11 (BF32 — WinForms editor deleted; see docs/archive/07-editor-internals.md)
 Engine.Gameplay/         Placeholder game project (nearly empty)
 Engine.Desktop.Host/     Reusable DesktopGL game shell (project/content/gameplay/manifest boot)
 Engine.Desktop/          Checked-in sample DesktopGL exe wrapping Engine.Desktop.Host
@@ -49,7 +49,7 @@ The real engine code lives in `Engine/`. The platform folders are mostly wrapper
 
 ## Two framework stacks
 
-- **MonoGame 3.8.x** — `Engine.Core`, editor, Desktop, iOS, Android, content pipeline.
+- **MonoGame 3.8.x** — `Engine.Core`, the Photino/React editor, Desktop, iOS, Android, content pipeline.
 - **KNI/nkast 4.2.9001** — `Engine.Web` and `Engine.Multiplatform` only. **There is no FNA in this repository.**
 
 ## Quick orientation for newcomers

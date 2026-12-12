@@ -20,8 +20,8 @@ change `id` and `title` to make a project-local variant.
 
 - `files.list` — validate the target folder exists and list it after creation.
 - `files.createScript` — create one file from the repository templates under
-  `Editor/Templates/.cs/*.tmpl` (C# kinds) or
-  `Editor/Templates/.spritefont/Font.spritefont` (New Font). Lua is not offered:
+  `Editor.Backend/Templates/.cs/*.tmpl` (C# kinds) or
+  `Editor.Backend/Templates/.spritefont/Font.spritefont` (New Font). Lua is not offered:
   it was never active in the frozen WinForms editor and stays out of Alpha scope.
 - `assets.navigate` — after creation (and via each "Created at" entry button),
   asks the Assets browser to navigate to the containing folder and select the

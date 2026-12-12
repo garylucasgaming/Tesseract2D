@@ -1,5 +1,6 @@
 ﻿using Microsoft.Xna.Framework.Content.Pipeline;
 using Microsoft.Xna.Framework.Content.Pipeline.Processors;
+using Engine.Core.Runtime;
 using MonoGame.Framework.Content.Pipeline.Builder;
 using System;
 using System.Collections.Generic;
@@ -17,15 +18,6 @@ namespace Engine.Content.Builder
         {
             _targetAssetFolder = projectAssetFolder;
         }
-
-        public ContentBuilderParams contentCollectionArgs = new ContentBuilderParams()
-        {
-            Mode = ContentBuilderMode.Builder,
-            WorkingDirectory = $"{AppContext.BaseDirectory}../../../", // path to where your content folder can be located
-            SourceDirectory = "Engine.Content/Assets", // Not actually needed as this is the default, but added for reference
-            Platform = TargetPlatform.DesktopGL
-
-        };
 
         public override IContentCollection GetContentCollection()
         {
@@ -62,18 +54,20 @@ namespace Engine.Content.Builder
             content.Exclude<WildcardRule>("*.svn");
 
             //include copy
-            content.IncludeCopy<WildcardRule>("*.yml");
-            
+            // Raw data-asset copies (BF20) come from the central engine-side list
+            // (RawAssetExtensions): the runtime loads these by folder-scan or
+            // direct file reads, so a built game needs them verbatim in its
+            // content root. Raw copy only — never compiled to XNB. New
+            // extensions are added once, in Engine/Runtime/RawAssetExtensions.cs.
+            foreach (var pattern in RawAssetExtensions.GetIncludeCopyPatterns())
+            {
+                content.IncludeCopy<WildcardRule>(pattern);
+            }
 
             content.IncludeCopy<WildcardRule>("*.cs");
 
             //content.IncludeCopy<WildcardRule>("*.lua");
 
-            content.IncludeCopy<WildcardRule>("*.scene");
-
-            content.IncludeCopy<WildcardRule>("*.prefab");
-
-            content.IncludeCopy<WildcardRule>("*.data");
             return content;
         }
     }

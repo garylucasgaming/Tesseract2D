@@ -14,7 +14,7 @@ namespace Engine.Core.Serialization
     /// </summary>
     public sealed class GameplayInputActionMapDto
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        public int Version { get; set; } = GameplayInputActionMapSerializer.LegacyFormatVersion;
         public List<GameplayInputActionDto> Actions { get; set; } = new();
     }
 
@@ -62,7 +62,7 @@ namespace Engine.Core.Serialization
     public static class GameplayInputActionMapSerializer
     {
         public const int FormatVersion = 2;
-        private const int LegacyFormatVersion = 1;
+        public const int LegacyFormatVersion = 1;
 
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)

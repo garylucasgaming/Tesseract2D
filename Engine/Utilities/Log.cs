@@ -18,6 +18,22 @@ namespace Engine.Core.Utilities
     //global utility for handling engine wide diagnostic logging, bridges directly into the winforms editor ui console. 
     public static class Log
     {
+        // BF28 verbosity gate for high-frequency, per-event diagnostic lines
+        // (per-contact collision logs and similar). OFF by default so chatty
+        // per-event lines cannot churn the editor console's fixed log buffer.
+        // Enable with the TESSERACT2D_VERBOSE environment variable ("1" or
+        // "true"), read exactly one time in the static initializer — same
+        // env-gate pattern as FrameProfiler (Engine/Utilities/FrameProfiler.cs).
+        // Nothing in Engine.Core depends on the editor. Tests and tools may
+        // assign the field directly, like FrameProfiler.Enabled.
+        public static bool Verbose = ReadVerboseFromEnvironment();
+
+        private static bool ReadVerboseFromEnvironment()
+        {
+            var raw = Environment.GetEnvironmentVariable("TESSERACT2D_VERBOSE");
+            return raw is "1" or "true" or "True" or "TRUE";
+        }
+
         // Logs a message with the specified severity level. binds to winforms event
         public static event Action<LogSeverity, string>? OnLogMessage;
 

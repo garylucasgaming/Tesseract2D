@@ -27,7 +27,14 @@ namespace Engine.Core.ECS.Components
             float hx = (_size.X / safePpm) / 2f;
             float hy = (_size.Y / safePpm) / 2f;
 
-            this.shape = new PolygonShape(PolygonTools.CreateRectangle(hx, hy), Density);
+            // Offset is in pixels relative to the GameObject's transform origin, same
+            // units as Size; converted to body-local meters so the box is centered on it.
+            var vertices = PolygonTools.CreateRectangle(hx, hy);
+            var offsetInMeters = Offset / safePpm;
+            for(int i = 0; i < vertices.Count; i++)
+                vertices[i] += offsetInMeters;
+
+            this.shape = new PolygonShape(vertices, Density);
         }
     }
 }

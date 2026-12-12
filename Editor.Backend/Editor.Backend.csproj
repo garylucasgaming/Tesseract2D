@@ -13,10 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\Editor\Templates\.cs\*.tmpl" Link="Templates\.cs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\Editor\Templates\.spritefont\*.spritefont" Link="Templates\.spritefont\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\Editor\Templates\.fx\*.fx" Link="Templates\.fx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\Editor\Templates\.shaderfx\*.shaderfx" Link="Templates\.shaderfx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Templates\.cs\*.tmpl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Templates\.spritefont\*.spritefont" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Templates\.fx\*.fx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Templates\.shaderfx\*.shaderfx" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Graphs\NodeTypes\*.nodetype.yaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

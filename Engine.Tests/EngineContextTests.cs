@@ -38,4 +38,32 @@ public sealed class EngineContextTests
             Path.Combine(root, "Content", "Assets", "Scenes", "Main.scene"),
             context.ResolveToAbsolutePath("Content/Assets/Scenes/Main.scene"));
     }
+
+    [Fact]
+    public void BinPathDerivesFromCanonicalProjectPaths()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "t2d-context-" + Guid.NewGuid().ToString("N"));
+        var manifest = new Engine.Core.Serialization.ProjectManifest
+        {
+            ProjectName = "Demo",
+            Content = new Engine.Core.Serialization.ContentSettingsDto
+            {
+                ContentRoot = "GameContent",
+            },
+        };
+        var context = new EngineContext
+        {
+            CurrentProjectRoot = root,
+            CurrentProjectManifest = manifest,
+        };
+
+        // Builder output and runtime root must agree even when the manifest
+        // overrides the content root.
+        Assert.Equal(Path.Combine(root, "GameContent", "Bin"), context.BinPath);
+        Assert.Equal(ProjectPaths.GetContentBinPath(root, manifest), context.BinPath);
+        Assert.Equal(
+            Path.Combine(root, "GameContent", "Bin", "Content"),
+            ProjectPaths.GetContentRuntimeRoot(root, manifest));
+        Assert.Equal(string.Empty, ProjectPaths.GetContentBinPath(string.Empty, null));
+    }
 }

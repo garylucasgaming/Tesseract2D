@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using Engine.Core.ECS.Attributes;
 using Engine.Core.Utilities;
@@ -15,7 +16,7 @@ namespace Engine.Core.ECS.Components
     /// runtime — the mask is an asset texture, so the LightingSystem draws
     /// it directly and never adds it to its gradient cache.
     /// </summary>
-    public class TextureLight2D : GameComponent, ILight2D
+    public class TextureLight2D : GameComponent, ILight2D, IAssetUser
     {
         /// <summary>Light tint (0–1 RGB).</summary>
         [ColorPicker]
@@ -118,6 +119,19 @@ namespace Engine.Core.ECS.Components
             }
 
             IsTextureLoaded = true;
+        }
+
+        // BF35: light-mask key + release for the scene-boundary sweep.
+        public IEnumerable<string> EnumerateAssetKeys()
+        {
+            if (!string.IsNullOrWhiteSpace(TexturePath))
+                yield return AssetManager.GetContentRelativePath(TexturePath, AssetType.Texture);
+        }
+
+        public void ReleaseLoadedAssets()
+        {
+            Texture = null;
+            IsTextureLoaded = false;
         }
     }
 }

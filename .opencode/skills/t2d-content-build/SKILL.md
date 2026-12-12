@@ -9,7 +9,7 @@ Read `docs/09-build-and-content.md` only if you need specific build or content-p
 
 ## Build & target rules
 
-- .NET 8 SDK (`global.json`) is used for main projects; the editor is `net8.0-windows` (WinForms + `MonoGame.Forms.DX`).
+- .NET 8 SDK (`global.json`) is used for main projects. The WinForms editor was removed 2026-12-11 (BF32); the editor is the Photino/React host (`Engine.Frontend` + `Editor.Backend`).
 - DesktopGL is the only Alpha target. Build individual `.csproj` files—do not run `dotnet build Tesseract2D.sln` on Windows if .NET 9 iOS/Android workloads are absent.
 - `Engine.Web` and `Engine.Multiplatform` are isolated KNI/nkast experiments with no `Engine.Core` reference.
 

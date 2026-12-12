@@ -114,6 +114,17 @@ namespace Engine.Core.ECS
         [HideInInspector]
         public Action<GameObject>? AfterCollisionEvent;
 
+        // Contact-payload variants; the other collider is resolved via the other fixture's Tag,
+        // which Initialize sets to the owning ColliderComponent.
+        [HideInInspector]
+        public Action<CollisionContact>? OnCollisionEnterContactEvent;
+        [HideInInspector]
+        public Action<CollisionContact>? OnCollisionExitContactEvent;
+        [HideInInspector]
+        public Action<CollisionContact>? BeforeCollisionContactEvent;
+        [HideInInspector]
+        public Action<CollisionContact>? AfterCollisionContactEvent;
+
         /// <summary>
         /// Deferred shape-creation logic implemented by box, circle, or polygon sub-types.
         /// </summary>
@@ -135,6 +146,10 @@ namespace Engine.Core.ECS
             // 2. 💡 FIXED: Assign the newly created fixture back to our tracker!
             collider = body.CreateFixture(shape);
 
+            // Tag the fixture so CollisionContact can resolve the owning collider
+            // of the other fixture in a pair.
+            collider.Tag = this;
+
             // 3. Apply settings configured in Editor
             collider.CollisionCategories = _collisionCategory;
             collider.CollidesWith = _collisionMask;
@@ -149,26 +164,59 @@ namespace Engine.Core.ECS
             collider.OnSeparation += OnCollisionExit;
         }
 
+        /// <summary>
+        /// Destroy-time unhook (leak/ghost-callback fix): a destroyed collider
+        /// must stop receiving fixture callbacks. The fixture itself dies with
+        /// the entity's body — the physics system removes that body from the
+        /// world on the next tick (outside the Step, since Destroy can run
+        /// inside a collision callback where Aether forbids structural world
+        /// changes). Dropping the delegates and references here is safe even
+        /// mid-Step and keeps them from outliving the component.
+        /// </summary>
+        public override void OnDestroy()
+        {
+            if(collider != null)
+            {
+                collider.BeforeCollision -= BeforeCollision;
+                collider.AfterCollision -= AfterCollision;
+                collider.OnCollision -= OnCollisionEnter;
+                collider.OnSeparation -= OnCollisionExit;
+            }
+
+            collider = null!;
+            physicsBody = null!;
+            base.OnDestroy();
+        }
+
         private void OnCollisionExit(Fixture sender, Fixture other, Contact contact)
         {
             OnCollisionExitEvent?.Invoke(gameObject);
+            OnCollisionExitContactEvent?.Invoke(new CollisionContact(other, contact));
         }
 
         private bool OnCollisionEnter(Fixture sender, Fixture other, Contact contact)
         {
-            Log.Info($"[Collision Event] {gameObject.Name} collided with body at {other.Body.Position*64}");
+            // BF28: per-contact lines fire for every contact, every physics
+            // step, and flooded the editor console's 500-line log buffer.
+            // Silent by default; enable the verbosity gate (env
+            // TESSERACT2D_VERBOSE, or Log.Verbose in code) to restore them.
+            if(Log.Verbose)
+                Log.Info($"[Collision Event] {gameObject.Name} collided with body at {other.Body.Position*64}");
             OnCollisionEnterEvent?.Invoke(gameObject);
+            OnCollisionEnterContactEvent?.Invoke(new CollisionContact(other, contact));
             return true;
         }
 
         private void AfterCollision(Fixture sender, Fixture other, Contact contact, ContactVelocityConstraint impulse)
         {
             AfterCollisionEvent?.Invoke(gameObject);
+            AfterCollisionContactEvent?.Invoke(new CollisionContact(other, contact));
         }
 
         private bool BeforeCollision(Fixture sender, Fixture other)
         {
             BeforeCollisionEvent?.Invoke(gameObject);
+            BeforeCollisionContactEvent?.Invoke(new CollisionContact(other, contact: null));
             return true;
         }
     }

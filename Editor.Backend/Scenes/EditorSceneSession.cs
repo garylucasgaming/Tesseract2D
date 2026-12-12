@@ -1,5 +1,6 @@
 using System.Reflection;
 using Editor.Backend.Projects;
+using Editor.Backend.Serialization;
 using Editor.Backend.Session;
 using Editor.Backend.Settings;
 using Editor.Backend.Viewport;
@@ -36,6 +37,14 @@ public sealed class EditorSceneSession
     private string _viewportMode = ViewportToolModes.Translate;
     private string? _snapshotPath;
 
+    /// <summary>
+    /// Recovery records of lenient opens (scene files, sibling map files,
+    /// database files). Retained until the recovered file is backed up as
+    /// <c>&lt;file&gt;.bak</c> (original bytes) before its next save, or a clean
+    /// reload of the same scene replaces the record.
+    /// </summary>
+    private readonly RecoveredLoadRegistry _recoveredLoads = new();
+
     public EditorSceneSession(
         UserSettingsService settings,
         Func<IInputSource>? inputSourceFactory = null,
@@ -56,6 +65,13 @@ public sealed class EditorSceneSession
     {
         get { lock (_frameLock) return _simulationMode; }
     }
+
+    /// <summary>
+    /// Registry the scene/database save paths consult to back up recovered
+    /// files before overwriting them; also where lenient opens retain their
+    /// recovery reports.
+    /// </summary>
+    public RecoveredLoadRegistry RecoveredLoads => _recoveredLoads;
 
     public string ViewportMode
     {
@@ -522,6 +538,7 @@ public sealed class EditorSceneSession
         }
 
         var fullPath = ResolveFullPath(_rootPath!, _activeScenePath!);
+        ProtectRecoveredFiles(fullPath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         SceneSerializer.SaveScene(_host!.Scene!, fullPath);
         _dirty?.MarkClean(source);
@@ -866,7 +883,7 @@ public sealed class EditorSceneSession
             session,
             scene,
             playModeActive,
-            Path.Combine(ProjectLayout.GetContentPath(rootPath, manifest), "Bin", "Content"),
+            ProjectPaths.GetContentRuntimeRoot(rootPath, manifest),
             selectedId,
             gizmoMode);
         return true;
@@ -1288,13 +1305,70 @@ public sealed class EditorSceneSession
         var host = new GameHost(context, session, _viewportRenderer);
         try
         {
-            _ = host.LoadScene(fullPath);
+            var scene = host.LoadScene(fullPath, database: null, out var recoveries);
+            RetainSceneRecoveries(fullPath, recoveries);
             return host;
         }
         catch
         {
             host.Shutdown();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Retains the recovery reports of a lenient scene open (scene file, sibling
+    /// map files, scene-loaded databases) and reports the recovery to the user
+    /// through the built-in Log — the React console receives it as
+    /// LogEntryReceived events via the LogBridge. The per-note messages were
+    /// already logged by the loaders during the load; this adds one summary line
+    /// per recovered file. A clean (non-recovered) reload drops any stale record
+    /// for the scene file.
+    /// </summary>
+    private void RetainSceneRecoveries(string sceneFullPath, List<LoadRecoveryReport>? recoveries)
+    {
+        if (recoveries is { Count: > 0 })
+        {
+            _recoveredLoads.Retain(recoveries);
+            foreach (var report in recoveries)
+            {
+                Log.Warning(
+                    $"[SceneSession] '{report.SourcePath}' loaded with {report.Notes.Count} recovery note(s); the original file will be backed up as '<file>.bak' before its next save.",
+                    source: "SceneSession",
+                    category: "Scene",
+                    data: new Dictionary<string, object?>
+                    {
+                        ["sourcePath"] = report.SourcePath,
+                        ["recoveryNotes"] = report.Notes,
+                    });
+            }
+        }
+        else
+        {
+            _recoveredLoads.Clear(sceneFullPath);
+        }
+    }
+
+    /// <summary>
+    /// Before the upcoming save overwrites the scene file and the sibling map
+    /// files the serializer rewrites, backs up every file that still has a
+    /// pending recovery record with its ORIGINAL load-time bytes.
+    /// </summary>
+    private void ProtectRecoveredFiles(string sceneFullPath)
+    {
+        _recoveredLoads.PrepareSave(sceneFullPath);
+
+        var scene = _host?.Scene;
+        var sceneDir = Path.GetDirectoryName(sceneFullPath);
+        if (scene is null || string.IsNullOrEmpty(sceneDir))
+        {
+            return;
+        }
+
+        foreach (var map in scene.SceneMaps)
+        {
+            var mapPath = Path.Combine(sceneDir, SceneSerializer.GetMapFileName(scene.SceneName, map.MapName));
+            _recoveredLoads.PrepareSave(mapPath);
         }
     }
 

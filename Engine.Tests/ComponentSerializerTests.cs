@@ -78,4 +78,61 @@ public class ComponentSerializerTests
         Assert.Equal(nameof(PrimitiveFixtureComponent), target.OnActivate.TargetComponentTypeName);
         Assert.Equal("Ping", target.OnActivate.MethodName);
     }
+
+    // Regression: the old Convert.ChangeType probe threw a first-chance
+    // InvalidCastException for every Guid member on every component (both the
+    // string and non-IConvertible payload variants) which the per-member catch
+    // swallowed — an exception storm during Database/TileMap/Scene loads.
+    [Fact]
+    public void GuidMemberImportParsesStringFormWithoutExceptions()
+    {
+        var id = Guid.NewGuid();
+        var source = new FixtureTileDataComponent { AssetID = id, DisplayName = "row" };
+
+        var exported = ComponentSerializer.ExportComponent(source);
+        Assert.Equal(id.ToString(), exported["AssetID"]);
+
+        var target = new FixtureTileDataComponent { AssetID = Guid.NewGuid() };
+        ComponentSerializer.ImportComponent(target, exported);
+        Assert.Equal(id, target.AssetID);
+        Assert.Equal("row", target.DisplayName);
+
+        // Direct helper: the happy path throws no exception (previously
+        // Convert.ChangeType(string, typeof(Guid)) always threw).
+        Assert.True(ComponentSerializer.ImportValue(typeof(Guid), id.ToString(), out var parsed));
+        Assert.Equal(id, parsed);
+        Assert.True(ComponentSerializer.ImportValue(typeof(Guid), id, out var direct));
+        Assert.Equal(id, direct);
+    }
+
+    [Fact]
+    public void MalformedGuidMemberFailsWithoutException()
+    {
+        var fallback = Guid.NewGuid();
+        var target = new FixtureTileDataComponent { AssetID = fallback };
+
+        // Malformed value: member is skipped, identical to the old
+        // throw-and-swallow recovery path (no value is written).
+        ComponentSerializer.ImportComponent(
+            target,
+            new Dictionary<string, object> { ["AssetID"] = "not-a-guid" });
+        Assert.Equal(fallback, target.AssetID);
+
+        Assert.False(ComponentSerializer.ImportValue(typeof(Guid), "not-a-guid", out var skipped));
+        Assert.Null(skipped);
+
+        // Non-IConvertible payload (reference dictionary) for a Guid member:
+        // previously "Object must implement IConvertible"; now no exception.
+        var refPayload = new Dictionary<string, string>
+        {
+            ["$ref"] = typeof(Engine.Core.ECS.GameObject).FullName!,
+            ["Id"] = Guid.NewGuid().ToString()
+        };
+        Assert.False(ComponentSerializer.ImportValue(typeof(Guid), refPayload, out var refSkipped));
+        Assert.Null(refSkipped);
+
+        // Null raw: matches the old ChangeType(null, T) -> null path.
+        Assert.True(ComponentSerializer.ImportValue(typeof(Guid), null!, out var nullValue));
+        Assert.Null(nullValue);
+    }
 }

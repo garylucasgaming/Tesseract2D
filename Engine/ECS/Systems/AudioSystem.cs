@@ -21,7 +21,7 @@ namespace Engine.Core.ECS.Systems
     /// Voices are per-component instances: the loaded <see cref="SoundEffect"/>
     /// stays owned by the <see cref="ContentManager"/> and is never disposed here.
     /// </summary>
-    public class AudioSystem : GameSystem, IDisposable
+    public class AudioSystem : GameSystem, IDisposable, IAssetUser
     {
         private sealed class AudioEntry
         {
@@ -315,6 +315,19 @@ namespace Engine.Core.ECS.Systems
             entry.Playback?.Dispose();
             entry.Playback = null;
             entry.Started = false;
+        }
+
+        // BF35: the bank is the asset user; the system just forwards so the
+        // scene-wide sweep walk (components + systems) reaches it uniformly.
+        public IEnumerable<string> EnumerateAssetKeys()
+        {
+            return _bank is IAssetUser user ? user.EnumerateAssetKeys() : Enumerable.Empty<string>();
+        }
+
+        public void ReleaseLoadedAssets()
+        {
+            if (_bank is IAssetUser user)
+                user.ReleaseLoadedAssets();
         }
     }
 }

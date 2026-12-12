@@ -4,9 +4,9 @@
 
 ## 1. Architecture & Threading
 
-- **Split:** Photino webview (`Engine.Frontend/frontend`) owns UI panels/forms; local .NET console host (`Engine.Frontend` + `Editor.Backend`) owns active scene, command catalog, DTOs, tool registry, and compilers/builders; an owned Win32/DesktopGL `Game` window renders the native viewport (`FrontendGame.cs:113-190`, `ViewportWindowCoordinator.cs:65-94`). `Engine.Frontend` has **no direct `Engine.Core`, `Engine.Content`, or WinForms reference** (`Engine.Frontend.csproj:17-19`).
+- **Split:** Photino webview (`Engine.Frontend/frontend`) owns UI panels/forms; local .NET console host (`Engine.Frontend` + `Editor.Backend`) owns active scene, command catalog, DTOs, tool registry, and compilers/builders; an owned Win32/DesktopGL `Game` window renders the native viewport (`FrontendGame.cs:113-190`, `ViewportWindowCoordinator.cs:65-94`). `Engine.Frontend` has **no direct `Engine.Core` or `Engine.Content` reference** (`Engine.Frontend.csproj:17-19`).
 - **Transport:** Photino message bridge (`BackendBridge.cs:36`, `bridge.js:65`) carrying typed command/event envelopes and viewport-slot geometry (`EditorShell.jsx:95-131`, `EditorShellController.cs:70-99`). Native log delivery quiet-gap dedupes (1s window, max 256 keys; `log.replay` unaffected, `BackendBridge.cs:14-22`, `:127-177`).
-- **Threading & State:** Viewport runs on a background thread (`Engine.Frontend/Program.cs:115-172`) calling `GameHost.Update`/`TickUpdate`/`Render`; `CommandDispatcher.DispatchAsync` runs synchronously on the Photino thread (`CommandDispatcher.cs:61`). No locks are added (mirrors WinForms; concurrent mutation tracked in A12). Native tool windows are created/closed on Photino's loop thread and are generation-scoped so stale closes cannot tear down reopened tools (`ToolSession.cs:89-121`, `NativeToolClosePublisher.cs:7-41`).
+- **Threading & State:** Viewport runs on a background thread (`Engine.Frontend/Program.cs:115-172`) calling `GameHost.Update`/`TickUpdate`/`Render`; `CommandDispatcher.DispatchAsync` runs synchronously on the Photino thread (`CommandDispatcher.cs:61`). No locks are added (mirrors the former WinForms host; concurrent mutation tracked in A12). Native tool windows are created/closed on Photino's loop thread and are generation-scoped so stale closes cannot tear down reopened tools (`ToolSession.cs:89-121`, `NativeToolClosePublisher.cs:7-41`).
 - **Editor-only state:** Theme preview, entity icons, and sibling order live in `UserSettingsDto` without mutating scene data; tool geometry merges into a freshly loaded settings DTO on write (`ToolSession.cs:273-290`).
 
 ## 2. Backend Ownership & DTO Rules
@@ -14,10 +14,10 @@
 | Responsibility | Owner / Anchor | Boundary Rule |
 |---|---|---|
 | Project context & scene | `EditorSceneSession` (`Editor.Backend/Scenes/EditorSceneSession.cs:12-81`, `:115-162`, `:588-627`) | Fresh headless context/`GameHost` per activation; exposes live frame snapshot (`ContentRoot` = `<content>/Bin/Content`). |
-| Selection & dirty state | `EditorSceneSession` (`:236-242`), `DirtyState` (`DirtyState.cs:18-31`), `TransactionScope` (`TransactionScope.cs:15-52`) | Single `selectedId` in flat ordered `SceneHierarchyDto`; explicit command transactions replace WinForms dirty flags. |
+| Selection & dirty state | `EditorSceneSession` (`:236-242`), `DirtyState` (`DirtyState.cs:18-31`), `TransactionScope` (`TransactionScope.cs:15-52`) | Single `selectedId` in flat ordered `SceneHierarchyDto`; explicit command transactions replace the former WinForms dirty flags. |
 | Play state | `SimulationCommands.cs:19-44`, `EditorSceneSession.cs:488-572` | Play saves canonical scene; Stop reloads it; mutating commands blocked while playing (`CommandDispatcher.cs:56-62`). |
 | Databases, maps, files, input | `Editor.Backend/{Databases,Maps,Files,Input}/` | Plain records/strings only; canonicalize paths (including reparse points) and hide links (`ProjectFileCommands.cs:28-35`, `:421-435`). |
-| Scripts & content build | `GameplayScriptService.cs:109-292`, `EditorContentBuildService.cs:50-127`, `EditorBackendHost.cs:223-298` | Collectible `AssemblyLoadContext` + `TypeResolver`; content build auto-triggers on project open (coalesced per root, failure-isolated). |
+| Scripts & content build | `GameplayScriptService.cs:109-292`, `EditorContentBuildService.cs:45-127`, `EditorBackendHost.cs:223-298` | Collectible `AssemblyLoadContext` + `TypeResolver`; content build auto-triggers on project open (coalesced per root, failure-isolated). |
 
 **DTO Rules:** Never send `GameObject`, `GameComponent`, `Database`, or `PropertyGrid` instances. Flatten references (`GameObject` → `Guid`, component → owner id + type name, database row → `AssetID`, `GameEvent` → entity id + component type + method). Hierarchy DTO is flat (`SceneEntityDto`: `id, parentId, order, depth, name, isActive, componentTypeNames`).
 
@@ -43,7 +43,7 @@
 
 **Events (`EditorEventTypes.cs:5-30`):** `ActiveSceneChanged`, `CommandFailed`, `DatabaseChanged`, `DirtyStateChanged`, `LogEntryReceived`, `MapPaintModeChanged`, `MapTileChanged`, `ProjectOpened`, `ProjectCreated`, `ProjectDeleted`, `ProjectFilesChanged`, `ProjectSettingsChanged`, `PropertyChanged`, `SceneHierarchyChanged`, `SceneLifecycleChanged`, `ScriptTypesReloaded`, `SelectionChanged`, `SettingsChanged`, `ThemePreviewChanged`, `SimulationStateChanged`, `ToolOpened`, `ToolClosed`, `ToolManifestsChanged`, `ToolsReloaded`, `TransformChanged`, `ViewportModeChanged`.
 
-Built-in tools (`Engine.Frontend/tools/builtins/`; list kept in the manifests themselves, 20 as of 2026-12-08 incl. `tool-wizard`): Hierarchy, Inspector, Database, Tilemap, Console, Input Actions, Assets, Preferences, Scripts, Managers & Systems, Build, SpriteEditor, and the later additions (curve-editor, timeline-editor, animation-tree, dialogue-editor, graph-editor, noise-editor, build additions, shader-preview, tool-wizard). Tier-3 handler assemblies are blocked in Alpha (`CommandDispatcher.cs:128-182`).
+Built-in tools (`Engine.Frontend/tools/builtins/`; list kept in the manifests themselves, 22 manifests as of 2026-12-10 incl. `tool-wizard`): Hierarchy, Inspector, Database, Tilemap, Console, Input Actions, Assets, Preferences, Scripts, Managers & Systems, Build, SpriteEditor, and the later additions (curve-editor, timeline-editor, animation-tree, dialogue-editor, graph-editor, noise-editor, build additions, shader-preview, tool-wizard). Tier-3 handler assemblies are blocked in Alpha (`CommandDispatcher.cs:128-182`).
 
 ## 5. Viewport & Known Limits
 
@@ -52,4 +52,4 @@ Built-in tools (`Engine.Frontend/tools/builtins/`; list kept in the manifests th
 
 ## See also
 
-[00-status-and-scope.md](00-status-and-scope.md) · [01-architecture.md](01-architecture.md) · [05-runtime.md](05-runtime.md) · [07-editor-internals.md](07-editor-internals.md) · [09-build-and-content.md](09-build-and-content.md) · [10-known-issues.md](10-known-issues.md) · [archive/14-alpha-todo.md](archive/14-alpha-todo.md)
+[00-status-and-scope.md](00-status-and-scope.md) · [01-architecture.md](01-architecture.md) · [05-runtime.md](05-runtime.md) · [archive/07-editor-internals.md](archive/07-editor-internals.md) · [09-build-and-content.md](09-build-and-content.md) · [10-known-issues.md](10-known-issues.md) · [archive/14-alpha-todo.md](archive/14-alpha-todo.md)

@@ -19,6 +19,21 @@ namespace Editor.Backend.SceneGraph;
 /// Entity GUID (GameObject id, "D" format) for layout keying and selection:
 /// GameObject nodes their own id, component nodes the owner's, systems/managers empty.
 /// </param>
+/// <param name="IsActive">
+/// Reserved: carried from the hierarchy projection but not consumed by any
+/// reader today (the React graph tool reads <see cref="Depth"/> only, and the
+/// hierarchy tool's <c>isActive</c> comes from the hierarchy DTO, not this
+/// one). Kept because this record serializes onto the editor bridge wire —
+/// removing it would change the JSON payload for no functional gain.
+/// </param>
+/// <param name="Order">
+/// Reserved: sibling ordering carried from the hierarchy projection (index
+/// within the parent for components; registration order for systems/managers).
+/// No consumer today (the graph tool lays out by <see cref="Depth"/>); kept
+/// for the same wire-compatibility reason as <see cref="IsActive"/>. If the
+/// graph tool ever needs deterministic sibling order, consume this instead of
+/// re-deriving it.
+/// </param>
 /// <param name="Detail">
 /// Kind-specific single-line summary: systems carry the update policy,
 /// managers the assembly name; GameObject/component nodes are empty.

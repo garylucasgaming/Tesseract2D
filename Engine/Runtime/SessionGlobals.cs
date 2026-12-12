@@ -40,6 +40,27 @@ namespace Engine.Core.Runtime
         public Camera2D EditorCamera { get; set; }
         public Viewport Viewport { get; set; }
 
+        /// <summary>
+        /// The game-wide (non-scene) state store (BF34). The host points this at
+        /// its <see cref="GameRuntime.GlobalState"/> store before the first
+        /// scene activates, so scripts and systems reach shared game state
+        /// through the session instance they were given — no statics. May be
+        /// null on sessions whose host has no GameRuntime.
+        /// </summary>
+        public GlobalStateStore? GlobalState { get; set; }
+
+        /// <summary>
+        /// Loud convenience accessor for script call sites: returns the wired
+        /// <see cref="GlobalState"/> store or throws naming the fix, so a
+        /// missing host wiring fails loudly at the call instead of surfacing
+        /// as a NullReference deep in gameplay code. Hosts keep wiring through
+        /// the nullable <see cref="GlobalState"/> property; this accessor is
+        /// for read paths that require the store to exist.
+        /// </summary>
+        public GlobalStateStore GlobalStateOrThrow =>
+            GlobalState ?? throw new InvalidOperationException(
+                "[SessionGlobals] GlobalState is null: host must wire GlobalState (point SessionGlobals.GlobalState at GameRuntime.GlobalState) before scripts read game state.");
+
         public void SetViewport(Viewport viewport)
         {
             Viewport = viewport;

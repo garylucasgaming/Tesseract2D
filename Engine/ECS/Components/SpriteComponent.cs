@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using Engine.Core.ECS.Attributes;
 using Microsoft.Xna.Framework;
@@ -6,6 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 using System.Reflection;
 using Engine.Core.Utilities;
 using Engine.Core.Runtime;
+using Engine.Core.ECS.Managers;
 using Microsoft.Xna.Framework.Content; // Added for [GISMIgnore]
 
 namespace Engine.Core.ECS.Components
@@ -21,7 +23,7 @@ namespace Engine.Core.ECS.Components
         UI = 3
     }
 
-    public class SpriteComponent : GameComponent
+    public class SpriteComponent : GameComponent, IAssetUser
     {
         [DisplayName("Is UI")]
          public bool isUI
@@ -36,7 +38,7 @@ namespace Engine.Core.ECS.Components
         // XNA internal graphics state and breaks. We ignore this completely and rely 
         // on TexturePath to reconstruct it during asset loading.
         [HideInInspector]
-        
+        [IgnoreAttribute]
         public Texture2D? Texture
         {
             get; set;
@@ -52,6 +54,10 @@ namespace Engine.Core.ECS.Components
             {
                 _texturePath = value;
                 isSpriteLoaded = false;
+                // Load-gating: a changed texture key must force the next
+                // load pass to run even though the version comparison is
+                // content-agnostic.
+                MarkLoadVersionDirty();
             }
         }
 
@@ -70,6 +76,7 @@ namespace Engine.Core.ECS.Components
             {
                 _normalMapPath = value;
                 isNormalMapLoaded = false;
+                MarkLoadVersionDirty();
                 // Clearing/changing the path drops the stale GPU texture; the
                 // next LoadSprite repopulates it (or leaves flat normals).
                 NormalMap = null;
@@ -88,9 +95,10 @@ namespace Engine.Core.ECS.Components
         [IgnoreAttribute]
         public bool isSpriteLoaded { get; set; } = false;
 
-        // The serializer naturally skips MulticastDelegates, but explicitly tagging it keeps intent clear.
-        
+        // Runtime-only callback: explicitly ignored so the serializer never
+        // warns about it (it does not naturally skip delegates on export).
         [HideInInspector]
+        [IgnoreAttribute]
         public Action<SpriteComponent>? onSpriteChanged;
 
         // Allows using a single master spritesheet for tiles/items/creatures
@@ -123,6 +131,23 @@ namespace Engine.Core.ECS.Components
         {
             OverrideTexture = null;
             OverrideSourceRectangle = null;
+        }
+
+        // Load-gating: a (re)enabled sprite may need its assets (re)loaded, so
+        // enabling bumps the scene's load version like a key change does.
+        public override void OnEnabled()
+        {
+            base.OnEnabled();
+            MarkLoadVersionDirty();
+        }
+
+        // Bumps the owning scene's load version (SystemsManager.ContentLoadVersion)
+        // so SpriteRenderSystem.LoadSprites re-runs its pass. No-op when the
+        // component is not attached to a scene yet (pre-attach construction /
+        // deserialization) — the AddComponent registration bump covers that.
+        private void MarkLoadVersionDirty()
+        {
+            gameObject?.ContextScene?.Systems?.MarkContentLoadDirty();
         }
 
       
@@ -215,6 +240,30 @@ namespace Engine.Core.ECS.Components
 
                 isNormalMapLoaded = true;
             }
+        }
+
+        // BF35: the scene-boundary asset sweep enumerates this sprite's content
+        // keys (sprite texture + normal map) and drops the cached instances so
+        // a re-activation reloads instead of serving disposed GPU textures.
+        public IEnumerable<string> EnumerateAssetKeys()
+        {
+            if (!string.IsNullOrWhiteSpace(TexturePath))
+                yield return AssetManager.GetContentRelativePath(TexturePath, AssetType.Texture);
+
+            if (!string.IsNullOrWhiteSpace(NormalMapPath))
+                yield return AssetManager.GetContentRelativePath(NormalMapPath, AssetType.Texture);
+        }
+
+        public void ReleaseLoadedAssets()
+        {
+            Texture = null;
+            SourceRectangle = null;
+            isSpriteLoaded = false;
+            NormalMap = null;
+            isNormalMapLoaded = false;
+            // Scene-boundary asset sweep: the released textures must be
+            // re-fetched by the next load pass.
+            MarkLoadVersionDirty();
         }
     }
 }

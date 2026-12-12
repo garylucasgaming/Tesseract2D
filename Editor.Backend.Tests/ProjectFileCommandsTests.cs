@@ -352,7 +352,7 @@ public sealed class ProjectFileCommandsTests
         }
         Assert.NotNull(root);
         var template = File.ReadAllText(
-            Path.Combine(root!.FullName, "Editor", "Templates", ".cs", "Script.tmpl"));
+            Path.Combine(root!.FullName, "Editor.Backend", "Templates", ".cs", "Script.tmpl"));
 
         var result = await fixture.DispatchAsync("files.createScript", new
         {

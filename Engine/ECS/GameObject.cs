@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json.Serialization; // Essential for protecting our hierarchy from JSON loops!
 using Engine.Core.ECS.Attributes;
 using Engine.Core.ECS.Components;
+using Engine.Core.Runtime;
 using Engine.Core.Utilities;
 
 
@@ -79,6 +80,24 @@ namespace Engine.Core.ECS
         [HideInInspector]
         public List<GameObject> Children { get; set; } = new List<GameObject>();
 
+        // O(1) membership mirror of Children for the AddChild/SetParent/
+        // RemoveChild relationship checks (the list scans were O(n) per
+        // call). The List stays the iterated/serialized source of truth; the
+        // set is maintained only by SetParent — the single mutation site for
+        // both structures.
+        [HideInInspector]
+        private readonly HashSet<GameObject> _childSet = new();
+
+        // BF27: bumped whenever this object's Children list structurally changes
+        // (SetParent attach/detach) or a component is added/removed (a child gaining a
+        // TransformComponent changes what the parent's cached child snapshot contains).
+        // TransformSystem keys its cached child lists off this counter instead of
+        // re-walking the hierarchy every frame. Per-instance state — no statics.
+        [HideInInspector]
+        public int HierarchyVersion { get; private set; }
+
+        internal void BumpHierarchyVersion() => HierarchyVersion++;
+
 
         // --- NEW: Frontloaded Core Components ---
 
@@ -125,7 +144,7 @@ namespace Engine.Core.ECS
         /// </summary>
         public void RemoveChild(GameObject child)
         {
-            if(child is null || !Children.Contains(child))
+            if(child is null || !_childSet.Contains(child))
                 return;
 
             // SetParent(null) detaches the old parent, writes ParentId, and fires ParentChangedEvent.
@@ -185,7 +204,12 @@ namespace Engine.Core.ECS
             // 1. Clean up old parent relationship if it exists
             if(Parent != null)
             {
-                Parent.Children.Remove(this);
+                // BF27: bump the old parent so its cached child snapshot (TransformSystem) rebuilds.
+                if(Parent.Children.Remove(this))
+                {
+                    Parent._childSet.Remove(this);
+                    Parent.BumpHierarchyVersion();
+                }
             }
 
             // 2. Assign the new parent reference and ID (handles null/root-level reset)
@@ -194,9 +218,12 @@ namespace Engine.Core.ECS
 
             if(newParent != null)
             {
-                if(!newParent.Children.Contains(this))
+                if(!newParent._childSet.Contains(this))
                 {
                     newParent.Children.Add(this);
+                    newParent._childSet.Add(this);
+                    // BF27: bump the new parent for the same reason.
+                    newParent.BumpHierarchyVersion();
                 }
 
                 var myTransform = this.GetComponent<TransformComponent>();
@@ -233,6 +260,15 @@ namespace Engine.Core.ECS
             newComponent.isEnabled = true;
             OnComponentAdded?.Invoke(this, newComponent);
 
+            // Load-gating: the next load pass (e.g. SpriteRenderSystem) must
+            // see the new component (a freshly added sprite/shader needs its
+            // assets loaded).
+            ContextScene?.Systems?.MarkContentLoadDirty();
+
+            // BF27: a child gaining a component (notably a TransformComponent) changes
+            // what its parent's cached child snapshot must contain.
+            Parent?.BumpHierarchyVersion();
+
             return newComponent;
         }
 
@@ -256,6 +292,13 @@ namespace Engine.Core.ECS
 
             // This instantly updates the EntityManager's buckets in real-time!
             OnComponentAdded?.Invoke(this, component);
+
+            // Load-gating: see the generic overload — the pass must see the
+            // new component.
+            ContextScene?.Systems?.MarkContentLoadDirty();
+
+            // BF27: see the generic overload — parent's cached child snapshot may change.
+            Parent?.BumpHierarchyVersion();
         }
 
         public T? GetComponent<T>() where T : GameComponent
@@ -346,6 +389,21 @@ namespace Engine.Core.ECS
             component.isEnabled = false;
             Components.Remove(storedKey);
             OnComponentRemoved?.Invoke(this, component);
+
+            // Load-gating: a removed sprite/shader leaves the pass's input
+            // set; the bump keeps the gated version honest even though the
+            // prune path handles the unhook itself.
+            ContextScene?.Systems?.MarkContentLoadDirty();
+
+            // BF27: parent's cached child snapshot may reference the detached component.
+            Parent?.BumpHierarchyVersion();
+
+            // BF15: triples elsewhere in the scene invoking this component type
+            // on this object just lost their target — clear them. Whole-object
+            // destruction is swept wholesale by EntityManager.RemoveEntity, so
+            // this only needs the component-shaped half of the sweep.
+            if(ContextScene != null)
+                GameEvent.SweepReferencesTo(this, component.GetType(), ContextScene.Entities.GetSerializableEntities());
         }
 
 

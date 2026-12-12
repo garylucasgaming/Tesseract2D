@@ -56,7 +56,10 @@ namespace Engine.Core.Serialization
 
     public class ProjectManifest
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        /// <summary>Pinned manifest schema version; the DTO default references this instead of SerializationVersion.Current.</summary>
+        public const int FormatVersion = 1;
+
+        public int Version { get; set; } = FormatVersion;
         public string EngineVersion { get; set; } = "1.0.0";
         public string ProjectName { get; set; } = "New Project";
         public string LastUsedScene { get; set; } = "";

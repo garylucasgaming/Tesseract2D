@@ -90,8 +90,16 @@ namespace Engine.Desktop.Host
             Log.Info($"[DesktopGL] Project root: {projectRoot ?? "(none)"}");
             LoadGameplayAssembly();
 
-            var renderer = new MonoGameFrameRenderer(GraphicsDevice, Content);
+            // BF35: the tracked manager records every runtime Load<T> (key,
+            // type, instance, estimated bytes) and shares the Game content's
+            // service provider + root, so the render passes see the same
+            // device and asset cache — only tracking/eviction are new. The
+            // host owns it; scene unload/switch paths sweep assets no active
+            // scene references anymore.
+            var trackedContent = new TrackedContentManager(Content.ServiceProvider, Content.RootDirectory);
+            var renderer = new MonoGameFrameRenderer(GraphicsDevice, trackedContent);
             _host = new GameHost(_context, _session, renderer);
+            _host.TrackedContent = trackedContent;
             _host.Initialize();
 
             var scenePath = _options.ScenePath;
@@ -206,13 +214,9 @@ namespace Engine.Desktop.Host
 
         private void ConfigureContentRoot(string projectRoot, ProjectManifest? manifest)
         {
-            // The editor compiles project content into <content>/Bin/Content and the
-            // live viewport loads from exactly that folder. The runtime does the same
-            // rather than guessing an exe-relative "Content" directory.
-            var contentRoot = Path.Combine(
-                ProjectLayout.GetContentPath(projectRoot, manifest),
-                "Bin",
-                "Content");
+            // Derives from ProjectPaths so the runtime loads from exactly the
+            // folder the content builder wrote (<contentRoot>/Bin/Content).
+            var contentRoot = ProjectPaths.GetContentRuntimeRoot(projectRoot, manifest);
 
             if(Directory.Exists(contentRoot))
             {

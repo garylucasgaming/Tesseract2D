@@ -27,6 +27,19 @@ namespace Engine.Core.ECS.Systems
         private HashSet<GameObject> cachedObjects = new HashSet<GameObject>();
         private readonly HashSet<ColliderComponent> initializedColliders = new HashSet<ColliderComponent>();
 
+        // BF28: body/transform pairs resolved once per entity and reused by
+        // every pass of the tick (three GetComponent pairs per entity per tick
+        // before). Invalidation: a detached component nulls its gameObject
+        // (GameObject.DetachComponent); an entity that is genuinely gone from
+        // the scene registry is dropped by the tick's prune pass, so a stale
+        // pair can never outlive its owner — while deactivated or temporarily
+        // unmatched entities keep their initialized Aether body.
+        private readonly Dictionary<GameObject, (PhysicsBodyComponent? body, TransformComponent? transform)> _pairCache = new();
+        private readonly List<GameObject> _staleBuffer = new();
+
+        /// <summary>BF28 diagnostic accessor: is this entity's body/transform pair cached?</summary>
+        public bool HasCachedBodyPair(GameObject gameObject) => _pairCache.ContainsKey(gameObject);
+
         private World physicsSpace;
         public PhysicsSystem()
         {
@@ -73,14 +86,102 @@ namespace Engine.Core.ECS.Systems
                 : 64f;
 
         /// <summary>
+        /// BF28: returns the entity's cached body/transform pair, re-resolving
+        /// only after a detach (component gameObject nulled). Returns false
+        /// when the entity has no live pair.
+        /// </summary>
+        private bool TryGetCachedPair(GameObject go, out PhysicsBodyComponent? bodyComp, out TransformComponent? transform)
+        {
+            if(_pairCache.TryGetValue(go, out var pair)
+                && pair.body != null && pair.body.gameObject != null
+                && pair.transform != null && pair.transform.gameObject != null)
+            {
+                bodyComp = pair.body;
+                transform = pair.transform;
+                return true;
+            }
+
+            bodyComp = go.GetComponent<PhysicsBodyComponent>();
+            transform = go.GetComponent<TransformComponent>();
+            if(bodyComp == null || transform == null)
+            {
+                _pairCache.Remove(go);
+                return false;
+            }
+
+            _pairCache[go] = (bodyComp, transform);
+            return true;
+        }
+
+        /// <summary>
+        /// BF28: drops cached pairs for entities that are genuinely gone from
+        /// the scene registry (destroy cascade, editor bare delete). Entities
+        /// that merely left this system's warm cache — deactivated, or
+        /// temporarily not matching the query — keep their pair and their
+        /// initialized Aether body so a later reactivation/re-match reuses the
+        /// same body instead of initializing a second one.
+        /// </summary>
+        private void PruneStalePairs(HashSet<GameObject> currentEntities)
+        {
+            if(_pairCache.Count == 0)
+                return;
+
+            _staleBuffer.Clear();
+            foreach(var go in _pairCache.Keys)
+            {
+                if(currentEntities.Contains(go))
+                    continue;
+
+                bool registered = go.ContextScene?.Entities != null
+                    && go.ContextScene.Entities.HasEntity(go.Id);
+
+                if(!registered)
+                    _staleBuffer.Add(go);
+            }
+
+            if(_staleBuffer.Count == 0)
+                return;
+
+            foreach(var go in _staleBuffer)
+            {
+                // Destroy-time physics teardown: the destroyed entity's body
+                // leaves the Aether world, so the simulation stops advancing
+                // it and its fixture callbacks stop firing into dead
+                // components. Done here (outside the Step below) because
+                // Destroy can run inside a collision callback, where Aether
+                // forbids structural world changes; one tick of latency is
+                // the accepted trade.
+                if(_pairCache.Remove(go, out var stalePair)
+                    && stalePair.body?.physicsBody != null)
+                {
+                    physicsSpace?.Remove(stalePair.body.physicsBody);
+                    stalePair.body.physicsBody = null;
+                }
+
+                cachedObjects.Remove(go);
+            }
+
+            // A destroyed entity's colliders die with its body: forget them so
+            // a future re-spawn initializes fresh fixtures instead of silently
+            // reusing stale membership. Destroy-time unhook (ColliderComponent
+            // OnDestroy) nulls the fixture, so unhooked colliders leave the
+            // set here too even when their owner reference lingers.
+            var destroyed = new HashSet<GameObject>(_staleBuffer);
+            initializedColliders.RemoveWhere(collider =>
+                collider.gameObject == null
+                || collider.collider == null
+                || destroyed.Contains(collider.gameObject));
+
+            _staleBuffer.Clear();
+        }
+
+        /// <summary>
         /// Initializes an entity's body once and each collider once. Late-spawned entities and
         /// colliders attached after the first tick are picked up by a later tick.
         /// </summary>
         private void InitializeEntity(GameObject go)
         {
-            var bodyComp = go.GetComponent<PhysicsBodyComponent>();
-            var transform = go.GetComponent<TransformComponent>();
-            if(bodyComp == null || transform == null)
+            if(!TryGetCachedPair(go, out var bodyComp, out var transform))
             {
                 Log.Error($"[Physics Error] Cannot initialize physics for '{go.Name}': body or transform is missing.");
                 return;
@@ -130,6 +231,10 @@ namespace Engine.Core.ECS.Systems
 
             float ppm = PixelsPerMeter;
 
+            // BF28: drop pairs for entities that can no longer be reached
+            // before the tick runs.
+            PruneStalePairs(gameObjects);
+
             // Late spawns become part of the simulation on the next tick.
             foreach(var go in gameObjects)
             {
@@ -140,9 +245,8 @@ namespace Engine.Core.ECS.Systems
             // current pose keeps the post-step physics -> transform sync from feeding back.
             foreach(var go in gameObjects)
             {
-                var bodyComp = go.GetComponent<PhysicsBodyComponent>();
-                var transform = go.GetComponent<TransformComponent>();
-                if(bodyComp?.physicsBody == null || transform == null)
+                if(!TryGetCachedPair(go, out var bodyComp, out var transform)
+                    || bodyComp.physicsBody == null)
                     continue;
 
                 var targetPosition = new Vector2(transform.WorldPosition.X / ppm, transform.WorldPosition.Y / ppm);
@@ -159,9 +263,8 @@ namespace Engine.Core.ECS.Systems
             // post-step sync physics -> transform
             foreach(var go in gameObjects)
             {
-                var bodyComp = go.GetComponent<PhysicsBodyComponent>();
-                var transform = go.GetComponent<TransformComponent>();
-                if(bodyComp?.physicsBody == null || transform == null)
+                if(!TryGetCachedPair(go, out var bodyComp, out var transform)
+                    || bodyComp.physicsBody == null)
                     continue;
 
                 if(bodyComp.bodyType == BodyType.Dynamic || bodyComp.bodyType == BodyType.Kinematic)

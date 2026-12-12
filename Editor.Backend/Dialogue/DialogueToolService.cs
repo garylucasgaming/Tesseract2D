@@ -5,6 +5,7 @@ using Editor.Backend.Scenes;
 using Engine.Core.Collections;
 using Engine.Core.ECS.Components;
 using Engine.Core.Serialization;
+using Engine.Core.Utilities;
 
 namespace Editor.Backend.Dialogue;
 
@@ -165,9 +166,22 @@ public sealed class DialogueToolService
                 File.Copy(sample, fullPath);
             }
 
+            var before = manager.RecoveryReports.Count;
             existing = manager.LoadDatabase(fullPath)
                 ?? throw new InvalidOperationException(
                     $"Sample database '{SampleDatabaseFileName}' could not be loaded.");
+            var newReports = manager.RecoveryReports.Skip(before).ToList();
+            if (newReports.Count > 0)
+            {
+                _session.RecoveredLoads.Retain(newReports);
+                foreach (var report in newReports)
+                {
+                    Log.Warning(
+                        $"[DialogueTool] '{report.SourcePath}' loaded with {report.Notes.Count} recovery note(s); the original file will be backed up as '<file>.bak' before its next save.",
+                        source: "DialogueTool",
+                        category: "Database");
+                }
+            }
         }
 
         var relativePath = Path.GetRelativePath(_session.RequireProjectRootPath(), fullPath)
@@ -245,9 +259,15 @@ public sealed class DialogueToolService
         var fileName = RequireSafeFileName(database.Name);
         var fullPath = Path.Combine(_session.RequireDatabasesRootPath(), $"{fileName}.database");
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        // A lenient open that recovered this file left a record; back the
+        // original bytes up as <file>.bak before the save overwrites it.
+        _session.RecoveredLoads.PrepareSave(fullPath);
         DatabaseSerializer.SaveDatabase(database, fullPath);
 
-        var reloaded = DatabaseSerializer.LoadDatabase(fullPath, strict: true)
+        // Pass the session's registry: cross-file references re-wire in the
+        // verification copy exactly as a real load would (null would leave
+        // them dangling and weaken the round-trip check).
+        var reloaded = DatabaseSerializer.LoadDatabase(fullPath, strict: true, _session.RequireDatabaseManager())
             ?? throw new InvalidOperationException($"Saved database '{database.Name}' could not be reloaded.");
         if (reloaded.ComponentDatabase.Count != database.ComponentDatabase.Count ||
             database.ComponentDatabase.Any(row =>

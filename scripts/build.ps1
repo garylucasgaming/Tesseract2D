@@ -23,7 +23,6 @@ New-Item -ItemType Directory -Path $testResultsDirectory -Force | Out-Null
 $projects = @(
     'Engine/Engine.Core.csproj',
     'Engine.Content/Engine.Content.csproj',
-    'Editor/Engine.Editor.csproj',
     'Editor.Backend/Editor.Backend.csproj',
     'Editor.Backend.Tests/Editor.Backend.Tests.csproj',
     'Engine.Desktop.Host/Engine.Desktop.Host.csproj',

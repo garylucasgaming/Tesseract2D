@@ -59,7 +59,11 @@ namespace Engine.Core.Serialization
             if(!string.IsNullOrEmpty(directory))
                 Directory.CreateDirectory(directory);
 
-            manifest.Version = SerializationVersion.Current;
+            // BF41: pin the save-path stamp to the manifest's own format
+            // constant (the same value the DTO default uses) so a future
+            // SerializationVersion.Current bump cannot silently re-version
+            // newly created manifests before the format actually changes.
+            manifest.Version = ProjectManifest.FormatVersion;
             manifest.Normalize();
 
             string json = JsonSerializer.Serialize(manifest, WriteOptions);

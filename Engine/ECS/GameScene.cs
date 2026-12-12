@@ -161,6 +161,78 @@ namespace Engine.Core.ECS
             Log.Info($"[Scene] Cleaned up {runtimeEntities.Count} runtime-spawned GameObjects.");
         }
 
+        /// <summary>
+        /// BF35: adds every content key this scene's components, systems, and
+        /// tilemap renderer currently expect to stay alive into
+        /// <paramref name="keys"/>. The host's scene-boundary sweep marks these
+        /// and disposes/evicts everything else in the tracked ContentManager.
+        /// Only call at a scene boundary — never mid-scene.
+        /// </summary>
+        public void CollectAssetKeys(HashSet<string> keys)
+        {
+            ArgumentNullException.ThrowIfNull(keys);
+
+            foreach (var entity in Entities.GetSerializableEntities())
+            {
+                foreach (var component in entity.Components.Values)
+                {
+                    if (component is not IAssetUser user)
+                        continue;
+
+                    foreach (var key in user.EnumerateAssetKeys())
+                    {
+                        if (!string.IsNullOrEmpty(key))
+                            keys.Add(key);
+                    }
+                }
+            }
+
+            foreach (var system in Systems.GetRegisteredSystems())
+            {
+                if (system is not IAssetUser user)
+                    continue;
+
+                foreach (var key in user.EnumerateAssetKeys())
+                {
+                    if (!string.IsNullOrEmpty(key))
+                        keys.Add(key);
+                }
+            }
+
+            foreach (var key in _tileMapRenderer.EnumerateAssetKeys())
+            {
+                if (!string.IsNullOrEmpty(key))
+                    keys.Add(key);
+            }
+        }
+
+        /// <summary>
+        /// BF35: drops cached asset instances and resets lazy-load flags so the
+        /// next load pass re-reads through the ContentManager. Called after a
+        /// sweep for registered-but-inactive scenes: their assets may have been
+        /// disposed and evicted, and re-activation must reload rather than
+        /// serve dangling GPU/audio instances.
+        /// </summary>
+        public void ReleaseAssetCaches()
+        {
+            foreach (var entity in Entities.GetSerializableEntities())
+            {
+                foreach (var component in entity.Components.Values)
+                {
+                    if (component is IAssetUser user)
+                        user.ReleaseLoadedAssets();
+                }
+            }
+
+            foreach (var system in Systems.GetRegisteredSystems())
+            {
+                if (system is IAssetUser user)
+                    user.ReleaseLoadedAssets();
+            }
+
+            _tileMapRenderer.ReleaseLoadedAssets();
+        }
+
         // Centralized factory
         private GameObject CreateEntityInstance(string name, bool isRuntimeCreated = false)
         {

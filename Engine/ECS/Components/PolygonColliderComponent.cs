@@ -24,10 +24,14 @@ namespace Engine.Core.ECS.Components
 
             float safePpm = pixelsPerMeter <= 0f ? 64f : pixelsPerMeter;
 
+            // Offset is in pixels relative to the GameObject's transform origin, in the
+            // same units as the raw vertex data; converted to body-local meters.
+            var offsetInMeters = Offset / safePpm;
+
             var scaledVertices = new Vertices(_vertices.Count);
             foreach(var vertex in _vertices)
             {
-                scaledVertices.Add(vertex / safePpm);
+                scaledVertices.Add(vertex / safePpm + offsetInMeters);
             }
 
             this.shape = new PolygonShape(scaledVertices, Density);

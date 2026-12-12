@@ -34,7 +34,6 @@ namespace Engine.Core.Runtime
         string PrefabsPath { get; }
         string AudioPath { get; }
         string DatabasePath { get; }
-        string MaterialsPath { get; }
         string TexturesPath { get; }
         string SpritesheetsPath { get; }
         string CurvesPath { get; }
@@ -74,7 +73,9 @@ namespace Engine.Core.Runtime
         public string ContentPath => ProjectLayout.GetContentPath(
             CurrentProjectRoot ?? string.Empty,
             CurrentProjectManifest);
-        public string BinPath => ResolveFromContent("Bin", "Content/Bin");
+        public string BinPath => ProjectPaths.GetContentBinPath(
+            CurrentProjectRoot ?? string.Empty,
+            CurrentProjectManifest);
         public string AssetsPath => ProjectLayout.GetAssetsPath(
             CurrentProjectRoot ?? string.Empty,
             CurrentProjectManifest);
@@ -96,7 +97,6 @@ namespace Engine.Core.Runtime
         public string DatabasePath => ProjectLayout.GetDatabasesPath(
             CurrentProjectRoot ?? string.Empty,
             CurrentProjectManifest);
-        public string MaterialsPath => ResolveFromAssets("Materials", "Content/Assets/Materials");
         public string TexturesPath => ResolveFromAssets("Textures", "Content/Assets/Textures");
         public string SpritesheetsPath => ResolveFromAssets("Spritesheets", "Content/Assets/Spritesheets");
         public string CurvesPath => ResolveFromAssets("Curves", "Content/Assets/Curves");
@@ -144,20 +144,6 @@ namespace Engine.Core.Runtime
                 path = Path.Combine(path, segment);
             }
             return path;
-        }
-
-        private string ResolveFromContent(string child, string fallbackRelativePath)
-        {
-            var configured = CurrentProjectManifest?.Content?.ContentRoot;
-            var combined = string.IsNullOrWhiteSpace(configured)
-                ? fallbackRelativePath
-                : $"{configured.Replace('\\', '/').Trim().TrimStart('/')}/{child}";
-
-            return ProjectLayout.Resolve(
-                CurrentProjectRoot ?? string.Empty,
-                CurrentProjectManifest,
-                combined,
-                fallbackRelativePath);
         }
 
         private string ResolveFromAssets(string child, string fallbackRelativePath)

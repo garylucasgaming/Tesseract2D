@@ -1,3 +1,4 @@
+using Engine.Core.Serialization;
 using System.IO;
 
 namespace Engine.Core.Runtime
@@ -9,6 +10,30 @@ namespace Engine.Core.Runtime
     /// </summary>
     public static class ProjectPaths
     {
+        /// <summary>
+        /// Directory the content builder writes XNB output into:
+        /// <c>&lt;contentRoot&gt;/Bin</c>. This is the single canonical builder
+        /// output location; every runtime content root derives from it.
+        /// </summary>
+        public static string GetContentBinPath(string projectRoot, ProjectManifest? manifest)
+        {
+            if (string.IsNullOrWhiteSpace(projectRoot))
+                return string.Empty;
+
+            return Path.Combine(ProjectLayout.GetContentPath(projectRoot, manifest), "Bin");
+        }
+
+        /// <summary>
+        /// Directory a MonoGame ContentManager loads built assets from:
+        /// the builder output's Content folder (<c>&lt;contentRoot&gt;/Bin/Content</c>).
+        /// Feed this to <c>Content.RootDirectory</c>; it is guaranteed to match
+        /// <see cref="GetContentBinPath"/> exactly as the builder wrote it.
+        /// </summary>
+        public static string GetContentRuntimeRoot(string projectRoot, ProjectManifest? manifest)
+        {
+            return Path.Combine(GetContentBinPath(projectRoot, manifest), "Content");
+        }
+
         public static string GetScriptSourceRoot(string projectRoot)
         {
             return Path.Combine(projectRoot, "Content", "Assets");

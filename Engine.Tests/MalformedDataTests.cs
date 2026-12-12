@@ -77,4 +77,51 @@ public class MalformedDataTests
                 File.Delete(path);
         }
     }
+
+    [Fact]
+    public void RecoveredLenientLoadProducesRecoveryReportWithOriginalBytes()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"t2d-db-{Guid.NewGuid():N}.database");
+        File.WriteAllText(path, """
+            ID: not-a-guid
+            DataType: TileDataComponent
+            Name: BadDb
+            DataEntries:
+              BrokenTile:
+                DisplayName: BrokenTile
+                TileType: Water
+            """);
+
+        try
+        {
+            var database = DatabaseSerializer.LoadDatabase(path, strict: false, out var recovery);
+
+            Assert.NotNull(database);
+            Assert.NotNull(recovery);
+            Assert.Equal(path, recovery!.SourcePath);
+            Assert.Contains(recovery.Notes, note => note.Contains("recovery GUID"));
+            Assert.Equal(File.ReadAllBytes(path), recovery.OriginalBytes);
+
+            // A clean (non-recovered) load of the same file emits no report.
+            File.WriteAllText(path, """
+                ID: 6f9619ff-8b86-d011-b42d-00cf4fc964ff
+                DataType: TileDataComponent
+                Name: CleanDb
+                DataEntries:
+                  Tile:
+                    DisplayName: Tile
+                    TileType: Water
+                    AssetID: 6f9619ff-8b86-d011-b42d-00cf4fc964ff
+                """);
+            var clean = DatabaseSerializer.LoadDatabase(path, strict: false, out var cleanRecovery);
+
+            Assert.NotNull(clean);
+            Assert.Null(cleanRecovery);
+        }
+        finally
+        {
+            if(File.Exists(path))
+                File.Delete(path);
+        }
+    }
 }

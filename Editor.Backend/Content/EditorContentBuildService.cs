@@ -55,7 +55,7 @@ public sealed class EditorContentBuildService : IContentBuildService
             Mode = ContentBuilderMode.Builder,
             WorkingDirectory = assetsPath,
             SourceDirectory = assetsPath,
-            OutputDirectory = Path.Combine(ProjectLayout.GetContentPath(projectRoot, manifest), "Bin"),
+            OutputDirectory = ProjectPaths.GetContentBinPath(projectRoot, manifest),
             Platform = TargetPlatform.DesktopGL,
         };
     }

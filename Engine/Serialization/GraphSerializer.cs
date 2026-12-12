@@ -15,7 +15,7 @@ namespace Engine.Core.Serialization
     /// </summary>
     public sealed class GraphDataDto
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        public int Version { get; set; } = GraphSerializer.FormatVersion;
 
         public string Name { get; set; } = string.Empty;
 
@@ -66,6 +66,10 @@ namespace Engine.Core.Serialization
 
     public static class GraphSerializer
     {
+        /// <summary>Pinned Graph schema version; DTO defaults reference this instead of SerializationVersion.Current.</summary>
+        public const int FormatVersion = 1;
+
+
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)
             .Build();
@@ -131,6 +135,18 @@ namespace Engine.Core.Serialization
 
         public static NodeGraph Load(string absoluteFilePath)
         {
+            return Load(absoluteFilePath, out _);
+        }
+
+        /// <summary>
+        /// Loads a graph and reports the on-disk format version it declared
+        /// (already validated against this build). NoiseGraphSerializer
+        /// re-asserts the guard on the .noise load path.
+        /// </summary>
+        public static NodeGraph Load(string absoluteFilePath, out int version)
+        {
+            version = GraphSerializer.FormatVersion;
+
             if (string.IsNullOrWhiteSpace(absoluteFilePath))
                 throw new ArgumentException("A graph file path is required.", nameof(absoluteFilePath));
 
@@ -147,6 +163,7 @@ namespace Engine.Core.Serialization
                 throw new InvalidOperationException($"[GraphSerializer] '{absoluteFilePath}' did not contain a graph.");
 
             SerializationVersion.Validate(dto.Version, "Graph", absoluteFilePath);
+            version = dto.Version;
 
             var graph = new NodeGraph { Name = dto.Name, DatabaseName = dto.DatabaseName ?? string.Empty };
 

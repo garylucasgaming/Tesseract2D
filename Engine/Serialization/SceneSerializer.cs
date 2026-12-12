@@ -18,7 +18,7 @@ namespace Engine.Core.Serialization
 
     public class SceneDataDto
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        public int Version { get; set; } = SceneSerializer.SceneFormatVersion;
 
         public string SceneName
         {
@@ -45,7 +45,7 @@ namespace Engine.Core.Serialization
     // A clean representation of an individual GameObject
     public class EntityDataDto
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        public int Version { get; set; } = SceneSerializer.EntityFormatVersion;
 
         public string Name
         {
@@ -67,6 +67,32 @@ namespace Engine.Core.Serialization
 
     public static class SceneSerializer
     {
+        /// <summary>Pinned Scene (.scene) schema version; DTO defaults reference this instead of SerializationVersion.Current.</summary>
+        public const int SceneFormatVersion = 1;
+
+        /// <summary>Pinned per-entity schema version (validated by GameObjectSerializer as "Scene entity").</summary>
+        public const int EntityFormatVersion = 1;
+
+        // BF30: built-in systems are recreated by SystemsManager's constructor
+        // on load, so they are never serialized into the scene file's Systems
+        // list. A per-type registry set replaces the long typeof chain on the
+        // save path; HashSet membership keeps the old exact-type semantics.
+        private static readonly HashSet<Type> BuiltInSystemTypes = new()
+        {
+            typeof(TransformSystem),
+            typeof(SpriteRenderSystem),
+            typeof(PhysicsSystem),
+            typeof(ScriptComponentSystem),
+            typeof(UIRenderSystem),
+            typeof(UILayoutSystem),
+            typeof(UIInputSystem),
+            typeof(AudioSystem),
+            typeof(CameraSystem),
+            typeof(AnimationSystem),
+            typeof(InputActionSystem)
+        };
+
+
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)
             .Build();
@@ -94,8 +120,7 @@ namespace Engine.Core.Serialization
             // Serialize each map independently via TileMapSerializer
             foreach(var map in scene.SceneMaps)
             {
-                string safeMapName = string.IsNullOrEmpty(map.MapName) ? "UntitledMap" : map.MapName.Replace(" ", "_");
-                string mapFileName = $"{scene.SceneName}_{safeMapName}.yaml";
+                string mapFileName = GetMapFileName(scene.SceneName, map.MapName);
                 string mapFilePath = Path.Combine(sceneDir, mapFileName);
 
                 TileMapSerializer.SaveMap(map, mapFilePath);
@@ -124,19 +149,10 @@ namespace Engine.Core.Serialization
             sceneDto.Systems = new List<string>();
             foreach(var system in scene.Systems._systemEntityCache.Keys)
             {
-                var sysType = system.GetType();
-                if(sysType != typeof(TransformSystem) &&
-                   sysType != typeof(SpriteRenderSystem) &&
-                   sysType != typeof(PhysicsSystem) &&
-                   sysType != typeof(ScriptComponentSystem) &&
-                   sysType != typeof(UIRenderSystem) &&
-                   sysType != typeof(UILayoutSystem) &&
-                   sysType != typeof(UIInputSystem) &&
-                   sysType != typeof(AudioSystem) &&
-                   sysType != typeof(CameraSystem) &&
-                   sysType != typeof(AnimationSystem) &&
-                   sysType != typeof(InputActionSystem))
+                // BF30: registry-flag membership instead of a typeof chain.
+                if(!BuiltInSystemTypes.Contains(system.GetType()))
                 {
+                    var sysType = system.GetType();
                     string typeName = sysType.AssemblyQualifiedName ?? sysType.FullName;
                     sceneDto.Systems.Add(typeName);
                 }
@@ -156,12 +172,99 @@ namespace Engine.Core.Serialization
             Log.Info($"[SceneSerializer] Saved Scene to {absoluteFilePath}");
         }
 
+        /// <summary>
+        /// Canonical sibling map file name for a scene/map pair — shared by
+        /// SaveScene and the editor's pre-save recovery backup logic so both
+        /// compute the same paths.
+        /// </summary>
+        public static string GetMapFileName(string sceneName, string mapName)
+        {
+            string safeMapName = string.IsNullOrEmpty(mapName) ? "UntitledMap" : mapName.Replace(" ", "_");
+            return $"{sceneName}_{safeMapName}.yaml";
+        }
+
+        /// <summary>
+        /// Diagnostic: logged once per session when TESSERACT2D_RECOVERY=0 so
+        /// a bisect run is self-documenting without spamming per load.
+        /// </summary>
+        private static bool _recoveryDisabledLogged;
+
+        private static void LogRecoveryDisabledOnce()
+        {
+            if(_recoveryDisabledLogged)
+                return;
+
+            _recoveryDisabledLogged = true;
+            Log.Info(
+                "[Recovery] recovery disabled (TESSERACT2D_RECOVERY=0); loads stay lenient, but no recovery reports are produced.",
+                source: "SceneSerializer",
+                category: "serialization");
+        }
+
+        /// <summary>
+        /// Lenient load that also reports any recovery it performed. Each report
+        /// carries the file's ORIGINAL bytes (read before the parse) so the
+        /// editor can back that file up before a later save overwrites it:
+        /// one report for the scene file itself, plus one per recovered sibling
+        /// map file and per recovered database loaded for the scene. The
+        /// recovery notes are the same strings the loaders log via
+        /// <see cref="Log"/>. Null when the load recovered nothing.
+        /// </summary>
+        public static GameScene LoadScene(
+            string absoluteFilePath,
+            bool strict,
+            IEngineContext? context,
+            DatabaseManager? database,
+            SessionGlobals? session,
+            out List<LoadRecoveryReport>? recoveries)
+        {
+            recoveries = null;
+
+            // Diagnostic bisect switch: with TESSERACT2D_RECOVERY=0 no
+            // original-bytes read, no note capture and no report construction
+            // happen; the load itself stays LENIENT (same rules, same result).
+            if(!DiagnosticSwitches.LoadRecovery)
+            {
+                LogRecoveryDisabledOnce();
+                return LoadSceneCore(absoluteFilePath, strict, context, database, session, null);
+            }
+
+            byte[] originalBytes = File.ReadAllBytes(absoluteFilePath);
+            var fileReports = new List<LoadRecoveryReport>();
+
+            var (scene, notes) = LoadRecoveryCapture.Run(() =>
+                LoadSceneCore(absoluteFilePath, strict, context, database, session, fileReports));
+
+            if(notes.Count > 0)
+            {
+                fileReports.Insert(0, new LoadRecoveryReport(absoluteFilePath, originalBytes, notes));
+            }
+
+            if(fileReports.Count > 0)
+            {
+                recoveries = fileReports;
+            }
+
+            return scene;
+        }
+
         public static GameScene LoadScene(
             string absoluteFilePath,
             bool strict = false,
             IEngineContext? context = null,
             DatabaseManager? database = null,
             SessionGlobals? session = null)
+        {
+            return LoadSceneCore(absoluteFilePath, strict, context, database, session, null);
+        }
+
+        private static GameScene LoadSceneCore(
+            string absoluteFilePath,
+            bool strict,
+            IEngineContext? context,
+            DatabaseManager? database,
+            SessionGlobals? session,
+            List<LoadRecoveryReport>? fileReports)
         {
             string sceneDir = Path.GetDirectoryName(absoluteFilePath) ?? string.Empty;
 
@@ -204,7 +307,11 @@ namespace Engine.Core.Serialization
 
                         if(File.Exists(mapFilePath))
                         {
-                            var map = TileMapSerializer.LoadMap(mapFilePath, scene, strict);
+                            var map = TileMapSerializer.LoadMap(mapFilePath, scene, strict, out var mapRecovery);
+                            if(mapRecovery != null && fileReports != null)
+                            {
+                                fileReports.Add(mapRecovery);
+                            }
                             if(map != null)
                             {
                                 scene.SceneMaps.Add(map);
@@ -362,21 +469,43 @@ namespace Engine.Core.Serialization
                 {
                     var entityDto = sceneDto.Entities[i];
                     var entity = entityList[i];
+
+                    // BF30: one case-insensitive name -> component map per
+                    // entity replaces the nested per-key scan. First entry
+                    // wins, matching the old linear search over
+                    // entity.Components (insertion order, no removals).
+                    var componentsByName = new Dictionary<string, GameComponent>(StringComparer.OrdinalIgnoreCase);
+                    foreach(var liveCompKvp in entity.Components)
+                    {
+                        if(liveCompKvp.Key.Name != null && !componentsByName.ContainsKey(liveCompKvp.Key.Name))
+                        {
+                            componentsByName.Add(liveCompKvp.Key.Name, liveCompKvp.Value);
+                        }
+                    }
+
                     foreach(var compKvp in entityDto.Components)
                     {
-                        string typeName = compKvp.Key;
-                        foreach(var liveCompKvp in entity.Components)
+                        if(componentsByName.TryGetValue(compKvp.Key, out var liveComponent))
                         {
-                            if(liveCompKvp.Key.Name.Equals(typeName, StringComparison.OrdinalIgnoreCase))
-                            {
-                                ComponentSerializer.ResolveComponentReferences(liveCompKvp.Value, compKvp.Value, idToEntityMap);
-                                break;
-                            }
+                            // BF40: the injected database manager doubles as the
+                            // database-by-ID registry, so a scene component's
+                            // Database / cross-file row references re-wire here
+                            // too (previously they stayed null on scene load).
+                            ComponentSerializer.ResolveComponentReferences(liveComponent, compKvp.Value, idToEntityMap, databaseRowMap: null, owningDatabase: null, databaseRegistry: database);
                         }
                     }
                 }
 
                 scene.FinalizeInitialization();
+
+                // Databases the scene loaded itself (lenient, during scene
+                // construction) may have recovered too; their reports join the
+                // scene's report set so the editor can back those files up.
+                if(fileReports != null && scene.Database != null)
+                {
+                    fileReports.AddRange(scene.Database.RecoveryReports);
+                }
+
                 return scene;
             }
         }

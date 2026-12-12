@@ -76,19 +76,16 @@ public static class GameObjectSerializer
                     ComponentSerializer.ImportComponent(newComp, compKvp.Value);
                     newComp.gameObject = go;
 
-                    if(go.Components.ContainsKey(compType))
-                    {
-                        // A component of this type already exists (e.g. an
-                        // AnimationComponent's OnEnabled auto-added a SpriteComponent
-                        // before the DTO's own sprite entry imported). AddComponent's
-                        // enable-on-register is bypassed here, so enable explicitly.
-                        go.Components[compType] = newComp;
-                        newComp.isEnabled = true;
-                    }
-                    else
-                    {
-                        go.AddComponent(newComp);
-                    }
+                    // BF30 fast path: import writes the component table
+                    // directly instead of going through AddComponent. Nothing
+                    // is subscribed to GameObject.OnComponentAdded at import
+                    // time (entities join the scene in a later pass), so the
+                    // event was dead weight on every scene load. The enable
+                    // hook still fires through the isEnabled property setter,
+                    // and a duplicate type entry replaces the earlier one,
+                    // exactly like the previous duplicate branch did.
+                    go.Components[compType] = newComp;
+                    newComp.isEnabled = true;
                 }
             }
             else

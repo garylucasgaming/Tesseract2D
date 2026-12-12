@@ -22,7 +22,12 @@ namespace Engine.Core.ECS.Components
             float safePpm = pixelsPerMeter <= 0f ? 64f : pixelsPerMeter;
             float radiusInMeters = _radius / safePpm;
 
-            this.shape = new CircleShape(radiusInMeters, Density);
+            // Offset is in pixels relative to the GameObject's transform origin, same
+            // units as Radius; converted to body-local meters for the circle's position.
+            var circle = new CircleShape(radiusInMeters, Density);
+            circle.Position = Offset / safePpm;
+
+            this.shape = circle;
         }
     }
 }

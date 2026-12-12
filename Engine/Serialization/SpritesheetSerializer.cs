@@ -14,7 +14,7 @@ namespace Engine.Core.Serialization
     /// </summary>
     public sealed class SpritesheetDataDto
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        public int Version { get; set; } = SpritesheetSerializer.FormatVersion;
 
         public string Name { get; set; } = string.Empty;
 
@@ -41,6 +41,10 @@ namespace Engine.Core.Serialization
 
     public static class SpritesheetSerializer
     {
+        /// <summary>Pinned Spritesheet schema version; DTO defaults reference this instead of SerializationVersion.Current.</summary>
+        public const int FormatVersion = 1;
+
+
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)
             .Build();

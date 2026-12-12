@@ -18,25 +18,57 @@ namespace Engine.Core.ECS.Components.UI
         Screen, World
     }
 
-    public class UICanvasComponent : UIElementComponent
+    public class UICanvasComponent : UIElementComponent, IAssetUser
     {
 
         private UISpace _space;
         private DrawLayer _drawLayer;
         [Browsable(false)]
         public bool isInitialized = false;
+
+        // BF29: hierarchy build gating. HierarchyVersion is bumped whenever
+        // anything that affects the canvas's built state changes (structure,
+        // load-time style like the draw layer / font assets). LastBuiltVersion
+        // records the version the current ChildElements/sprite/font set was
+        // built from; while they match, LoadSprites is skipped entirely.
+        [Browsable(false)]
+        [Ignore]
+        public long HierarchyVersion;
+        [Browsable(false)]
+        [Ignore]
+        public long LastBuiltVersion = -1;
+        [Browsable(false)]
+        [Ignore]
+        public long RebuildCount;
+        private int _lastStructureSignature = -1;
+        private bool _hasStructureSignature;
+
+        /// <summary>Invalidates the canvas's built sprite/label set so the next
+        /// render pass rebuilds it (BF29).</summary>
+        public void MarkHierarchyDirty()
+        {
+            HierarchyVersion++;
+        }
+
         public UISpace Space
         {
             get => _space;
             set => _space = value;
         }
-        private int _lastKnownDescendantCount = -1;
 
 
         public DrawLayer CanvasDrawLayer
         {
             get => _drawLayer;
-            set => _drawLayer = value;
+            set
+            {
+                // BF29: the draw layer is pushed onto child sprites during
+                // LoadSprites, so a change must trigger a rebuild.
+                if(_drawLayer == value)
+                    return;
+                _drawLayer = value;
+                MarkHierarchyDirty();
+            }
         }
 
         public void LoadSprites(ContentManager cm)
@@ -57,8 +89,10 @@ namespace Engine.Core.ECS.Components.UI
 
                         if(!sprite.isSpriteLoaded)
                         {
+                            // LoadSprite sets isSpriteLoaded itself (and only
+                            // when a texture key is present); forcing it true
+                            // here would flag keyless sprites as loaded.
                             sprite.LoadSprite(cm);
-                            sprite.isSpriteLoaded = true;
                         }
                     }
                 }
@@ -66,7 +100,6 @@ namespace Engine.Core.ECS.Components.UI
                 //loads spritefonts
                 if(child.gameObject.HasComponent<LabelComponent>())
                 {
-                    Log.Info("child has label");
                     var label = child.gameObject.GetComponent<LabelComponent>();
                     if(label != null)
                     {
@@ -76,7 +109,6 @@ namespace Engine.Core.ECS.Components.UI
                             string relativePath = AssetManager.GetContentRelativePath(label.FontAssetPath, AssetType.Font);
 
                             label.Font = cm.Load<SpriteFont>(relativePath);
-                            Log.Info($"[UI Info] Successfully loaded SpriteFont from path '{label.FontAssetPath}' for LabelComponent on GameObject '{child.gameObject.Name}'.");
                         }
                         catch(Exception ex)
                         {
@@ -121,17 +153,78 @@ namespace Engine.Core.ECS.Components.UI
 
         public void CheckAndSyncHierarchy(ContentManager cm)
         {
-            int currentCount = gameObject != null ? gameObject.GetAllChildren().Count : 0;
-
-            // Always validate that our cached ChildElements don't contain destroyed/null game objects,
-            // and force a reload if the count changed or if any child's game object is missing.
-            bool hasStaleElements = ChildElements.Any(c => c == null || c.gameObject == null);
-
-            if(currentCount != _lastKnownDescendantCount || !isInitialized || hasStaleElements)
+            // BF29: fold the live hierarchy shape into a cheap non-allocating
+            // signature (unlike GetAllChildren() this only pointer-chases the
+            // tree). Any drift — child added/removed/reparented/destroyed —
+            // bumps the version so the build below re-runs.
+            int signature = ComputeStructureSignature();
+            if(!_hasStructureSignature || signature != _lastStructureSignature)
             {
-                LoadSprites(cm);
-                _lastKnownDescendantCount = currentCount;
-                isInitialized = true;
+                _lastStructureSignature = signature;
+                _hasStructureSignature = true;
+                HierarchyVersion++;
+            }
+
+            // Safety net: a stale ChildElements entry (null game object) also
+            // forces a rebuild, same as the pre-counter behavior.
+            bool hasStaleElements = false;
+            foreach(var child in ChildElements)
+            {
+                if(child == null || child.gameObject == null)
+                {
+                    hasStaleElements = true;
+                    break;
+                }
+            }
+
+            // Version gate: the rebuild pass (hierarchy walk, ChildElements
+            // rebuild, sprite/font loads) runs only when something changed
+            // since the last build instead of every frame.
+            if(isInitialized && !hasStaleElements && HierarchyVersion == LastBuiltVersion)
+                return;
+
+            LoadSprites(cm);
+            LastBuiltVersion = HierarchyVersion;
+            isInitialized = true;
+            RebuildCount++;
+        }
+
+        /// <summary>
+        /// Non-allocating structural signature of the canvas's subtree: folds
+        /// each descendant's identity and UI membership into a rolling hash.
+        /// No lists are built, so the per-frame cost is pointer chasing only.
+        /// </summary>
+        private int ComputeStructureSignature()
+        {
+            if(gameObject == null)
+                return 0;
+
+            unchecked
+            {
+                int signature = 17;
+                CollectStructureSignature(gameObject, ref signature);
+                return signature;
+            }
+        }
+
+        private void CollectStructureSignature(GameObject node, ref int signature)
+        {
+            var children = node.Children;
+            if(children == null)
+                return;
+
+            foreach(var child in children)
+            {
+                if(child == null)
+                    continue;
+
+                unchecked
+                {
+                    signature = signature * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(child);
+                    signature = signature * 31 + (child.HasComponent<UIElementComponent>() ? 1 : 0);
+                }
+
+                CollectStructureSignature(child, ref signature);
             }
         }
 
@@ -252,6 +345,45 @@ namespace Engine.Core.ECS.Components.UI
                     }
                 }
             }
+        }
+
+        // BF35: the canvas owns the child labels' SpriteFonts directly (child
+        // sprites are their own SpriteComponents and enumerate their own
+        // keys). Release drops the fonts and dirties the hierarchy so the next
+        // build pass reloads them.
+        public IEnumerable<string> EnumerateAssetKeys()
+        {
+            foreach (var child in ChildElements)
+            {
+                if (!child.gameObject.HasComponent<LabelComponent>())
+                    continue;
+
+                var label = child.gameObject.GetComponent<LabelComponent>();
+                if (label == null || string.IsNullOrWhiteSpace(label.FontAssetPath))
+                    continue;
+
+                yield return AssetManager.GetContentRelativePath(label.FontAssetPath, AssetType.Font);
+            }
+        }
+
+        public void ReleaseLoadedAssets()
+        {
+            foreach (var child in ChildElements)
+            {
+                if (child.gameObject.HasComponent<LabelComponent>())
+                {
+                    var label = child.gameObject.GetComponent<LabelComponent>();
+                    if (label != null)
+                        label.Font = null;
+                }
+
+                // Child sprites are separate components with their own caches.
+                if (child.gameObject.HasComponent<SpriteComponent>())
+                    child.gameObject.GetComponent<SpriteComponent>()?.ReleaseLoadedAssets();
+            }
+
+            // Force the next render pass to rebuild and re-load the fonts.
+            MarkHierarchyDirty();
         }
     }
 }          

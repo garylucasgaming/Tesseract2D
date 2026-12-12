@@ -15,6 +15,15 @@ namespace Engine.Core.Serialization
     public static class NoiseGraphSerializer
     {
         /// <summary>
+        /// Pinned noise-asset schema version (BF36 pattern). A .noise file is a
+        /// serialized node graph whose format authority is GraphSerializer, so
+        /// this alias must stay equal to the graph format version; it exists so
+        /// the noise tooling can name its format version without reaching into
+        /// the graph serializer's internals.
+        /// </summary>
+        public const int FormatVersion = GraphSerializer.FormatVersion;
+
+        /// <summary>
         /// Writes one <c>.noise</c> sampler asset. The graph is validated to
         /// have exactly one root output node before anything touches the disk.
         /// </summary>
@@ -30,7 +39,8 @@ namespace Engine.Core.Serialization
 
             // Format authority stays the graph serializer: a .noise asset is a
             // serialized node graph, so it must round-trip through the exact
-            // same DTO/versioning path as a .graph file.
+            // same DTO/versioning path as a .graph file. The DTO's Version
+            // member defaults to the pinned GraphSerializer.FormatVersion.
             GraphSerializer.Save(graph, absoluteFilePath);
         }
 
@@ -46,7 +56,12 @@ namespace Engine.Core.Serialization
 
             RequireNoiseExtension(absoluteFilePath);
 
-            var graph = GraphSerializer.Load(absoluteFilePath);
+            // BF42: assert the version guard on this load path too, so a legacy
+            // .noise file without a Version member reads as the oldest format
+            // version and anything versioned ahead of this build fails here
+            // rather than only inside the graph loader.
+            var graph = GraphSerializer.Load(absoluteFilePath, out var version);
+            SerializationVersion.Validate(version, "NoiseGraph", absoluteFilePath);
             NoiseGraph.ValidateRootOutput(graph, absoluteFilePath);
             return graph;
         }

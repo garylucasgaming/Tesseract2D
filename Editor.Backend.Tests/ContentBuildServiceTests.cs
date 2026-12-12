@@ -27,7 +27,10 @@ public sealed class ContentBuildServiceTests : IDisposable
         Assert.Equal(ContentBuilderMode.Builder, args.Mode);
         Assert.Equal(ProjectLayout.GetAssetsPath(root, manifest), args.WorkingDirectory);
         Assert.Equal(ProjectLayout.GetAssetsPath(root, manifest), args.SourceDirectory);
-        Assert.Equal(Path.Combine(ProjectLayout.GetContentPath(root, manifest), "Bin"), args.OutputDirectory);
+        Assert.Equal(ProjectPaths.GetContentBinPath(root, manifest), args.OutputDirectory);
+        // The runtime content root must be the builder output's Content folder,
+        // so a built project always loads from where the builder wrote.
+        Assert.Equal(Path.Combine(args.OutputDirectory, "Content"), ProjectPaths.GetContentRuntimeRoot(root, manifest));
         Assert.Equal(TargetPlatform.DesktopGL, args.Platform);
     }
 

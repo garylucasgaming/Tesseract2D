@@ -72,4 +72,4 @@
 
 ## See also
 
-[00-status-and-scope.md](00-status-and-scope.md) · [02-ecs.md](02-ecs.md) · [07-editor-internals.md](07-editor-internals.md)
+[00-status-and-scope.md](00-status-and-scope.md) · [02-ecs.md](02-ecs.md) · [archive/07-editor-internals.md](archive/07-editor-internals.md)

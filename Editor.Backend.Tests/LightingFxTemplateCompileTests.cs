@@ -23,7 +23,7 @@ public sealed class LightingFxTemplateCompileTests
             var root = new DirectoryInfo(AppContext.BaseDirectory);
             while (root is not null && !File.Exists(Path.Combine(root.FullName, "Tesseract2D.sln")))
                 root = root.Parent!;
-            return Path.Combine(root!.FullName, "Editor", "Templates", ".fx", "lighting.fx");
+            return Path.Combine(root!.FullName, "Editor.Backend", "Templates", ".fx", "lighting.fx");
         }
     }
 

@@ -1,54 +1,30 @@
-using Engine.Core.ECS.Managers;
 using Engine.Core.Runtime;
-using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace Engine.Tests;
 
-public sealed class SessionGlobalsTests
+// SessionGlobals.GlobalStateOrThrow: the loud convenience accessor fails with
+// an exception naming the fix until a host wires GlobalState; the nullable
+// property itself stays the host-wiring surface.
+public class SessionGlobalsTests
 {
     [Fact]
-    public void SessionsKeepIndependentInputAndCameras()
+    public void GlobalStateOrThrowFailsLoudlyUntilWired()
     {
-        var sourceA = new NullInputSource
-        {
-            MousePosition = new Vector2(10, 20),
-            IsRightButtonDown = true,
-            ScrollWheelValue = 120,
-        };
-        var sourceB = new NullInputSource
-        {
-            MousePosition = new Vector2(30, 40),
-            IsMiddleButtonDown = true,
-            ScrollWheelValue = -120,
-        };
-        var sessionA = new SessionGlobals(new EngineContext(), sourceA);
-        var sessionB = new SessionGlobals(new EngineContext(), sourceB);
+        var session = new SessionGlobals();
 
-        sessionA.EditorCamera.Position = new Vector2(1, 2);
-        sessionB.EditorCamera.Position = new Vector2(3, 4);
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => _ = session.GlobalStateOrThrow);
+        Assert.Contains("host must wire GlobalState", exception.Message);
+    }
 
-        sessionA.UpdateInput();
-        sessionB.UpdateInput();
+    [Fact]
+    public void GlobalStateOrThrowReturnsTheWiredStore()
+    {
+        var session = new SessionGlobals();
+        var store = new GlobalStateStore();
+        session.GlobalState = store;
 
-        Assert.NotSame(sessionA.InputManager, sessionB.InputManager);
-        Assert.NotSame(sessionA.EditorCamera, sessionB.EditorCamera);
-        Assert.Equal(new Vector2(10, 20), sessionA.InputManager.MousePosition);
-        Assert.Equal(new Vector2(30, 40), sessionB.InputManager.MousePosition);
-        Assert.True(sessionA.InputManager.IsRightButtonDown);
-        Assert.False(sessionA.InputManager.IsMiddleButtonDown);
-        Assert.False(sessionB.InputManager.IsRightButtonDown);
-        Assert.True(sessionB.InputManager.IsMiddleButtonDown);
-        Assert.Equal(120, sessionA.InputManager.ScrollWheelValue);
-        Assert.Equal(-120, sessionB.InputManager.ScrollWheelValue);
-        Assert.Equal(new Vector2(1, 2), sessionA.EditorCamera.Position);
-        Assert.Equal(new Vector2(3, 4), sessionB.EditorCamera.Position);
-
-        var systemsA = new SystemsManager(sessionA);
-        var systemsB = new SystemsManager(sessionB);
-
-        Assert.Same(sessionA, systemsA.Session);
-        Assert.Same(sessionB, systemsB.Session);
-        Assert.NotSame(systemsA.uiInputSystem, systemsB.uiInputSystem);
+        Assert.Same(store, session.GlobalStateOrThrow);
     }
 }

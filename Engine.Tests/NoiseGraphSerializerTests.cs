@@ -3,6 +3,7 @@ using Engine.Core.Serialization;
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Xunit;
 
 namespace Engine.Tests;
@@ -310,6 +311,38 @@ public class NoiseGraphSerializerTests : IDisposable
                 Convert.ToString(actual, CultureInfo.InvariantCulture),
                 StringComparison.Ordinal);
         }
+    }
+
+    // --- version guard (BF42) --------------------------------------------------
+
+    [Fact]
+    public void LegacyFileWithoutVersionMemberLoadsAsOldestFormatVersion()
+    {
+        var path = TempFile("legacy-no-version.noise");
+        NoiseGraphSerializer.Save(BuildSamplerGraph(), path);
+
+        // Simulate a legacy asset written before the Version member existed:
+        // strip the Version line from the serialized graph DTO.
+        var lines = File.ReadAllLines(path);
+        var withoutVersion = lines.Where(line => !line.TrimStart().StartsWith("Version:", StringComparison.Ordinal)).ToArray();
+        Assert.NotEqual(lines.Length, withoutVersion.Length);
+        File.WriteAllLines(path, withoutVersion);
+
+        // The noise load path re-asserts the graph version guard; a missing
+        // Version member reads as the oldest format version (the pinned DTO
+        // default) and must load cleanly.
+        var loaded = NoiseGraphSerializer.Load(path);
+        Assert.Equal("heightmap", loaded.Name);
+        Assert.Single(loaded.Edges);
+    }
+
+    [Fact]
+    public void NoiseFormatVersionAliasStaysPinnedToGraphFormatVersion()
+    {
+        // A .noise file is a graph file: the alias must track the graph
+        // serializer's pinned constant (never an initializer from
+        // SerializationVersion.Current — guarded by SerializationSourceScanTests).
+        Assert.Equal(GraphSerializer.FormatVersion, NoiseGraphSerializer.FormatVersion);
     }
 
     /// <summary>

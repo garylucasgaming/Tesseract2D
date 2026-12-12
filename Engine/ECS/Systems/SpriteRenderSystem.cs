@@ -40,7 +40,19 @@ namespace Engine.Core.ECS.Systems
         public void SetEngineLightMap(Texture2D? lightMap) => _engineLightMap = lightMap;
 
         
-        private List<SpriteComponent> _hookedComponents = new List<SpriteComponent>();
+        // BF26: _hookedComponents stays the ordered, sorted draw list (the
+        // LightingSystem reads it through HookedSprites). Membership answers
+        // come from _hookedSet in O(1) — the old per-frame List.Contains sweep
+        // was O(n²) over every sprite and the profiling hotspot (1.98ms/frame
+        // at 1,500 sprites). _transformCache holds the resolved
+        // SpriteComponent → TransformComponent draw pair so the draw pass
+        // stops calling GetComponent for every sprite every frame; a detached
+        // component has its gameObject nulled (GameObject.DetachComponent),
+        // which is the cache-invalidation signal.
+        private readonly List<SpriteComponent> _hookedComponents = new();
+        private readonly HashSet<SpriteComponent> _hookedSet = new();
+        private readonly Dictionary<SpriteComponent, TransformComponent?> _transformCache = new();
+        private readonly List<SpriteComponent> _unhookBuffer = new();
 
       
 
@@ -58,30 +70,97 @@ namespace Engine.Core.ECS.Systems
         {
             _engineTime += deltaTime;
 
+            // BF26: unhook first, so entities destroyed or stripped since the
+            // last frame cannot keep their registration alive.
+            PruneUnhooked(gameObjects);
 
-            // hook new components
-            foreach(var entity in gameObjects)
+            // hook new components — O(1) membership via _hookedSet (BF26)
+            foreach(var go in gameObjects)
             {
-                var sprite = entity.GetComponent<SpriteComponent>();
-                if(sprite == null)
+                var sprite = go.GetComponent<SpriteComponent>();
+                if(sprite == null || !_hookedSet.Add(sprite))
                     continue;
 
-                if(!_hookedComponents.Contains(sprite))
-                {
-                    sprite.onSpriteChanged += HandleSpriteModified;
-                    _hookedComponents.Add(sprite);
-                    _needsSorting = true;
-                }
+                sprite.onSpriteChanged += HandleSpriteModified;
+                _hookedComponents.Add(sprite);
+                _transformCache[sprite] = go.GetComponent<TransformComponent>();
+                _needsSorting = true;
             }
 
             if(_needsSorting)
             {
                 ReSortSprites();
             }
-            
-               
-
         }
+
+        /// <summary>
+        /// BF26: unhooks sprites whose owner can no longer be reached, so
+        /// destroyed entities and removed components cannot leak their
+        /// registration (the change-event subscription kept the sprite alive
+        /// and the draw list grew forever). An owner that merely left this
+        /// system's warm entity cache keeps its hook while it is still
+        /// registered in the scene and still satisfies the query — that covers
+        /// transient cache gaps and deactivated entities; anything genuinely
+        /// gone (destroy cascade, editor bare delete) unhooks here.
+        /// </summary>
+        private void PruneUnhooked(HashSet<GameObject> currentEntities)
+        {
+            _unhookBuffer.Clear();
+
+            foreach(var sprite in _hookedSet)
+            {
+                var owner = sprite.gameObject;
+                if(owner != null && currentEntities.Contains(owner))
+                    continue;
+
+                bool stillReachable = owner != null
+                    && owner.ContextScene?.Entities != null
+                    && owner.ContextScene.Entities.HasEntity(owner.Id)
+                    && RequiredComponents != null
+                    && RequiredComponents.IsMatched(owner);
+
+                if(!stillReachable)
+                    _unhookBuffer.Add(sprite);
+            }
+
+            foreach(var sprite in _unhookBuffer)
+                UnhookComponent(sprite);
+        }
+
+        /// <summary>BF26: removes one sprite's registration and change-event subscription.</summary>
+        private void UnhookComponent(SpriteComponent sprite)
+        {
+            if(!_hookedSet.Remove(sprite))
+                return;
+
+            _transformCache.Remove(sprite);
+            _hookedComponents.Remove(sprite);
+            sprite.onSpriteChanged -= HandleSpriteModified;
+            _needsSorting = true;
+        }
+
+        /// <summary>
+        /// BF26 draw-pair cache: the transform is resolved once at hook time
+        /// and re-resolved only after the cached one detaches (gameObject
+        /// nulled) or the sprite regains an owner. Returns null when the sprite
+        /// has no live owner or no transform.
+        /// </summary>
+        private TransformComponent? GetCachedTransform(SpriteComponent sc)
+        {
+            if(_transformCache.TryGetValue(sc, out var cached)
+                && cached != null
+                && cached.gameObject != null)
+                return cached;
+
+            var resolved = sc.gameObject?.GetComponent<TransformComponent>();
+            if(resolved != null)
+                _transformCache[sc] = resolved;
+
+            return resolved;
+        }
+
+        /// <summary>BF26 diagnostic accessor: is this sprite currently hooked?</summary>
+        public bool IsHooked(SpriteComponent sprite) => _hookedSet.Contains(sprite);
 
 
         
@@ -120,9 +199,19 @@ namespace Engine.Core.ECS.Systems
             // effect sprites).
             var effectGroups = new List<EffectGroup>();
 
+            // BF26: detached sprites (component removed from its entity) unhook
+            // on the next draw pass; the removal runs after the loop.
+            _unhookBuffer.Clear();
+
             foreach(var sc in _hookedComponents)
             {
-                var transform = sc.gameObject?.GetComponent<TransformComponent>();
+                if(sc.gameObject == null)
+                {
+                    _unhookBuffer.Add(sc);
+                    continue;
+                }
+
+                var transform = GetCachedTransform(sc);
                 if(transform != null)
                 {
                     // The animation system pushes runtime-only overrides; authored
@@ -178,6 +267,9 @@ namespace Engine.Core.ECS.Systems
                     DrawSprite(sb, sc, transform, texture, sourceRectangle);
                 }
             }
+
+            foreach(var sc in _unhookBuffer)
+                UnhookComponent(sc);
 
             if(effectGroups.Count == 0)
                 return;
@@ -354,20 +446,52 @@ namespace Engine.Core.ECS.Systems
         // engine→editor dependency, and the same list the sprite pass draws.
         public IReadOnlyList<SpriteComponent> HookedSprites => _hookedComponents;
 
-        public void LoadSprites(ContentManager cm)        {
-            foreach(var sc in _hookedComponents)
-            {
-                if(!sc.isSpriteLoaded)
-                {
-                    sc.LoadSprite(cm);
-                    sc.isSpriteLoaded = true;
-                }
+        // Load-pass gating: the version this system last swept at. Starts
+        // below the counter's initial 0 so the very first pass always runs.
+        private int _lastSweptLoadVersion = -1;
 
-                var shader = sc.gameObject?.GetComponent<ShaderComponent>();
-                if(shader != null && !shader.isEffectLoaded)
+        public void LoadSprites(ContentManager cm)
+        {
+            // Load-gating: the render pass used to re-check every hooked
+            // sprite's load state (and its shader's) every frame. Everything
+            // the pass can react to — components added/removed, sprite or
+            // shader asset keys changed, sprites (re)enabled, released asset
+            // sets — bumps SystemsManager.ContentLoadVersion, so an unchanged
+            // version means the pass would find nothing to do: skip it.
+            var systems = ContextScene?.Systems;
+            if(systems == null)
+                return;
+
+            int versionAtStart = _lastSweptLoadVersion;
+            if(systems.ContentLoadVersion == versionAtStart)
+                return;
+            _lastSweptLoadVersion = systems.ContentLoadVersion;
+
+            try
+            {
+                foreach(var sc in _hookedComponents)
                 {
-                    shader.LoadEffect(cm);
+                    if(!sc.isSpriteLoaded)
+                    {
+                        sc.LoadSprite(cm);
+                        sc.isSpriteLoaded = true;
+                    }
+
+                    var shader = sc.gameObject?.GetComponent<ShaderComponent>();
+                    if(shader != null && !shader.isEffectLoaded)
+                    {
+                        shader.LoadEffect(cm);
+                    }
                 }
+            }
+            catch
+            {
+                // A failed load (e.g. content not built yet) must not pin the
+                // version: roll back so the next frame retries the pass
+                // instead of skipping it forever. Per-sprite successes stay
+                // (isSpriteLoaded guards them).
+                _lastSweptLoadVersion = versionAtStart;
+                throw;
             }
         }
 

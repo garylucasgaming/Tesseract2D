@@ -111,15 +111,20 @@ namespace Engine.Core.Utilities
                 return string.Empty;
 
             context ??= EngineContext.Current;
-            string cleanKey = StripExtension(assetKey);
-            string subfolder = GetSubfolderName(type);
+
+            // The ContentManager root is <BinPath>/Content (see
+            // ProjectPaths.GetContentRuntimeRoot); the builder writes XNB
+            // output relative to that root, matching GetContentRelativePath
+            // exactly: <BinPath>/Content/<subfolder>/<key>.xnb.
+            string relative = GetContentRelativePath(assetKey, type)
+                .Replace('/', Path.DirectorySeparatorChar);
+            if(string.IsNullOrEmpty(relative))
+                return string.Empty;
 
             return Path.Combine(
                 context.BinPath,
                 "Content",
-                "Assets",
-                subfolder,
-                cleanKey + ".xnb"
+                relative + ".xnb"
             );
         }
     }

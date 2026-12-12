@@ -31,6 +31,18 @@ namespace Engine.Core.ECS.Managers
 
         public GameScene ContextScene { get; set; } = null!;
 
+        // Load-pass gating: bumped whenever content a load pass may need to
+        // pick up changes — a component was added or removed (GameObject
+        // AddComponent/DetachComponent), a sprite/shader asset key changed or
+        // a loaded asset set was released (SpriteComponent / ShaderComponent
+        // setters), or a sprite component (re)enabled. Consumers (currently
+        // SpriteRenderSystem.LoadSprites) compare this version against the
+        // one they last swept, so a steady-state frame skips the whole pass
+        // instead of re-checking every hooked sprite's load state.
+        public int ContentLoadVersion { get; private set; }
+
+        public void MarkContentLoadDirty() => ContentLoadVersion++;
+
         public SessionGlobals Session { get; }
 
         public  TransformSystem transformSystem { get; private set; } = null!;
@@ -284,6 +296,9 @@ namespace Engine.Core.ECS.Managers
         {
             _lastFrameDeltaTime = deltaTime;
 
+            // FrameProfiler OFF cost: one bool check per Update, zero allocations.
+            bool profiling = FrameProfiler.Enabled;
+
             // FrameUpdate: Variable frame rate execution
             ExecuteSystemBucket(SystemUpdatePolicy.FrameUpdate, deltaTime, playModeActive);
 
@@ -304,7 +319,10 @@ namespace Engine.Core.ECS.Managers
                 {
                     // A non-positive interval cannot accumulate; run once per frame instead.
                     system.timer = 0.0f;
-                    system.Update(_systemEntityCache[system], deltaTime);
+                    if(profiling)
+                        UpdateSystemSampled(system, deltaTime);
+                    else
+                        system.Update(_systemEntityCache[system], deltaTime);
                     continue;
                 }
 
@@ -313,7 +331,10 @@ namespace Engine.Core.ECS.Managers
                 while(system.timer >= interval && catchUpTicks < MaxFixedUpdateCatchUpTicks)
                 {
                     system.timer -= interval;
-                    system.Update(_systemEntityCache[system], interval);
+                    if(profiling)
+                        UpdateSystemSampled(system, interval);
+                    else
+                        system.Update(_systemEntityCache[system], interval);
                     catchUpTicks++;
                 }
 
@@ -455,6 +476,9 @@ namespace Engine.Core.ECS.Managers
         /// Helper to sweep through standard execution pipelines cleanly.
         private void ExecuteSystemBucket(SystemUpdatePolicy policy, float deltaTime, bool playModeActive)
         {
+            // FrameProfiler OFF cost: one bool check per bucket, zero allocations.
+            bool profiling = FrameProfiler.Enabled;
+
             var systems = _policyBuckets[policy];
             for(int i = 0; i < systems.Count; i++)
             {
@@ -466,8 +490,26 @@ namespace Engine.Core.ECS.Managers
                 if(!playModeActive && !system.UsedInEditor)
                     continue;
 
-                system.Update(_systemEntityCache[system], deltaTime);
+                if(profiling)
+                    UpdateSystemSampled(system, deltaTime);
+                else
+                    system.Update(_systemEntityCache[system], deltaTime);
             }
+        }
+
+        /// <summary>
+        /// Runs one system Update wrapped in the shared frame-profiler
+        /// stopwatch. Only called when <see cref="FrameProfiler.Enabled"/> is
+        /// true (samples must not nest); the off-path Update stays at its
+        /// original call site.
+        /// </summary>
+        private void UpdateSystemSampled(GameSystem system, float deltaTime)
+        {
+            var entities = _systemEntityCache[system];
+            FrameProfiler.SampleStopwatch.Restart();
+            system.Update(entities, deltaTime);
+            FrameProfiler.SampleStopwatch.Stop();
+            FrameProfiler.RecordSystem(system.GetType().Name, FrameProfiler.SampleStopwatch.Elapsed.TotalMilliseconds);
         }
 
         // --- Reactive Engine Listeners: Hooked to your scene spawn/component change events ---
@@ -509,7 +551,48 @@ namespace Engine.Core.ECS.Managers
 
                 float effectiveDeltaTime = deltaTime != 0.0f ? deltaTime : _lastFrameDeltaTime;
                 var singleEntityBatch = new HashSet<GameObject> { entity };
-                system.Update(singleEntityBatch, effectiveDeltaTime);
+                if(FrameProfiler.Enabled)
+                {
+                    FrameProfiler.SampleStopwatch.Restart();
+                    system.Update(singleEntityBatch, effectiveDeltaTime);
+                    FrameProfiler.SampleStopwatch.Stop();
+                    FrameProfiler.RecordSystem(system.GetType().Name, FrameProfiler.SampleStopwatch.Elapsed.TotalMilliseconds);
+                }
+                else
+                {
+                    system.Update(singleEntityBatch, effectiveDeltaTime);
+                }
+            }
+
+            // BF29: component add/remove or activation on a UI element changes
+            // what its canvas's build pass must load (sprites, fonts, layer
+            // assignment), so invalidate the owning canvas. Structural child
+            // changes (add/remove/reparent/destroy) are caught by the canvas's
+            // own per-frame hierarchy signature instead.
+            MarkUICanvasDirty(entity);
+        }
+
+        /// <summary>Bumps the build version of every canvas in the changed
+        /// entity's ancestry when the entity carries a UI element component.</summary>
+        private void MarkUICanvasDirty(GameObject entity)
+        {
+            if(entity.GetComponent<UIElementComponent>() == null)
+                return;
+
+            var canvas = entity.GetComponent<UICanvasComponent>();
+            if(canvas != null)
+            {
+                canvas.MarkHierarchyDirty();
+                return;
+            }
+
+            for(var ancestor = entity.Parent; ancestor != null; ancestor = ancestor.Parent)
+            {
+                var owner = ancestor.GetComponent<UICanvasComponent>();
+                if(owner != null)
+                {
+                    owner.MarkHierarchyDirty();
+                }
             }
         }
 

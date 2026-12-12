@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Engine.Core.ECS.Attributes;
+using Engine.Core.ECS.Managers;
 using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -21,7 +22,7 @@ namespace Engine.Core.ECS.Components
     /// gracefully. One effect per component — no chaining; combine the desired
     /// effects into a single uber-shader.
     /// </summary>
-    public class ShaderComponent : GameComponent
+    public class ShaderComponent : GameComponent, IAssetUser
     {
         // Effect is a volatile GPU resource owned by the ContentManager. It is
         // never serialized — the instance is rebuilt from EffectPath during
@@ -256,6 +257,7 @@ namespace Engine.Core.ECS.Components
             Effect = null;
             isEffectLoaded = false;
             _textures.Clear();
+            MarkLoadVersionDirty();
         }
 
         /// <summary>
@@ -276,6 +278,43 @@ namespace Engine.Core.ECS.Components
             // LoadEffect pass re-reads the freshly rebuilt assets. Authored
             // parameter values (including Parameters) are untouched.
             _textures.Clear();
+            MarkLoadVersionDirty();
+        }
+
+        // BF35: effect key + Texture-kind parameter keys. The hot-reload
+        // throwaway ContentManager (see LoadEffect) stays untracked on
+        // purpose; only the long-lived manager's assets count.
+        public IEnumerable<string> EnumerateAssetKeys()
+        {
+            if (!string.IsNullOrWhiteSpace(EffectPath))
+                yield return AssetManager.GetContentRelativePath(EffectPath, AssetType.Effect);
+
+            foreach (var parameter in Parameters)
+            {
+                if (parameter == null || parameter.Kind != ShaderParameterKind.Texture)
+                    continue;
+
+                if (string.IsNullOrWhiteSpace(parameter.TexturePath))
+                    continue;
+
+                yield return AssetManager.GetContentRelativePath(parameter.TexturePath, AssetType.Texture);
+            }
+        }
+
+        public void ReleaseLoadedAssets()
+        {
+            Effect = null;
+            isEffectLoaded = false;
+            _textures.Clear();
+            MarkLoadVersionDirty();
+        }
+
+        // Load-gating companion to SpriteComponent's bump: the shader half of
+        // the load pass is gated by the same scene version, so every path that
+        // drops the loaded effect must force the pass to re-run.
+        private void MarkLoadVersionDirty()
+        {
+            gameObject?.ContextScene?.Systems?.MarkContentLoadDirty();
         }
     }
 }

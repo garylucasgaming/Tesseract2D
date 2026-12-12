@@ -397,12 +397,18 @@ public static class DatabaseCommands
             return name;
         }
 
-        private static void SaveVerified(Database database, (string FullPath, string RelativePath) path)
+        private void SaveVerified(Database database, (string FullPath, string RelativePath) path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path.FullPath)!);
+            // A lenient open that recovered this file left a record; back the
+            // original bytes up as <file>.bak before the save overwrites it.
+            _session.RecoveredLoads.PrepareSave(path.FullPath);
             DatabaseSerializer.SaveDatabase(database, path.FullPath);
 
-            var reloaded = DatabaseSerializer.LoadDatabase(path.FullPath, strict: true)
+            // Pass the session's registry: cross-file references re-wire in
+            // the verification copy exactly as a real load would (null would
+            // leave them dangling and weaken the round-trip check).
+            var reloaded = DatabaseSerializer.LoadDatabase(path.FullPath, strict: true, _session.RequireDatabaseManager())
                 ?? throw new InvalidOperationException($"Saved database '{path.RelativePath}' could not be reloaded.");
             if (reloaded.ComponentDatabase.Count != database.ComponentDatabase.Count ||
                 database.ComponentDatabase.Any(row =>

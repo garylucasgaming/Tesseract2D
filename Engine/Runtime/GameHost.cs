@@ -1,5 +1,6 @@
 using Engine.Core.ECS;
 using Engine.Core.Serialization;
+using Engine.Core.Utilities;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -51,6 +52,8 @@ namespace Engine.Core.Runtime
             Session = session ?? new SessionGlobals(Context);
             Renderer = renderer ?? new NullFrameRenderer();
             Scenes = sceneManager ?? new SceneManager(Context, Session);
+            Runtime = new GameRuntime();
+            Session.GlobalState = Runtime.GlobalState;
         }
 
         public IEngineContext Context { get; }
@@ -58,6 +61,23 @@ namespace Engine.Core.Runtime
         public IFrameRenderer Renderer { get; }
         public SceneManager Scenes { get; }
         public GameSpace Space { get; } = new();
+
+        /// <summary>
+        /// BF35: the host's tracked content manager. The desktop host installs
+        /// one wrapping the game's <c>Content</c> manager (same service provider
+        /// and content root) so runtime <c>Load&lt;T&gt;</c> calls are recorded
+        /// and scene boundaries can sweep unreferenced assets. Null on hosts
+        /// without one (headless tests, editor renderers) — every sweep is a
+        /// no-op then.
+        /// </summary>
+        public TrackedContentManager? TrackedContent { get; set; }
+
+        /// <summary>
+        /// Host-owned game-wide runtime (BF33): global managers and the global
+        /// state store. Created with the host and driven next to the scene
+        /// updates, so it survives every scene transition by construction.
+        /// </summary>
+        public GameRuntime Runtime { get; }
 
         /// <summary>
         /// Primary active scene: the lowest load order among active scenes.
@@ -86,10 +106,62 @@ namespace Engine.Core.Runtime
         {
             Initialize();
             Scenes.Clear();
+            SweepUnreferencedAssets("scene.switch");
 
             var name = Path.GetFileNameWithoutExtension(absoluteFilePath);
             var scene = LoadScene(name, absoluteFilePath, database, 0);
             ActivateScene(name);
+            return scene;
+        }
+
+        /// <summary>
+        /// Lenient scene open that also reports any recovery it performed. The
+        /// reports (scene file, sibling map files, scene-loaded databases) carry
+        /// each file's ORIGINAL bytes so the editor can back them up before a
+        /// later save overwrites them. Null when nothing was recovered.
+        /// </summary>
+        public GameScene LoadScene(string absoluteFilePath, DatabaseManager? database, out List<LoadRecoveryReport>? recoveries)
+        {
+            Initialize();
+            Scenes.Clear();
+            SweepUnreferencedAssets("scene.switch");
+
+            var name = Path.GetFileNameWithoutExtension(absoluteFilePath);
+            var scene = LoadScene(name, absoluteFilePath, database, 0, out recoveries);
+            ActivateScene(name);
+            return scene;
+        }
+
+        /// <summary>
+        /// Lenient load that also reports any recovery it performed (see the
+        /// one-file overload). Null <paramref name="recoveries"/> when nothing
+        /// was recovered.
+        /// </summary>
+        public GameScene LoadScene(
+            string name,
+            string absoluteFilePath,
+            DatabaseManager? database,
+            int loadOrder,
+            out List<LoadRecoveryReport>? recoveries)
+        {
+            Initialize();
+
+            if(Scenes.IsRegistered(name))
+                throw new InvalidOperationException($"[GameHost] Scene '{name}' is already registered.");
+
+            var scene = SceneSerializer.LoadScene(
+                absoluteFilePath,
+                strict: false,
+                context: Context,
+                database: database,
+                session: Session,
+                out recoveries);
+
+            Scenes.Register(name, scene, loadOrder);
+            Scenes.SetSourcePath(name, absoluteFilePath);
+            Scenes.SetDatabase(name, database);
+            SetHotReloadState(HotReloadState.UpToDate);
+            RefreshPrimaryScene();
             return scene;
         }
 
@@ -166,6 +238,7 @@ namespace Engine.Core.Runtime
             _ = ResolveManifestStartupName(manifest, entries);
 
             Scenes.Clear();
+            SweepUnreferencedAssets("scene.switch");
             var loaded = new List<GameScene>();
             try
             {
@@ -209,6 +282,7 @@ namespace Engine.Core.Runtime
             Initialize();
             Scenes.Deactivate(name);
             RefreshPrimaryScene();
+            SweepUnreferencedAssets("scene.deactivate");
         }
 
         public void UnloadScene(string name)
@@ -216,6 +290,7 @@ namespace Engine.Core.Runtime
             Initialize();
             Scenes.Unload(name);
             RefreshPrimaryScene();
+            SweepUnreferencedAssets("scene.unload");
         }
 
         public void ClearScenes()
@@ -223,6 +298,65 @@ namespace Engine.Core.Runtime
             Initialize();
             Scenes.Clear();
             RefreshPrimaryScene();
+            SweepUnreferencedAssets("scene.clear");
+        }
+
+        /// <summary>
+        /// BF35 scene-boundary sweep: mark = every ACTIVE scene's asset keys
+        /// (audio banks included — live clips stay pinned) plus engine-level
+        /// pins; sweep the rest in the tracked ContentManager (dispose + evict);
+        /// then drop dangling cached instances in registered-but-inactive scenes
+        /// so a later re-activation reloads instead of serving disposed
+        /// GPU/audio instances. Never sweeps mid-scene: only scene
+        /// unload/switch paths call this.
+        /// </summary>
+        private void SweepUnreferencedAssets(string reason)
+        {
+            // Diagnostic bisect switch: with TESSERACT2D_ASSET_SWEEP=0 the
+            // whole BF35 pass is skipped — the tracker keeps recording, but
+            // nothing is swept/evicted and the inactive-scene
+            // ReleaseAssetCaches pass below never runs.
+            if (!DiagnosticSwitches.AssetSweep)
+            {
+                LogAssetSweepDisabledOnce();
+                return;
+            }
+
+            var tracker = TrackedContent;
+            if (tracker is null || !tracker.HasTrackedAssets)
+                return;
+
+            var activeScenes = Scenes.GetActiveScenes();
+            var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var scene in activeScenes)
+                scene.CollectAssetKeys(keep);
+
+            tracker.SweepUnreferenced(keep, reason);
+
+            var activeSet = new HashSet<GameScene>(activeScenes);
+            foreach (var scene in Scenes.GetRegisteredScenes())
+            {
+                if (activeSet.Contains(scene))
+                    continue;
+
+                scene.ReleaseAssetCaches();
+            }
+        }
+
+        // Diagnostic: logged once per session at the first skipped sweep so a
+        // bisect run is self-documenting without spamming every scene boundary.
+        private static bool _assetSweepDisabledLogged;
+
+        private static void LogAssetSweepDisabledOnce()
+        {
+            if (_assetSweepDisabledLogged)
+                return;
+
+            _assetSweepDisabledLogged = true;
+            Log.Info(
+                "[Assets] sweep disabled (TESSERACT2D_ASSET_SWEEP=0); the tracker keeps recording, but nothing is swept or evicted at scene boundaries.",
+                source: "GameHost",
+                category: "assets");
         }
 
         /// <summary>
@@ -301,9 +435,26 @@ namespace Engine.Core.Runtime
             if(captureInput)
                 Session.UpdateInput();
 
+            // The update bucket now includes the game-wide (non-scene) global
+            // manager tick below, so profiles account for global managers too.
+            bool profiling = FrameProfiler.Enabled;
+            if(profiling)
+                FrameProfiler.BeginUpdate();
+
+            // Game-wide (non-scene) managers tick before the scene updates and
+            // keep ticking across scene transitions (and with zero scenes
+            // active), because they are not scene-bound (BF33).
+            Runtime.Update(deltaTime);
+
             var activeScenes = Scenes.GetActiveScenes();
             if(activeScenes.Count == 0)
+            {
+                // The window opened above must still close (zero scenes,
+                // zero entities) or the bucket stopwatch never stops.
+                if(profiling)
+                    FrameProfiler.EndUpdate(0, 0);
                 return;
+            }
 
             foreach(var scene in activeScenes)
             {
@@ -315,18 +466,40 @@ namespace Engine.Core.Runtime
 
             foreach(var scene in activeScenes)
                 scene.Update(deltaTime, Context.PlayState);
+
+            if(profiling)
+            {
+                var entityCount = 0;
+                foreach(var scene in activeScenes)
+                    entityCount += scene.Entities?.EntityCount ?? 0;
+                FrameProfiler.EndUpdate(activeScenes.Count, entityCount);
+            }
         }
 
         public void TickUpdate(float fixedDeltaTime)
         {
+            bool profiling = FrameProfiler.Enabled;
+            if(profiling)
+                FrameProfiler.BeginTick();
+
             foreach(var scene in Scenes.GetActiveScenes())
                 scene.TickUpdate(fixedDeltaTime, Context.PlayState);
+
+            if(profiling)
+                FrameProfiler.EndTick();
         }
 
         public void Render()
         {
+            bool profiling = FrameProfiler.Enabled;
+            if(profiling)
+                FrameProfiler.BeginDraw();
+
             foreach(var scene in Scenes.GetActiveScenes())
                 Renderer.Render(scene, Session);
+
+            if(profiling)
+                FrameProfiler.EndDraw();
         }
 
         public void RunFrames(int frameCount, float deltaTime, float fixedDeltaTime = 1f / 60f)
@@ -347,6 +520,7 @@ namespace Engine.Core.Runtime
                 return;
 
             Scenes.ShutdownAllSceneManagers();
+            Runtime.Shutdown();
             Renderer.Shutdown();
             _initialized = false;
             _shutdown = true;

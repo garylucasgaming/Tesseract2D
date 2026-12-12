@@ -684,11 +684,11 @@ public sealed class ProjectFileCommands
     }
 
     /// <summary>
-    /// The approved template kinds: five C# kinds matching the frozen WinForms
+    /// The approved template kinds: five C# kinds matching the original WinForms
     /// project explorer's "C#" context submenu, plus the MonoGame font asset.
-    /// Templates live in <c>Editor/Templates/.cs/&lt;kind&gt;.tmpl</c> and
-    /// <c>Editor/Templates/.spritefont/Font.spritefont</c> in the repository and
-    /// are copied next to the backend assembly at build time.
+    /// Templates live in <c>Editor.Backend/Templates/.cs/&lt;kind&gt;.tmpl</c> and
+    /// <c>Editor.Backend/Templates/.spritefont/Font.spritefont</c> in the repository
+    /// and are copied next to the backend assembly at build time.
     /// </summary>
     private static readonly Dictionary<string, (string TemplateFile, string Extension)> ScriptTemplateKinds
         = new(StringComparer.OrdinalIgnoreCase)
@@ -791,7 +791,7 @@ public sealed class ProjectFileCommands
     /// copies the repository templates next to the backend assembly
     /// (<c>AppContext.BaseDirectory/Templates/...); when that copy is absent the
     /// lookup falls back to walking up to the solution root, the anchor the
-    /// WinForms generator used.
+    /// original WinForms generator used.
     /// </summary>
     private static string ReadTemplateContent(string kind, string className)
     {
@@ -828,7 +828,7 @@ public sealed class ProjectFileCommands
         }
 
         var templatePath = Path.Combine(
-            directory.FullName, "Editor", "Templates", languageFolder, templateFile);
+            directory.FullName, "Editor.Backend", "Templates", languageFolder, templateFile);
         if (!File.Exists(templatePath))
         {
             throw new InvalidOperationException(
@@ -1125,7 +1125,7 @@ public sealed class ProjectFileCommands
         var contentRoot = ProjectLayout.GetContentPath(root, manifest);
         var candidates = new[]
         {
-            (Label: "Bin", Path: Path.Combine(contentRoot, "Bin")),
+            (Label: "Bin", Path: ProjectPaths.GetContentBinPath(root, manifest)),
             (Label: "Bin", Path: ProjectPaths.GetGameplayOutputDirectory(root, manifest.ProjectName)),
             (Label: "Scenes", Path: ProjectLayout.GetScenesPath(root, manifest)),
             (Label: "Databases", Path: ProjectLayout.GetDatabasesPath(root, manifest)),

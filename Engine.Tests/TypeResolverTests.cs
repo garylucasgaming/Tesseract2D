@@ -157,6 +157,33 @@ public class TypeResolverTests
         Assert.Equal(typeof(ResolverProbe), TypeResolver.FindType(nameof(ResolverProbe)));
     }
 
+    [Fact]
+    public void PreferredAssemblyScopesTheOnMissScan()
+    {
+        try
+        {
+            TypeResolver.SetPreferredAssembly(typeof(TileDataComponent).Assembly);
+
+            // Engine types still resolve through the scoped scan.
+            Assert.Equal(typeof(TileDataComponent),
+                TypeResolver.FindType("tiledatacomponent", typeof(DataComponent)));
+
+            // Types from other loaded assemblies no longer do: with a
+            // provider injected, the on-miss scan is scoped to the provider
+            // plus the engine assembly instead of sweeping the whole
+            // AppDomain (which could re-introduce stale copies of a
+            // hot-reloaded gameplay assembly).
+            Assert.Null(TypeResolver.FindType(nameof(ResolverProbe)));
+            Assert.Null(TypeResolver.FindType(
+                nameof(FixtureTileDataComponent), typeof(DataComponent)));
+        }
+        finally
+        {
+            TypeResolver.SetPreferredAssembly(null);
+            TypeResolver.ClearCache();
+        }
+    }
+
     private static class CollisionA
     {
         public sealed class DuplicateResolverProbe : DataComponent

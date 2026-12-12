@@ -111,6 +111,20 @@ namespace Engine.Core.Runtime
                 .ToList();
         }
 
+        /// <summary>
+        /// All registered scenes (active and inactive) in load order. The BF35
+        /// asset sweep uses this to drop dangling cached instances in inactive
+        /// scenes after a boundary sweep.
+        /// </summary>
+        public IReadOnlyList<GameScene> GetRegisteredScenes()
+        {
+            return _registrations.Values
+                .OrderBy(registration => registration.LoadOrder)
+                .ThenBy(registration => registration.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(registration => registration.Scene)
+                .ToList();
+        }
+
         public int GetLoadOrder(string name)
         {
             return Require(name).LoadOrder;

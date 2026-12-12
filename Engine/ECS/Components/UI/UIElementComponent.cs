@@ -23,6 +23,28 @@ namespace Engine.Core.ECS.Components.UI
         [Browsable(false)]
         public List<UIElementComponent> ChildElements = new List<UIElementComponent>();
 
+        /// <summary>
+        /// BF29: a load-time-affecting style change on this element (e.g. a
+        /// label's font asset path) invalidates the owning canvas so its built
+        /// sprite/font set refreshes on the next render. Pure draw-time state
+        /// (text, colors, sizes) is read live by the render loop and must NOT
+        /// bump the version, or per-frame label updates would rebuild every
+        /// frame again.
+        /// </summary>
+        public void MarkOwnerCanvasDirty()
+        {
+            var ancestor = gameObject?.Parent;
+            while(ancestor != null)
+            {
+                var canvas = ancestor.GetComponent<UICanvasComponent>();
+                if(canvas != null)
+                {
+                    canvas.MarkHierarchyDirty();
+                }
+                ancestor = ancestor.Parent;
+            }
+        }
+
 
         [Browsable(false)]
         public virtual bool isHovered

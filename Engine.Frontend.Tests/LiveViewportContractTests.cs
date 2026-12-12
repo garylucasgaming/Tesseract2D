@@ -78,7 +78,7 @@ public sealed class LiveViewportContractTests
         var gameSource = LinkedSource("viewport", "FrontendGame.cs");
 
         Assert.Contains(
-            "Path.Combine(ProjectLayout.GetContentPath(rootPath, manifest), \"Bin\", \"Content\")",
+            "ProjectPaths.GetContentRuntimeRoot(rootPath, manifest)",
             frameSource,
             StringComparison.Ordinal);
         Assert.Contains("Content.RootDirectory = frame.ContentRoot", gameSource, StringComparison.Ordinal);

@@ -13,7 +13,7 @@ namespace Engine.Core.Serialization
 {
     public class MapDataDto
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        public int Version { get; set; } = TileMapSerializer.FormatVersion;
 
         public string MapName { get; set; } = string.Empty;
         public int Width
@@ -68,6 +68,10 @@ namespace Engine.Core.Serialization
 
     public static class TileMapSerializer
     {
+        /// <summary>Pinned Map (.map) schema version; DTO defaults reference this instead of SerializationVersion.Current.</summary>
+        public const int FormatVersion = 1;
+
+
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)
             .IgnoreFields()
@@ -132,6 +136,63 @@ namespace Engine.Core.Serialization
             {
                 Log.Error($"[TileMapSerializer] Failed to save map to {targetPath}: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// Diagnostic: logged once per session when TESSERACT2D_RECOVERY=0 so
+        /// a bisect run is self-documenting without spamming per load.
+        /// </summary>
+        private static bool _recoveryDisabledLogged;
+
+        private static void LogRecoveryDisabledOnce()
+        {
+            if(_recoveryDisabledLogged)
+                return;
+
+            _recoveryDisabledLogged = true;
+            Log.Info(
+                "[Recovery] recovery disabled (TESSERACT2D_RECOVERY=0); loads stay lenient, but no recovery reports are produced.",
+                source: "TileMapSerializer",
+                category: "serialization");
+        }
+
+        /// <summary>
+        /// Lenient load that also reports any recovery it performed. The report
+        /// carries the file's ORIGINAL bytes (read before the parse) so the
+        /// editor can back the file up before a later save overwrites it. The
+        /// recovery notes are the same strings this loader logs via
+        /// <see cref="Log"/>. Null report when the load recovered nothing.
+        /// </summary>
+        public static Map LoadMap(string absoluteFilePath, GameScene activeScene, bool strict, out LoadRecoveryReport? recovery)
+        {
+            recovery = null;
+
+            // Diagnostic bisect switch: with TESSERACT2D_RECOVERY=0 no
+            // original-bytes read, no note capture and no report construction
+            // happen; the load itself stays LENIENT (same rules, same result).
+            if(!DiagnosticSwitches.LoadRecovery)
+            {
+                LogRecoveryDisabledOnce();
+                return LoadMap(absoluteFilePath, activeScene, strict);
+            }
+
+            if(!File.Exists(absoluteFilePath))
+            {
+                recovery = null;
+                return LoadMap(absoluteFilePath, activeScene, strict);
+            }
+
+            byte[] originalBytes = File.ReadAllBytes(absoluteFilePath);
+            var (map, notes) = LoadRecoveryCapture.Run(() => LoadMap(absoluteFilePath, activeScene, strict));
+
+            // Only a load that produced a map can later be overwritten by a save
+            // of that map; a failed load is reported through the scene report.
+            if(map != null && notes.Count > 0)
+            {
+                recovery = new LoadRecoveryReport(absoluteFilePath, originalBytes, notes);
+            }
+
+            return map;
         }
 
         public static Map LoadMap(string absoluteFilePath, GameScene activeScene = null, bool strict = false)

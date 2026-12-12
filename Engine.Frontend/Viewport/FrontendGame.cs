@@ -320,16 +320,10 @@ public sealed class FrontendGame : Game
         if (_lastAppliedPlacement == target)
             return;
 
+        // Applied placement is not logged: the target is screen-space, so it
+        // changes every frame while the editor window is being moved and the
+        // log fired per-frame (user request, 2026-12-10).
         _lastAppliedPlacement = target;
-        Log.Info(
-            $"[ViewportResize] applied slot {target.Width}x{target.Height} at {target.X},{target.Y}",
-            source: "ViewportResize",
-            category: "Viewport",
-            data: new Dictionary<string, object?>
-            {
-                ["width"] = target.Width,
-                ["height"] = target.Height,
-            });
     }
 
     /// <summary>

@@ -1,6 +1,8 @@
-﻿using Engine.Core.ECS;
+﻿using Engine.Core.Collections;
+using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.Runtime;
+using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections;
@@ -16,8 +18,22 @@ namespace Engine.Core.Serialization
     {
         private const BindingFlags Flags = BindingFlags.Public | BindingFlags.Instance;
 
+        // Canonical $ref keys are full type names (namespace + type); legacy
+        // files use the short names, which the read path still accepts
+        // case-insensitively.
+        private static readonly string GameObjectRefId = typeof(GameObject).FullName!;
+        private static readonly string ComponentRefId = typeof(GameComponent).FullName!;
+        private static readonly string GameEventRefId = typeof(GameEvent).FullName!;
+
         private static bool ShouldIgnore(MemberInfo member)
         {
+            // Real attribute type first: robust typeof identity for the
+            // engine's own [Ignore]. The name-string check stays as a
+            // fallback for attribute types loaded in collectible ALCs,
+            // where typeof identity can break.
+            if(member.IsDefined(typeof(IgnoreAttribute), true))
+                return true;
+
             foreach(var attr in member.GetCustomAttributes(true))
             {
                 var attrName = attr.GetType().Name;
@@ -30,6 +46,93 @@ namespace Engine.Core.Serialization
         }
 
         // ====================================================
+        // 0. PER-TYPE REFLECTION METADATA CACHE (BF30)
+        // Mirrors GameEvent.GetSweepMembers: member lists and their
+        // precomputed ignore decisions are built once per component type
+        // instead of on every export/import/resolve call.
+        // ====================================================
+
+        /// One serializable member; exactly one of Field/Prop is set. The
+        /// ignore decision is resolved at cache time.
+        private sealed class MemberSlot
+        {
+            public FieldInfo? Field;
+            public PropertyInfo? Prop;
+            public bool Ignored;
+        }
+
+        /// Per member NAME: the field slot (if any) and property slot (if any).
+        /// Import checks the field first, exactly like the uncached GetField/
+        /// GetProperty lookups did.
+        private sealed class MemberNameGroup
+        {
+            public MemberSlot? FieldSlot;
+            public MemberSlot? PropSlot;
+        }
+
+        private static readonly Dictionary<Type, List<MemberSlot>> _memberSlotsByType = new();
+        private static readonly Dictionary<Type, Dictionary<string, MemberNameGroup>> _memberSlotsByName = new();
+        private static readonly object _memberCacheLock = new();
+
+        /// Serializable members in export order: public instance fields first,
+        /// then public readable+writable properties, exactly as the uncached
+        /// GetFields/GetProperties passes produced them.
+        private static List<MemberSlot> GetMemberSlots(Type type)
+        {
+            lock(_memberCacheLock)
+            {
+                if(_memberSlotsByType.TryGetValue(type, out var cached))
+                    return cached;
+
+                var slotsByName = new Dictionary<string, MemberNameGroup>();
+                var slots = new List<MemberSlot>();
+
+                foreach(var field in type.GetFields(Flags))
+                {
+                    if(field.Name == "gameObject" || field.Name == "Parent")
+                        continue;
+
+                    var slot = new MemberSlot { Field = field, Ignored = ShouldIgnore(field) };
+                    slots.Add(slot);
+                    GroupFor(slotsByName, field.Name).FieldSlot = slot;
+                }
+
+                foreach(var prop in type.GetProperties(Flags))
+                {
+                    if(!prop.CanRead || !prop.CanWrite || prop.Name == "gameObject" || prop.Name == "Parent")
+                        continue;
+
+                    var slot = new MemberSlot { Prop = prop, Ignored = ShouldIgnore(prop) };
+                    slots.Add(slot);
+                    GroupFor(slotsByName, prop.Name).PropSlot = slot;
+                }
+
+                _memberSlotsByType[type] = slots;
+                _memberSlotsByName[type] = slotsByName;
+                return slots;
+            }
+        }
+
+        private static Dictionary<string, MemberNameGroup> GetMemberSlotsByName(Type type)
+        {
+            GetMemberSlots(type);
+            lock(_memberCacheLock)
+            {
+                return _memberSlotsByName[type];
+            }
+        }
+
+        private static MemberNameGroup GroupFor(Dictionary<string, MemberNameGroup> slotsByName, string name)
+        {
+            if(slotsByName.TryGetValue(name, out var existing))
+                return existing;
+
+            var group = new MemberNameGroup();
+            slotsByName[name] = group;
+            return group;
+        }
+
+        // ====================================================
         // 1. EXPORT PASS
         // ====================================================
 
@@ -38,33 +141,41 @@ namespace Engine.Core.Serialization
             var data = new Dictionary<string, object>();
             var type = component.GetType();
 
-            // 1. Fields
-            foreach(var field in type.GetFields(Flags))
+            // BF30: iterate the per-type cached member list (fields first, then
+            // properties — the same order the uncached passes produced).
+            foreach(var slot in GetMemberSlots(type))
             {
-                if(field.Name == "gameObject" || field.Name == "Parent" || ShouldIgnore(field))
-                    continue;
-
-                var value = field.GetValue(component);
-                if(value != null)
+                if(slot.Field != null)
                 {
-                    var exported = ExportValue(value);
-                    if(exported != null)
-                        data[field.Name] = exported;
+                    var field = slot.Field;
+                    if(slot.Ignored)
+                        continue;
+
+                    var fieldValue = field.GetValue(component);
+                    if(fieldValue != null)
+                    {
+                        var exportedField = ExportValue(fieldValue);
+                        if(exportedField != null)
+                            data[field.Name] = exportedField;
+                        else
+                            Log.Warning($"[ComponentSerializer] Skipped field '{field.Name}' on component '{type.Name}': value type '{fieldValue.GetType().Name}' has no serialization path.");
+                    }
                 }
-            }
-
-            // 2. Properties
-            foreach(var prop in type.GetProperties(Flags))
-            {
-                if(!prop.CanRead || !prop.CanWrite || prop.Name == "gameObject" || prop.Name == "Parent" || ShouldIgnore(prop))
-                    continue;
-
-                var value = prop.GetValue(component);
-                if(value != null)
+                else if(slot.Prop != null)
                 {
-                    var exported = ExportValue(value);
-                    if(exported != null)
-                        data[prop.Name] = exported;
+                    var prop = slot.Prop;
+                    if(slot.Ignored)
+                        continue;
+
+                    var propValue = prop.GetValue(component);
+                    if(propValue != null)
+                    {
+                        var exportedProp = ExportValue(propValue);
+                        if(exportedProp != null)
+                            data[prop.Name] = exportedProp;
+                        else
+                            Log.Warning($"[ComponentSerializer] Skipped property '{prop.Name}' on component '{type.Name}': value type '{propValue.GetType().Name}' has no serialization path.");
+                    }
                 }
             }
 
@@ -99,12 +210,28 @@ namespace Engine.Core.Serialization
             if(valType.IsPrimitive || valType == typeof(string))
                 return value;
 
+            // Guids (e.g. DataComponent.AssetID) export as their string form;
+            // ImportValue parses them back with Guid.TryParse.
+            if(valType == typeof(Guid))
+                return value.ToString();
+
+            // Database (palette) reference -> Store Database Guid so a later
+            // load can re-wire DataComponent.DatabaseReference.
+            if(value is Database dbRef)
+            {
+                return new Dictionary<string, string>
+                {
+                    { "$ref", typeof(Database).FullName! },
+                    { "Id", dbRef.ID.ToString() }
+                };
+            }
+
             // Single GameObject Reference -> Store Guid metadata
             if(value is GameObject go)
             {
                 return new Dictionary<string, string>
                 {
-                    { "$ref", "GameObject" },
+                    { "$ref", GameObjectRefId },
                     { "Id", go.Id.ToString() }
                 };
             }
@@ -113,21 +240,34 @@ namespace Engine.Core.Serialization
             if(value is GameComponent comp)
             {
                 string goId = comp.gameObject != null ? comp.gameObject.Id.ToString() : Guid.Empty.ToString();
-                return new Dictionary<string, string>
+                var reference = new Dictionary<string, string>
                 {
-                    { "$ref", "Component" },
+                    { "$ref", ComponentRefId },
                     { "GameObjectId", goId },
                     { "ComponentType", comp.GetType().Name }
                 };
+
+                // Database rows carry no GameObject; their stable identity is
+                // the referenced database row's AssetID (see ResolveValue).
+                if(comp is DataComponent dataRow)
+                    reference["AssetId"] = dataRow.AssetID.ToString();
+
+                return reference;
             }
 
             // Single GameEvent Reference / Payload
             if(value is GameEvent gameEvent)
             {
-                string targetGoId = gameEvent.TargetGameObject != null ? gameEvent.TargetGameObject.Id.ToString() : Guid.Empty.ToString();
+                // BF15 safety net: a target that already left the scene must not
+                // round-trip as a live GUID — persist it exactly like a null
+                // target (the active sweep in EntityManager.RemoveEntity and
+                // GameObject.DetachComponent normally nulls these first).
+                string targetGoId = gameEvent.TargetGameObject != null && !gameEvent.TargetGameObject._isDestroyed
+                    ? gameEvent.TargetGameObject.Id.ToString()
+                    : Guid.Empty.ToString();
                 return new Dictionary<string, object>
                 {
-                    { "$ref", "GameEvent" },
+                    { "$ref", GameEventRefId },
                     { "TargetGameObjectId", targetGoId },
                     { "TargetComponentTypeName", gameEvent.TargetComponentTypeName ?? string.Empty },
                     { "MethodName", gameEvent.MethodName ?? string.Empty }
@@ -188,24 +328,36 @@ namespace Engine.Core.Serialization
                 return;
             var type = component.GetType();
 
+            // BF30: per-type cached name -> member-group map (field checked
+            // before property, case-sensitive — the GetField/GetProperty
+            // semantics are unchanged).
+            var slotsByName = GetMemberSlotsByName(type);
+
             foreach(var kvp in state)
             {
                 try
                 {
-                    // Try Field
-                    var field = type.GetField(kvp.Key, Flags);
-                    if(field != null && !ShouldIgnore(field))
+                    if(!slotsByName.TryGetValue(kvp.Key, out var group))
+                        continue;
+
+                    // Try Field (a name with a field never falls through to the
+                    // property, matching the original unconditional continue).
+                    if(group.FieldSlot != null)
                     {
-                        if(ImportValue(field.FieldType, kvp.Value, out var importedField))
+                        var field = group.FieldSlot.Field!;
+                        if(!group.FieldSlot.Ignored)
                         {
-                            field.SetValue(component, importedField);
+                            if(ImportValue(field.FieldType, kvp.Value, out var importedField))
+                            {
+                                field.SetValue(component, importedField);
+                            }
                         }
                         continue;
                     }
 
                     // Try Property
-                    var prop = type.GetProperty(kvp.Key, Flags);
-                    if(prop != null && prop.CanWrite && !ShouldIgnore(prop))
+                    var prop = group.PropSlot!.Prop!;
+                    if(!group.PropSlot.Ignored)
                     {
                         if(ImportValue(prop.PropertyType, kvp.Value, out var importedProperty))
                         {
@@ -221,10 +373,12 @@ namespace Engine.Core.Serialization
         }
 
         /// <summary>
-        /// Primitive/enum/Vector/List<int> import for one member. Returns false when
-        /// the value is not a plain-state payload (references resolve in pass 2).
+        /// Primitive/enum/Vector/List&lt;int&gt;/Guid import for one member. Returns false when
+        /// the value is not a plain-state payload (references resolve in pass 2) or cannot
+        /// be converted (the per-member catch dropped it the same way before).
+        /// Internal for tests: proves the happy path throws no first-chance exceptions.
         /// </summary>
-        private static bool ImportValue(Type memberType, object raw, out object? value)
+        internal static bool ImportValue(Type memberType, object raw, out object? value)
         {
             value = null;
 
@@ -272,9 +426,61 @@ namespace Engine.Core.Serialization
                 return true;
             }
 
-            var converted = Convert.ChangeType(raw, memberType);
-            value = converted;
-            return true;
+            // Convert.ChangeType(null, T) returned null and the caller's
+            // SetValue(null) ran (succeeding for reference/string members,
+            // throwing for value types — swallowed either way). Keep that.
+            if(raw == null)
+            {
+                value = null;
+                return true;
+            }
+
+            // Guid targets have no IConvertible support, so the old
+            // Convert.ChangeType probe threw for every Guid member on every
+            // component (the first-chance InvalidCastException storm during
+            // Database/TileMap/Scene loads). Parse instead; a Guid member that
+            // fails to parse is skipped exactly as before — the per-member
+            // catch dropped it, and DatabaseSerializer/DataComponent.Clone
+            // re-assign AssetID explicitly after the import pass.
+            if(memberType == typeof(Guid))
+            {
+                if(raw is Guid directGuid)
+                {
+                    value = directGuid;
+                    return true;
+                }
+
+                if(raw is string guidText && Guid.TryParse(guidText, out var parsedGuid))
+                {
+                    value = parsedGuid;
+                    return true;
+                }
+
+                value = null;
+                return false;
+            }
+
+            // Convert.ChangeType can only ever produce these target types; for
+            // anything else (reference payloads, unconvertible structs) it
+            // threw InvalidCastException unconditionally and the per-member
+            // catch dropped the value. A non-IConvertible payload now skips
+            // the member without the exception — same outcome, no storm.
+            if(memberType.IsPrimitive || memberType == typeof(string) ||
+               memberType == typeof(object) || memberType == typeof(decimal) ||
+               memberType == typeof(DateTime))
+            {
+                if(raw is IConvertible convertibleRaw)
+                {
+                    value = Convert.ChangeType(convertibleRaw, memberType);
+                    return true;
+                }
+
+                value = null;
+                return false;
+            }
+
+            value = null;
+            return false;
         }
 
         /// <summary>Converts a boxed numeric (or string) value to float without culture-dependent ToString round-trips.</summary>
@@ -457,31 +663,81 @@ namespace Engine.Core.Serialization
         // 3. IMPORT PASS 2 (Late-Binding Reference Resolver)
         // ====================================================
 
-        public static void ResolveComponentReferences(ECS.GameComponent component, Dictionary<string, object> state, Dictionary<Guid, GameObject> idToEntityMap)
+        // BF30: $ref type dispatch through a case-insensitive dictionary. The
+        // seeded keys keep the BF13 match rules exactly: the canonical full
+        // type name (namespace + type) and the legacy short name, both matched
+        // case-insensitively.
+        private enum RefKind
         {
-            if(state == null || component == null || idToEntityMap == null)
+            None,
+            Database,
+            GameObject,
+            Component,
+            GameEvent
+        }
+
+        private static readonly Dictionary<string, RefKind> RefKindByKey = new(StringComparer.OrdinalIgnoreCase)
+        {
+            { typeof(Database).FullName!, RefKind.Database },
+            { "Database", RefKind.Database },
+            { GameObjectRefId, RefKind.GameObject },
+            { "GameObject", RefKind.GameObject },
+            { ComponentRefId, RefKind.Component },
+            { "Component", RefKind.Component },
+            { GameEventRefId, RefKind.GameEvent },
+            { "GameEvent", RefKind.GameEvent }
+        };
+
+        private static RefKind ResolveRefKind(string refType)
+        {
+            return RefKindByKey.TryGetValue(refType, out var kind) ? kind : RefKind.None;
+        }
+
+        public static void ResolveComponentReferences(ECS.GameComponent component, Dictionary<string, object> state, Dictionary<Guid, GameObject>? idToEntityMap, Dictionary<Guid, DataComponent>? databaseRowMap = null, Database? owningDatabase = null, IDatabaseRegistry? databaseRegistry = null)
+        {
+            if(state == null || component == null)
+                return;
+            if(idToEntityMap == null && databaseRowMap == null && databaseRegistry == null)
                 return;
 
             var type = component.GetType();
+
+            // BF30: per-type cached name -> member-group map, same lookup
+            // precedence and ignore rules as the uncached version.
+            var slotsByName = GetMemberSlotsByName(type);
 
             foreach(var kvp in state)
             {
                 if(kvp.Value == null)
                     continue;
 
-                var field = type.GetField(kvp.Key, Flags);
-                var prop = type.GetProperty(kvp.Key, Flags);
-
-                if(field == null && prop == null)
-                    continue;
-                if(field != null && ShouldIgnore(field))
-                    continue;
-                if(prop != null && ShouldIgnore(prop))
+                if(!slotsByName.TryGetValue(kvp.Key, out var group))
                     continue;
 
-                Type memberType = field != null ? field.FieldType : prop.PropertyType;
+                FieldInfo? field = null;
+                PropertyInfo? prop = null;
+                Type memberType;
 
-                object resolvedValue = ResolveValue(kvp.Value, memberType, idToEntityMap);
+                if(group.FieldSlot != null)
+                {
+                    // A field-ignored name never falls through to the property
+                    // (the original ShouldIgnore(field) continue skipped both).
+                    if(group.FieldSlot.Ignored)
+                        continue;
+
+                    field = group.FieldSlot.Field!;
+                    memberType = field.FieldType;
+                }
+                else
+                {
+                    if(group.PropSlot!.Ignored)
+                        continue;
+
+                    prop = group.PropSlot.Prop!;
+                    memberType = prop.PropertyType;
+                }
+
+                object resolvedValue = ResolveValue(kvp.Value, memberType, idToEntityMap, databaseRowMap, owningDatabase, databaseRegistry);
                 if(resolvedValue != null)
                 {
                     if(field != null)
@@ -492,7 +748,7 @@ namespace Engine.Core.Serialization
             }
         }
 
-        private static object ResolveValue(object rawValue, Type targetType, Dictionary<Guid, GameObject> idToEntityMap)
+        private static object ResolveValue(object rawValue, Type targetType, Dictionary<Guid, GameObject>? idToEntityMap, Dictionary<Guid, DataComponent>? databaseRowMap, Database? owningDatabase, IDatabaseRegistry? databaseRegistry = null)
         {
             // 0. Primitives, enums, and plain vectors (e.g. List<int> animation
             //    frames resolved item-by-item inside the IList branch below).
@@ -524,21 +780,78 @@ namespace Engine.Core.Serialization
             // 1. Single Reference Payload
             if(rawValue is IDictionary dict)
             {
-                string refType = GetDictString(dict, "$ref");
-                if(refType == "GameObject")
+                string refType = GetDictString(dict, "$ref") ?? string.Empty;
+
+                // Database (palette) reference: re-wires to the database being
+                // loaded when the saved GUID matches it (self-reference), and
+                // since BF40 to any other loaded database via the injected
+                // registry (cross-file references no longer stay dangling).
+                if(ResolveRefKind(refType) == RefKind.Database)
+                {
+                    string dbIdStr = GetDictString(dict, "Id");
+                    if(Guid.TryParse(dbIdStr, out Guid dbId))
+                    {
+                        if(owningDatabase != null && dbId == owningDatabase.ID)
+                            return owningDatabase;
+
+                        // Diagnostic bisect switch: with
+                        // TESSERACT2D_REF_REGISTRY=0 the cross-file registry
+                        // consult is skipped (same-file-only rewiring).
+                        if(!DiagnosticSwitches.RefRegistry)
+                        {
+                            LogRefRegistryDisabledOnce();
+                            return null;
+                        }
+
+                        return databaseRegistry?.GetDatabaseById(dbId);
+                    }
+
+                    return null;
+                }
+
+                if(ResolveRefKind(refType) == RefKind.GameObject)
                 {
                     string idStr = GetDictString(dict, "Id");
-                    if(Guid.TryParse(idStr, out Guid goId) && idToEntityMap.TryGetValue(goId, out var targetGo))
+                    if(idToEntityMap != null && Guid.TryParse(idStr, out Guid goId) && idToEntityMap.TryGetValue(goId, out var targetGo))
                     {
                         return targetGo;
                     }
                 }
-                else if(refType == "Component")
+                else if(ResolveRefKind(refType) == RefKind.Component)
                 {
+                    // Database rows are identified by their AssetID (they carry
+                    // no GameObject); resolve against the loaded row map first.
+                    string rowIdStr = GetDictString(dict, "AssetId");
+                    if(databaseRowMap != null && Guid.TryParse(rowIdStr, out Guid rowId) && databaseRowMap.TryGetValue(rowId, out var row))
+                    {
+                        return row;
+                    }
+
+                    // BF40: the row may live in another loaded database (a
+                    // cross-file row reference) — consult the registry.
+                    if(Guid.TryParse(rowIdStr, out Guid crossRowId))
+                    {
+                        // Diagnostic bisect switch: with
+                        // TESSERACT2D_REF_REGISTRY=0 the cross-file registry
+                        // consult is skipped (same-file-only rewiring).
+                        if(!DiagnosticSwitches.RefRegistry)
+                        {
+                            LogRefRegistryDisabledOnce();
+                        }
+                        else
+                        {
+                            var crossRow = databaseRegistry?.FindRowByAssetId(crossRowId);
+                            if(crossRow != null)
+                            {
+                                return crossRow;
+                            }
+                        }
+                    }
+
                     string goIdStr = GetDictString(dict, "GameObjectId");
                     string compTypeName = GetDictString(dict, "ComponentType");
 
-                    if(Guid.TryParse(goIdStr, out Guid goId) && idToEntityMap.TryGetValue(goId, out var targetGo))
+                    if(idToEntityMap != null && Guid.TryParse(goIdStr, out Guid goId) && idToEntityMap.TryGetValue(goId, out var targetGo))
                     {
                         if(targetGo.Components != null)
                         {
@@ -552,11 +865,11 @@ namespace Engine.Core.Serialization
                         }
                     }
                 }
-                else if(refType == "GameEvent")
+                else if(ResolveRefKind(refType) == RefKind.GameEvent)
                 {
                     var gameEvent = new GameEvent();
                     string targetGoIdStr = GetDictString(dict, "TargetGameObjectId");
-                    if(Guid.TryParse(targetGoIdStr, out Guid targetGoId) && idToEntityMap.TryGetValue(targetGoId, out var targetGo))
+                    if(idToEntityMap != null && Guid.TryParse(targetGoIdStr, out Guid targetGoId) && idToEntityMap.TryGetValue(targetGoId, out var targetGo))
                     {
                         gameEvent.TargetGameObject = targetGo;
                     }
@@ -581,7 +894,7 @@ namespace Engine.Core.Serialization
 
                 foreach(var item in rawList)
                 {
-                    object resolvedItem = ResolveValue(item, elementType, idToEntityMap);
+                    object resolvedItem = ResolveValue(item, elementType, idToEntityMap, databaseRowMap, owningDatabase, databaseRegistry);
                     if(resolvedItem != null)
                     {
                         targetList.Add(resolvedItem);
@@ -599,6 +912,115 @@ namespace Engine.Core.Serialization
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Diagnostic: logged once per session when TESSERACT2D_REF_REGISTRY=0
+        /// so a bisect run is self-documenting without spamming per resolve.
+        /// </summary>
+        private static bool _refRegistryDisabledLogged;
+
+        private static void LogRefRegistryDisabledOnce()
+        {
+            if(_refRegistryDisabledLogged)
+                return;
+
+            _refRegistryDisabledLogged = true;
+            Log.Info(
+                "[Refs] cross-database registry disabled (TESSERACT2D_REF_REGISTRY=0); only same-file references re-wire.",
+                source: "ComponentSerializer",
+                category: "serialization");
+        }
+
+        /// <summary>
+        /// BF40: walks a serialized property map and reports whether it still
+        /// holds a database-dependent reference this load pass could not
+        /// resolve — a Database $ref pointing at another file's database, or a
+        /// pure row $ref (AssetID, no GameObject) that is not in the row map.
+        /// DatabaseSerializer flags such rows on
+        /// <see cref="Database.PendingReferenceRewires"/> so the owning
+        /// DatabaseManager re-runs the resolve pass once the target database
+        /// registers (cross-file load order). Scene-dependent references
+        /// (GameObject/GameEvent) and malformed refs are never flagged.
+        /// </summary>
+        public static bool HasUnresolvedCrossDatabaseReference(IDictionary<string, object> propertyMap, Database? owningDatabase, Dictionary<Guid, DataComponent>? databaseRowMap, IDatabaseRegistry? databaseRegistry)
+        {
+            ArgumentNullException.ThrowIfNull(propertyMap);
+
+            // Diagnostic bisect switch: with TESSERACT2D_REF_REGISTRY=0 the
+            // unresolved-ref detector (and its deep list walk) is skipped, so
+            // no row is ever queued on PendingReferenceRewires.
+            if(!DiagnosticSwitches.RefRegistry)
+            {
+                LogRefRegistryDisabledOnce();
+                return false;
+            }
+
+            foreach(var value in propertyMap.Values)
+            {
+                if(HasUnresolvedCrossDatabaseReferenceValue(value, owningDatabase, databaseRowMap, databaseRegistry))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static bool HasUnresolvedCrossDatabaseReferenceValue(object? rawValue, Database? owningDatabase, Dictionary<Guid, DataComponent>? databaseRowMap, IDatabaseRegistry? databaseRegistry)
+        {
+            if(rawValue is IDictionary dict)
+            {
+                string refType = GetDictString(dict, "$ref") ?? string.Empty;
+
+                switch(ResolveRefKind(refType))
+                {
+                    case RefKind.Database:
+                        string dbIdStr = GetDictString(dict, "Id");
+                        if(Guid.TryParse(dbIdStr, out Guid dbId))
+                        {
+                            if(owningDatabase != null && dbId == owningDatabase.ID)
+                                return false; // self-reference: resolved via owningDatabase
+
+                            return databaseRegistry?.GetDatabaseById(dbId) == null;
+                        }
+
+                        return false; // malformed: can never resolve
+
+                    case RefKind.Component:
+                        string rowIdStr = GetDictString(dict, "AssetId");
+                        string goIdStr = GetDictString(dict, "GameObjectId");
+
+                        // Scene component references (a real GameObject id) are
+                        // not database-load dependent; skip them.
+                        if(!string.IsNullOrEmpty(goIdStr) &&
+                           Guid.TryParse(goIdStr, out Guid goId) &&
+                           goId != Guid.Empty)
+                            return false;
+
+                        if(Guid.TryParse(rowIdStr, out Guid rowId))
+                        {
+                            if(databaseRowMap != null && databaseRowMap.ContainsKey(rowId))
+                                return false; // same-file row: resolved via rowMap
+
+                            return databaseRegistry?.FindRowByAssetId(rowId) == null;
+                        }
+
+                        return false;
+
+                    default:
+                        return false;
+                }
+            }
+
+            if(rawValue is IList list)
+            {
+                foreach(var item in list)
+                {
+                    if(HasUnresolvedCrossDatabaseReferenceValue(item, owningDatabase, databaseRowMap, databaseRegistry))
+                        return true;
+                }
+            }
+
+            return false;
         }
 
         private static string GetDictString(IDictionary dict, string key)

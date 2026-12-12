@@ -4,8 +4,10 @@ using Engine.Core.Utilities;
 namespace Engine.Core.Serialization
 {
     /// <summary>
-    /// Shared schema version handling for the YAML DTOs. A missing Version member
-    /// deserializes to Current, so legacy files stay loadable without a migration.
+    /// Shared schema version handling for the YAML DTOs. Serializer DTO defaults pin
+    /// their own format version (per-file FormatVersion constants), so a Version
+    /// member missing from a file deserializes as that format's oldest supported
+    /// version and stays loadable without a migration.
     /// </summary>
     public static class SerializationVersion
     {

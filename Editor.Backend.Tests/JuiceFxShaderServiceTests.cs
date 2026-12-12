@@ -251,7 +251,7 @@ public sealed class JuiceFxShaderServiceTests : IDisposable
                  })
         {
             var templatePath = Path.Combine(
-                directory!.FullName, "Editor", "Templates", ".shaderfx", templateFile);
+                directory!.FullName, "Editor.Backend", "Templates", ".shaderfx", templateFile);
             Assert.True(File.Exists(templatePath), $"Template missing: {templatePath}");
 
             // Substitute the {ClassName} placeholder the same way files.createScript does.

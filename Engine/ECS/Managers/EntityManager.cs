@@ -1,4 +1,5 @@
 ﻿using Engine.Core.ECS.Components;
+using Engine.Core.Runtime;
 using Engine.Core.Utilities;
 using System;
 using System.Collections.Generic;
@@ -15,9 +16,45 @@ namespace Engine.Core.ECS.Managers
 
         public GameScene ContextScene { get; set; } = null!;
 
-        // High-Speed Filtering Cache: Component Type -> List of entities that own it
+        // High-Speed Filtering Cache: Component Type -> set of entities that own it.
         // This stops systems from iterating through entities that lack their required components!
-        private readonly Dictionary<Type, List<GameObject>> _componentTypeBuckets = new();
+        // BF25: HashSet buckets make registration idempotent in O(1) (duplicate spawn
+        // reconciliation coalesces into a no-op) and removal O(1) — the old List buckets
+        // paid a Contains scan on every register and an O(n) Remove on every destroy.
+        private readonly Dictionary<Type, HashSet<GameObject>> _componentTypeBuckets = new();
+
+        // BF25 reverse index: entity -> the component buckets it currently sits in.
+        // RemoveEntity only touches O(components-per-entity) buckets instead of scraping
+        // every bucket in the registry, so destroy cost no longer scales with bucket count.
+        private readonly Dictionary<GameObject, HashSet<Type>> _entityBucketMemberships = new();
+
+        // BF31: cached predicate-match sets for composite queries — anything with an
+        // Or/Not branch the A17 fast path cannot serve from the component buckets.
+        // A cached set holds every REGISTERED entity whose components satisfy the
+        // query predicate regardless of active state; GetQuery filters isActive at
+        // read time, exactly like the bucket snapshots. Reconciliation is
+        // event-driven: component add/remove, entity add and entity destroy each
+        // re-evaluate only the touched entity against every cached query, so
+        // repeated evaluation never rescans the whole registry. Instance-owned
+        // (no statics); the cache dies with the EntityManager/scene.
+        private readonly Dictionary<IComponentQuery, QueryCacheEntry> _compositeQueryCache = new();
+
+        // LRU cap: ad-hoc one-off query instances (editor tooling, tests) must not
+        // grow the cache without bound; the least recently used entry is evicted
+        // past the cap. SystemsManager-style callers hold one stable query instance
+        // per system, so steady-state scenes sit well under the cap.
+        private const int CompositeQueryCacheCapacity = 64;
+        private long _compositeQueryCacheTick;
+
+        private sealed class QueryCacheEntry
+        {
+            public readonly HashSet<GameObject> Matches = new();
+            public long LastUsed;
+        }
+
+        // BF31 diagnostic (tests): number of full-registry scans the composite
+        // fallback path has performed. A cache hit never increments this.
+        internal int CompositeQueryScanCount { get; private set; }
 
         public int EntityCount => _entities.Count;
 
@@ -58,6 +95,12 @@ namespace Engine.Core.ECS.Managers
             {
                 RegisterEntityToComponentBucket(kvp.Value.GetType(), entity); // 👈 Target the active component value!
             }
+
+            // BF31: a freshly registered entity must join every cached composite
+            // query set it satisfies (it was invisible to reconciliation while
+            // unregistered).
+            ReconcileCompositeQueryCaches(entity);
+
             OnEntityCreated?.Invoke(entity);
         }
 
@@ -89,17 +132,42 @@ namespace Engine.Core.ECS.Managers
             if(!_entities.ContainsKey(entity.Id))
                 return;
 
+            // BF15: sweep every GameEvent triple in the scene that still targets
+            // this object before it leaves the registry. This is the single
+            // choke point for GameObject removal — the Destroy cascade, the
+            // editor's bare hierarchy delete, and list-item despawn all land
+            // here — so a stale triple cannot outlive its target. The sweep
+            // never calls back into the registry, so the destroy re-entrancy
+            // guard and the child cascade are unaffected.
+            GameEvent.SweepReferencesTo(entity, null, _entities.Values);
+
             _entities.Remove(entity.Id);
             entity.OnComponentAdded -= HandleComponentAddedOnEntity;
             entity.OnComponentRemoved -= HandleComponentRemovedFromEntity;
             entity.ActiveEvent -= HandleActiveChangedOnEntity;
 
-            // Scrape the entity out of all quick-lookup cache buckets
-            foreach(var bucket in _componentTypeBuckets.Values)
+            // BF25: scrape the entity out of only the quick-lookup buckets it actually
+            // sits in, via the reverse index — O(components) instead of O(all buckets).
+            if(_entityBucketMemberships.Remove(entity, out var memberships))
             {
-                bucket.Remove(entity);
-
+                foreach(var componentType in memberships)
+                {
+                    if(_componentTypeBuckets.TryGetValue(componentType, out var bucket) && bucket.Remove(entity))
+                    {
+                        // Drop empty buckets so polymorphic query expansion does not
+                        // iterate dead keys as the scene churns.
+                        if(bucket.Count == 0)
+                            _componentTypeBuckets.Remove(componentType);
+                    }
+                }
             }
+
+            // BF31: a destroyed/removed entity must leave every cached composite
+            // query set unconditionally — reconciliation would re-admit it because
+            // its components still satisfy the predicate, and the cache would leak
+            // a stale reference.
+            PruneCompositeQueryCaches(entity);
+
             OnEntityRemoved?.Invoke(entity);
         }
 
@@ -133,16 +201,33 @@ namespace Engine.Core.ECS.Managers
         {
 
             RegisterEntityToComponentBucket(component.GetType(), entity);
+
+            // BF31: keep cached composite query sets in step before listeners observe
+            // the mutation, mirroring the bucket-update-then-fire ordering above.
+            ReconcileCompositeQueryCaches(entity);
+
             OnComponentAdded?.Invoke(entity, component);
         }
 
         //whenever an entity has a component removed, this is subcribed to its event and handles the registry update and fires for any listeners who care
         private void HandleComponentRemovedFromEntity(GameObject entity, GameComponent component)
         {
-            if(_componentTypeBuckets.TryGetValue(component.GetType(), out var bucket))
+            var componentType = component.GetType();
+            if(_componentTypeBuckets.TryGetValue(componentType, out var bucket))
             {
-                bucket.Remove(entity);
+                if(bucket.Remove(entity) && bucket.Count == 0)
+                    _componentTypeBuckets.Remove(componentType);
             }
+            if(_entityBucketMemberships.TryGetValue(entity, out var memberships))
+            {
+                memberships.Remove(componentType);
+            }
+
+            // BF31: re-evaluate the touched entity against every cached composite
+            // query (O(1) per cache) so a set never keeps an entity whose component
+            // left. No registry rescan.
+            ReconcileCompositeQueryCaches(entity);
+
             OnComponentRemoved?.Invoke(entity, component);
         }
 
@@ -183,7 +268,8 @@ namespace Engine.Core.ECS.Managers
         }
 
         // Returns ONLY the entities that actually possess the component type a system needs
-        public IReadOnlyList<GameObject> GetEntitiesWithComponent(Type componentType)
+        // (BF25: the live bucket set, O(1) to fetch — no copy, no list scan).
+        public IReadOnlyCollection<GameObject> GetEntitiesWithComponent(Type componentType)
         {
             if(_componentTypeBuckets.TryGetValue(componentType, out var bucket))
             {
@@ -194,14 +280,22 @@ namespace Engine.Core.ECS.Managers
 
         public void RegisterEntityToComponentBucket(Type componentType, GameObject entity)
         {
-            if(!_componentTypeBuckets.ContainsKey(componentType))
+            // BF25: HashSet.Add coalesces duplicate spawns/re-registrations in O(1);
+            // the old List.Contains + Add pair was an O(n) scan per register.
+            if(!_componentTypeBuckets.TryGetValue(componentType, out var bucket))
             {
-                _componentTypeBuckets[componentType] = new List<GameObject>();
+                bucket = new HashSet<GameObject>();
+                _componentTypeBuckets[componentType] = bucket;
             }
 
-            if(!_componentTypeBuckets[componentType].Contains(entity))
+            if(bucket.Add(entity))
             {
-                _componentTypeBuckets[componentType].Add(entity);
+                if(!_entityBucketMemberships.TryGetValue(entity, out var memberships))
+                {
+                    memberships = new HashSet<Type>();
+                    _entityBucketMemberships[entity] = memberships;
+                }
+                memberships.Add(componentType);
             }
         }
 
@@ -229,18 +323,48 @@ namespace Engine.Core.ECS.Managers
                     andQuery.Children.Cast<HasComponentQuery>().Select(child => child.ComponentType));
             }
 
+            // BF31: composite queries (Or/Not branches the bucket fast path cannot
+            // serve) resolve from the cached predicate-match set when one exists,
+            // filtered to active entities at read time. Only a cache miss pays the
+            // full-registry scan that builds the set.
+            if (_compositeQueryCache.TryGetValue(query, out var cached) )
+            {
+                cached.LastUsed = ++_compositeQueryCacheTick;
+
+                var cachedResult = new List<GameObject>();
+                foreach(var entity in cached.Matches)
+                {
+                    if(entity.isActive)
+                        cachedResult.Add(entity);
+                }
+
+                return cachedResult;
+            }
+
             List<GameObject> matchingEntities = new();
 
-            // Iterate through your master O(1) dictionary values
+            // Build the active-agnostic predicate-match set, then hand back the
+            // active-filtered snapshot (same semantics as the pre-BF31 scan: an
+            // inactive entity's components still satisfy the predicate, it is only
+            // withheld from the result until it activates).
             foreach(var entity in _entities.Values)
             {
-                if(entity.isActive && query.IsMatched(entity))
+                if(query.IsMatched(entity))
                 {
                     matchingEntities.Add(entity);
                 }
             }
 
-            return matchingEntities;
+            StoreCompositeQueryCacheEntry(query, matchingEntities);
+
+            var scanResult = new List<GameObject>();
+            foreach(var entity in matchingEntities)
+            {
+                if(entity.isActive)
+                    scanResult.Add(entity);
+            }
+
+            return scanResult;
         }
 
         /// <summary>
@@ -322,6 +446,78 @@ namespace Engine.Core.ECS.Managers
                     result.Add(entity);
                 }
             }
+        }
+
+        // --- BF31 composite-query cache ---
+
+        private void StoreCompositeQueryCacheEntry(IComponentQuery query, List<GameObject> matches)
+        {
+            CompositeQueryScanCount++;
+
+            var entry = new QueryCacheEntry { LastUsed = ++_compositeQueryCacheTick };
+            foreach(var entity in matches)
+                entry.Matches.Add(entity);
+
+            _compositeQueryCache[query] = entry;
+
+            if(_compositeQueryCache.Count > CompositeQueryCacheCapacity)
+                EvictLeastRecentlyUsedCompositeQueryEntry();
+        }
+
+        private void EvictLeastRecentlyUsedCompositeQueryEntry()
+        {
+            IComponentQuery? lruKey = null;
+            long lruTick = long.MaxValue;
+
+            foreach(var kvp in _compositeQueryCache)
+            {
+                if(kvp.Value.LastUsed < lruTick)
+                {
+                    lruTick = kvp.Value.LastUsed;
+                    lruKey = kvp.Key;
+                }
+            }
+
+            if(lruKey != null)
+                _compositeQueryCache.Remove(lruKey);
+        }
+
+        /// <summary>
+        /// Re-evaluates one touched entity against every cached composite query.
+        /// O(cached queries) per mutation — the touched entity only, never a
+        /// registry scan. HashSet Add/Remove are idempotent, so double-fires and
+        /// duplicate-spawn reconciliation coalesce.
+        /// </summary>
+        private void ReconcileCompositeQueryCaches(GameObject entity)
+        {
+            if(_compositeQueryCache.Count == 0)
+                return;
+
+            // Only registered entities participate; a fire during teardown is a no-op.
+            if(!_entities.ContainsKey(entity.Id))
+                return;
+
+            foreach(var kvp in _compositeQueryCache)
+            {
+                if(kvp.Key.IsMatched(entity))
+                    kvp.Value.Matches.Add(entity);
+                else
+                    kvp.Value.Matches.Remove(entity);
+            }
+        }
+
+        /// <summary>
+        /// Destroys are not reconciliations: a removed entity must leave every
+        /// cached set even if its components would still satisfy the predicate,
+        /// otherwise the cache holds stale (leaked) entity references.
+        /// </summary>
+        private void PruneCompositeQueryCaches(GameObject entity)
+        {
+            if(_compositeQueryCache.Count == 0)
+                return;
+
+            foreach(var entry in _compositeQueryCache.Values)
+                entry.Matches.Remove(entity);
         }
     }
 }

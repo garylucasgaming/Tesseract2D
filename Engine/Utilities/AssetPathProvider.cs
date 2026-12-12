@@ -1,44 +1,33 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Engine.Core.Runtime;
+using System;
+using System.IO;
 
 namespace Engine.Core.Utilities
 {
+    /// <summary>
+    /// Legacy path helper kept for backwards compatibility. Paths resolve
+    /// through <see cref="EngineContext"/> (the canonical project root the
+    /// host sets on load) instead of a hardcoded sandbox folder. New code
+    /// should use <see cref="ProjectLayout"/>/<see cref="ProjectPaths"/>
+    /// directly.
+    /// </summary>
     public static class AssetPathProvider
     {
+        private static string? _projectRootOverride;
+
         /// <summary>
         /// The absolute path to the active game project directory.
-        /// Defaults to a permanent sandbox folder outside of the bin folder during development.
+        /// Explicit assignment wins; otherwise it follows the project root
+        /// registered on <see cref="EngineContext.Current"/>.
         /// </summary>
         public static string ProjectRootPath
         {
-            get; set;
-        }
-
-        static AssetPathProvider()
-        {
-            // WORKAROUND FOR DEVELOPMENT TRAFFIC:
-            // Instead of saving inside bin/Debug, climb up out of the build folders 
-            // and anchor into a permanent "GameProject" folder in your main workspace.
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory; // bin/Debug/net8.0-windows/
-
-            // Navigate up 4 levels: net8.0-windows -> Debug -> bin -> Engine.Editor
-            // Then drop it into a safe, permanent folder parallel to your projects.
-            string repoRoot = Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\"));
-
-            ProjectRootPath = Path.Combine(repoRoot, "SavedGameProjectData");
-
-            // Ensure the permanent sandbox directory physically exists on your drive
-            if(!Directory.Exists(ProjectRootPath))
-            {
-                Directory.CreateDirectory(ProjectRootPath);
-            }
+            get => _projectRootOverride ?? ResolveFromContext();
+            set => _projectRootOverride = value;
         }
 
         /// <summary>
-        /// Combines a relative asset path with the permanent project root path.
+        /// Combines a relative asset path with the active project root path.
         /// Use this before sending any path to File.WriteAllText or File.ReadAllText.
         /// </summary>
         public static string ResolveProjectPath(string relativePath)
@@ -53,6 +42,22 @@ namespace Engine.Core.Utilities
         public static string ResolveEnginePath(string relativePath)
         {
             return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "CoreContent", relativePath);
+        }
+
+        /// <summary>
+        /// Reads the project root from the engine context. With no project
+        /// loaded it falls back to the executable folder so callers never get
+        /// a synthetic directory outside the project layout.
+        /// </summary>
+        private static string ResolveFromContext()
+        {
+            var context = EngineContext.Current;
+            if(!string.IsNullOrWhiteSpace(context?.CurrentProjectRoot))
+            {
+                return Path.GetFullPath(context.CurrentProjectRoot!);
+            }
+
+            return AppDomain.CurrentDomain.BaseDirectory;
         }
     }
 }

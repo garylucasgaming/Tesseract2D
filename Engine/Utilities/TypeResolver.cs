@@ -69,7 +69,17 @@ namespace Engine.Core.Utilities
                 var exactMatches = new List<Type>();
                 var shortNameMatches = new List<Type>();
 
-                foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                // On-miss scan scope: when a gameplay assembly has been
+                // injected (SetPreferredAssembly), only that assembly is
+                // scanned — an AppDomain-wide scan can re-introduce stale
+                // default-context copies of a hot-reloaded assembly, which is
+                // exactly the identity collision the preferred assembly exists
+                // to break. Callers with no injected provider (desktop host
+                // without a configured gameplay assembly, engine-internal
+                // serialization before any host injection) keep the legacy
+                // AppDomain fallback — a deferred decision, not a behavior
+                // change for them.
+                foreach(var assembly in CandidateAssembliesForMissScan())
                 {
                     if(requestedAssemblyName != null)
                     {
@@ -138,6 +148,35 @@ namespace Engine.Core.Utilities
             {
                 _typeCache.Clear();
             }
+        }
+
+        /// <summary>
+        /// Assemblies scanned when the direct lookups miss. With an injected
+        /// gameplay assembly: that assembly plus the engine assembly (scene
+        /// and database files store component types by short name, and engine
+        /// types live outside the gameplay assembly — they must stay
+        /// resolvable). Everything else stays excluded: an AppDomain-wide
+        /// scan can re-introduce stale default-context copies of a
+        /// hot-reloaded gameplay assembly, the exact identity collision the
+        /// preferred assembly exists to break. With no injected provider the
+        /// legacy AppDomain fallback applies (provider-less callers — see the
+        /// deferred decision in the scan call site).
+        /// </summary>
+        private static IEnumerable<Assembly> CandidateAssembliesForMissScan()
+        {
+            if(_preferredAssembly != null)
+            {
+                yield return _preferredAssembly;
+
+                var engineAssembly = typeof(TypeResolver).Assembly;
+                if(!ReferenceEquals(engineAssembly, _preferredAssembly))
+                    yield return engineAssembly;
+
+                yield break;
+            }
+
+            foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                yield return assembly;
         }
 
         /// <summary>

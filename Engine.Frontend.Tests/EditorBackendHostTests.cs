@@ -245,7 +245,10 @@ public class EditorBackendHostTests : IDisposable
             "theme.usercss.set",
         };
 
-        Assert.Equal(192, host.RegisteredCommandIds.Count);
+        // SG1: derived from the expected-ID array so a registered command
+        // missing from (or extra to) the array fails the set comparison
+        // below without a second hardcoded total to maintain.
+        Assert.Equal(expected.Length, host.RegisteredCommandIds.Count);
         Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal));
 
         var descriptions = await host.Catalog.DescribeAsync();

@@ -53,7 +53,7 @@ Tool output stays in the transcript for the rest of the session and is re-sent o
 | -------------------------------------- | --------------------------------------------------- |
 | Engine / ECS / runtime                 | `docs/00-status-and-scope.md`[cite: 2, 5]           |
 | Serialization / databases / manifests  | `docs/03-projects-and-serialization.md`[cite: 2, 7] |
-| WinForms editor / inspector            | `docs/07-editor-internals.md`[cite: 2]              |
+| Archived WinForms editor (historical) | `docs/archive/07-editor-internals.md`               |
 | Photino / React editor boundary        | `docs/08-react-editor-boundary.md`[cite: 2]         |
 | Build / `.mgcb` / `MockGame` / targets | `docs/09-build-and-content.md`[cite: 2, 3]          |
 | Odd behavior / known issues            | `docs/10-known-issues.md`[cite: 2]                  |

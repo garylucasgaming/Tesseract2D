@@ -170,7 +170,11 @@ namespace Engine.Core.Runtime
                     {
                         if (livePair.Key.Name.Equals(componentPair.Key, StringComparison.OrdinalIgnoreCase))
                         {
-                            ComponentSerializer.ResolveComponentReferences(livePair.Value, componentPair.Value, oldIdToEntityMap);
+                            // BF40 rider: the scene's DatabaseManager doubles as
+                            // the database-by-ID registry, so a prefab component's
+                            // Database / cross-file row references re-wire here
+                            // too (previously they stayed null on instantiation).
+                            ComponentSerializer.ResolveComponentReferences(livePair.Value, componentPair.Value, oldIdToEntityMap, databaseRowMap: null, owningDatabase: null, databaseRegistry: scene.Database);
                             break;
                         }
                     }

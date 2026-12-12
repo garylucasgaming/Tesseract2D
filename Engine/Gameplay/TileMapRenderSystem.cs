@@ -1,4 +1,5 @@
 ﻿using Engine.Core.GamePlay;
+using Engine.Core.ECS;
 using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -42,7 +43,7 @@ namespace Engine.Core.Gameplay
     ///   bit-exact. At non-integer camera zoom with linear filtering, texel
     ///   blending at tile boundaries inside a chunk can differ sub-pixel.
     /// </summary>
-    public class TileMapRenderSystem
+    public class TileMapRenderSystem : IAssetUser
     {
         // Cache loaded textures to prevent reloading them every frame
         private readonly Dictionary<string, Texture2D> _textureCache = new Dictionary<string, Texture2D>();
@@ -1202,5 +1203,12 @@ namespace Engine.Core.Gameplay
                 return null;
             }
         }
+
+        // BF35: tileset keys for the scene-boundary asset sweep.
+        public IEnumerable<string> EnumerateAssetKeys() => _textureCache.Keys;
+
+        // Drops the cached tileset textures so a re-activation reloads them
+        // lazily through GetOrLoadTexture instead of serving disposed GPUs.
+        public void ReleaseLoadedAssets() => _textureCache.Clear();
     }
 }

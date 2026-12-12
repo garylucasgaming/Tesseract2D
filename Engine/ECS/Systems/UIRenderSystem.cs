@@ -24,6 +24,11 @@ namespace Engine.Core.ECS.Systems
 
         public bool NeedsToBeSorted = true;
 
+        // BF29: identity signature of the canvas entity set the current
+        // Screen/World split was built from; re-sorted only when it drifts.
+        private bool _hasCanvasSetSignature;
+        private int _lastCanvasSetSignature;
+
         public UIRenderSystem()
         {
             RequiredComponents = Query.Has<UICanvasComponent>();
@@ -58,10 +63,25 @@ namespace Engine.Core.ECS.Systems
         {
             if(ContextScene == null)
                 return;
-            SortCanvases(gameObjects);
 
+            // BF29: the Screen/World split is pure derived state. Rebuild it
+            // only when the canvas entity set actually changed (or the sort
+            // was explicitly requested) instead of clearing and refilling the
+            // lists every frame.
+            unchecked
+            {
+                int signature = gameObjects.Count;
+                foreach(var go in gameObjects)
+                    signature ^= System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(go);
 
-
+                if(NeedsToBeSorted || !_hasCanvasSetSignature || signature != _lastCanvasSetSignature)
+                {
+                    _lastCanvasSetSignature = signature;
+                    _hasCanvasSetSignature = true;
+                    NeedsToBeSorted = false;
+                    SortCanvases(gameObjects);
+                }
+            }
         }
 
 

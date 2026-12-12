@@ -204,7 +204,11 @@ public class SerializationVersionTests
 
             Assert.Throws<InvalidOperationException>(() => DatabaseSerializer.LoadDatabase(path, strict: true));
 
-            Assert.Null(DatabaseSerializer.LoadDatabase(path));
+            // Unresolved DataType keeps a placeholder database (raw entries
+            // retained for a later re-resolve) instead of returning null.
+            var placeholder = DatabaseSerializer.LoadDatabase(path);
+            Assert.NotNull(placeholder);
+            Assert.True(placeholder.IsPlaceholder);
         }
         finally
         {

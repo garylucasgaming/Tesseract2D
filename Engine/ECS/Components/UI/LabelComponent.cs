@@ -28,7 +28,10 @@ namespace Engine.Core.ECS.Components.UI
             set => _text = value;
         }
 
+        // GPU/font resource instance: never serialized; rebuilt from the
+        // serialized FontAssetPath during asset loading.
         [Browsable(false)]
+        [IgnoreAttribute]
         public SpriteFont? Font
         {
             get => _font;
@@ -49,7 +52,16 @@ namespace Engine.Core.ECS.Components.UI
         public string FontAssetPath
         {
             get => _fontAssetPath;
-            set => _fontAssetPath = value;
+            set
+            {
+                // BF29: a font asset change needs a reload pass (the SpriteFont
+                // is loaded in the canvas's LoadSprites), so bump the owning
+                // canvas's build version.
+                if(_fontAssetPath == value)
+                    return;
+                _fontAssetPath = value;
+                MarkOwnerCanvasDirty();
+            }
         }
 
 

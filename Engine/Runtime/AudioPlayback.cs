@@ -1,5 +1,7 @@
+using Engine.Core.ECS;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Content;
+using System.Collections.Generic;
 
 namespace Engine.Core.Runtime
 {
@@ -78,9 +80,15 @@ namespace Engine.Core.Runtime
     /// <c>SystemsManager.Render</c> the same way SpriteRenderSystem receives its
     /// ContentManager; hosts and tests can inject a custom bank instead.
     /// </summary>
-    public sealed class ContentAudioClipBank : IAudioClipBank
+    public sealed class ContentAudioClipBank : IAudioClipBank, IAssetUser
     {
         private ContentManager? _content;
+
+        // BF35: every key this bank handed out an instance for. The host
+        // scene-boundary sweep treats these as pinned while the owning
+        // AudioSystem is active — a playing SoundEffectInstance holds its
+        // SoundEffect, so sweeping the clip would kill live audio.
+        private readonly HashSet<string> _loadedKeys = new(System.StringComparer.OrdinalIgnoreCase);
 
         public void SetContentManager(ContentManager content)
         {
@@ -96,8 +104,15 @@ namespace Engine.Core.Runtime
             }
 
             // ContentManager owns the loaded SoundEffect; only the instance is disposed.
+            _loadedKeys.Add(assetKey);
             var effect = _content.Load<SoundEffect>(assetKey);
             return new SoundEffectPlayback(effect.CreateInstance());
         }
+
+        public IEnumerable<string> EnumerateAssetKeys() => _loadedKeys;
+
+        // The sweep never disposes live audio; clearing the history only stops
+        // the keys being pinned at the NEXT boundary (after ShutdownAll).
+        public void ReleaseLoadedAssets() => _loadedKeys.Clear();
     }
 }

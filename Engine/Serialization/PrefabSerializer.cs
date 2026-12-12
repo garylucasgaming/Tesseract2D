@@ -14,7 +14,7 @@ namespace Engine.Core.Serialization
     /// </summary>
     public sealed class PrefabDataDto
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        public int Version { get; set; } = PrefabSerializer.FormatVersion;
 
         /// <summary>Stable GUID that identifies this prefab asset across exports.</summary>
         public string PrefabId { get; set; } = string.Empty;
@@ -34,6 +34,10 @@ namespace Engine.Core.Serialization
     /// </summary>
     public static class PrefabSerializer
     {
+        /// <summary>Pinned Prefab schema version; DTO defaults reference this instead of SerializationVersion.Current.</summary>
+        public const int FormatVersion = 1;
+
+
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)
             .Build();

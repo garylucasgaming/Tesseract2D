@@ -71,7 +71,7 @@ namespace Engine.Core.Serialization
 
     public class TileRulesetDto
     {
-        public int Version { get; set; } = SerializationVersion.Current;
+        public int Version { get; set; } = TileRulesetSerializer.FormatVersion;
 
         public string RulesetName { get; set; } = string.Empty;
         public List<TileRulesetFamilyDto> Families { get; set; } = new List<TileRulesetFamilyDto>();
@@ -89,6 +89,10 @@ namespace Engine.Core.Serialization
     /// </summary>
     public static class TileRulesetSerializer
     {
+        /// <summary>Pinned TileRuleset schema version; DTO defaults reference this instead of SerializationVersion.Current.</summary>
+        public const int FormatVersion = 1;
+
+
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)
             .IgnoreFields()

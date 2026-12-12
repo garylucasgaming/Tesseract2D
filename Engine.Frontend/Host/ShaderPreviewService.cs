@@ -409,7 +409,7 @@ public sealed class ShaderPreviewService : IDisposable
         {
             var rootPath = _session.RequireProjectRootPath();
             var manifest = ProjectManifestSerializer.Load(ProjectLayout.GetManifestPath(rootPath));
-            return Path.Combine(ProjectLayout.GetContentPath(rootPath, manifest), "Bin", "Content");
+            return ProjectPaths.GetContentRuntimeRoot(rootPath, manifest);
         }
         catch (Exception)
         {
