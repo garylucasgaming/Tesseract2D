@@ -1494,6 +1494,80 @@ button {
   gap: 6px;
 }
 
+/* Target badges under each recent-project name (from RecentProjectDto.targetPlatforms). */
+.recent-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.recent-target-badge {
+  padding: 2px 7px;
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 999px;
+  background: rgba(36, 230, 255, 0.08);
+  color: var(--t2d-text-primary);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Create-form build-target checkboxes, mirroring the Build tool's target list. */
+.launcher-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.launcher-target {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+}
+
+.launcher-target.is-selected {
+  border-color: var(--t2d-border-active);
+  background: rgba(36, 230, 255, 0.08);
+}
+
+.launcher-target input {
+  margin: 2px 0 0;
+}
+
+.launcher-target-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.launcher-target-title {
+  color: var(--t2d-text-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.launcher-target-reason {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.launcher-target-error {
+  color: var(--danger-text);
+  font-size: 10px;
+}
+
 .launcher-forms {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -1532,6 +1606,7 @@ input[type="text"]:focus {
 .launcher .primary-button,
 .launcher .recent-actions button,
 .launcher .menu-button,
+.launcher .launcher-browse-row button,
 .tool-chip button {
   padding: 8px 11px;
   color: var(--t2d-text-primary);
@@ -1549,6 +1624,21 @@ input[type="text"]:focus {
   margin-top: 10px;
   border-color: var(--t2d-cyan);
   box-shadow: var(--t2d-glow-cyan);
+}
+
+/* Launcher folder picker: native Browse button beside a path field. */
+.launcher-browse-row {
+  display: flex;
+  gap: 7px;
+}
+
+.launcher-browse-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.launcher .launcher-browse-row button {
+  white-space: nowrap;
 }
 
 .launcher .danger-button {

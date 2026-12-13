@@ -78,12 +78,15 @@ public static class BuildCommands
                 return Serialize(result);
             });
 
-        // Reveals the packaged exe in File Explorer (selecting the exe when it
-        // exists, opening the output folder otherwise). The path is re-derived
-        // from the project root and target id so the frontend never supplies an
-        // absolute path. explorer.exe is launched with UseShellExecute=false:
-        // ShellExecuteEx's nested message pump can re-enter WebView2 and fail
-        // fast (see ProjectFileCommands.LaunchProcessDefault crash evidence).
+        // Reveals the package in File Explorer. Desktop selects the packaged exe
+        // when it exists (opening the output folder otherwise); web/android
+        // always reveal the package folder (Build/web needs an HTTP static
+        // server — file:// cannot run wasm — and the APK is picked from its
+        // folder). The path is re-derived from the project root and target id so
+        // the frontend never supplies an absolute path. explorer.exe is launched
+        // with UseShellExecute=false: ShellExecuteEx's nested message pump can
+        // re-enter WebView2 and fail fast (see ProjectFileCommands
+        // .LaunchProcessDefault crash evidence).
         catalog.Register(
             CreateMetadata(
                 "build.reveal",
@@ -100,17 +103,15 @@ public static class BuildCommands
 
                 var target = BuildTargets.Find(request.Target)
                     ?? throw new InvalidOperationException($"Unknown build target '{request.Target}'.");
-                var outputDirectory = ProjectBuildService.GetOutputDirectory(
-                    session.RequireProjectRootPath(),
+                var projectRoot = session.RequireProjectRootPath();
+                var (revealPath, selectPath, artifactFound) = ProjectBuildService.GetRevealTarget(
+                    projectRoot,
+                    session.RequireProjectName(),
                     target.Id);
-                var executablePath = Path.Combine(
-                    outputDirectory,
-                    $"{session.RequireProjectName()}.Desktop.exe");
 
-                var executableFound = File.Exists(executablePath);
-                var arguments = executableFound
-                    ? $"/select,\"{executablePath}\""
-                    : $"\"{outputDirectory}\"";
+                var arguments = selectPath is not null
+                    ? $"/select,\"{selectPath}\""
+                    : $"\"{revealPath}\"";
                 using var explorer = Process.Start(new ProcessStartInfo
                 {
                     FileName = "explorer.exe",
@@ -118,13 +119,19 @@ public static class BuildCommands
                     UseShellExecute = false,
                 }) ?? throw new InvalidOperationException("Unable to launch 'explorer.exe'.");
 
+                var message = selectPath is not null
+                    ? $"Revealed '{Path.GetFileName(selectPath)}' in File Explorer."
+                    : artifactFound && string.Equals(target.Id, BuildTargets.Web, StringComparison.OrdinalIgnoreCase)
+                        ? $"Revealed '{revealPath}'; serve that folder with a static HTTP server and open the site in a browser (file:// cannot run WebAssembly)."
+                        : artifactFound
+                            ? $"Revealed '{revealPath}'; the folder contains the APK."
+                            : $"No package output was found; opened '{revealPath}' in File Explorer instead.";
+
                 return Serialize(new BuildRevealResultDto(
                     target.Id,
-                    executableFound,
-                    executableFound ? executablePath : outputDirectory,
-                    executableFound
-                        ? $"Revealed '{Path.GetFileName(executablePath)}' in File Explorer."
-                        : $"No package executable was found; opened '{outputDirectory}' in File Explorer instead."));
+                    artifactFound,
+                    revealPath,
+                    message));
             });
     }
 

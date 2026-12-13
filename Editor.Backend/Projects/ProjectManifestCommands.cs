@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Editor.Backend.Builds;
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
 using Editor.Backend.Scenes;
@@ -23,10 +24,13 @@ public static class ProjectManifestCommands
     private const int MaxTargetDimension = 16384;
     private const int MaxGridSize = 4096;
 
-    /// <summary>Build platforms the tool can toggle; anything else in the
-    /// draft is dropped (the manifest may still carry other values).</summary>
+    /// <summary>Build platforms the settings tool can toggle. Validation and
+    /// normalization are owned by <see cref="BuildTargets.TryNormalizePlatform"/>,
+    /// which accepts platform spellings ("Desktop") and build-target ids
+    /// ("desktopgl") alike and canonicalizes them; unknown values are dropped
+    /// (the manifest may still carry other values).</summary>
     public static readonly IReadOnlyList<string> KnownPlatforms =
-        new[] { "Desktop", "Android", "iOS", "Web" };
+        BuildTargets.AcceptedPlatforms;
 
     private static readonly JsonSerializerOptions InputOptions = new()
     {
@@ -95,12 +99,22 @@ public static class ProjectManifestCommands
 
         if (draft.TargetPlatforms is { } platforms)
         {
-            var sanitized = platforms
-                .Where(platform => KnownPlatforms.Contains(platform, StringComparer.OrdinalIgnoreCase))
-                .Select(platform => KnownPlatforms.First(
-                    known => string.Equals(known, platform, StringComparison.OrdinalIgnoreCase)))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            // Normalize through BuildTargets so platform spellings and build
+            // target ids ("desktopgl") are accepted aliases for the same target.
+            var sanitized = new List<string>();
+            foreach (var platform in platforms)
+            {
+                if (!BuildTargets.TryNormalizePlatform(platform, out var canonical))
+                {
+                    continue;
+                }
+
+                if (!sanitized.Contains(canonical))
+                {
+                    sanitized.Add(canonical);
+                }
+            }
+
             // An empty build target set would leave the build tool without
             // targets; fall back to the manifest default like CreateInitialManifest.
             manifest.TargetPlatforms = sanitized.Count > 0

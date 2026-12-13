@@ -1,4 +1,5 @@
 using System.Reflection;
+using Editor.Backend.Builds;
 using Editor.Backend.Settings;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
@@ -75,7 +76,7 @@ public sealed class ProjectService
             throw new InvalidOperationException($"A project already exists at '{projectRoot}'.");
         }
 
-        var platforms = targetPlatforms?.ToList() ?? new List<string> { "Desktop" };
+        var platforms = NormalizeTargetPlatforms(targetPlatforms);
         ProjectDirectoryFactory.CreateNewProject(parent, projectName, platforms);
 
         // The project-owned solution and gameplay/Desktop projects are what the game
@@ -90,6 +91,37 @@ public sealed class ProjectService
         }
 
         return await OpenAsync(projectRoot).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Validates and canonicalizes the selected build targets for a new project.
+    /// Accepts build-target ids ("desktopgl") and platform spellings ("Desktop")
+    /// — see BuildTargets.TryNormalizePlatform — and rejects anything else so the
+    /// manifest only ever stores canonical platform ids.
+    /// </summary>
+    private static List<string> NormalizeTargetPlatforms(IReadOnlyList<string>? targetPlatforms)
+    {
+        if (targetPlatforms is null || targetPlatforms.Count == 0)
+        {
+            return new List<string> { BuildTargets.DesktopPlatform };
+        }
+
+        var platforms = new List<string>();
+        foreach (var target in targetPlatforms)
+        {
+            if (!BuildTargets.TryNormalizePlatform(target, out var platform))
+            {
+                throw new ArgumentException(
+                    $"Unknown build target '{target}'. Accepted targets: {string.Join(", ", BuildTargets.ProjectPlatforms)} (or their build target ids).");
+            }
+
+            if (!platforms.Contains(platform))
+            {
+                platforms.Add(platform);
+            }
+        }
+
+        return platforms;
     }
 
     public async Task DeleteToRecycleBinAsync(string projectRoot)

@@ -31,6 +31,7 @@
     <Compile Include="..\Engine.Frontend\Host\ShaderSourceWatcher.cs" Link="LinkedSources\ShaderSourceWatcher.cs" />
     <Compile Include="..\Engine.Frontend\Host\ShaderPreviewService.cs" Link="LinkedSources\ShaderPreviewService.cs" />
     <Compile Include="..\Engine.Frontend\Host\JuiceFxPreviewCommands.cs" Link="LinkedSources\JuiceFxPreviewCommands.cs" />
+    <Compile Include="..\Engine.Frontend\Host\ViewportScreenshotCommands.cs" Link="LinkedSources\ViewportScreenshotCommands.cs" />
   </ItemGroup>
 
 </Project>

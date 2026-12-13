@@ -71,9 +71,10 @@ public sealed class SceneAndHierarchyCommandsTests : IDisposable
 
         Assert.True(result.Success);
         var descriptions = result.Output.EnumerateArray()
+            .Where(entry => !DispatcherCoreCommands.IsCoreCommandId(entry.GetProperty("id").GetString()!))
             .ToDictionary(entry => entry.GetProperty("id").GetString()!, StringComparer.Ordinal);
         Assert.Equal(
-            new[] { "hierarchy.refresh", "scene.activate", "scene.list", "scene.save", "selection.set" },
+            new[] { "hierarchy.refresh", "scene.activate", "scene.create", "scene.list", "scene.save", "selection.set" },
             descriptions.Keys.OrderBy(id => id, StringComparer.Ordinal));
 
         AssertDescription(descriptions["scene.list"], Array.Empty<string>(), new[] { "scene:read" }, Array.Empty<string>());

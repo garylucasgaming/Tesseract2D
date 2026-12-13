@@ -109,7 +109,7 @@ namespace Engine.Core.Serialization
 
                 foreach(var button in action.Buttons ?? new List<Buttons>())
                 {
-                    if(button == Buttons.None)
+                    if(button == (Buttons)0)
                         continue;
 
                     bindings.Add(new GameplayInputBindingDto

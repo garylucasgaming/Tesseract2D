@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    T2D.Cli — standalone AI-bridge client for the Tesseract2D editor.
+
+    Pure named-pipe client: deliberately has ZERO ProjectReferences so the
+    tool can be packaged and installed without dragging the editor or engine
+    assemblies along. The only contract with the editor is the JSON-lines
+    protocol documented in Editor.Backend/Ai/AiCommandHost.cs.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>T2D.Cli</RootNamespace>
+    <AssemblyName>T2D.Cli</AssemblyName>
+    <Version>0.1.0</Version>
+    <Description>Command-line and MCP bridge for driving the Tesseract2D editor through its local AI command pipe.</Description>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>t2d</ToolCommandName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+  </ItemGroup>
+
+</Project>

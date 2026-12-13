@@ -1,0 +1,204 @@
+SceneName: Main
+Id: 12bb997c-4eff-4c65-9cd1-b638329694f6
+Entities:
+- Name: Player
+  Id: ee75f2e2-7427-419d-acee-0c527e5625e5
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 4
+      ScaleY: 4
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 4
+        Y: 4
+- Name: Canvas
+  Id: ed194465-c24d-428f-92f8-f5116f6f5277
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 183
+      Y: -10
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 4
+      ScaleY: 4
+      Rotation: 0
+      WorldPosition:
+        X: 183
+        Y: -10
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 4
+        Y: 4
+    SpriteComponent:
+      isUI: true
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UICanvasComponent:
+      isInitialized: true
+      ChildElements:
+      - $ref: Component
+        GameObjectId: 53022742-1823-4267-bfbd-59f3e2d18b10
+        ComponentType: PanelComponent
+      - $ref: Component
+        GameObjectId: a218a4da-9b25-4d2b-9fe3-25ffa90395be
+        ComponentType: UIImageComponent
+      Space: Screen
+      CanvasDrawLayer: UI
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Name: UIImage
+  Id: 53022742-1823-4267-bfbd-59f3e2d18b10
+  ParentId: ed194465-c24d-428f-92f8-f5116f6f5277
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 183
+      Y: -10
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 4
+      ScaleY: 4
+      Rotation: 0
+      WorldPosition:
+        X: 183
+        Y: -10
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 4
+        Y: 4
+    SpriteComponent:
+      isUI: true
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+    onhover:
+      hasStarted: false
+      IsActive: true
+- Name: Test
+  Id: a218a4da-9b25-4d2b-9fe3-25ffa90395be
+  ParentId: ed194465-c24d-428f-92f8-f5116f6f5277
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 142
+      Y: 27
+      XOffset: -41
+      YOffset: 37
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 4
+      ScaleY: 4
+      Rotation: 0
+      WorldPosition:
+        X: 142
+        Y: 27
+      LocalPosition:
+        X: -41
+        Y: 37
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 4
+        Y: 4
+    SpriteComponent:
+      isUI: true
+      TexturePath: defaultBox
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Component
+        GameObjectId: a218a4da-9b25-4d2b-9fe3-25ffa90395be
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''

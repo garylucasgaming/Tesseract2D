@@ -151,6 +151,24 @@ public sealed class ProjectManifestCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task ManifestSaveAcceptsBuildTargetIdsAsAliases()
+    {
+        var result = await Dispatch("project.manifest.save", new
+        {
+            project = new
+            {
+                targetPlatforms = new[] { "desktopgl", "android", "WEB", "Node" },
+            },
+        });
+
+        Assert.True(result.Success);
+        Assert.Equal(
+            new[] { "Desktop", "Android", "Web" },
+            result.Output.GetProperty("targetPlatforms").EnumerateArray()
+                .Select(platform => platform.GetString()));
+    }
+
+    [Fact]
     public async Task ManifestSaveSanitizesTargetPlatforms()
     {
         var result = await Dispatch("project.manifest.save", new

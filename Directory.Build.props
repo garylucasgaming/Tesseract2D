@@ -1,0 +1,9 @@
+<Project>
+  <!-- Personal machine overrides live in Directory.Build.user.props next to this file
+       (git-ignored, never committed). This keeps drive letters and personal tool paths
+       out of committed project files: other machines rely on standard discovery instead
+       (Android/JDK auto-provisioning, ANDROID_HOME/ANDROID_SDK_ROOT/JAVA_HOME, or
+       VS-installed SDKs). -->
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.user.props"
+          Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.user.props')" />
+</Project>

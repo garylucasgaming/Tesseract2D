@@ -48,10 +48,31 @@ namespace Engine.Core.Serialization
             return manifest;
         }
 
+#if KNI
+        /// <summary>
+        /// KNI web spike (Phase 3): parse a manifest fetched over HTTP. Blazor wasm
+        /// hosts have no file system, so Engine.Web reads wwwroot-project manifests
+        /// as text and runs them through the same normalize + version validation as
+        /// <see cref="Load"/>. Additive; desktop callers keep using <see cref="Load"/>.
+        /// </summary>
+        public static ProjectManifest LoadFromText(string json, string sourceName, bool strict = false)
+        {
+            var manifest = JsonSerializer.Deserialize<ProjectManifest>(
+                json,
+                strict ? StrictReadOptions : ReadOptions);
+
+            if(manifest == null)
+                throw new InvalidOperationException($"[ProjectManifest] '{sourceName}' did not contain a manifest object.");
+
+            manifest.Normalize();
+            SerializationVersion.Validate(manifest.Version, "ProjectManifest", sourceName);
+            return manifest;
+        }
+#endif
+
         public static void Save(string path, ProjectManifest manifest)
         {
             ArgumentNullException.ThrowIfNull(manifest);
-
             if(string.IsNullOrWhiteSpace(path))
                 throw new ArgumentException("A manifest path is required.", nameof(path));
 

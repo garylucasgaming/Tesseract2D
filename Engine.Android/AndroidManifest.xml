@@ -1,6 +1,8 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="Engine.Android.Engine.Android" android:versionCode="1" android:versionName="1.0">
-  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
+<!-- Modern .NET Android: package/version/minSdk are governed by the csproj
+     (ApplicationId, SupportedOSPlatformVersion) and the generate-manifest step;
+     no package/uses-sdk attributes here. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-feature android:glEsVersion="0x00020000" android:required="true" />
-  <application android:label="Engine.Android"></application>
+  <application android:label="Tesseract2D" android:hardwareAccelerated="false" android:hasCode="true"></application>
 </manifest>

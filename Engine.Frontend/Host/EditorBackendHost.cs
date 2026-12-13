@@ -63,6 +63,14 @@ public sealed class EditorBackendHost : IDisposable
     private readonly AiCommandHost _aiBridge;
     private bool _disposed;
 
+    /// <summary>
+    /// Native folder-picker seam for the <c>project.pickFolder</c> command.
+    /// The dialog lives in the Windows shell layer, so the shell (Program)
+    /// assigns this after construction; unset, the command fails cleanly
+    /// instead of blocking the catalog.
+    /// </summary>
+    public Func<string?>? FolderPicker { get; set; }
+
     public EditorBackendHost(string settingsPath)
         : this(settingsPath, null, null)
     {
@@ -112,7 +120,7 @@ public sealed class EditorBackendHost : IDisposable
         Properties = new PropertySchemaService(resolveEntity);
 
         Catalog = new CommandCatalog();
-        ProjectCommands.Register(Catalog, Projects, CurrentProjectRoot, CloseProject);
+        ProjectCommands.Register(Catalog, Projects, CurrentProjectRoot, CloseProject, () => FolderPicker?.Invoke());
         SettingsCommands.Register(Catalog, Settings);
         ThemeCssCommands.Register(Catalog, Settings);
         // Theme ColorPicker EyeDropper fallback: one-shot GDI screen snapshot
@@ -194,6 +202,10 @@ public sealed class EditorBackendHost : IDisposable
         var juiceFxService = new JuiceFxShaderService(SceneSession);
         JuiceFxCommands.Register(Catalog, juiceFxService);
         JuiceFxPreviewCommands.Register(Catalog, juiceFxService, _shaderPreview);
+        // AI-bridge scene-view screenshots: same RenderTarget→PNG render path
+        // as juicefx.preview (ShaderPreviewService), drained by FrontendGame's
+        // Draw; PNG bytes are written to a scratch file, never the response.
+        ViewportScreenshotCommands.Register(Catalog, _shaderPreview);
         // Inspector Shader Parameters (P3): reads the @juicefx annotation from
         // the .fx source on disk and edits the typed values on the live
         // ShaderComponent (seed/prune against the annotation).

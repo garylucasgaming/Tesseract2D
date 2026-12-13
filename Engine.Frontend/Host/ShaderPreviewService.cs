@@ -45,6 +45,19 @@ public sealed record ShaderPreviewCompiledRenderRequest(
     IReadOnlyDictionary<string, string>? Textures);
 
 /// <summary>
+/// Result of a scene-view screenshot request: the PNG bytes and the captured
+/// backbuffer dimensions. Non-empty <see cref="Issue"/> with empty bytes means
+/// the frame could not be captured (viewport not pumping, capture readback
+/// failed). Bytes never leave the process in the command response — the
+/// <c>viewport.screenshot</c> command writes them to a scratch file.
+/// </summary>
+public sealed record ViewportScreenshotDto(
+    int Width,
+    int Height,
+    byte[] PngBytes,
+    string? Issue);
+
+/// <summary>
 /// Renders the shader-preview tool's frames: a fullscreen SpriteBatch quad
 /// running the selected compiled effect over a procedural checker (or an
 /// optional project texture), captured through
@@ -72,9 +85,13 @@ public sealed class ShaderPreviewService : IDisposable
         ShaderPreviewCompiledRenderRequest Request,
         TaskCompletionSource<ShaderPreviewRenderDto> Completion);
 
+    private readonly record struct ScreenshotJob(
+        TaskCompletionSource<ViewportScreenshotDto> Completion);
+
     private readonly EditorSceneSession _session;
     private readonly ConcurrentQueue<RenderJob> _queue = new();
     private readonly ConcurrentQueue<CompiledRenderJob> _compiledQueue = new();
+    private readonly ConcurrentQueue<ScreenshotJob> _screenshotQueue = new();
     private readonly Dictionary<string, Texture2D> _inputTextures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<string> _inputTextureOrder = new();
 
@@ -577,6 +594,80 @@ public sealed class ShaderPreviewService : IDisposable
 
     private static ShaderPreviewRenderDto Fail(string effectKey, string issue)
         => new(effectKey, 0, 0, string.Empty, issue);
+
+    /// <summary>
+    /// Enqueues one scene-view screenshot and waits for the viewport thread to
+    /// capture the backbuffer in <see cref="PumpScreenshotCapture"/>. Same
+    /// bounded-wait contract as <see cref="Render"/>: a stopped viewport
+    /// cannot hang a command thread forever.
+    /// </summary>
+    public ViewportScreenshotDto CaptureSceneView()
+        => CaptureSceneView(TimeSpan.FromSeconds(15));
+
+    /// <summary>Test/internal overload with an explicit wait bound.</summary>
+    internal ViewportScreenshotDto CaptureSceneView(TimeSpan wait)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var completion = new TaskCompletionSource<ViewportScreenshotDto>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        _screenshotQueue.Enqueue(new ScreenshotJob(completion));
+
+        if (!completion.Task.Wait(wait))
+        {
+            return new ViewportScreenshotDto(0, 0, Array.Empty<byte>(), "preview-timeout");
+        }
+
+        return completion.Task.Result;
+    }
+
+    /// <summary>
+    /// Drains pending screenshot jobs on the viewport thread. Must be called
+    /// from <c>FrontendGame.Draw</c> after the scene render and before the
+    /// frame is presented, so the readback sees the frame that was just drawn
+    /// instead of an undefined post-present buffer. No-op with an empty queue.
+    /// </summary>
+    internal void PumpScreenshotCapture(GraphicsDevice device)
+    {
+        while (_screenshotQueue.TryDequeue(out var job))
+        {
+            job.Completion.TrySetResult(CaptureBackBuffer(device));
+        }
+    }
+
+    /// <summary>
+    /// Reads the backbuffer the viewport just drew (GetBackBufferData →
+    /// GL.ReadPixels on DesktopGL, already Y-flipped into top-left XNA order)
+    /// into a Texture2D and encodes it as PNG — the same SaveAsPng path the
+    /// effect previews use. Honest limitation: this captures the whole
+    /// presented scene view including editor overlays; it is not a
+    /// projection of the active scene alone.
+    /// </summary>
+    private ViewportScreenshotDto CaptureBackBuffer(GraphicsDevice device)
+    {
+        try
+        {
+            var width = device.PresentationParameters.BackBufferWidth;
+            var height = device.PresentationParameters.BackBufferHeight;
+            if (width <= 0 || height <= 0)
+            {
+                return new ViewportScreenshotDto(0, 0, Array.Empty<byte>(), "viewport-empty");
+            }
+
+            var pixels = new Color[width * height];
+            device.GetBackBufferData(pixels);
+            using var texture = new Texture2D(device, width, height, false, SurfaceFormat.Color);
+            texture.SetData(pixels);
+
+            using var png = new MemoryStream();
+            texture.SaveAsPng(png, width, height);
+            return new ViewportScreenshotDto(width, height, png.ToArray(), null);
+        }
+        catch (Exception captureException)
+        {
+            return new ViewportScreenshotDto(0, 0, Array.Empty<byte>(), $"capture-failed: {captureException.Message}");
+        }
+    }
 
     /// <summary>
     /// GPU resources stay owned by the viewport device; they are released on

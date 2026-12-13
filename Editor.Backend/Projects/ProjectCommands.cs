@@ -25,7 +25,8 @@ public static class ProjectCommands
         CommandCatalog catalog,
         ProjectService projects,
         Func<string?>? currentProjectRoot = null,
-        Action? closeProject = null)
+        Action? closeProject = null,
+        Func<string?>? pickFolder = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(projects);
@@ -116,6 +117,26 @@ public static class ProjectCommands
                 // gameplay assembly); the command only guards and delegates.
                 closeProject();
                 return Serialize(new { rootPath });
+            });
+
+        // Folder picker seam: the host injects a native Windows dialog (see
+        // Engine.Frontend Shell/FolderPicker); the backend only forwards the
+        // result so the launcher/editor UIs stay free of shell interop.
+        catalog.Register(
+            CreateMetadata(
+                "project.pickFolder",
+                "Pick Folder",
+                Array.Empty<string>(),
+                Array.Empty<string>(),
+                "project:read"),
+            (_, _) =>
+            {
+                if (pickFolder is null)
+                {
+                    throw new InvalidOperationException("No folder picker is available in this host.");
+                }
+
+                return Serialize(new { path = pickFolder() });
             });
     }
 

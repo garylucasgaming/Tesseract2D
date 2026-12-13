@@ -2,8 +2,11 @@
 
   <PropertyGroup>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <TargetFramework>net8.0</TargetFramework>
-    <Nullable>disable</Nullable>
+    <!-- net8.0-browser so the Engine.Core/Engine.Gameplay references bind to their
+         KNI-typed browser TFMs (Engine.Core lists net8.0-browser behind
+         -p:EnableKniWeb=true). Build with: dotnet build -p:EnableKniWeb=true -->
+    <TargetFramework>net8.0-browser</TargetFramework>
+    <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Engine_Web</RootNamespace>
     <AssemblyName>Engine_Web</AssemblyName>
@@ -25,7 +28,9 @@
   <ItemGroup>
     <Compile Include="Pages\Index.razor.cs" />
     <Compile Include="Program.cs" />
-    <Compile Include="Engine.WebGame.cs" />
+    <Compile Include="Runtime\WebGame.cs" />
+    <Compile Include="Runtime\WebFrameRenderer.cs" />
+    <Compile Include="Runtime\WebProjectStore.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -43,7 +48,33 @@
     <PackageReference Include="nkast.Xna.Framework.Content.Pipeline.Builder" Version="4.2.9001" />
   </ItemGroup>
 
-  <ItemGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
+  <!-- Shared engine bootstrap + sample gameplay types (static reference: TypeResolver
+       scans loaded assemblies, so no Assembly.Load and no trimming worries).
+       SetTargetFramework forces Engine.Core's KNI browser TFM: its default singular
+       TargetFramework (net8.0, MonoGame-typed) is "compatible" with a net8.0-browser
+       consumer and would otherwise win MSBuild's reference TFM selection. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Engine\Engine.Core.csproj" SetTargetFramework="TargetFramework=net8.0-browser" />
+    <ProjectReference Include="..\Engine.Gameplay\Engine.Gameplay.csproj" SetTargetFramework="TargetFramework=$(KniWebTfm)" Condition=" '$(KniWebTfm)' != '' " />
+    <ProjectReference Include="..\Engine.Gameplay\Engine.Gameplay.csproj" Condition=" '$(KniWebTfm)' == '' " />
+  </ItemGroup>
+
+  <!-- Trimming stays OFF: TypeResolver reflects over Engine.Core + Engine.Gameplay
+       types by YAML name; a trimmed wasm app would strip them. -->
+  <PropertyGroup>
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+
+  <!-- Bail with a clear message when the chain lacks the KNI web opt-in (the flags
+       must be passed to the TOP-LEVEL command; global properties are the only thing
+       that flows into Engine.Core's build/restore) instead of a wall of CS0012:
+       dotnet build Engine.Web/Engine.Web.csproj -p:EnableKniWeb=true -p:KniWebTfm=net8.0-browser -->
+  <Target Name="_EnsureKniWebChain" BeforeTargets="BeforeBuild">
+    <Error Condition=" '$(EnableKniWeb)' != 'true' "
+           Text="Engine.Web needs the shared engine's KNI browser TFM. Build with: dotnet build Engine.Web/Engine.Web.csproj -p:EnableKniWeb=true -p:KniWebTfm=net8.0-browser" />
+  </Target>
+
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net8.0-browser' ">
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="8.0.17" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="8.0.17" PrivateAssets="all" />
   </ItemGroup>

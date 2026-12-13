@@ -1,4 +1,6 @@
 ﻿using Engine.Core.Runtime;
+// Android bindings also declare Android.App.GameManager; pin the Engine type (Phase 0a KNI spike).
+using GameManager = Engine.Core.Runtime.GameManager;
 using System;
 using System.Collections.Generic;
 using System.Linq;

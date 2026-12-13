@@ -1,18 +1,83 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
-    <TargetFramework>net9.0-android</TargetFramework>
-    <SupportedOSPlatformVersion>21</SupportedOSPlatformVersion>
+    <!-- Phase 2 (docs/buildtargetimplementation.md): the MonoGame 3.8 template stub became
+         a KNI Android host over the shared Engine.Core.Runtime.GameBootstrap (Phase 1).
+         KNI keeps the Microsoft.Xna.Framework namespaces, so Engine.Core engine code runs
+         unchanged; packages mirror Engine.Core's KNI android group exactly. -->
+    <!-- Canonical TFM is net8.0-android, matching Engine.Core's EnableKniAndroid band.
+         Route (b) on machines without the band-8.0.100 android packs (NETSDK1147): build
+         the SAME project shape on a band that is installed:
+           dotnet build -p:EnableKniAndroid=true -p:KniAndroidTfm=net11.0-android
+         The override is command-line opt-in only — no committed default sets it, so the
+         net8.0-android contract and desktop/CI builds are unaffected. -->
+    <KniAndroidTfm Condition=" '$(KniAndroidTfm)' == '' ">net8.0-android</KniAndroidTfm>
+    <TargetFramework>$(KniAndroidTfm)</TargetFramework>
+    <!-- net8.0-android supports min 21; the net11 band's tooling enforces 24 (XA4216).
+         API 24 = Android 7.0 (2016), so this only bites the route-(b) verification build. -->
+    <SupportedOSPlatformVersion Condition=" '$(KniAndroidTfm)' == 'net8.0-android' ">21</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition=" '$(KniAndroidTfm)' != 'net8.0-android' ">24</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <ApplicationId>com.companyname.Engine.Android</ApplicationId>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- No machine-local Android/JDK paths here on purpose: another user's machine must not
+         inherit this repo's drive letters. Standard discovery applies instead — the Android
+         workload's auto-provisioning, ANDROID_HOME/ANDROID_SDK_ROOT/JAVA_HOME, or VS-installed
+         SDKs. Nonstandard setups override via the repo-root Directory.Build.user.props
+         (git-ignored, imported by the root Directory.Build.props). CI passes its own with -p
+         flags. -->
   </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
-    <PackageReference Include="MonoGame.Framework.Android" Version="3.8.*" />
+
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.user.props" Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.user.props')" />
+
+  <!-- KNI / nkast packages — Microsoft.Xna.Framework namespaces (same group as
+       Engine/Engine.Core.csproj). Aether: KNI-typed fork, API typed against
+       nkast.Xna.Framework. No MonoGame.Content.Builder.Task: content ships prebuilt
+       inside the bundled MVP project (Assets/Project), not built here. -->
+  <ItemGroup Condition=" '$(TargetFramework)' == '$(KniAndroidTfm)' ">
+    <PackageReference Include="Aether.Physics2D.Diagnostics.KNI" Version="2.2.0" />
+    <PackageReference Include="Aether.Physics2D.KNI" Version="2.2.0" />
+    <PackageReference Include="nkast.Xna.Framework" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Content" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Graphics" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Audio" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Media" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Input" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Game" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Devices" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Storage" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.XR" Version="4.2.9001" />
+    <PackageReference Include="nkast.Kni.Platform.Android.GL" Version="4.2.9001.1" />
   </ItemGroup>
+
   <ItemGroup>
+    <!-- The bundled project under Assets/Project ships user script sources (raw .cs in the
+         desktop layout); they are data, not app code — keep them out of the Compile glob. -->
+    <Compile Remove="Assets\**\*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Static gameplay reference (per plan): the assembly rides in the APK, so the host
+         force-loads it by name and TypeResolver scans it for custom script types. -->
     <ProjectReference Include="..\Engine.Gameplay\Engine.Gameplay.csproj" />
     <ProjectReference Include="..\Engine\Engine.Core.csproj" />
   </ItemGroup>
+
+  <!-- Platform-qualified consumer moniker for ProjectReference TFM negotiation (must run
+       before _GetProjectReferenceTargetFrameworkProperties, which NuGet's nearest-TFM task
+       consumes): the default NuGetTargetMoniker drops the Platform part for android TFMs,
+       and nearest then ranks the MonoGame-typed net8.0 Engine.Core over the KNI android
+       band (android assets are NOT compatible with a platform-less netX consumer; the
+       fallback picks net8.0) — wrong band AND wrong Microsoft.Xna type identity. -->
+  <Target Name="_QualifyReferringTargetFrameworkForProjectReferences"
+          BeforeTargets="_GetProjectReferenceTargetFrameworkProperties"
+          Condition=" '$(TargetPlatformIdentifier)' == 'Android' and '$(ReferringTargetFrameworkForProjectReferences)' == '' ">
+    <PropertyGroup>
+      <ReferringTargetFrameworkForProjectReferences>$(TargetFrameworkMoniker),Platform=$(TargetPlatformIdentifier)</ReferringTargetFrameworkForProjectReferences>
+    </PropertyGroup>
+  </Target>
+
 </Project>

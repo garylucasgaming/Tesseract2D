@@ -696,7 +696,9 @@ public sealed class MapCommandsTests
         using var fixture = new MapFixture();
         using var harness = CreateHarness(fixture);
 
-        var descriptions = (await harness.Catalog.DescribeAsync()).ToDictionary(item => item.Id);
+        var descriptions = (await harness.Catalog.DescribeAsync())
+            .Where(item => !DispatcherCoreCommands.IsCoreCommandId(item.Id))
+            .ToDictionary(item => item.Id);
 
         Assert.Equal(
             MapCommandIds.OrderBy(id => id, StringComparer.Ordinal),

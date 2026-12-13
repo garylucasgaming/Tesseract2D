@@ -90,12 +90,20 @@ public class CommandDispatcherTests
 
         using var document = JsonDocument.Parse(result.Output.GetRawText());
         Assert.Equal(JsonValueKind.Array, document.RootElement.ValueKind);
-        Assert.Equal(2, document.RootElement.GetArrayLength());
+        Assert.True(document.RootElement.GetArrayLength() >= 2);
         var ids = new List<string>();
         for (var index = 0; index < document.RootElement.GetArrayLength(); index++)
         {
-            ids.Add(document.RootElement[index].GetProperty("id").GetString()!);
+            var id = document.RootElement[index].GetProperty("id").GetString()!;
+            // The dispatcher also self-registers its core commands (undo.execute,
+            // redo.execute, project.dirty.get, command.batch); this test only
+            // asserts the catalog entries it registered itself.
+            if (!DispatcherCoreCommands.IsCoreCommandId(id))
+            {
+                ids.Add(id);
+            }
         }
+        Assert.Equal(2, ids.Count);
         Assert.Contains(SuccessCommandId, ids);
         Assert.Contains(FailingCommandId, ids);
     }

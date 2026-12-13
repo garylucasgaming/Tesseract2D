@@ -1,0 +1,84 @@
+Version: 1
+SceneName: Main
+Id: b24f1d7b-3c20-4afd-93f7-ea6e37561c93
+TileMapFiles: []
+ActiveMapIndex: 0
+Managers: []
+Systems: []
+Entities:
+- Name: Backdrop
+  Id: ee75f2e2-7427-419d-acee-0c527e5625e5
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 96
+      Y: 96
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 8
+      ScaleY: 8
+      Rotation: 0
+      WorldPosition:
+        X: 96
+        Y: 96
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 8
+        Y: 8
+    SpriteComponent:
+      isUI: false
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: defaultBox
+- Name: Foreground
+  Id: ed194465-c24d-428f-92f8-f5116f6f5277
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 320
+      Y: 240
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 4
+      ScaleY: 4
+      Rotation: 0
+      WorldPosition:
+        X: 320
+        Y: 240
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 4
+        Y: 4
+    SpriteComponent:
+      isUI: false
+      SortingLayer: Default
+      LayerDepth: 1
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: defaultBox

@@ -200,6 +200,38 @@ public class ProjectServiceTests
     }
 
     [Fact]
+    public async Task CreateAsyncRejectsNonCanonicalTargetPlatforms()
+    {
+        var root = CreateTempRoot();
+        var parent = Path.Combine(root, "parent");
+        Directory.CreateDirectory(parent);
+        var service = CreateService(root);
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(
+            parent, "BadPlatformProject", new List<string> { "Desktop", "Node" }));
+
+        Assert.Contains("Unknown build target 'Node'", exception.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(parent, "BadPlatformProject")));
+    }
+
+    [Fact]
+    public async Task CreateAsyncAcceptsBuildTargetIdsAndCanonicalizesSpellings()
+    {
+        var root = CreateTempRoot();
+        var parent = Path.Combine(root, "parent");
+        Directory.CreateDirectory(parent);
+        var service = CreateService(root);
+
+        var info = await service.CreateAsync(parent, "AliasPlatformProject",
+            new List<string> { "desktopgl", "android", "WEB" });
+
+        Assert.Equal(new[] { "Desktop", "Android", "Web" }, info.TargetPlatforms);
+        var manifest = ProjectManifestSerializer.Load(
+            ProjectLayout.GetManifestPath(info.RootPath));
+        Assert.Equal(new[] { "Desktop", "Android", "Web" }, manifest.TargetPlatforms);
+    }
+
+    [Fact]
     public async Task CreateAsyncRejectsNameWithPathSeparator()
     {
         var root = CreateTempRoot();
@@ -280,6 +312,39 @@ public class ProjectServiceTests
         Assert.True(recent.Success);
         Assert.Empty(recent.Events);
         Assert.False(dirtyState.IsDirty);
+    }
+
+    [Fact]
+    public async Task ProjectPickFolderForwardsSeamAndFailsWhenHostHasNoPicker()
+    {
+        var catalog = new CommandCatalog();
+        var projects = CreateService(CreateTempRoot());
+        string? picked = @"C:\Picked\Folder";
+        ProjectCommands.Register(catalog, projects, pickFolder: () => picked);
+        var (dispatcher, dirtyState, _) = CreateDispatcher(catalog);
+
+        var success = await dispatcher.DispatchAsync(
+            new CommandRequest("project.pickFolder", JsonSerializer.SerializeToElement(new { })));
+        Assert.True(success.Success);
+        Assert.Equal(@"C:\Picked\Folder", success.Output.GetProperty("path").GetString());
+        Assert.Empty(success.Events);
+        Assert.False(dirtyState.IsDirty);
+
+        // Cancel path: the seam returns null and the command forwards it.
+        picked = null;
+        var cancelled = await dispatcher.DispatchAsync(
+            new CommandRequest("project.pickFolder", JsonSerializer.SerializeToElement(new { })));
+        Assert.True(cancelled.Success);
+        Assert.Equal(JsonValueKind.Null, cancelled.Output.GetProperty("path").ValueKind);
+
+        // A host without a picker seam reports a clean failure instead.
+        var bareCatalog = new CommandCatalog();
+        ProjectCommands.Register(bareCatalog, projects);
+        var (bareDispatcher, _, _) = CreateDispatcher(bareCatalog);
+        var missing = await bareDispatcher.DispatchAsync(
+            new CommandRequest("project.pickFolder", JsonSerializer.SerializeToElement(new { })));
+        Assert.False(missing.Success);
+        Assert.Equal("CommandFailed", missing.Error);
     }
 
     [Fact]

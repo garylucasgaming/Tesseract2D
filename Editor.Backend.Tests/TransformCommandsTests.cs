@@ -68,6 +68,7 @@ public sealed class TransformCommandsTests : IDisposable
 
         Assert.True(result.Success);
         var descriptions = result.Output.EnumerateArray()
+            .Where(entry => !DispatcherCoreCommands.IsCoreCommandId(entry.GetProperty("id").GetString()!))
             .ToDictionary(entry => entry.GetProperty("id").GetString()!, StringComparer.Ordinal);
         Assert.Equal(
             new[] { "transform.scale", "transform.size", "transform.translate" },

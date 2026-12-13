@@ -2,6 +2,8 @@
 using Engine.Core.ECS.Systems;
 using Engine.Core.GamePlay;
 using Engine.Core.Runtime;
+// Android bindings also declare Android.App.GameManager; pin the Engine type (Phase 0a KNI spike).
+using GameManager = Engine.Core.Runtime.GameManager;
 using Engine.Core.Utilities;
 using System;
 using System.Collections.Generic;
@@ -102,6 +104,18 @@ namespace Engine.Core.Serialization
             .IgnoreUnmatchedProperties()
             .Build();
 
+#if KNI
+        // KNI web spike (Phase 3): hosts without a disk (Blazor wasm) supply scene
+        // text from a virtual store (wwwroot fetched over HTTP). The provider maps
+        // the scene's ABSOLUTE path as passed to GameHost.LoadScene to a TextReader,
+        // or returns null to fall through to the real file. Additive and inert on
+        // platforms that never set it.
+        private static Func<string, TextReader?>? s_virtualSceneReader;
+
+        public static void SetVirtualSceneReader(Func<string, TextReader?>? provider)
+            => s_virtualSceneReader = provider;
+#endif
+
         public static void SaveScene(GameScene scene, string absoluteFilePath)
         {
             string sceneDir = Path.GetDirectoryName(absoluteFilePath) ?? string.Empty;
@@ -181,6 +195,40 @@ namespace Engine.Core.Serialization
         {
             string safeMapName = string.IsNullOrEmpty(mapName) ? "UntitledMap" : mapName.Replace(" ", "_");
             return $"{sceneName}_{safeMapName}.yaml";
+        }
+
+        /// <summary>
+        /// Writes a minimal, valid empty scene file without a live scene host:
+        /// the same <see cref="SceneDataDto"/> projection and YamlDotNet
+        /// serializer <see cref="SaveScene"/> uses, with empty maps, managers,
+        /// systems, and entities. Used by the editor's scene-create command so
+        /// new scene files are byte-format identical to a saved empty scene.
+        /// </summary>
+        public static void SaveEmptyScene(string sceneName, string absoluteFilePath)
+        {
+            var sceneDir = Path.GetDirectoryName(absoluteFilePath) ?? string.Empty;
+            if(!string.IsNullOrEmpty(sceneDir) && !Directory.Exists(sceneDir))
+            {
+                Directory.CreateDirectory(sceneDir);
+            }
+
+            var sceneDto = new SceneDataDto
+            {
+                SceneName = sceneName,
+                Id = Guid.NewGuid().ToString(),
+                TileMapFiles = new List<string>(),
+                VisibleMaps = new List<string>(),
+                ActiveMapIndex = 0,
+                Managers = new List<string>(),
+                Systems = new List<string>(),
+                Entities = new List<EntityDataDto>()
+            };
+
+            using(var writer = File.CreateText(absoluteFilePath))
+            {
+                Serializer.Serialize(writer, sceneDto);
+            }
+            Log.Info($"[SceneSerializer] Saved empty Scene to {absoluteFilePath}");
         }
 
         /// <summary>
@@ -268,7 +316,11 @@ namespace Engine.Core.Serialization
         {
             string sceneDir = Path.GetDirectoryName(absoluteFilePath) ?? string.Empty;
 
+#if KNI
+            using(var reader = s_virtualSceneReader?.Invoke(absoluteFilePath) ?? File.OpenText(absoluteFilePath))
+#else
             using(var reader = File.OpenText(absoluteFilePath))
+#endif
             {
                 var sceneDto = Deserializer.Deserialize<SceneDataDto>(reader);
                 SerializationVersion.Validate(sceneDto.Version, "Scene", absoluteFilePath);

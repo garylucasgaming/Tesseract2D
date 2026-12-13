@@ -167,7 +167,9 @@ namespace Engine.Core.Runtime
             Enum.TryParse(Code, ignoreCase: true, out Keys key) ? key : Keys.None;
 
         public Buttons GamepadButton =>
-            Enum.TryParse(Code, ignoreCase: true, out Buttons button) ? button : Buttons.None;
+            // `(Buttons)0` = MonoGame `Buttons.None` (None == 0 there); KNI's Buttons has no
+        // `None` member and value 0 is unassigned (DPadUp == 1<<0), so this is bit-identical.
+        Enum.TryParse(Code, ignoreCase: true, out Buttons button) ? button : (Buttons)0;
 
         /// <summary>Compact machine-readable form, e.g. "Gamepad:Axis0+" or "Keyboard:LeftControl+X".</summary>
         public string ToCompactString()
@@ -526,7 +528,7 @@ namespace Engine.Core.Runtime
             Buttons = Bindings
                 .Where(binding => binding.Device == InputDevice.Gamepad && !binding.IsAxisLike)
                 .Select(binding => binding.GamepadButton)
-                .Where(button => button != Microsoft.Xna.Framework.Input.Buttons.None)
+                .Where(button => button != (Microsoft.Xna.Framework.Input.Buttons)0)
                 .Distinct()
                 .ToArray();
         }
@@ -615,7 +617,7 @@ namespace Engine.Core.Runtime
 
             foreach(var button in buttons ?? Enumerable.Empty<Buttons>())
             {
-                if(button != Microsoft.Xna.Framework.Input.Buttons.None)
+                if(button != (Microsoft.Xna.Framework.Input.Buttons)0)
                     yield return InputBinding.Pad(button);
             }
         }

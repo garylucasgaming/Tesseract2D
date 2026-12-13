@@ -255,6 +255,16 @@ public sealed class ProjectFileCommands
             $"Created folder '{resolved.RelativePath}' under the project root.");
     }
 
+    /// <summary>
+    /// Resolves a project-relative path with the full path-safety rules used by
+    /// every project file mutation (no rooted paths, no '.'/'..' traversal, no
+    /// invalid file-name characters, junction/symlink containment enforced).
+    /// Exposed for scene-domain commands that create scene files outside the
+    /// generic files.* surface without duplicating these rules.
+    /// </summary>
+    public (string Root, string RelativePath, string FullPath) ResolveProjectPath(string? relativePath)
+        => Resolve(relativePath, allowRoot: false);
+
     public ProjectFileMutationDto CreateFile(string? relativePath, string? contents)
     {
         var resolved = Resolve(relativePath, allowRoot: false);

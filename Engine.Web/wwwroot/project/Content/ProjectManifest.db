@@ -1,0 +1,34 @@
+{
+  "Version": 1,
+  "EngineVersion": "1.0.0",
+  "ProjectName": "WebTest",
+  "LastUsedScene": "Main",
+  "TargetPlatforms": [
+    "Web"
+  ],
+  "AssetRegistry": {},
+  "Rendering": {
+    "QualityTier": "Medium",
+    "GraphicsBackend": "Web"
+  },
+  "Editor": {
+    "GridSizeX": 1,
+    "GridSizeY": 1,
+    "ShowGrid": true,
+    "GizmoMode": "Transform",
+    "PanelState": {}
+  },
+  "RegisteredScenes": [
+    "Content/Assets/Scenes/Main.scene"
+  ],
+  "StartupScene": "Main",
+  "Content": {
+    "ContentRoot": "Content",
+    "AssetsRoot": "Content/Assets",
+    "ScriptSourceRoot": "Content/Assets/Scripts",
+    "ScriptOutputRoot": "",
+    "ScenesRoot": "Content/Assets/Scenes",
+    "DatabasesRoot": "Content/Assets/Databases",
+    "TargetPlatform": "Web"
+  }
+}

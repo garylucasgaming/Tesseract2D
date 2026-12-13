@@ -1,6 +1,6 @@
 # 15 — Beta v1 Plan
 
-**Status:** `Closed` 2026-12-11 — every BF item (BF1–BF42) is landed and the queue is empty. Open residue cleared and file archived 2026-12-13: every "Open residue (post-Beta)" item below was implemented except the `TrackedContentManager` key-normalizer scan, which stays parked on MonoGame (external dependency). Alpha v1 was realized 2026-12-04 (the `A41` Build button smoke test; archived queue: [14-alpha-todo.md](14-alpha-todo.md)). Phase detail: [15-beta-phases-1-6.md](15-beta-phases-1-6.md) and [15-beta-phases-8-10.md](15-beta-phases-8-10.md).
+**Status:** `Closed` 2026-12-11 — every BF item (BF1–BF42) is landed and the queue is empty. Open residue cleared and file archived 2026-12-13: every "Open residue (post-Beta)" item below was implemented; the `TrackedContentManager` key-normalizer item moved to known issues 2026-12-13 ([10-known-issues.md](../10-known-issues.md)) — blocked on MonoGame (external dependency). Alpha v1 was realized 2026-12-04 (the `A41` Build button smoke test; archived queue: [14-alpha-todo.md](14-alpha-todo.md)). Phase detail: [15-beta-phases-1-6.md](15-beta-phases-1-6.md) and [15-beta-phases-8-10.md](15-beta-phases-8-10.md).
 
 ## Planning Rules
 
@@ -137,7 +137,7 @@ Full detail (anchors, decisions, verification, the BF32 inventory appendix): [15
 - [x] `EntityManager.RemoveEntity` bare-delete path — outcome: `GameObject.TeardownOwnComponents()` in `RemoveEntity` + boundary `PruneStalePairs` in `SceneManager.ShutdownSceneManagers`. Test: `BareRegistryRemovalBodyIsPrunedAtTheSceneBoundaryWithoutATick`.
 - [x] `ColliderComponent.OnCollisionEnter/Exit` unguarded `gameObject` deref — outcome: null guards in all four fixture handlers (CS8604 gone).
 - [x] `UICanvasComponent.LoadSprites` ungated — outcome: font loop gated on scene `ContentLoadVersion` with rollback; `LabelComponent.FontAssetPath` marks content dirty. (The original residue's "per-child Log.Info spam" line did not exist in the code.)
-- [ ] `TrackedContentManager` eviction falls back to a case-insensitive key scan (`TrackedContentManager.cs:146-160`) — **no-op, still open by design**: blocked on MonoGame exposing its cache-key normalizer; direct lookup only if MonoGame ever exposes it. External dependency, not our work — the one genuinely-open item.
+- [x] `TrackedContentManager` cache-key scan — outcome: closed 2026-12-13 by moving it to known issues (linear case-insensitive eviction scan kept by design; blocked on MonoGame exposing its cache-key normalizer): [10-known-issues.md](../10-known-issues.md). External dependency, not our work.
 - [x] BF31 deferred micro-allocs — outcome: `_bucketSnapshotCache` + active-toggle invalidation; `GetQuery` cache hits return the shared snapshot (aliasing rule documented, callers surveyed).
 - [x] React-host gaps accepted as backlog in `docs/08-react-editor-boundary.md` — outcome: EyeDropper native snapshot fallback (`eyedropper.capture`/`sampleAt`, GDI BitBlt, no global hooks); public async build jobs (`build.jobs.start/status/cancel`, kinds `package|scripts`, `BuildJobUpdated`/`BuildJobCompleted` events); tool-window placement generalized (all built-in manifests persist geometry) + native raise (`window-control` action `raise`, `ToolWindowManager.Raise(id)`). DOM-over-native remains impossible (platform fact, documented).
 

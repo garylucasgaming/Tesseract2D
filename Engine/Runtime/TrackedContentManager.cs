@@ -43,6 +43,17 @@ namespace Engine.Core.Runtime
         // per-load usage; no lock is taken around the tracker.
         private readonly Dictionary<string, TrackedAssetInfo> _tracked = new(StringComparer.OrdinalIgnoreCase);
 
+#if KNI
+        // Phase 0a KNI spike: KNI's ContentManager has no protected `LoadedAssets` property
+        // (MonoGame) — it keeps the cache in the private `_loadedAssets` field instead, so
+        // reflect it. The field is already keyed with StringComparer.OrdinalIgnoreCase.
+        private static readonly System.Reflection.FieldInfo? s_loadedAssetsField =
+            typeof(ContentManager).GetField("_loadedAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+        private Dictionary<string, object> LoadedAssets =>
+            (Dictionary<string, object>)s_loadedAssetsField!.GetValue(this)!;
+#endif
+
         public TrackedContentManager(IServiceProvider serviceProvider, string rootDirectory)
             : base(serviceProvider, rootDirectory)
         {

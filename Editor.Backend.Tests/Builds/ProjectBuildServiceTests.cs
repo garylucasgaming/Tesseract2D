@@ -5,9 +5,10 @@ using Xunit;
 namespace Editor.Backend.Tests;
 
 /// <summary>
-/// Contract tests for the Build tool service: DesktopGL is the only accepted
-/// target, packaging reuses the editor content build and a single dotnet publish,
-/// and expected failures return a readable DTO instead of throwing.
+/// Contract tests for the Build tool service: the canonical target list
+/// (desktopgl/android/web) drives packaging, per-target dotnet publish reuses
+/// the editor content build, and expected failures return a readable DTO
+/// instead of throwing.
 /// </summary>
 public sealed class ProjectBuildServiceTests : IDisposable
 {
@@ -28,28 +29,76 @@ public sealed class ProjectBuildServiceTests : IDisposable
     }
 
     [Fact]
-    public void DesktopGlIsTheOnlyAcceptedTarget()
+    public void CanonicalTargetListCarriesDesktopAndroidAndWeb()
     {
-        var target = Assert.Single(BuildTargets.All);
+        Assert.Equal(
+            new[] { "desktopgl", "android", "web" },
+            BuildTargets.All.Select(target => target.Id).ToArray());
 
-        Assert.Equal(BuildTargets.DesktopGl, target.Id);
-        Assert.Equal(BuildTargets.DesktopPlatform, target.ProjectPlatform);
-        Assert.Same(target, BuildTargets.Find("DESKTOPGL"));
-        Assert.Null(BuildTargets.Find("web"));
+        var desktop = BuildTargets.All[0];
+        Assert.Equal((BuildTargets.DesktopGl, "DesktopGL", BuildTargets.DesktopPlatform), (desktop.Id, desktop.Title, desktop.ProjectPlatform));
+        var android = BuildTargets.All[1];
+        Assert.Equal((BuildTargets.Android, BuildTargets.AndroidPlatform, BuildTargets.AndroidPlatform), (android.Id, android.Title, android.ProjectPlatform));
+        var web = BuildTargets.All[2];
+        Assert.Equal((BuildTargets.Web, BuildTargets.WebPlatform, BuildTargets.WebPlatform), (web.Id, web.Title, web.ProjectPlatform));
+
+        Assert.Same(desktop, BuildTargets.Find("DESKTOPGL"));
+        Assert.Same(android, BuildTargets.Find("Android"));
+        Assert.Same(web, BuildTargets.Find("web"));
+        Assert.Null(BuildTargets.Find("ios"));
+    }
+
+    [Theory]
+    [InlineData("desktopgl", "Desktop")]
+    [InlineData("desktop", "Desktop")]
+    [InlineData("DESKTOPGL", "Desktop")]
+    [InlineData("android", "Android")]
+    [InlineData("web", "Web")]
+    [InlineData("ios", "iOS")]
+    [InlineData("  Web  ", "Web")]
+    public void TryNormalizePlatformAcceptsIdsAndSpellings(string value, string expected)
+    {
+        Assert.True(BuildTargets.TryNormalizePlatform(value, out var platform));
+        Assert.Equal(expected, platform);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("Node")]
+    [InlineData("linux")]
+    public void TryNormalizePlatformRejectsUnknownValues(string? value)
+    {
+        Assert.False(BuildTargets.TryNormalizePlatform(value, out var platform));
+        Assert.Equal(string.Empty, platform);
     }
 
     [Fact]
-    public void ListTargetsReportsManifestAvailability()
+    public void ListTargetsRequiresPlatformAndToolchain()
     {
-        var service = CreateService(out _, out _);
+        var probe = new FakeProbe { AndroidReason = "the .NET Android workload is missing" };
+        var service = CreateService(out _, out _, probe);
 
-        var available = Assert.Single(service.ListTargets(new[] { "Desktop" }).Targets);
-        Assert.True(available.Available);
-        Assert.Null(available.UnavailableReason);
+        // Desktop enabled + no toolchain requirement.
+        var desktop = service.ListTargets(new[] { "Desktop" }).Targets.Single(target => target.Id == BuildTargets.DesktopGl);
+        Assert.True(desktop.Available);
+        Assert.Null(desktop.UnavailableReason);
 
-        var missing = Assert.Single(service.ListTargets(new[] { "Web" }).Targets);
-        Assert.False(missing.Available);
-        Assert.Contains("Desktop", missing.UnavailableReason, StringComparison.Ordinal);
+        // Web enabled: no extra workload is needed, so platform alone decides.
+        var web = service.ListTargets(new[] { "Web" }).Targets.Single(target => target.Id == BuildTargets.Web);
+        Assert.True(web.Available);
+        Assert.Null(web.UnavailableReason);
+
+        // Android enabled but toolchain missing: probe reason wins.
+        var android = service.ListTargets(new[] { "Android" }).Targets.Single(target => target.Id == BuildTargets.Android);
+        Assert.False(android.Available);
+        Assert.Equal("the .NET Android workload is missing", android.UnavailableReason);
+
+        // Platform not in the manifest keeps the manifest reason.
+        var webMissing = service.ListTargets(new[] { "Desktop" }).Targets.Single(target => target.Id == BuildTargets.Web);
+        Assert.False(webMissing.Available);
+        Assert.Contains("Web", webMissing.UnavailableReason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -192,13 +241,189 @@ public sealed class ProjectBuildServiceTests : IDisposable
         Assert.Single(runner.Invocations);
     }
 
+    [Fact]
+    public async Task BuildWebPublishesEngineWebWithMandatoryKniFlags()
+    {
+        WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        var service = CreateService(out var content, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Web" }, BuildTargets.Web);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, content.Calls);
+        var invocation = Assert.Single(runner.Invocations);
+        Assert.Equal("dotnet", invocation.FileName);
+        Assert.Equal(Path.Combine(_root, "Engine.Web"), invocation.WorkingDirectory);
+        Assert.Contains($"publish \"{Path.Combine(_root, "Engine.Web", "Engine.Web.csproj")}\"", invocation.Arguments, StringComparison.Ordinal);
+        Assert.Contains("-c Release", invocation.Arguments, StringComparison.Ordinal);
+        Assert.Contains("-p:EnableKniWeb=true -p:KniWebTfm=net8.0-browser", invocation.Arguments, StringComparison.Ordinal);
+        Assert.Contains(Path.Combine(_root, "Build", "web"), invocation.Arguments, StringComparison.Ordinal);
+        Assert.Equal(Path.Combine(_root, "Build", "web", "index.html"), result.ExecutablePath);
+        Assert.True(File.Exists(result.ExecutablePath));
+    }
+
+    [Fact]
+    public async Task BuildAndroidPublishesEngineAndroidWithCanonicalBandFlags()
+    {
+        WriteEngineHostProject("Engine.Android", "Engine.Android.csproj");
+        var service = CreateService(out var content, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Android" }, BuildTargets.Android);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, content.Calls);
+        var invocation = Assert.Single(runner.Invocations);
+        Assert.Equal(Path.Combine(_root, "Engine.Android"), invocation.WorkingDirectory);
+        Assert.Contains($"publish \"{Path.Combine(_root, "Engine.Android", "Engine.Android.csproj")}\"", invocation.Arguments, StringComparison.Ordinal);
+        Assert.Contains("-p:EnableKniAndroid=true", invocation.Arguments, StringComparison.Ordinal);
+        // The canonical band comes from Engine.Android's default KniAndroidTfm;
+        // the editor never sets the net11-band fallback override.
+        Assert.DoesNotContain("KniAndroidTfm", invocation.Arguments, StringComparison.Ordinal);
+        Assert.Contains(Path.Combine(_root, "Build", "android"), invocation.Arguments, StringComparison.Ordinal);
+        Assert.Equal(Path.Combine(_root, "Build", "android", "Demo-Signed.apk"), result.ExecutablePath);
+        Assert.True(File.Exists(result.ExecutablePath));
+    }
+
+    [Fact]
+    public async Task BuildWithoutHostPlatformNeverPublishes()
+    {
+        var service = CreateService(out var content, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Desktop" }, BuildTargets.Web);
+
+        Assert.False(result.Success);
+        Assert.Contains("Web", result.Message, StringComparison.Ordinal);
+        Assert.Equal(0, content.Calls);
+        Assert.Empty(runner.Invocations);
+    }
+
+    [Fact]
+    public async Task BuildAndroidFailsReadablyWhenWorkloadIsMissing()
+    {
+        var probe = new FakeProbe { AndroidReason = "android packs for the net8.0 band are missing" };
+        var service = CreateService(out var content, out var runner, probe);
+        WriteEngineHostProject("Engine.Android", "Engine.Android.csproj");
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Android" }, BuildTargets.Android);
+
+        Assert.False(result.Success);
+        Assert.Contains("android packs for the net8.0 band are missing", result.Message, StringComparison.Ordinal);
+        Assert.Equal(0, content.Calls);
+        Assert.Empty(runner.Invocations);
+    }
+
+    [Fact]
+    public async Task BuildReportsMissingEngineHostProject()
+    {
+        var service = CreateService(out var content, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Web" }, BuildTargets.Web);
+
+        Assert.False(result.Success);
+        Assert.Contains("Could not locate 'Engine.Web\\Engine.Web.csproj'", result.Message, StringComparison.Ordinal);
+        Assert.Equal(0, content.Calls);
+        Assert.Empty(runner.Invocations);
+    }
+
+    [Fact]
+    public async Task BuildWebReportsPublishWithoutArtifact()
+    {
+        WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        var service = CreateService(out _, out var runner);
+        runner.Result = new BuildProcessResult(0, "publish ok");
+        runner.WriteArtifacts = false;
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Web" }, BuildTargets.Web);
+
+        Assert.False(result.Success);
+        Assert.Contains("no index.html was produced", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BuildWebFlattensTheBlazorWwwRootLayout()
+    {
+        WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        var service = CreateService(out _, out var runner);
+        runner.WriteArtifacts = false;
+        // Real Blazor WASM publish emits the servable site under wwwroot.
+        runner.OnRun = () =>
+        {
+            var wwwRoot = Path.Combine(_root, "Build", "web", "wwwroot");
+            Directory.CreateDirectory(wwwRoot);
+            File.WriteAllText(Path.Combine(wwwRoot, "index.html"), "fake");
+        };
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Web" }, BuildTargets.Web);
+
+        Assert.True(result.Success);
+        Assert.Equal(Path.Combine(_root, "Build", "web", "index.html"), result.ExecutablePath);
+        Assert.True(File.Exists(result.ExecutablePath));
+        Assert.False(Directory.Exists(Path.Combine(_root, "Build", "web", "wwwroot")));
+    }
+
+    [Fact]
+    public void RevealTargetIsPerTarget()
+    {
+        var webDirectory = Directory.CreateDirectory(Path.Combine(_root, "Build", "web"));
+        var androidDirectory = Directory.CreateDirectory(Path.Combine(_root, "Build", "android"));
+        var desktopDirectory = Directory.CreateDirectory(Path.Combine(_root, "Build", "desktopgl"));
+        File.WriteAllText(Path.Combine(webDirectory.FullName, "index.html"), "html");
+        var apk = Path.Combine(androidDirectory.FullName, "Demo-Signed.apk");
+        File.WriteAllText(apk, "apk");
+        var exe = Path.Combine(desktopDirectory.FullName, $"{ProjectName}.Desktop.exe");
+        File.WriteAllText(exe, "exe");
+
+        var web = ProjectBuildService.GetRevealTarget(_root, ProjectName, BuildTargets.Web);
+        Assert.Equal(webDirectory.FullName, web.RevealPath);
+        Assert.Null(web.SelectPath);
+        Assert.True(web.ArtifactFound);
+
+        var android = ProjectBuildService.GetRevealTarget(_root, ProjectName, BuildTargets.Android);
+        Assert.Equal(androidDirectory.FullName, android.RevealPath);
+        Assert.Null(android.SelectPath);
+        Assert.True(android.ArtifactFound);
+
+        var desktop = ProjectBuildService.GetRevealTarget(_root, ProjectName, BuildTargets.DesktopGl);
+        Assert.Equal(exe, desktop.RevealPath);
+        Assert.Equal(exe, desktop.SelectPath);
+        Assert.True(desktop.ArtifactFound);
+
+        // Missing artifacts still reveal the folder, and desktop loses its select path.
+        Directory.Delete(webDirectory.FullName, recursive: true);
+        Directory.Delete(androidDirectory.FullName, recursive: true);
+        Directory.Delete(desktopDirectory.FullName, recursive: true);
+
+        var empty = ProjectBuildService.GetRevealTarget(_root, ProjectName, BuildTargets.Web);
+        Assert.Equal(webDirectory.FullName, empty.RevealPath);
+        Assert.False(empty.ArtifactFound);
+
+        var desktopMissing = ProjectBuildService.GetRevealTarget(_root, ProjectName, BuildTargets.DesktopGl);
+        Assert.Null(desktopMissing.SelectPath);
+        Assert.False(desktopMissing.ArtifactFound);
+        Assert.Contains(Path.Combine("Build", "desktopgl"), desktopMissing.RevealPath, StringComparison.Ordinal);
+    }
+
     private ProjectBuildService CreateService(
         out FakeContentBuildService content,
-        out FakeProcessRunner runner)
+        out FakeProcessRunner runner,
+        FakeProbe? probe = null)
     {
         content = new FakeContentBuildService();
         runner = new FakeProcessRunner();
-        return new ProjectBuildService(content, runner);
+        return new ProjectBuildService(
+            content,
+            runner,
+            probe ?? new FakeProbe(),
+            relativePath => File.Exists(Path.Combine(_root, relativePath))
+                ? Path.Combine(_root, relativePath)
+                : null);
     }
 
     private void WriteDesktopProject()
@@ -212,6 +437,13 @@ public sealed class ProjectBuildServiceTests : IDisposable
     {
         var path = Path.Combine(
             _root, "Source", $"{ProjectName}.Gameplay", $"{ProjectName}.Gameplay.csproj");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+    }
+
+    private void WriteEngineHostProject(string folder, string file)
+    {
+        var path = Path.Combine(_root, folder, file);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
     }
@@ -232,11 +464,23 @@ public sealed class ProjectBuildServiceTests : IDisposable
 
     private sealed record Invocation(string FileName, string Arguments, string WorkingDirectory);
 
+    private sealed class FakeProbe : IBuildToolchainProbe
+    {
+        public string? AndroidReason { get; set; }
+
+        public string? GetUnavailableReason(string targetId)
+            => string.Equals(targetId, BuildTargets.Android, StringComparison.OrdinalIgnoreCase)
+                ? AndroidReason
+                : null;
+    }
+
     private sealed class FakeProcessRunner : IBuildProcessRunner
     {
         public List<Invocation> Invocations { get; } = new();
 
         public BuildProcessResult Result { get; set; } = new(0, string.Empty);
+
+        public bool WriteArtifacts { get; set; } = true;
 
         public Action? OnRun { get; set; }
 
@@ -251,15 +495,24 @@ public sealed class ProjectBuildServiceTests : IDisposable
             Invocations.Add(new Invocation(fileName, arguments, workingDirectory));
             OnRun?.Invoke();
 
-            if (Result.ExitCode == 0)
+            if (Result.ExitCode == 0 && WriteArtifacts)
             {
                 var output = ExtractOutputDirectory(arguments);
                 if (output is not null)
                 {
                     Directory.CreateDirectory(output);
-                    File.WriteAllText(
-                        Path.Combine(output, "Demo.Desktop.exe"),
-                        "fake");
+                    if (arguments.Contains("EnableKniWeb", StringComparison.Ordinal))
+                    {
+                        File.WriteAllText(Path.Combine(output, "index.html"), "fake");
+                    }
+                    else if (arguments.Contains("EnableKniAndroid", StringComparison.Ordinal))
+                    {
+                        File.WriteAllText(Path.Combine(output, "Demo-Signed.apk"), "fake");
+                    }
+                    else
+                    {
+                        File.WriteAllText(Path.Combine(output, "Demo.Desktop.exe"), "fake");
+                    }
                 }
             }
 

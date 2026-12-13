@@ -51,7 +51,13 @@ public class EditorBackendHostTests : IDisposable
             "build.reveal",
             "build.run",
             "build.targets.list",
+            // Dispatcher-owned core commands (CommandDispatcher ctor): the
+            // batch loop, global undo/redo, and the dirty-state query.
+            "command.batch",
             "command.describe",
+            "project.dirty.get",
+            "redo.execute",
+            "undo.execute",
             "component.add",
             "component.remove",
             "component.types.list",
@@ -145,6 +151,7 @@ public class EditorBackendHostTests : IDisposable
             "project.manifest.get",
             "project.manifest.save",
             "project.open",
+            "project.pickFolder",
             "project.recent",
             "project.rendering.get",
             "project.rendering.set",
@@ -190,6 +197,7 @@ public class EditorBackendHostTests : IDisposable
             "prefab.create",
             "prefab.instantiate",
             "prefab.list",
+            "scene.create",
             "scene.save",
             "spritesheet.get",
             "spritesheet.keys",
@@ -265,6 +273,8 @@ public class EditorBackendHostTests : IDisposable
             "transform.size",
             "transform.translate",
             "viewport.mode.set",
+            // AI-bridge scene-view screenshot (shared ShaderPreviewService path).
+            "viewport.screenshot",
             "log.client.append",
             // Registered by the parallel theme work already present in this tree
             // (ThemeCssCommands); kept here so the catalog contract stays true.

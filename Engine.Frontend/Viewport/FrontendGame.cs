@@ -559,6 +559,25 @@ public sealed class FrontendGame : Game
             return;
         }
 
+        // Scene-view screenshots for the AI bridge are captured here: after the
+        // scene render and before the frame is presented, so the backbuffer
+        // readback sees exactly the frame just drawn (like the shader-preview
+        // pump, queued by command threads and drained on this GL-owner thread).
+        if (_shaderPreview is not null)
+        {
+            try
+            {
+                _shaderPreview.PumpScreenshotCapture(GraphicsDevice);
+            }
+            catch (Exception captureException)
+            {
+                Log.Error(
+                    $"[Viewport] Screenshot capture failed: {captureException.Message}",
+                    source: "FrontendGame",
+                    category: "Viewport");
+            }
+        }
+
         base.Draw(gameTime);
     }
 

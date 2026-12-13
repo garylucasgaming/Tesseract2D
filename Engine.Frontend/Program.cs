@@ -87,6 +87,9 @@ internal static class Program
 
         var options = ShellOptions.CreateDefault();
         using var host = new EditorBackendHost(() => new MonoGameInputSource());
+        // Launcher/editor folder pickers (open project, create-project parent
+        // directory) go through this native dialog seam; see Shell/FolderPicker.
+        host.FolderPicker = () => FolderPicker.Pick("Select Project Root Folder");
         host.InitializeAsync().GetAwaiter().GetResult();
 
         // The viewport paint path is not a catalog command, so the map tool

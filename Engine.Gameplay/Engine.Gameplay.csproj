@@ -1,7 +1,24 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <!-- Phase 2 (docs/buildtargetimplementation.md): Engine.Android builds this gameplay
+         assembly against the same KNI band as the app, so type identity (Microsoft.Xna
+         types) matches the KNI runtime in the APK. Default stays net8.0; when a KNI host
+         passes -p:KniAndroidTfm=..., the whole chain (Engine.Core -> Engine.Gameplay ->
+         host) builds on that TFM and the KNI packages flow transitively from Engine.Core. -->
+    <!-- Default matches Engine/Engine.Core.csproj's KniAndroidTfm default; without it a
+         -p:EnableKniAndroid=true build that doesn't also pass KniAndroidTfm restores with
+         an empty TargetFramework ("Invalid framework identifier ''"). -->
+    <KniAndroidTfm Condition=" '$(KniAndroidTfm)' == '' ">net8.0-android</KniAndroidTfm>
+    <TargetFramework Condition=" '$(EnableKniAndroid)' != 'true' ">net8.0</TargetFramework>
+    <TargetFramework Condition=" '$(EnableKniAndroid)' == 'true' ">$(KniAndroidTfm)</TargetFramework>
+    <!-- RID-agnostic android build (rationale in Engine/Engine.Core.csproj). -->
+    <IsRidAgnostic Condition=" '$(EnableKniAndroid)' == 'true' ">true</IsRidAgnostic>
+    <!-- Phase 3 web spike (Engine.Web): same chain-retarget pattern as KniAndroidTfm —
+         a net8.0-only Engine.Gameplay drags Engine.Core's MonoGame-typed net8.0 ref into
+         the net8.0-browser wasm app's closure, conflicting with the browser TFM.
+         Engine.Web builds pass -p:KniWebTfm=net8.0-browser -p:EnableKniWeb=true. -->
+    <TargetFramework Condition=" '$(KniWebTfm)' != '' ">$(KniWebTfm)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -9,5 +26,16 @@
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.Core.csproj" />
   </ItemGroup>
+
+  <!-- Platform-qualified consumer moniker for ProjectReference TFM negotiation (see
+       Engine.Android/Engine.Android.csproj for the rationale) — without the Platform part
+       nearest picks the MonoGame-typed net8.0 Engine.Core instead of the KNI band. -->
+  <Target Name="_QualifyReferringTargetFrameworkForProjectReferences"
+          BeforeTargets="_GetProjectReferenceTargetFrameworkProperties"
+          Condition=" '$(TargetPlatformIdentifier)' == 'Android' and '$(ReferringTargetFrameworkForProjectReferences)' == '' ">
+    <PropertyGroup>
+      <ReferringTargetFrameworkForProjectReferences>$(TargetFrameworkMoniker),Platform=$(TargetPlatformIdentifier)</ReferringTargetFrameworkForProjectReferences>
+    </PropertyGroup>
+  </Target>
 
 </Project>

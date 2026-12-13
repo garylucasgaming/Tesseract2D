@@ -1,9 +1,33 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <!-- Phase 0a KNI spike. Default stays net8.0-only (DesktopGL) so scripts/build.ps1, CI and all
+         dependents are bit-identical: listing net8.0-android in TargetFrameworks forces the android
+         workload to be installed on ANY machine that evaluates this project, even for -f net8.0.
+         Opt in per machine/TFM:  -p:EnableKniAndroid=true / -p:EnableKniWeb=true  -->
+    <!-- NOTE: with the KNI opt-in the project stays CROSS-TARGETING (no static TargetFramework),
+         so the ProjectReference TFM negotiation sees the android band. With a static
+         TargetFramework the GetTargetFrameworks query returns only net8.0 and hosts link the
+         MonoGame-typed net8.0 Engine.Core instead of the KNI build. -->
+    <TargetFramework Condition=" '$(EnableKniAndroid)' != 'true' and '$(EnableKniWeb)' != 'true' ">net8.0</TargetFramework>
+    <TargetFrameworks>$(TargetFramework)</TargetFrameworks>
+    <!-- Phase 2 (docs/buildtargetimplementation.md): the android TFM is parameterized so
+         Engine.Android can build the same KNI shape on a different band. Route (b) builds
+         with -p:KniAndroidTfm=net11.0-android (this machine has the 11-band android packs,
+         not the 8-band ones). Nothing sets KniAndroidTfm by default: desktop/CI builds are
+         bit-identical to before. -->
+    <KniAndroidTfm Condition=" '$(KniAndroidTfm)' == '' ">net8.0-android</KniAndroidTfm>
+    <TargetFrameworks Condition=" '$(EnableKniAndroid)' == 'true' ">$(TargetFrameworks);$(KniAndroidTfm)</TargetFrameworks>
+    <!-- Engine.Core's android build is pure managed code with no native payload; keep it
+         RID-agnostic so app builds don't force per-RID inner builds (the Android SDK's
+         default RuntimeIdentifiers would otherwise flip this to false and make the app
+         demand netX.Y-android/<rid> asset targets the library restore doesn't emit). -->
+    <IsRidAgnostic Condition=" '$(TargetFramework)' == '$(KniAndroidTfm)' ">true</IsRidAgnostic>
+    <TargetFrameworks Condition=" '$(EnableKniWeb)' == 'true' ">$(TargetFrameworks);net8.0-browser</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Code guards for KNI API deltas vs MonoGame 3.8 (e.g. ContentManager cache field). -->
+    <DefineConstants Condition=" '$(TargetFramework)' == '$(KniAndroidTfm)' or '$(TargetFramework)' == 'net8.0-browser' ">$(DefineConstants);KNI</DefineConstants>
   </PropertyGroup>
 
   <!-- BF31: exposes the composite-query cache diagnostics (scan counter) to Engine.Tests. -->
@@ -11,15 +35,60 @@
     <InternalsVisibleTo Include="Engine.Tests" />
   </ItemGroup>
 
-
+  <!-- Shared, platform-neutral packages.
+       Aether.Physics2D.MG 2.2.0 (nuget.org, nkast fork) uses nkast.Aether.* namespaces and has NO
+       nuspec dependencies -> it pulls no MonoGame.Framework. BUT its API is typed against
+       MonoGame.Framework 3.1.2, so KNI TFMs must use the KNI-typed variant below instead. -->
   <ItemGroup>
+    <PackageReference Include="Tommy" Version="3.1.2" />
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+  </ItemGroup>
+
+  <!-- Desktop (MonoGame DesktopGL). Kept exactly as-is for net8.0.
+       NLua 1.7.9 is unused in Engine source; it has no wasm assets and its android assets are
+       net9.0-android28, so it stays desktop-only for this spike. -->
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
     <PackageReference Include="Aether.Physics2D.Diagnostics.MG" Version="2.2.0" />
     <PackageReference Include="Aether.Physics2D.MG" Version="2.2.0" />
     <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
     <PackageReference Include="NLua" Version="1.7.9" />
-    <PackageReference Include="Tommy" Version="3.1.2" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+  </ItemGroup>
+
+  <!-- Android (KNI / nkast packages — Microsoft.Xna.Framework namespaces).
+       Aether: KNI-typed fork (API typed against nkast.Xna.Framework, not MonoGame). -->
+  <ItemGroup Condition=" '$(TargetFramework)' == '$(KniAndroidTfm)' ">
+    <PackageReference Include="Aether.Physics2D.Diagnostics.KNI" Version="2.2.0" />
+    <PackageReference Include="Aether.Physics2D.KNI" Version="2.2.0" />
+    <PackageReference Include="nkast.Xna.Framework" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Content" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Graphics" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Audio" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Media" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Input" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Game" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Devices" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Storage" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.XR" Version="4.2.9001" />
+    <PackageReference Include="nkast.Kni.Platform.Android.GL" Version="4.2.9001.1" />
+  </ItemGroup>
+
+  <!-- Browser / Blazor wasm (KNI / nkast packages — Microsoft.Xna.Framework namespaces).
+       Aether: KNI-typed fork (API typed against nkast.Xna.Framework, not MonoGame). -->
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net8.0-browser' ">
+    <PackageReference Include="Aether.Physics2D.Diagnostics.KNI" Version="2.2.0" />
+    <PackageReference Include="Aether.Physics2D.KNI" Version="2.2.0" />
+    <PackageReference Include="nkast.Xna.Framework" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Content" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Graphics" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Audio" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Media" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Input" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Game" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Devices" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.Storage" Version="4.2.9001" />
+    <PackageReference Include="nkast.Xna.Framework.XR" Version="4.2.9001" />
+    <PackageReference Include="nkast.Kni.Platform.Blazor.GL" Version="4.2.9001.2" />
   </ItemGroup>
 
 </Project>

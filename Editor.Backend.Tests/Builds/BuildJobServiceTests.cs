@@ -255,9 +255,15 @@ public sealed class BuildJobServiceTests : IDisposable
         Assert.False(scripts.Success);
         Assert.Contains("only accepted for the 'package' kind", scripts.Message, StringComparison.Ordinal);
 
-        var unknownTarget = await Dispatch("build.jobs.start", new { kind = "package", target = "web" });
+        var unknownTarget = await Dispatch("build.jobs.start", new { kind = "package", target = "Node" });
         Assert.False(unknownTarget.Success);
-        Assert.Contains("Unknown build target 'web'", unknownTarget.Message, StringComparison.Ordinal);
+        Assert.Contains("Unknown build target 'Node'", unknownTarget.Message, StringComparison.Ordinal);
+
+        // android/web are now canonical targets and pass start validation.
+        var webTarget = await Dispatch("build.jobs.start", new { kind = "package", target = "web" });
+        Assert.True(webTarget.Success, webTarget.Message ?? "start failed");
+        var finished = await _completed.Task;
+        Assert.Equal("web", finished.GetProperty("target").GetString());
     }
 
     [Fact]
