@@ -218,6 +218,36 @@ public sealed class ComponentCommandsTests : IDisposable
         Assert.All(descriptions.Values, description => Assert.False(description.GetProperty("undoable").GetBoolean()));
     }
 
+    [Fact]
+    public async Task ComponentAddTracksAttachOrderSeparatelyFromAlphabeticalNames()
+    {
+        var entityId = EntityId("ARoot");
+
+        var first = await Dispatch("component.add", new { entityId, componentType = nameof(DataLinkComponent) });
+        Assert.True(first.Success);
+        var second = await Dispatch("component.add", new { entityId, componentType = nameof(PropertyCommandFixtureComponent) });
+        Assert.True(second.Success);
+
+        var entity = _session.GetHierarchy().Entities.Single(candidate => candidate.Id == entityId);
+        // Attach order preserves the order components were added, starting from
+        // the load (file) order baseline.
+        Assert.Equal(
+            new[] { nameof(TransformComponent), nameof(DataLinkComponent), nameof(PropertyCommandFixtureComponent) },
+            entity.ComponentAttachOrder);
+        // componentTypeNames stays alphabetical for the A→Z inspector mode.
+        Assert.Equal(
+            entity.ComponentTypeNames.OrderBy(name => name, StringComparer.Ordinal).ToArray(),
+            entity.ComponentTypeNames.ToArray());
+        Assert.NotEqual(entity.ComponentTypeNames, entity.ComponentAttachOrder);
+
+        var remove = await Dispatch("component.remove", new { entityId, componentType = nameof(DataLinkComponent) });
+        Assert.True(remove.Success);
+        var afterRemove = _session.GetHierarchy().Entities.Single(candidate => candidate.Id == entityId);
+        Assert.Equal(
+            new[] { nameof(TransformComponent), nameof(PropertyCommandFixtureComponent) },
+            afterRemove.ComponentAttachOrder);
+    }
+
     private static IEnumerable<string> DeclaredEvents(CommandResult result)
         => result.Events
             .Where(e => e.Type != EditorEventTypes.DirtyStateChanged)

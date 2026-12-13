@@ -86,6 +86,11 @@ const BAND_PER_ROW = 4;
 const COL_GAP = 56;
 const PAD_X = 32;
 const PAD_Y = 28;
+// Viewport culling (large-scene work): nodes/edges whose bounds sit entirely
+// outside the visible world rect plus this much slack (screen px, scaled by
+// zoom for the world-space check) skip the SVG render pass. Covers selection
+// glow, drop-shadow filters, and the edge curvature bulge (≤ 48 px + fan).
+const CULL_MARGIN_PX = 96;
 // Sticky zoom (Phase 5): each wheel notch moves exactly one step instead of
 // drifting continuously, so the zoom always lands on a defined level. The
 // step list spans the tool's full zoom range (25%–250%).
@@ -598,8 +603,11 @@ function cardHeight(node, mode, entry) {
       height += HINT_LINE_HEIGHT; // "+N more — expand for all" stays inside the card
     }
   }
-  if (node.kind === 'gameObject' && mode === 'collapsed' && (node.componentTypeNames?.length || 0) > 0) {
-    height += FIELD_ROW_HEIGHT; // component-count chip line
+  if (node.kind === 'gameObject' && (node.componentTypeNames?.length || 0) > 0) {
+    height += FIELD_ROW_HEIGHT; // component-expansion chip line, every mode
+  }
+  if (node.kind === 'gameObject' && (node.childCount || 0) > 0) {
+    height += FIELD_ROW_HEIGHT; // child-branch chip line, every mode
   }
   if (node.kind === 'component' && (node.eventPins?.length || 0) > 0) {
     if (mode === 'expanded') {
@@ -627,10 +635,13 @@ function cardWidth(node) {
 /**
  * Deterministic auto-layout: systems/managers wrap in a top band, GameObject
  * nodes form columns per hierarchy depth, and component cards stack directly
- * under their owner so membership edges stay short and vertical. Returns a
- * Map<nodeId, { x, y, width, height }>; user drags overlay these positions.
+ * under their owner so membership edges stay short and vertical. Collapsed
+ * owners lay out none of their hidden component cards (pinned ones aside), so
+ * hiding thousands of cards also collapses the columns they used to inflate.
+ * Returns a Map<nodeId, { x, y, width, height }>; user drags overlay these
+ * positions.
  */
-function autoLayout(nodes, modes, fields) {
+function autoLayout(nodes, modes, fields, componentExpansion, pinnedComponents) {
   const positions = new Map();
   const componentsByOwner = new Map();
   const gameObjects = [];
@@ -678,8 +689,18 @@ function autoLayout(nodes, modes, fields) {
       const height = cardHeight(node, mode, entry);
       positions.set(node.id, { x, y, width: GO_WIDTH, height });
 
+      // Collapse-aware layout: a collapsed owner's component cards are hidden,
+      // so their heights must not push the rest of the column down. Only the
+      // cards that actually render — every component when expanded, the pinned
+      // ones (GameEvent-anchored) otherwise — get positions and advance the
+      // column cursor.
+      const ownerComponents = componentsByOwner.get(node.id) || [];
+      const placed = componentExpansion[node.id]
+        ? ownerComponents
+        : ownerComponents.filter((component) => pinnedComponents.has(component.id));
+
       let componentY = y + height + 6;
-      for (const component of componentsByOwner.get(node.id) || []) {
+      for (const component of placed) {
         const componentMode = modeFor(component, modes);
         const componentEntry = fields[component.id];
         const componentHeight = cardHeight(component, componentMode, componentEntry);
@@ -1214,6 +1235,17 @@ export default function SceneGraphTool() {
   const [activeScenePath, setActiveScenePath] = useState('');
   const [graph, setGraph] = useState(null);
   const [modes, setModes] = useState({});
+  // Component-card disclosure (large-scene work): map of `go:<guid>` → true
+  // for owners whose component cards render. Absent = collapsed, which is the
+  // default for every GameObject on scene load — thousands of component cards
+  // only exist in the DOM for the owners a user actually expands.
+  const [expandedComponents, setExpandedComponents] = useState({});
+  // Child-branch disclosure (hierarchy collapse): map of `go:<guid>` → true for
+  // GameObjects whose descendant cards render. Absent = collapsed, the default
+  // for every GameObject on scene load — the graph opens showing roots only,
+  // each carrying a "N children ▸" chip, mirroring the component-card
+  // collapse above so deep scenes don't flood the canvas.
+  const [expandedGameObjects, setExpandedGameObjects] = useState({});
   const [fields, setFields] = useState({});
   const [overrides, setOverrides] = useState({});
   const [activeNodeId, setActiveNodeId] = useState('');
@@ -1314,6 +1346,93 @@ export default function SceneGraphTool() {
   // the toast sequence.
   const groupsRef = useRef([]);
   const modesRef = useRef({});
+  // Ref twin for the layout-save payload (reads refs so the callback stays
+  // stable) and the search-jump hidden check.
+  const expandedComponentsRef = useRef({});
+  const expandedGameObjectsRef = useRef({});
+
+  useEffect(() => {
+    expandedComponentsRef.current = expandedComponents;
+    expandedGameObjectsRef.current = expandedGameObjects;
+  }, [expandedComponents, expandedGameObjects]);
+
+  // Child-branch visibility (hierarchy collapse), computed before the layout
+  // memo because autoLayout consumes it. `hidden` holds GameObject ids that
+  // sit under a collapsed ancestor — their cards skip layout and rendering
+  // entirely; `hiddenNodes` adds the component cards those hidden GOs own.
+  // A visited set guards the walk the same way the hierarchy tool's flat-DTO
+  // rebuild defends against dangling/cyclic parents.
+  const hierarchyVisibility = useMemo(() => {
+    const nodes = graph?.nodes || [];
+    const childrenByParent = new Map();
+    for (const node of nodes) {
+      if (node.kind !== 'gameObject' || !node.parentId) continue;
+      const list = childrenByParent.get(node.parentId);
+      if (list) list.push(node.id);
+      else childrenByParent.set(node.parentId, [node.id]);
+    }
+    const hidden = new Set();
+    const visited = new Set();
+    const walk = (goId) => {
+      const children = childrenByParent.get(goId);
+      if (!children) return;
+      for (const childId of children) {
+        if (visited.has(childId)) continue;
+        visited.add(childId);
+        hidden.add(childId);
+        walk(childId);
+      }
+    };
+    for (const node of nodes) {
+      if (node.kind === 'gameObject' && !expandedGameObjects[node.id]) walk(node.id);
+    }
+    const hiddenNodes = new Set(hidden);
+    for (const node of nodes) {
+      if (node.kind === 'component' && hidden.has(node.ownerId)) hiddenNodes.add(node.id);
+    }
+    return { hidden, hiddenNodes };
+  }, [graph, expandedGameObjects]);
+
+  // Component visibility plan (large-scene work), computed before the layout
+  // memo because autoLayout consumes it. `pinned` holds component cards that
+  // stay visible despite a collapsed owner — see the edge rule below.
+  // `hiddenCount` feeds each GameObject's "N components ▸" chip.
+  const componentVisibility = useMemo(() => {
+    const nodes = graph?.nodes || [];
+    const kinds = new Map(nodes.map((node) => [node.id, node.kind]));
+    const pinned = new Set();
+    // Edge rule: a component card hides with its collapsed owner UNLESS a
+    // GameEvent wire anchors on it — the wire's geometry (pin dot, port,
+    // label) lives on the card, so hiding the card would orphan the wire.
+    // Keeping the card is simpler and less surprising than redrawing the
+    // edge from the owner card. Membership edges never pin: hiding them with
+    // the card is the point of collapsing. A dangling wire keeps its card
+    // pinned too (its target GO renders the dashed stub either way).
+    for (const edge of graph?.edges || []) {
+      if (edge.kind !== 'gameEvent') continue;
+      if (kinds.get(edge.from) === 'component') pinned.add(edge.from);
+      if (kinds.get(edge.to) === 'component') pinned.add(edge.to);
+    }
+    const hiddenCount = new Map();
+    for (const node of nodes) {
+      if (node.kind !== 'component') continue;
+      if (expandedComponents[node.ownerId] || pinned.has(node.id)) continue;
+      hiddenCount.set(node.ownerId, (hiddenCount.get(node.ownerId) || 0) + 1);
+    }
+    return { pinned, hiddenCount };
+  }, [graph, expandedComponents]);
+
+  const layout = useMemo(() => {
+    // Branch-collapsed GameObjects (and their components) are cut before
+    // autoLayout, so hidden cards get no position at all — the render pass
+    // skips positionless nodes and the columns compact like the
+    // component-collapse path does.
+    const all = graph?.nodes || [];
+    const visible = hierarchyVisibility.hiddenNodes.size > 0
+      ? all.filter((node) => !hierarchyVisibility.hiddenNodes.has(node.id))
+      : all;
+    return autoLayout(visible, modes, fields, expandedComponents, componentVisibility.pinned);
+  }, [graph, modes, fields, expandedComponents, componentVisibility, hierarchyVisibility]);
   const layoutSceneRef = useRef(''); // scene identity the sidecar was last (tried to be) loaded for
   const layoutStatusTimerRef = useRef(null);
   const toastSeqRef = useRef(0);
@@ -1327,10 +1446,6 @@ export default function SceneGraphTool() {
   useEffect(() => {
     modesRef.current = modes;
   }, [modes]);
-
-  const layout = useMemo(
-    () => autoLayout(graph?.nodes || [], modes, fields),
-    [graph, modes, fields]);
 
   useEffect(() => {
     graphRef.current = graph;
@@ -1360,6 +1475,7 @@ export default function SceneGraphTool() {
     loadedSceneRef.current = scenePath;
     setOverrides({});
     setModes({});
+    setExpandedComponents({});
     setFields({});
     setActiveNodeId('');
     // The identity effect is the ONE authoritative scene switch signal: it
@@ -1408,8 +1524,10 @@ export default function SceneGraphTool() {
 
   // Applies one scenegraph.layout.get response: positions become overrides,
   // disclosure modes merge in (only non-default ones are persisted), boxes
-  // restore verbatim. The backend already dropped stale ids and malformed
-  // values; unknown ids would render nowhere anyway.
+  // restore verbatim, and component-expansion flags do the same (absent =
+  // collapsed, so a sidecar without them keeps every GameObject collapsed).
+  // The backend already dropped stale ids and malformed values; unknown ids
+  // would render nowhere anyway.
   const applyLayout = useCallback((dto) => {
     const overrides = {};
     for (const [id, position] of Object.entries(dto?.nodes || {})) {
@@ -1421,8 +1539,21 @@ export default function SceneGraphTool() {
     for (const [id, mode] of Object.entries(dto?.modes || {})) {
       if (mode === 'summary' || mode === 'expanded') nextModes[id] = mode;
     }
+    const nextExpanded = {};
+    for (const [id, expanded] of Object.entries(dto?.expansions || {})) {
+      if (expanded === true) nextExpanded[id] = true;
+    }
+    // Child-branch disclosure restores the same way: only expanded branches
+    // persist; a sidecar without them keeps every GameObject's children
+    // collapsed (the scene-load default).
+    const nextExpandedGameObjects = {};
+    for (const [id, expanded] of Object.entries(dto?.gameObjectExpansions || {})) {
+      if (expanded === true) nextExpandedGameObjects[id] = true;
+    }
     setOverrides(overrides);
     setModes(nextModes);
+    setExpandedComponents(nextExpanded);
+    setExpandedGameObjects(nextExpandedGameObjects);
     setGroups(Array.isArray(dto?.groups)
       ? dto.groups.filter((box) => box && typeof box.id === 'string' && box.id)
       : []);
@@ -1449,6 +1580,18 @@ export default function SceneGraphTool() {
     for (const [id, mode] of Object.entries(modesRef.current)) {
       if (mode === 'summary' || mode === 'expanded') modes[id] = mode;
     }
+    // Only expanded owners persist (collapsed is the sidecar default, same
+    // rule the disclosure modes follow).
+    const expansions = {};
+    for (const [id, expanded] of Object.entries(expandedComponentsRef.current)) {
+      if (expanded === true) expansions[id] = true;
+    }
+    // Child-branch disclosure follows the same non-default rule: only
+    // expanded GameObjects are written; absent means children collapsed.
+    const gameObjectExpansions = {};
+    for (const [id, expanded] of Object.entries(expandedGameObjectsRef.current)) {
+      if (expanded === true) gameObjectExpansions[id] = true;
+    }
     layoutSavingRef.current = true;
     setLayoutSaving(true);
     setLayoutStatus('SAVING');
@@ -1457,6 +1600,8 @@ export default function SceneGraphTool() {
       nodes: overridesRef.current,
       modes,
       groups: groupsRef.current,
+      expansions,
+      gameObjectExpansions,
     }).then(() => {
       if (!mountedRef.current) return;
       setLayoutStatus('SAVED');
@@ -2376,6 +2521,7 @@ export default function SceneGraphTool() {
     // A scene switch invalidates every dragged position and disclosure.
     setOverrides({});
     setModes({});
+    setExpandedComponents({});
     setFields({});
     setActiveNodeId('');
     sendCommand('scene.activate', { scenePath })
@@ -2403,6 +2549,32 @@ export default function SceneGraphTool() {
       const mode = current[node.id] || 'collapsed';
       const next = mode === 'collapsed' ? 'summary' : mode === 'summary' ? 'expanded' : 'collapsed';
       return { ...current, [node.id]: next };
+    });
+  }, []);
+
+  // Component-card disclosure toggle (large-scene work): the per-owner switch
+  // driven by the GameObject card's "N components ▸/▾" chip. In-session only —
+  // the sidecar picks it up through the explicit Save Layout action, exactly
+  // like dragged positions and disclosure modes.
+  const toggleComponentExpansion = useCallback((nodeId) => {
+    setExpandedComponents((current) => {
+      const next = { ...current };
+      if (next[nodeId]) delete next[nodeId];
+      else next[nodeId] = true;
+      return next;
+    });
+  }, []);
+
+  // Child-branch disclosure toggle (hierarchy collapse): the per-GO switch
+  // driven by the card's "N children ▸/▾" chip. In-session only — the sidecar
+  // picks it up through the explicit Save Layout action, exactly like the
+  // component disclosure above.
+  const toggleGameObjectExpansion = useCallback((nodeId) => {
+    setExpandedGameObjects((current) => {
+      const next = { ...current };
+      if (next[nodeId]) delete next[nodeId];
+      else next[nodeId] = true;
+      return next;
     });
   }, []);
 
@@ -3185,10 +3357,47 @@ export default function SceneGraphTool() {
     event.preventDefault();
     const index = searchIndex % searchMatches.length;
     const nodeId = searchMatches[index];
-    centerOnNode(nodeId);
+    // A component card hidden under a collapsed owner has no rendered
+    // position — reveal the owner's components and jump to the owner card
+    // (always visible), so the match lands where the user can actually see it.
+    // graphRef (not the nodesById memo) keeps this deps array TDZ-free —
+    // nodesById is declared later in the body (see the render smoke note).
+    const node = (graphRef.current?.nodes || []).find((candidate) => candidate.id === nodeId);
+    if (!mergedPositionsRef.current.get(nodeId)) {
+      // Hidden card (collapsed child branches and/or component disclosure):
+      // expand every collapsed GameObject on the card's ancestor chain —
+      // plus the owner's component cards for components — then center after
+      // the re-render commits the new positions (centerOnNode reads the
+      // positions ref, which a same-tick call would miss). graphRef (not the
+      // nodesById memo) keeps this deps array TDZ-free — nodesById is
+      // declared later in the body (see the render smoke note).
+      const allNodes = graphRef.current?.nodes || [];
+      const byId = new Map(allNodes.map((candidate) => [candidate.id, candidate]));
+      let cursor = node?.kind === 'component'
+        ? (byId.get(node.ownerId || '')?.parentId || '')
+        : (node?.parentId || '');
+      const visited = new Set();
+      while (cursor && !visited.has(cursor)) {
+        visited.add(cursor);
+        const parent = byId.get(cursor);
+        if (!parent || parent.kind !== 'gameObject') break;
+        if (!expandedGameObjects[cursor]) toggleGameObjectExpansion(cursor);
+        cursor = parent.parentId;
+      }
+      if (node?.kind === 'component' && node.ownerId
+        && !expandedComponents[node.ownerId]) {
+        toggleComponentExpansion(node.ownerId);
+      }
+      setTimeout(() => {
+        if (mountedRef.current) centerOnNode(nodeId);
+      }, 0);
+    } else {
+      centerOnNode(nodeId);
+    }
     setActiveNodeId(nodeId);
     setSearchIndex(searchIndex + 1);
-  }, [searchIndex, searchMatches, centerOnNode]);
+  }, [searchIndex, searchMatches, centerOnNode, expandedComponents, toggleComponentExpansion,
+    expandedGameObjects, toggleGameObjectExpansion]);
 
   // --- render -----------------------------------------------------------------
 
@@ -3256,6 +3465,106 @@ export default function SceneGraphTool() {
     }
     return map;
   }, [graph]);
+
+  // --- viewport culling (large-scene work) -------------------------------------
+  //
+  // The SVG render pass skips nodes and edges whose bounds sit entirely
+  // outside the visible world rect (plus a margin, so selection glow and edge
+  // curvature never pop at the screen edge). One cheap bounds check per
+  // node/edge — not virtualized DOM restructuring — and it re-runs on every
+  // pan/zoom because `view` is a dependency. Culled-in (visible) nodes keep
+  // every interaction; offscreen cards render no DOM, so they cannot be
+  // clicked until panned into view.
+
+  const visibleRect = useMemo(() => {
+    const margin = CULL_MARGIN_PX / view.zoom;
+    return {
+      left: view.x - margin,
+      top: view.y - margin,
+      right: view.x + canvasSize.width / view.zoom + margin,
+      bottom: view.y + canvasSize.height / view.zoom + margin,
+    };
+  }, [view, canvasSize]);
+
+  const renderedNodes = useMemo(() => {
+    const out = [];
+    for (const node of nodes) {
+      // Branch rule (hierarchy collapse): a card hidden under a collapsed
+      // GameObject ancestor skips the render pass entirely.
+      if (hierarchyVisibility.hiddenNodes.has(node.id)) continue;
+      // Collapse rule: a component card hidden under a collapsed owner skips
+      // the render pass entirely (pinned/expanded cards stay).
+      if (node.kind === 'component'
+        && !expandedComponents[node.ownerId]
+        && !componentVisibility.pinned.has(node.id)) continue;
+      const position = positions.get(node.id);
+      if (!position) continue; // renderNode would return null anyway
+      if (position.x + position.width < visibleRect.left
+        || position.x > visibleRect.right
+        || position.y + position.height < visibleRect.top
+        || position.y > visibleRect.bottom) continue;
+      out.push(node);
+    }
+    return out;
+  }, [nodes, positions, expandedComponents, componentVisibility, hierarchyVisibility, visibleRect]);
+
+  const renderedEdges = useMemo(() => {
+    // Edge bounds are the union of the endpoint cards plus this slack, which
+    // covers the wire curvature (control points bulge ≤ 48 px + fan offset),
+    // port dots, and the dangling badge.
+    const slack = 64;
+    const hidden = (id) => {
+      // Branch rule first: any node hidden under a collapsed GameObject
+      // ancestor hides its edges too — including a pinned component card
+      // whose wire target sits inside the hidden branch.
+      if (hierarchyVisibility.hiddenNodes.has(id)) return true;
+      const node = nodesById.get(id);
+      return !!node && node.kind === 'component'
+        && !expandedComponents[node.ownerId]
+        && !componentVisibility.pinned.has(node.id);
+    };
+    const out = [];
+    for (const edge of graph?.edges || []) {
+      if (hidden(edge.from) || hidden(edge.to)) continue;
+      const from = positions.get(edge.from);
+      // A dangling gameEvent edge renders toward its target GameObject card
+      // when the direct endpoint is dead — bounds follow the same target.
+      let to = positions.get(edge.to);
+      if (!to && edge.targetGameObjectId) to = positions.get(`go:${edge.targetGameObjectId}`);
+      if (!from) continue; // both edge renderers return null here too
+      if (!to) {
+        // With no live target at all, renderGameEventEdge still draws a short
+        // stub to the right of the source pin — keep the edge while the
+        // source card is on-screen (membership edges need a real target and
+        // stay filtered out here).
+        to = { x: from.x + from.width, y: from.y, width: 0, height: 0 };
+      }
+      const left = Math.min(from.x, to.x) - slack;
+      const right = Math.max(from.x + from.width, to.x + to.width) + slack;
+      const top = Math.min(from.y, to.y) - slack;
+      const bottom = Math.max(from.y + from.height, to.y + to.height) + slack;
+      if (right < visibleRect.left || left > visibleRect.right
+        || bottom < visibleRect.top || top > visibleRect.bottom) continue;
+      out.push(edge);
+    }
+    return out;
+  }, [graph, positions, nodesById, expandedComponents, componentVisibility, hierarchyVisibility, visibleRect]);
+
+  // Hierarchy edges (hierarchy collapse): thin dashed parent→child lines
+  // between GameObject cards, synthesized client-side from the projection's
+  // ParentId links (the backend edge list only carries membership and
+  // GameEvent edges). Only edges between VISIBLE cards emit — a collapsed
+  // branch signals through its "N children ▸" chip instead of child lines.
+  const hierarchyEdges = useMemo(() => {
+    const out = [];
+    for (const node of nodes) {
+      if (node.kind !== 'gameObject' || !node.parentId) continue;
+      if (hierarchyVisibility.hiddenNodes.has(node.id)
+        || hierarchyVisibility.hiddenNodes.has(node.parentId)) continue;
+      out.push({ id: `hier:${node.parentId}->${node.id}`, from: node.parentId, to: node.id });
+    }
+    return out;
+  }, [nodes, hierarchyVisibility]);
 
   // --- minimap (Phase 5) --------------------------------------------------------
   //
@@ -3696,6 +4005,35 @@ export default function SceneGraphTool() {
     );
   };
 
+  // Hierarchy edges (hierarchy collapse): pure display, no hit band and no
+  // interaction — all card/edge interaction lives on membership and GameEvent
+  // wires. Same x alignment as membership edges (the owner's indent line) so
+  // a parent and its child column read as one spine; dashed and dimmed to
+  // stay visually subordinate to those wires.
+  const renderHierarchyEdge = (edge) => {
+    const from = positions.get(edge.from);
+    const to = positions.get(edge.to);
+    if (!from || !to) return null;
+    const x1 = from.x + 14;
+    const y1 = from.y + from.height;
+    const x2 = to.x + 14;
+    const y2 = to.y;
+    const vertical = Math.abs(y2 - y1) >= Math.abs(x2 - x1);
+    const path = vertical
+      ? `M ${x1} ${y1} C ${x1} ${y1 + 8}, ${x2} ${y2 - 8}, ${x2} ${y2}`
+      : `M ${x1} ${y1} C ${x1} ${y1 + 12}, ${x2} ${y2 - 12}, ${x2} ${y2}`;
+    return (
+      <path
+        key={edge.id}
+        d={path}
+        fill="none"
+        strokeWidth={1}
+        strokeDasharray="2 4"
+        style={{ stroke: 'var(--t2d-cyan)', opacity: 0.55, pointerEvents: 'none' }}
+      />
+    );
+  };
+
   const renderNode = (node) => {
     const position = positions.get(node.id);
     if (!position) return null;
@@ -3736,6 +4074,20 @@ export default function SceneGraphTool() {
       : (hookState === 'blocked' || hookState === 'other' ? 0.4 : 1);
 
     let contentY = position.y + HEADER_HEIGHT + TYPE_LINE_HEIGHT + 3;
+    // The component-expansion chip line (large-scene work) sits between the
+    // type line and the field rows on every GameObject card that has
+    // components — cardHeight reserves the same row in every disclosure mode.
+    const hasComponentChip = node.kind === 'gameObject'
+      && (node.componentTypeNames?.length || 0) > 0;
+    const chipTop = contentY; // the chip paints in the row AT contentY…
+    if (hasComponentChip) contentY += FIELD_ROW_HEIGHT; // …later content starts after it
+    // The child-branch chip (hierarchy collapse) sits under the component
+    // chip on every GameObject card with direct children — cardHeight
+    // reserves the same row, in every disclosure mode.
+    const hasChildrenChip = node.kind === 'gameObject'
+      && (node.childCount || 0) > 0;
+    const childrenChipTop = contentY;
+    if (hasChildrenChip) contentY += FIELD_ROW_HEIGHT;
 
     const pinByProperty = new Map(
       (node.eventPins || []).map((pin) => [pin.propertyName, pin]));
@@ -3918,16 +4270,86 @@ export default function SceneGraphTool() {
           {clampText(detailLabel, Math.floor((position.width - 24) / 5.4))}
         </text>
 
-        {node.kind === 'gameObject' && mode === 'collapsed' && (node.componentTypeNames?.length || 0) > 0 && (
-          <text
-            x={position.x + 10}
-            y={contentY + 6}
-            fontSize={10}
-            style={{ pointerEvents: 'none', fill: 'var(--t2d-violet)' }}
-          >
-            {`${node.componentTypeNames.length} component${node.componentTypeNames.length === 1 ? '' : 's'}`}
-          </text>
-        )}
+        {hasComponentChip && (() => {
+          // Component-expansion chip (large-scene work): every GameObject card
+          // carries it — "N components ▸" counts the cards hidden under the
+          // collapsed owner, "N components ▾" invites collapsing when they
+          // render. Clicking the reserved row toggles the owner's component
+          // cards; it swallows pointer presses so the click never starts a
+          // card drag or cycles the card's own field disclosure.
+          const expanded = Boolean(expandedComponents[node.id]);
+          const hidden = componentVisibility.hiddenCount.get(node.id) || 0;
+          const total = node.componentTypeNames.length;
+          const label = expanded
+            ? `${total} component${total === 1 ? '' : 's'} ▾`
+            : `${hidden} component${hidden === 1 ? '' : 's'} ▸`;
+          return (
+            <>
+              <text
+                x={position.x + 10}
+                y={chipTop + 6}
+                fontSize={10}
+                style={{ pointerEvents: 'none', fill: 'var(--t2d-violet)' }}
+              >
+                {label}
+              </text>
+              <rect
+                x={position.x}
+                y={chipTop - 2}
+                width={position.width}
+                height={FIELD_ROW_HEIGHT}
+                style={{ fill: 'transparent', cursor: 'pointer' }}
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleComponentExpansion(node.id);
+                }}
+              >
+                <title>{expanded ? 'Hide component cards' : 'Show component cards'}</title>
+              </rect>
+            </>
+          );
+        })()}
+
+        {hasChildrenChip && (() => {
+          // Child-branch chip (hierarchy collapse): "N children ▸" counts the
+          // direct children whose cards are hidden under the collapsed branch
+          // (descendants render only after expanding every level), "N children
+          // ▾" invites collapsing when they render. Same reserved-row /
+          // swallow-press pattern as the component chip above, in the
+          // GameObject kind color so hierarchy reads apart from components.
+          const expanded = Boolean(expandedGameObjects[node.id]);
+          const count = node.childCount;
+          const label = `${count} child${count === 1 ? '' : 'ren'} ${expanded ? '▾' : '▸'}`;
+          return (
+            <>
+              <text
+                x={position.x + 10}
+                y={childrenChipTop + 6}
+                fontSize={10}
+                style={{ pointerEvents: 'none', fill: 'var(--t2d-cyan)' }}
+              >
+                {label}
+              </text>
+              <rect
+                x={position.x}
+                y={childrenChipTop - 2}
+                width={position.width}
+                height={FIELD_ROW_HEIGHT}
+                style={{ fill: 'transparent', cursor: 'pointer' }}
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleGameObjectExpansion(node.id);
+                }}
+              >
+                <title>{expanded ? 'Hide child GameObjects' : 'Show child GameObjects'}</title>
+              </rect>
+            </>
+          );
+        })()}
 
         {duplicate && mode === 'collapsed' && (
           <text
@@ -4334,8 +4756,9 @@ export default function SceneGraphTool() {
                 they always sit behind — hit-testing order is pins/edges/nodes
                 first, then boxes, then pan. */}
             {groups.map(renderGroupBox)}
-            {graph?.edges?.map(renderEdge)}
-            {nodes.map(renderNode)}
+            {hierarchyEdges.map(renderHierarchyEdge)}
+            {renderedEdges.map(renderEdge)}
+            {renderedNodes.map(renderNode)}
 
             {/* Cursor-following pending wire (GraphEditorTool's pending-edge
                 feel): drawn on top of everything while a pin drag is live. */}

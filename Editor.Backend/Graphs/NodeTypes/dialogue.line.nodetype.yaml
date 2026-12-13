@@ -1,7 +1,7 @@
 Id: dialogue.line
 DisplayName: Line
 Category: Dialogue
-Description: Says one database line (dataId) then continues through its flow output when Advance() is called.
+Description: Says one database row (dataId). When the row has Choices, it renders one flow output per choice and waits for Choose(index); otherwise it continues through its exec output on Advance().
 Inputs:
   - Id: exec
     Name: Exec

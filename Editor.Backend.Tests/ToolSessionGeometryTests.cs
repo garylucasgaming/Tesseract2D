@@ -137,6 +137,28 @@ public class ToolSessionGeometryTests : IDisposable
     }
 
     [Fact]
+    public async Task OpenRestoresLastClosedPlacementWhenRequestOmitsGeometry()
+    {
+        // A close keeps the final geometry in settings; reopening the tool in a
+        // later run must come back where the user left it, not at the manifest
+        // default. Explicit request geometry still wins.
+        var savedGeometry = new WindowGeometryDto(50, 60, 1000, 700);
+        await _settings.SaveAsync(new UserSettingsDto
+        {
+            WindowGeometryById = new Dictionary<string, WindowGeometryDto>
+            {
+                [BuiltInToolIds.Console] = savedGeometry,
+            },
+        });
+        await _session.InitializeAsync();
+        Assert.Empty(_session.ListWindows());
+
+        var window = _session.Open(BuiltInToolIds.Console);
+
+        Assert.Equal(savedGeometry, window.Geometry);
+    }
+
+    [Fact]
     public async Task InitializeUsesManifestDefaultForPersistedOpenToolWithoutSavedGeometry()
     {
         await _settings.SaveAsync(new UserSettingsDto

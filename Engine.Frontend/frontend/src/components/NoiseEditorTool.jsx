@@ -390,14 +390,23 @@ export default function GraphEditorTool() {
       });
       if (!mountedRef.current) return;
       if (sequence !== previewSequenceRef.current) return;
-      setPreview(result?.imageDataUrl || null);
-      setPreviewInfo(result || null);
-      setPreviewError('');
+      // The backend reports an unpreviewable graph (e.g. two root nodes before
+      // wiring) as a normal result with an error message instead of a failed
+      // command — mid-editing states must not raise CommandFailed events.
+      if (result?.error) {
+        setPreview(null);
+        setPreviewInfo(result || null);
+        setPreviewError(`Unable to preview: ${result.error}`);
+      } else {
+        setPreview(result?.imageDataUrl || null);
+        setPreviewInfo(result || null);
+        setPreviewError('');
+      }
     } catch (failure) {
       if (!mountedRef.current) return;
       if (sequence !== previewSequenceRef.current) return;
       setPreview(null);
-      setPreviewError(failureMessage(failure, 'Preview failed.'));
+      setPreviewError(failureMessage(failure, 'Unable to preview.'));
     } finally {
       previewInFlightRef.current = false;
       if (previewOwedRef.current) {

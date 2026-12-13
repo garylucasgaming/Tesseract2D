@@ -75,13 +75,17 @@ public interface IProjectBuildService
     /// Builds content through the shared editor content service, then publishes the
     /// generated Desktop project into <c>Build/&lt;target&gt;</c>. Never throws for an
     /// expected packaging failure; the DTO carries the log tail and a message.
+    /// <paramref name="progress"/> receives the coarse stage name as each stage
+    /// starts ("content", then "publish") so build jobs can relay it; the
+    /// synchronous <c>build.run</c> path passes nothing.
     /// </summary>
     Task<ProjectBuildResultDto> BuildAsync(
         string projectRoot,
         string projectName,
         IReadOnlyList<string> projectPlatforms,
         string targetId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        Action<string>? progress = null);
 }
 
 public sealed class ProjectBuildService : IProjectBuildService
@@ -120,7 +124,8 @@ public sealed class ProjectBuildService : IProjectBuildService
         string projectName,
         IReadOnlyList<string> projectPlatforms,
         string targetId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string>? progress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(projectName);
@@ -164,6 +169,7 @@ public sealed class ProjectBuildService : IProjectBuildService
 
         // Reuse the editor's canonical content build so the package ships current
         // content. The service logs failures instead of throwing.
+        progress?.Invoke("content");
         await _contentBuild.BuildAsync(projectRoot, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -183,6 +189,7 @@ public sealed class ProjectBuildService : IProjectBuildService
         }
 
         var arguments = $"publish \"{csprojPath}\" -c Release --nologo -v minimal -o \"{outputDirectory}\"";
+        progress?.Invoke("publish");
         BuildProcessResult result;
         try
         {

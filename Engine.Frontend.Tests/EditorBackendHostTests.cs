@@ -45,6 +45,9 @@ public class EditorBackendHostTests : IDisposable
 
         var expected = new[]
         {
+            "build.jobs.cancel",
+            "build.jobs.start",
+            "build.jobs.status",
             "build.reveal",
             "build.run",
             "build.targets.list",
@@ -52,6 +55,11 @@ public class EditorBackendHostTests : IDisposable
             "component.add",
             "component.remove",
             "component.types.list",
+            // Runtime Console tool (debug tools plan, Tool 5): polled status +
+            // toggle, exec routed to the live runtime GameHost.
+            "console.exec",
+            "console.setEnabled",
+            "console.status",
             "database.create",
             "database.describe",
             "database.list",
@@ -131,8 +139,11 @@ public class EditorBackendHostTests : IDisposable
             "property.describe",
             "property.get",
             "property.set",
+            "project.close",
             "project.create",
             "project.delete",
+            "project.manifest.get",
+            "project.manifest.save",
             "project.open",
             "project.recent",
             "project.rendering.get",
@@ -141,6 +152,18 @@ public class EditorBackendHostTests : IDisposable
             "assets.keys",
             "audio.preview",
             "audio.stopPreview",
+            "audio.buses",
+            // Chiptune tool (Phase 4b): song asset lifecycle, preview, export.
+            "song.list",
+            "song.create",
+            "song.open",
+            "song.save",
+            "song.preview",
+            "song.stopPreview",
+            "song.export",
+            // Mixer editor (Phase 4b): project .mixer asset load/save.
+            "mixer.load",
+            "mixer.save",
             "curve.get",
             "curve.list",
             "curve.save",
@@ -174,7 +197,6 @@ public class EditorBackendHostTests : IDisposable
             "spritesheet.previewTexture",
             "spritesheet.save",
             "spritesheet.textures",
-            "shader.preview.render",
             "shader.reloadEffects",
             // JuiceFX tool (P2): graph CRUD + in-memory preview compile.
             "juicefx.list",
@@ -224,6 +246,16 @@ public class EditorBackendHostTests : IDisposable
             "simulation.pause",
             "simulation.play",
             "simulation.stop",
+            // Profiler tool (debug tools plan, Tool 1): polled readout + toggle.
+            "profiler.stats",
+            "profiler.setEnabled",
+            "profiler.reset",
+            // Test Runner tool (debug tools plan, Tool 3): spawn-and-poll runs
+            // of the three per-project dotnet test invocations.
+            "testrunner.list",
+            "testrunner.setEnabled",
+            "testrunner.run",
+            "testrunner.status",
             "tools.close",
             "tools.create",
             "tools.list",
@@ -243,6 +275,10 @@ public class EditorBackendHostTests : IDisposable
             "theme.usercss.clear",
             "theme.usercss.get",
             "theme.usercss.set",
+            // Theme ColorPicker EyeDropper fallback (screenshot modal; the
+            // native WebView EyeDropper stays preferred when present).
+            "eyedropper.capture",
+            "eyedropper.sampleAt",
         };
 
         // SG1: derived from the expected-ID array so a registered command
@@ -384,6 +420,40 @@ public class EditorBackendHostTests : IDisposable
         Assert.Equal(140, window.Geometry!.X);
         Assert.Equal(480, window.Geometry.Height);
         Assert.Contains(BuiltInToolIds.Console, host.Tools.Manifests.Select(manifest => manifest.Id));
+    }
+
+    [Fact]
+    public async Task ManifestBuiltInToolGeometryPersistsAndRestoresOnNextOpen()
+    {
+        // project-settings is a built-in manifest tool outside the twelve
+        // workspace ids: it must not auto-reopen at startup, but its last
+        // placement survives settings normalization and is applied when the
+        // user opens it again. Project-local ids stay unpersisted.
+        await File.WriteAllTextAsync(SettingsPath, """
+        {
+          "schemaVersion": 1,
+          "windowGeometryById": {
+            "project-settings": { "x": 30, "y": 40, "width": 760, "height": 640 },
+            "project.bespoke": { "x": 1, "y": 2, "width": 3, "height": 4 }
+          }
+        }
+        """);
+
+        using var host = new EditorBackendHost(SettingsPath);
+        await host.InitializeAsync();
+
+        Assert.DoesNotContain(
+            host.ToolSession.ListWindows(),
+            window => window.Id == "project-settings");
+
+        var opened = await Dispatch(host, "tools.open", new { id = "project-settings" });
+        Assert.True(opened.Success, opened.Error);
+        Assert.Equal(30, opened.Output.GetProperty("geometry").GetProperty("x").GetInt32());
+        Assert.Equal(640, opened.Output.GetProperty("geometry").GetProperty("height").GetInt32());
+
+        var settings = await host.Settings.LoadAsync();
+        Assert.DoesNotContain("project.bespoke", settings.WindowGeometryById.Keys, StringComparer.Ordinal);
+        Assert.True(settings.WindowGeometryById.ContainsKey("project-settings"));
     }
 
     [Fact]

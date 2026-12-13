@@ -188,14 +188,24 @@ namespace Engine.Core.ECS
             base.OnDestroy();
         }
 
+        // Fixture callbacks can still arrive after the component was detached
+        // from its GameObject (destroy-time unhook above covers destroyed
+        // colliders; a detached-but-alive one has no such hook). Bail instead
+        // of dereferencing a null gameObject.
         private void OnCollisionExit(Fixture sender, Fixture other, Contact contact)
         {
+            if(gameObject == null)
+                return;
+
             OnCollisionExitEvent?.Invoke(gameObject);
             OnCollisionExitContactEvent?.Invoke(new CollisionContact(other, contact));
         }
 
         private bool OnCollisionEnter(Fixture sender, Fixture other, Contact contact)
         {
+            if(gameObject == null)
+                return true;
+
             // BF28: per-contact lines fire for every contact, every physics
             // step, and flooded the editor console's 500-line log buffer.
             // Silent by default; enable the verbosity gate (env
@@ -209,12 +219,18 @@ namespace Engine.Core.ECS
 
         private void AfterCollision(Fixture sender, Fixture other, Contact contact, ContactVelocityConstraint impulse)
         {
+            if(gameObject == null)
+                return;
+
             AfterCollisionEvent?.Invoke(gameObject);
             AfterCollisionContactEvent?.Invoke(new CollisionContact(other, contact));
         }
 
         private bool BeforeCollision(Fixture sender, Fixture other)
         {
+            if(gameObject == null)
+                return true;
+
             BeforeCollisionEvent?.Invoke(gameObject);
             BeforeCollisionContactEvent?.Invoke(new CollisionContact(other, contact: null));
             return true;

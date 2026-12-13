@@ -50,6 +50,20 @@ directory as a project-local tool; the shell owns this built-in window.
   only `settings.save` persists it
 - `theme.preset.import` — validate pasted/read `.json` preset content and copy it
   into the user preset folder under app-data
+- `eyedropper.capture` — take the one-shot screen snapshot behind the color
+  picker's EyeDropper fallback (for environments without the WebView's native
+  `window.EyeDropper`): returns `{ captureId, previewPngBase64, width, height }`
+  with a preview downscaled to at most 960 px; the full-resolution snapshot is
+  held in backend memory for 30 s or until it is sampled once. Windows-only
+  (GDI `BitBlt`); on other platforms the command fails structured and the
+  fallback modal shows the error
+- `eyedropper.sampleAt` — sample `{ captureId, nx, ny }` (normalized coordinates
+  from a click on the preview) and return `{ color: "#RRGGBB" }`; a successful
+  sample consumes the snapshot, so a stale bitmap never lingers
+
+The native `window.EyeDropper` path is preferred when the WebView provides it;
+the two `eyedropper.*` commands only power the screenshot-modal fallback. Neither
+path installs global input hooks.
 
 The user CSS storage lives in `user-theme.css` next to `settings.json` (app-data) and
 never inside the settings JSON; the enable flag lives in a small

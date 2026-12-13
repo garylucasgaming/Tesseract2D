@@ -21,7 +21,8 @@ A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** f
 | [10 — Known Issues](docs/10-known-issues.md) | Consolidated gotchas with source citations |
 | [11 — Engine Health TODO](docs/archive/11-health-todo.md) | Archived hardening pass; no active work |
 | [14 — Alpha TODO (archived)](docs/archive/14-alpha-todo.md) | Archived task list for Alpha v1 — realized 2026-12-04 |
-| [15 — Beta TODO](docs/15-beta-todo.md) | Beta v1 planning queue; starts only after Alpha acceptance |
+| [15 — Beta TODO (archived)](docs/archive/15-beta-todo.md) | Beta v1 planning queue — closed 2026-12-13; all BF1–BF42 and the post-Beta residue landed |
+| [21 — Engine Technical Design](docs/21-engine-technical-design.md) | Presentation-oriented narrative of the engine's technical design |
 
 [AGENTS.md](AGENTS.md) contains concise rules for AI agents working in this repository.
 
@@ -59,7 +60,7 @@ The real engine code lives in `Engine/`. The platform folders are mostly wrapper
 3. Read [02-ecs.md](docs/02-ecs.md) and [04-databases.md](docs/04-databases.md) — the two central systems.
 4. Use [06-authoring-guide.md](docs/06-authoring-guide.md) when writing game code.
 5. Consult [10-known-issues.md](docs/10-known-issues.md) when something behaves surprisingly.
-6. Read [15-beta-todo.md](docs/15-beta-todo.md) for target definitions and the 2D-only / DesktopGL-only scope boundaries.
-7. Use [15-beta-todo.md](docs/15-beta-todo.md) as the only active work queue; the Alpha and health checklists are archived.
+6. Read [15-beta-todo.md](docs/archive/15-beta-todo.md) for target definitions and the 2D-only / DesktopGL-only scope boundaries (Beta v1 queue closed and archived).
+7. [15-beta-todo.md](docs/archive/15-beta-todo.md) is the closed Beta v1 queue (archived); the Alpha and health checklists are archived as well.
 8. When planning the React editor, read [08-react-editor-boundary.md](docs/08-react-editor-boundary.md); the registry, twelve built-in manifests, and React bodies are landed, while contributed tool handlers remain design.
 9. To see the experimental host foundation, run `dotnet run --project Engine.Frontend/Engine.Frontend.csproj` and read [Engine.Frontend/README.md](Engine.Frontend/README.md); it has a landed host/tool bridge but not full editor parity.

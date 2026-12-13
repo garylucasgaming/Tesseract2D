@@ -5,13 +5,14 @@ using System.IO.Compression;
 namespace Editor.Backend.Graphs;
 
 /// <summary>
-/// Minimal deterministic grayscale 8-bit PNG writer (color type 0, no
-/// interlace, filter 0 scanlines). Editor.Backend carries no image dependency
-/// and MonoGame cannot encode PNGs headless, so the noise preview ends here:
-/// scanlines are raw-deflated through <see cref="DeflateStream"/> into a zlib
-/// stream (header + adler32 trailer) and wrapped in the standard IHDR/IDAT/
-/// IEND chunks. Identical pixels produce byte-identical output on a given
-/// runtime, which is the determinism the preview command promises.
+/// Minimal deterministic 8-bit PNG writer (no interlace, filter 0 scanlines).
+/// Editor.Backend carries no image dependency and MonoGame cannot encode PNGs
+/// headless, so noise previews (grayscale, color type 0) and the EyeDropper
+/// screen-capture preview (truecolor, color type 2) end here: scanlines are
+/// raw-deflated through <see cref="DeflateStream"/> into a zlib stream (header
+/// + adler32 trailer) and wrapped in the standard IHDR/IDAT/IEND chunks.
+/// Identical pixels produce byte-identical output on a given runtime, which is
+/// the determinism the preview command promises.
 /// </summary>
 internal static class NoisePng
 {
@@ -20,6 +21,21 @@ internal static class NoisePng
         if (gray8.Length != width * height)
             throw new ArgumentException($"Expected {width * height} gray bytes, got {gray8.Length}.", nameof(gray8));
 
+        return Encode(pixels: gray8, width, height, colorType: 0, stride: width);
+    }
+
+    /// <summary>Truecolor variant (color type 2, three interleaved samples) used
+    /// by the EyeDropper screen-capture preview.</summary>
+    public static byte[] EncodeRgb24(ReadOnlySpan<byte> rgb24, int width, int height)
+    {
+        if (rgb24.Length != width * height * 3)
+            throw new ArgumentException($"Expected {width * height * 3} rgb bytes, got {rgb24.Length}.", nameof(rgb24));
+
+        return Encode(pixels: rgb24, width, height, colorType: 2, stride: width * 3);
+    }
+
+    private static byte[] Encode(ReadOnlySpan<byte> pixels, int width, int height, byte colorType, int stride)
+    {
         using var output = new MemoryStream();
         output.Write(Signature);
 
@@ -29,13 +45,13 @@ internal static class NoisePng
         WriteBigEndian(header, 0, width);
         WriteBigEndian(header, 4, height);
         header[8] = 8;   // bit depth
-        header[9] = 0;   // color type: grayscale
+        header[9] = colorType;
         header[10] = 0;  // compression
         header[11] = 0;  // filter
         header[12] = 0;  // interlace
         WriteChunk(output, "IHDR"u8, header);
 
-        WriteChunk(output, "IDAT"u8, CompressScanlines(gray8, width, height));
+        WriteChunk(output, "IDAT"u8, CompressScanlines(pixels, stride, height));
         WriteChunk(output, "IEND"u8, ReadOnlySpan<byte>.Empty);
 
         return output.ToArray();
@@ -47,15 +63,15 @@ internal static class NoisePng
     /// Zlib stream of the filter-0 scanlines: two header bytes, raw deflate,
     /// big-endian adler32 checksum.
     /// </summary>
-    private static byte[] CompressScanlines(ReadOnlySpan<byte> gray8, int width, int height)
+    private static byte[] CompressScanlines(ReadOnlySpan<byte> pixels, int stride, int height)
     {
         // One filter byte (0 = None) per scanline.
-        var raw = new byte[(width + 1) * height];
+        var raw = new byte[(stride + 1) * height];
         for (var y = 0; y < height; y++)
         {
-            var rowStart = y * (width + 1);
+            var rowStart = y * (stride + 1);
             raw[rowStart] = 0;
-            gray8.Slice(y * width, width).CopyTo(raw.AsSpan(rowStart + 1));
+            pixels.Slice(y * stride, stride).CopyTo(raw.AsSpan(rowStart + 1));
         }
 
         using var compressed = new MemoryStream();

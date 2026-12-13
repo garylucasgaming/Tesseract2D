@@ -64,6 +64,77 @@ namespace Engine.Core.Serialization
         public const int FormatVersion = 2;
         public const int LegacyFormatVersion = 1;
 
+        private const string FormatName = "InputActionMap";
+
+        static GameplayInputActionMapSerializer()
+        {
+            // Version-migration hook: the only real old-version transform in
+            // the DTO history. v1 keyboard/gamepad-button entries become
+            // device-typed v2 bindings with the legacy constructor's defaults,
+            // so a v1 file now flows through the exact same conversion as a
+            // current-version file.
+            SerializationMigrations.Register<GameplayInputActionMapDto, GameplayInputActionMapDtoV2>(
+                FormatName,
+                LegacyFormatVersion,
+                FormatVersion,
+                MigrateV1ToV2);
+        }
+
+        private static GameplayInputActionMapDtoV2 MigrateV1ToV2(GameplayInputActionMapDto legacy)
+        {
+            var dto = new GameplayInputActionMapDtoV2
+            {
+                Version = FormatVersion,
+            };
+
+            foreach(var action in legacy.Actions ?? new List<GameplayInputActionDto>())
+            {
+                if(string.IsNullOrWhiteSpace(action.Name))
+                    continue;
+
+                var bindings = new List<GameplayInputBindingDto>();
+                foreach(var key in action.Keys ?? new List<Keys>())
+                {
+                    if(key == Keys.None)
+                        continue;
+
+                    bindings.Add(new GameplayInputBindingDto
+                    {
+                        Device = InputDevice.Keyboard,
+                        Code = key.ToString(),
+                        Sign = 1f,
+                        Modifiers = new List<Keys>(),
+                    });
+                }
+
+                foreach(var button in action.Buttons ?? new List<Buttons>())
+                {
+                    if(button == Buttons.None)
+                        continue;
+
+                    bindings.Add(new GameplayInputBindingDto
+                    {
+                        Device = InputDevice.Gamepad,
+                        Code = button.ToString(),
+                        Sign = 1f,
+                        Modifiers = new List<Keys>(),
+                    });
+                }
+
+                dto.Actions.Add(new GameplayInputActionDtoV2
+                {
+                    Name = action.Name,
+                    Type = InputActionType.Button,
+                    Bindings = bindings,
+                    Deadzone = InputActionBinding.DefaultDeadzone,
+                    Invert = false,
+                    Sensitivity = 1f,
+                });
+            }
+
+            return dto;
+        }
+
         private static readonly ISerializer Serializer = new SerializerBuilder()
             .WithNamingConvention(NullNamingConvention.Instance)
             .Build();
@@ -97,7 +168,22 @@ namespace Engine.Core.Serialization
             if(probe.Version >= FormatVersion)
                 return LoadV2(probe.Version, text, absoluteFilePath);
 
-            SerializationVersion.Validate(probe.Version, "InputActionMap", absoluteFilePath);
+            SerializationVersion.Validate(probe.Version, FormatName, absoluteFilePath);
+
+            // Version-migration hook: run the registered v1→v2 transform so a
+            // legacy file loads through the exact same v2 conversion as a
+            // current-version file. A stale version with no registered
+            // migration comes back unchanged and keeps the direct v1
+            // conversion below (warn-and-load, as before the hook existed).
+            var (migratedDto, _) = SerializationMigrations.Apply(
+                FormatName,
+                probe,
+                probe.Version,
+                FormatVersion,
+                absoluteFilePath);
+
+            if(migratedDto is GameplayInputActionMapDtoV2 migratedV2)
+                return ToInputActionMap(migratedV2);
 
             var bindings = new List<InputActionBinding>();
             foreach(var action in probe.Actions ?? new List<GameplayInputActionDto>())
@@ -111,29 +197,9 @@ namespace Engine.Core.Serialization
             return new InputActionMap(bindings);
         }
 
-        private static InputActionMap LoadV2(int version, string text, string absoluteFilePath)
+        /// <summary>Converts a current-format (v2) DTO into runtime bindings.</summary>
+        private static InputActionMap ToInputActionMap(GameplayInputActionMapDtoV2 dto)
         {
-            if(version > FormatVersion)
-            {
-                throw new SerializationVersionException(
-                    $"[Serialization] InputActionMap '{absoluteFilePath}' uses Version {version}; this build supports up to Version {FormatVersion}.");
-            }
-
-            if(version < LegacyFormatVersion)
-            {
-                throw new SerializationVersionException(
-                    $"[Serialization] InputActionMap '{absoluteFilePath}' uses unsupported Version {version}.");
-            }
-
-            GameplayInputActionMapDtoV2 dto;
-            using(var reader = new StringReader(text))
-            {
-                dto = Deserializer.Deserialize<GameplayInputActionMapDtoV2>(reader);
-            }
-
-            if(dto is null)
-                throw new InvalidOperationException($"[InputActionMap] '{absoluteFilePath}' did not contain an action map.");
-
             var bindings = new List<InputActionBinding>();
             foreach(var action in dto.Actions ?? new List<GameplayInputActionDtoV2>())
             {
@@ -163,6 +229,32 @@ namespace Engine.Core.Serialization
             }
 
             return new InputActionMap(bindings);
+        }
+
+        private static InputActionMap LoadV2(int version, string text, string absoluteFilePath)
+        {
+            if(version > FormatVersion)
+            {
+                throw new SerializationVersionException(
+                    $"[Serialization] InputActionMap '{absoluteFilePath}' uses Version {version}; this build supports up to Version {FormatVersion}.");
+            }
+
+            if(version < LegacyFormatVersion)
+            {
+                throw new SerializationVersionException(
+                    $"[Serialization] InputActionMap '{absoluteFilePath}' uses unsupported Version {version}.");
+            }
+
+            GameplayInputActionMapDtoV2 dto;
+            using(var reader = new StringReader(text))
+            {
+                dto = Deserializer.Deserialize<GameplayInputActionMapDtoV2>(reader);
+            }
+
+            if(dto is null)
+                throw new InvalidOperationException($"[InputActionMap] '{absoluteFilePath}' did not contain an action map.");
+
+            return ToInputActionMap(dto);
         }
 
         public static void Save(InputActionMap map, string absoluteFilePath)

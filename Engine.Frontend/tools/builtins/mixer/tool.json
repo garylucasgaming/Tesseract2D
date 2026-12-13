@@ -1,0 +1,14 @@
+{
+  "id": "mixer",
+  "category": "Content",
+  "title": "Mixer",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write"],
+  "commands": ["mixer.load", "mixer.save", "audio.buses"],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/Mixer",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 860, "height": 560 }
+}

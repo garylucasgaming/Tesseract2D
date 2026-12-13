@@ -1,6 +1,6 @@
 # 14 — TODO: Alpha v1 (Archived)
 
-**Status:** `Archived` — Alpha v1 was realized 2026-12-04 when the final gate, the Build button fix smoke test (`A41`), was author-accepted. The full queue (`A0`–`A41`) is closed below. The active queue is now the B-series in [15-beta-todo.md](../15-beta-todo.md) — the Alpha v1 → Beta v1 queue. WinForms is frozen; DesktopGL is the sole Alpha target. Historical verification used `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` and `npm.cmd run build` (do not hardcode transient test totals).
+**Status:** `Archived` — Alpha v1 was realized 2026-12-04 when the final gate, the Build button fix smoke test (`A41`), was author-accepted. The full queue (`A0`–`A41`) is closed below. The Beta v1 queue is now closed and archived at [15-beta-todo.md](15-beta-todo.md) — Beta v1 realized 2026-12-13. WinForms is frozen; DesktopGL is the sole Alpha target. Historical verification used `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` and `npm.cmd run build` (do not hardcode transient test totals).
 
 ## Archived
 
@@ -20,4 +20,4 @@ Pause rework with pause-preserving audio · richer animation/particles/synth too
 
 ## See also
 
-[00-status-and-scope.md](../00-status-and-scope.md) · [10-known-issues.md](../10-known-issues.md) · [15-beta-todo.md](../15-beta-todo.md) · [11-health-todo.md](11-health-todo.md)
+[00-status-and-scope.md](../00-status-and-scope.md) · [10-known-issues.md](../10-known-issues.md) · [15-beta-todo.md](15-beta-todo.md) · [11-health-todo.md](11-health-todo.md)

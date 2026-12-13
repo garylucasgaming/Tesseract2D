@@ -18,6 +18,19 @@ public class FrontendViewportRendererTests
     }
 
     [Fact]
+    public void SelectionOverlayResolvesSelectedEntityByIndexedLookup()
+    {
+        // Overlay entity view: the selection and camera-FOV overlays resolve the
+        // frame's SelectedId through the manager's indexed Guid lookup instead of
+        // walking GetSerializableEntities() twice per frame (a fresh ToList plus a
+        // Guid-to-string allocation and compare per entity, every editor frame).
+        var source = ReadRendererSource();
+        Assert.Contains("Guid.TryParseExact(selectedId, \"D\", out var id)", source, StringComparison.Ordinal);
+        Assert.Contains("scene.Entities.Find(id)", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetSerializableEntities", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RendererUsesOverlayPolicyAndFramePlayModeGating()
     {
         var source = ReadRendererSource();

@@ -20,6 +20,7 @@ directory, change `id` and `title`, then run `tools.reload`.
 - `property.set`
 - `audio.preview`
 - `audio.stopPreview`
+- `audio.buses`
 - `assets.keys`
 - `spritesheet.keys`
 - `tools.open`
@@ -31,8 +32,9 @@ directory, change `id` and `title`, then run `tools.reload`.
 - `PropertyChanged`
 - `CommandFailed`
 
-All ten commands are public backend commands listed by `command.describe`; this
+All eleven commands are public backend commands listed by `command.describe`; this
 bundle needs no private path. The React property cards and `GameEvent` wiring are
 implemented in the Inspector tool body. Audio cards get preview/stop buttons that
 dispatch `audio.preview`/`audio.stopPreview` (editor-only preview voices; never a
-scene mutation).
+scene mutation), and the `Bus` field suggests the project mixer's bus names via
+`audio.buses` (Master always valid; unknown names fall back to Master at runtime).

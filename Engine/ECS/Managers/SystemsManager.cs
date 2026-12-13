@@ -1,4 +1,5 @@
-﻿using Engine.Core.ECS.Components;
+﻿using Engine.Core.Diagnostics;
+using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Components.UI;
 using Engine.Core.ECS.Systems;
 using Engine.Core.Gameplay;
@@ -397,7 +398,14 @@ namespace Engine.Core.ECS.Managers
                 if (system is AnimTreeSystem animTreeSystem)
                     animTreeSystem.SetContentManager(cm);
 
-                system.Render(cachedEntities, spriteBatch, batchState);
+                if(Profiler.Enabled)
+                {
+                    // Profiler tool (opt-in): per-system render scope.
+                    using var profilerScope = Profiler.Scope(system.GetType().Name + ".Render");
+                    system.Render(cachedEntities, spriteBatch, batchState);
+                }
+                else
+                    system.Render(cachedEntities, spriteBatch, batchState);
             }
         }
 
@@ -492,6 +500,13 @@ namespace Engine.Core.ECS.Managers
 
                 if(profiling)
                     UpdateSystemSampled(system, deltaTime);
+                else if(Profiler.Enabled)
+                {
+                    // Profiler tool (opt-in): per-system scope, named so update
+                    // and render samples of the same system type stay distinct.
+                    using var profilerScope = Profiler.Scope(system.GetType().Name + ".Update");
+                    system.Update(_systemEntityCache[system], deltaTime);
+                }
                 else
                     system.Update(_systemEntityCache[system], deltaTime);
             }

@@ -25,6 +25,8 @@ public sealed class EditorShellController
     private readonly Action<ViewportPlacement> _applyPlacement;
     private readonly Action _onClosing;
     private readonly Action<bool>? _setViewportOccluded;
+    private readonly Action? _onReturnToLauncher;
+    private readonly Action? _restoreViewport;
     private readonly ViewportSimulationState _simulationState;
     private bool _active;
     private bool _viewportStarted;
@@ -38,13 +40,17 @@ public sealed class EditorShellController
         Action<ViewportPlacement> applyPlacement,
         Action onClosing,
         ViewportSimulationState? simulationState = null,
-        Action<bool>? setViewportOccluded = null)
+        Action<bool>? setViewportOccluded = null,
+        Action? onReturnToLauncher = null,
+        Action? restoreViewport = null)
     {
         _clientOrigin = clientOrigin ?? throw new ArgumentNullException(nameof(clientOrigin));
         _startViewport = startViewport ?? throw new ArgumentNullException(nameof(startViewport));
         _applyPlacement = applyPlacement ?? throw new ArgumentNullException(nameof(applyPlacement));
         _onClosing = onClosing ?? throw new ArgumentNullException(nameof(onClosing));
         _setViewportOccluded = setViewportOccluded;
+        _onReturnToLauncher = onReturnToLauncher;
+        _restoreViewport = restoreViewport;
         _simulationState = simulationState ?? ViewportSimulationState.Shared;
     }
 
@@ -68,6 +74,22 @@ public sealed class EditorShellController
     {
         lock (_gate)
             _active = true;
+    }
+
+    /// <summary>
+    /// Leaves editor mode: the shell navigated back to the launcher page. Slot
+    /// startup state resets so the next activation re-runs the first-slot path
+    /// (viewport restore) against the fresh editor page.
+    /// </summary>
+    public void Deactivate()
+    {
+        lock (_gate)
+        {
+            _active = false;
+            _viewportStarted = false;
+            _lastSlot = null;
+            _minimized = false;
+        }
     }
 
     public bool TryHandleViewportSlot(string message)
@@ -114,7 +136,13 @@ public sealed class EditorShellController
         }
 
         if (startViewport)
+        {
             _startViewport();
+            // A return to the launcher left the native viewport hidden; the
+            // first slot of this activation un-hides it (no-op on first start,
+            // where no viewport handle exists yet).
+            _restoreViewport?.Invoke();
+        }
 
         if (placement is { } target)
             _applyPlacement(target);
@@ -197,6 +225,37 @@ public sealed class EditorShellController
             return false;
         }
         catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Consumes a webview message carrying <c>{"type":"return-to-launcher"}</c>
+    /// from the editor shell: the frontend has already dispatched
+    /// <c>project.close</c> (session torn down) and asks the host window to
+    /// navigate the shared webview back to the launcher page.
+    /// </summary>
+    public bool TryHandleReturnToLauncher(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return false;
+
+        try
+        {
+            using var document = JsonDocument.Parse(message);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !TryGetString(root, "type", out var type) ||
+                !string.Equals(type, "return-to-launcher", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            _onReturnToLauncher?.Invoke();
+            return true;
+        }
+        catch (JsonException)
         {
             return false;
         }

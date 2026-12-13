@@ -938,6 +938,14 @@ export default function HierarchyTool() {
         className="tree-list hierarchy-tree"
         onDragOver={handleTreeDragOver}
         onDrop={handleTreeDrop}
+        // Clicking the blank area below the rows clears the selection
+        // (row clicks land on child buttons, so only bare container
+        // clicks deselect).
+        onClick={(event) => {
+          if (event.target === event.currentTarget && selected) {
+            selectEntity(null);
+          }
+        }}
       >
         {rows.length === 0 ? (
           <p className="hierarchy-empty">{status || 'No entities in this scene.'}</p>

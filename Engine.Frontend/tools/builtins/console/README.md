@@ -17,6 +17,9 @@ only declares the commands and events that the React body actually uses.
 ## Commands used
 
 - `log.replay` — read-only snapshot of the buffered log; emits no events
+- `console.exec` — runs a command through the backend console bridge
+- `console.setEnabled` — enables/disables the runtime console row
+- `console.status` — reads the runtime console row state
 
 ## Events consumed
 

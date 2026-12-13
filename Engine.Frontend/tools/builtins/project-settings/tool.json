@@ -1,0 +1,19 @@
+{
+  "id": "project-settings",
+  "category": "Utilities",
+  "title": "Project Settings",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "right",
+  "permissions": ["project:read", "project:manage"],
+  "commands": [
+    "project.manifest.get",
+    "project.manifest.save"
+  ],
+  "events": ["ProjectSettingsChanged"],
+  "menu": "Window/Project Settings",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 760, "height": 640 },
+  "minWidth": 640,
+  "minHeight": 520
+}

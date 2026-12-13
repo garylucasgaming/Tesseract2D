@@ -1,6 +1,6 @@
 # 15a — Beta v1, Phases 1–6 (archived 2026-12-10)
 
-Detailed record of the completed BF-series phases. Active queue: [../15-beta-todo.md](../15-beta-todo.md). Alpha v1 archive: [14-alpha-todo.md](14-alpha-todo.md).
+Detailed record of the completed BF-series phases. Beta v1 queue archive: [15-beta-todo.md](15-beta-todo.md). Alpha v1 archive: [14-alpha-todo.md](14-alpha-todo.md).
 
 Crossing into Beta v1 = bug fixing + optimization. Items distilled from [../10-known-issues.md](../10-known-issues.md) and the Refactor Backlog (consolidated 2026-12-10, decisions locked 2026-12-09). Constraints for every item: scratch copies of `D:\GameDevelopment\TestFolderEngine\TestProject\` for round-trip tests, never `HierarchyTest.scene`; `MockGame` untouched; `Engine/` (`Engine.Core`) stays decoupled from the editor.
 

@@ -4,7 +4,7 @@
 
 ## 1. Design Intent & Repository Map
 
-`Engine.Core` (`Engine/`) is a standalone Unity-ergonomic 2D engine library (`Engine/Engine_Manifest.txt:4-7`) consumed by interchangeable front ends and platform hosts. `Tesseract2D.sln` contains 14 projects (`Tesseract2D.sln:6-33`); `Engine.Multiplatform` and `GISM` are outside it.
+`Engine.Core` (`Engine/`) is a standalone Unity-ergonomic 2D engine library (`Engine/Engine_Manifest.txt:4-7`) consumed by interchangeable front ends and platform hosts. `Tesseract2D.sln` contains 13 projects (`Tesseract2D.sln:6-33`); `Engine.Multiplatform` and `GISM` are outside it.
 
 | Path | Role | Status |
 |---|---|---|
@@ -21,7 +21,7 @@
 
 ## 2. Engine / Editor Boundary
 
-- **Hard rule (`Engine.Tests/ArchitectureTests.cs:9-24`):** `Engine.Core` must never declare `EditorContextManager` or reference any `Editor*` assembly. `EditorContextManager` lives in `Editor/Services/EditorContextManager.cs:10-17` and forwards to `EngineContext.Current`.
+- **Hard rule (`Engine.Tests/ArchitectureTests.cs:10-14`):** `Engine.Core` must never declare `EditorContextManager` or reference any `Editor*` assembly. The WinForms `Editor/` assembly was removed 2026-12-11 (BF32); `EditorContextManager` no longer exists in the repo, and engine-to-editor decoupling is enforced by the architecture guard test.
 - **Dependency injection in `Engine.Core`:** Prefer injecting `IEngineContext` (`Engine/Runtime/EngineContext.cs:13-93`), `DatabaseManager` (`GameScene.cs:62-83`), `SessionGlobals` (`SessionGlobals.cs:11-41`), `IInputSource`, and `IFrameRenderer`. Static `EngineContext.Current`, `SessionGlobals.Current`, and `Globals.Current` exist only as compatibility shims; their original WinForms callers were removed with the editor (2026-12-11).
 - **Frontend isolation:** `Engine.Frontend` communicates with `Editor.Backend` exclusively through typed JSON commands/events (`Editor.Backend` owns all `Engine.Core` objects).
 
@@ -37,7 +37,7 @@
 ## 4. Conventions & Overloaded Names
 
 - **Unity-like API (`Engine_Manifest.txt:7`):** Do not invent new Unity-style APIs unless `Engine.Core` already provides them. `GameObject` = entity; `gameObject` = component back-ref; `ContextScene` = injected owner scene; `UsedInEditor` = run system when `PlayState == false`.
-- **`GameSpace` vs `GameScene`:** `GameSpace` (`Engine/ECS/GameSpace.cs:9-30`) is a host-owned space object; since BF5, `GameHost` owns a `GameSpace` instance (`GameHost.cs:60`) and `RefreshPrimaryScene()` mirrors the primary active scene into its `ActiveScene` (`GameHost.cs:507`; `internal set`, `GameSpace.cs:24-27`). `GameScene` (`Engine/ECS/GameScene.cs:21`) is the actual runtime scene.
+- **`GameSpace` vs `GameScene`:** `GameSpace` (`Engine/ECS/GameSpace.cs:9-30`) is a host-owned space object; since BF5, `GameHost` owns a `GameSpace` instance (`GameHost.cs:76`) and `RefreshPrimaryScene()` mirrors the primary active scene into its `ActiveScene` (`GameHost.cs:774-777`; `internal set`, `GameSpace.cs:24-27`). `GameScene` (`Engine/ECS/GameScene.cs:21`) is the actual runtime scene.
 - **`SceneManager` vs `GameHost`:** `SceneManager` (`Engine/Runtime/SceneManager.cs:15-192`) is an in-memory registry of named, load-ordered active scenes (no disk I/O). `GameHost` (`Engine/Runtime/GameHost.cs:81-293`) owns `SceneSerializer.LoadScene` and activation.
 - **`PhysicsManager.PhysicsSpace`:** The Aether Physics2D `World` instance (`Engine/ECS/Managers/PhysicsManager.cs:31, 89`).
 - **`UISpace`:** Enum (`Screen` vs `World`) for UI rendering.
@@ -45,4 +45,4 @@
 
 ## See also
 
-[00-status-and-scope.md](00-status-and-scope.md) · [02-ecs.md](02-ecs.md) · [archive/07-editor-internals.md](archive/07-editor-internals.md) · [08-react-editor-boundary.md](08-react-editor-boundary.md) · [10-known-issues.md](10-known-issues.md) · [15-beta-todo.md](15-beta-todo.md) · [archive/14-alpha-todo.md](archive/14-alpha-todo.md)
+[00-status-and-scope.md](00-status-and-scope.md) · [02-ecs.md](02-ecs.md) · [archive/07-editor-internals.md](archive/07-editor-internals.md) · [08-react-editor-boundary.md](08-react-editor-boundary.md) · [10-known-issues.md](10-known-issues.md) · [archive/15-beta-todo.md](archive/15-beta-todo.md) · [archive/14-alpha-todo.md](archive/14-alpha-todo.md)

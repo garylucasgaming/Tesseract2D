@@ -181,6 +181,13 @@ namespace Engine.Core.Runtime
 
         internal void ShutdownSceneManagers(GameScene scene)
         {
+            // Scene-boundary physics teardown (runs on the host's
+            // deactivate/unload path, outside Step): prune bodies bare-removed
+            // since the last tick — EntityManager.RemoveEntity never touches
+            // the Aether world, so without this pass they would linger in a
+            // scene being torn down.
+            scene.Systems.physicsSystem?.PruneStalePairs();
+
             foreach(var manager in scene.Managers.GetRegisteredManagers())
             {
                 if(!_shutdownManagers.Add(manager))

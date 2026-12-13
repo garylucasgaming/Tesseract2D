@@ -1,13 +1,13 @@
 # 18 — Beta TODO Plan
 
-**Status:** `Active` — implementation plan for the [15-beta-todo.md](15-beta-todo.md) queue, agreed with the user 2026-12-10. This doc records *decisions and approach*; the queue and acceptance criteria remain in [15-beta-todo.md](15-beta-todo.md). **Phases 1–3 accepted 2026-12-10 — BF1–BF14, BF36–BF38 landed; BF39 deferred. Live queue: [15-beta-todo.md](15-beta-todo.md).**
+**Status:** `Archived` — implementation plan for the [archive/15-beta-todo.md](archive/15-beta-todo.md) queue, agreed with the user 2026-12-10. This doc records *decisions and approach*; the queue and acceptance criteria remain in [archive/15-beta-todo.md](archive/15-beta-todo.md). **The Beta v1 queue closed 2026-12-13 (BF1–BF42 and the post-Beta residue landed); this plan is historical.**
 
 ## Global decisions
 
-- **Order:** doc order with the natural dependency chain (BF19 → BF20; BF36 → BF37; BF24 gates BF25–BF31; BF33 → BF34). Phases 1–3 (BF1–BF14, BF36–BF38) landed 2026-12-10 and are recorded as done in [15-beta-todo.md](15-beta-todo.md); the remaining items follow doc order from Phase 4 onward.
+- **Order:** doc order with the natural dependency chain (BF19 → BF20; BF36 → BF37; BF24 gates BF25–BF31; BF33 → BF34). Phases 1–3 (BF1–BF14, BF36–BF38) landed 2026-12-10 and are recorded as done in [archive/15-beta-todo.md](archive/15-beta-todo.md); the remaining items follow doc order from Phase 4 onward.
 - **BF32 (WinForms removal)** happens after BF23 as its own dependency-separation workstream (workflow below).
 - **Standing constraints (every item):** scratch copies of `D:\GameDevelopment\TestFolderEngine\TestProject\` for round-trips (never `HierarchyTest.scene`); `MockGame` untouched; `Engine.Core` stays decoupled from the editor; `./scripts/build.ps1` + targeted `Engine.Tests` after serializer changes.
-- **User feedback channel:** recovery surfaces via the built-in `LogBridge` → `LogEntryReceived` editor event plus one aggregate warning per recovered file, and `RecoveredLoadRegistry.PrepareSave` writes `<file>.bak` from the recorded original bytes before overwriting (`EditorSceneSession.cs:1323,1359`; `Editor.Backend/Serialization/RecoveredLoadRegistry.cs:59-81`). Dropped-member warnings surface through the built-in `Log` — the React editor console renders it. Canonical record: BF38 in [15-beta-todo.md](15-beta-todo.md).
+- **User feedback channel:** recovery surfaces via the built-in `LogBridge` → `LogEntryReceived` editor event plus one aggregate warning per recovered file, and `RecoveredLoadRegistry.PrepareSave` writes `<file>.bak` from the recorded original bytes before overwriting (`EditorSceneSession.cs:1323,1359`; `Editor.Backend/Serialization/RecoveredLoadRegistry.cs:59-81`). Dropped-member warnings surface through the built-in `Log` — the React editor console renders it. Canonical record: BF38 in [archive/15-beta-todo.md](archive/15-beta-todo.md).
 
 ## Phase 1 — ECS / Lifecycle (BF1–BF6)
 
@@ -24,7 +24,7 @@ All mechanical, one pass each:
 
 ## Phase 2 — Physics (BF7–BF8)
 
-- **BF7** — `Offset` is applied at body construction (all three `CreateShape` overrides translate the shape geometry; `CreateShape` is called only from `Initialize`, `ColliderComponent.cs:138` — no live-rebuild path exists, so play-mode edits do not rebuild the body). Verify collision shapes move correctly on scratch scenes. The owed manual play-mode check (scratch scenes with non-zero `Offset`) is recorded in the BF7 entry in [15-beta-todo.md](15-beta-todo.md).
+- **BF7** — `Offset` is applied at body construction (all three `CreateShape` overrides translate the shape geometry; `CreateShape` is called only from `Initialize`, `ColliderComponent.cs:138` — no live-rebuild path exists, so play-mode edits do not rebuild the body). Verify collision shapes move correctly on scratch scenes. The owed manual play-mode check (scratch scenes with non-zero `Offset`) is recorded in the BF7 entry in [archive/15-beta-todo.md](archive/15-beta-todo.md).
 - **BF8** — additive `Action<CollisionContact>` overload. The `CollisionContact` record exposes `otherCollider`/`otherFixture`/`otherBody`/`contact` plus `OtherWorldPosition` and `Manifold` (`Engine/ECS/CollisionContact.cs:12-38`); there is no `OtherGameObject` — tilemap fixtures carry no Tag, so `otherCollider` is null there while fixture/body stay populated. The existing `Action<GameObject>` stays for compat (owner-as-sender). The `CollisionContact` type lives in `Engine.Core` so BF28's contact-log gating can reuse it later.
 
 ## Phase 3 — Serialization / Databases (BF9–BF14, BF36–BF39)
@@ -37,7 +37,7 @@ All mechanical, one pass each:
 - **BF14** — `GetComponent(string)` case-insensitive; `Clone()` deep via serializer round-trip; unresolved `DataType` creates a **placeholder database + warning** that re-resolves if the type appears later.
 - **BF36** — pinned per-format versions as **per-DTO constants**: `public const int FormatVersion = 1;` on each root DTO, mirroring `GameplayInputActionMapSerializer`. A missing `Version` member deserializes as the oldest format version. Contract test covers all 12 root DTOs; existing future-version-throws coverage stays green.
 - **BF37** (after BF36) — source-scan guard test over `Engine/Serialization/*.cs`: every serializer must call `SerializationVersion.Validate` on its load path; no root DTO initializer may reference `SerializationVersion.Current`.
-- **BF38** — lenient loads that performed recovery trigger a `<file>.bak` of the original bytes before the next save; the recovery is reported through the built-in `Log` (`LogBridge` → `LogEntryReceived` editor event plus one aggregate warning per recovered file). Editor opens stay lenient (no strict-by-default change). Verify: save a scene, hand-edit a `Version`/member to force recovery, load, save, confirm `.bak` holds the original bytes. Canonical record: BF38 in [15-beta-todo.md](15-beta-todo.md).
+- **BF38** — lenient loads that performed recovery trigger a `<file>.bak` of the original bytes before the next save; the recovery is reported through the built-in `Log` (`LogBridge` → `LogEntryReceived` editor event plus one aggregate warning per recovered file). Editor opens stay lenient (no strict-by-default change). Verify: save a scene, hand-edit a `Version`/member to force recovery, load, save, confirm `.bak` holds the original bytes. Canonical record: BF38 in [archive/15-beta-todo.md](archive/15-beta-todo.md).
 - **BF39** — doc-only: document the three version axes in `docs/03-projects-and-serialization.md`.
 
 ## Phase 4 — GameEvents (BF15–BF18)
@@ -65,12 +65,12 @@ Mechanical per their acceptance criteria:
 
 ## Phase 7 — WinForms Removal (BF32, after BF23) — EXECUTED 2026-12-11
 
-Executed per this workflow (dependency scan → reuse audit → separation → delete); outcome recorded in [15-beta-todo.md](15-beta-todo.md) BF32. Historical plan text below.
+Executed per this workflow (dependency scan → reuse audit → separation → delete); outcome recorded in [archive/15-beta-todo.md](archive/15-beta-todo.md) BF32. Historical plan text below.
 
 User-agreed workflow:
 
 1. **Dependency scan** of the WinForms surface (`Form1`, `ComponentCardFactory`, `PropertyGrid` private reflection, `ScriptAssenblyManager`) for anything used elsewhere in the engine → list what must move.
-2. **Reuse audit** — identify reusable pieces and their new homes (per the React-host script-loading requirements in the backlog section of [15-beta-todo.md](15-beta-todo.md)).
+2. **Reuse audit** — identify reusable pieces and their new homes (per the React-host script-loading requirements in the backlog section of [archive/15-beta-todo.md](archive/15-beta-todo.md)).
 3. **Separate dependencies** — move/extract what is needed into non-WinForms locations.
 4. **Delete** WinForms; the Photino/React host is confirmed as sole editor. WinForms bug-fix items stay dropped.
 
@@ -90,11 +90,11 @@ User-agreed workflow:
 
 - `TrackedContentManager : ContentManager` in `Engine/Runtime/` recording `{key, type, instance, approxBytes}` on `Load<T>`.
 - Per-asset unload = dispose + evict from the protected `LoadedAssets` dictionary (stock MonoGame has no per-asset unload; disposing without evicting re-serves a disposed instance).
-- New `IAssetUser { EnumerateAssetKeys(); }` in `Engine.Core.ECS`, implemented by the lazy-loading components listed in [15-beta-todo.md](15-beta-todo.md).
+- New `IAssetUser { EnumerateAssetKeys(); }` in `Engine.Core.ECS`, implemented by the lazy-loading components listed in [archive/15-beta-todo.md](archive/15-beta-todo.md).
 - Sweep runs only in host scene unload/switch paths: mark = active-scene keys + **pinned globals (audio bank + default font)**, sweep the rest, log a summary. Never sweep mid-scene.
 - Hot-reload throwaway managers stay untracked. No editor UI; on-demand `CollectNow()` + host readout deferred.
 - Verify: `Engine.Tests` tracker/sweep units + manual scene-switch smoke on a scratch copy (no disposed-texture regressions, counts drop).
 
 ## See also
 
-[15-beta-todo.md](15-beta-todo.md) · [00-status-and-scope.md](00-status-and-scope.md) · [03-projects-and-serialization.md](03-projects-and-serialization.md)
+[archive/15-beta-todo.md](archive/15-beta-todo.md) · [00-status-and-scope.md](00-status-and-scope.md) · [03-projects-and-serialization.md](03-projects-and-serialization.md)

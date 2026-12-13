@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Editor.Backend.Commands;
+using Editor.Backend.Events;
 using Editor.Backend.Scenes;
 
 namespace Editor.Backend.Builds;
@@ -11,12 +12,14 @@ namespace Editor.Backend.Builds;
 /// </summary>
 public static class BuildCommands
 {
-    private static readonly JsonSerializerOptions InputOptions = new()
+    // Shared with BuildJobCommands so both command families serialize
+    // identically (camelCase DTO output, case-insensitive input).
+    internal static readonly JsonSerializerOptions InputOptions = new()
     {
         PropertyNameCaseInsensitive = true,
     };
 
-    private static readonly JsonSerializerOptions OutputOptions = new()
+    internal static readonly JsonSerializerOptions OutputOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
@@ -25,11 +28,17 @@ public static class BuildCommands
     public static void Register(
         CommandCatalog catalog,
         EditorSceneSession session,
-        IProjectBuildService builds)
+        IProjectBuildService builds,
+        EventBus eventBus)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(builds);
+        ArgumentNullException.ThrowIfNull(eventBus);
+
+        // Async build jobs share the same IProjectBuildService instance as the
+        // synchronous build.run below — one service owns the packaging flow.
+        BuildJobCommands.Register(catalog, session, builds, eventBus);
 
         catalog.Register(
             CreateMetadata(

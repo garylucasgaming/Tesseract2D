@@ -42,34 +42,26 @@ foreach($project in $projects)
     }
 }
 
+# The shared test invocation lives in run-tests.ps1 (debug tools plan,
+# Tool 3) so this script and the editor's Test Runner tool cannot drift apart.
+$testScript = Join-Path $PSScriptRoot 'run-tests.ps1'
+
 Write-Host '==> Running Engine.Tests'
-dotnet test (Join-Path $repoRoot 'Engine.Tests/Engine.Tests.csproj') `
-    -c $Configuration `
-    --nologo `
-    --results-directory $testResultsDirectory `
-    --logger 'trx;LogFileName=Engine.Tests.trx'
+& $testScript -Configuration $Configuration -Project 'Engine.Tests/Engine.Tests.csproj'
 if($LASTEXITCODE -ne 0)
 {
     throw "Tests failed with exit code $LASTEXITCODE."
 }
 
 Write-Host '==> Running Engine.Frontend.Tests'
-dotnet test (Join-Path $repoRoot 'Engine.Frontend.Tests/Engine.Frontend.Tests.csproj') `
-    -c $Configuration `
-    --nologo `
-    --results-directory $testResultsDirectory `
-    --logger 'trx;LogFileName=Engine.Frontend.Tests.trx'
+& $testScript -Configuration $Configuration -Project 'Engine.Frontend.Tests/Engine.Frontend.Tests.csproj'
 if($LASTEXITCODE -ne 0)
 {
     throw "Frontend tests failed with exit code $LASTEXITCODE."
 }
 
 Write-Host '==> Running Editor.Backend.Tests'
-dotnet test (Join-Path $repoRoot 'Editor.Backend.Tests/Editor.Backend.Tests.csproj') `
-    -c $Configuration `
-    --nologo `
-    --results-directory $testResultsDirectory `
-    --logger 'trx;LogFileName=Editor.Backend.Tests.trx'
+& $testScript -Configuration $Configuration -Project 'Editor.Backend.Tests/Editor.Backend.Tests.csproj'
 if($LASTEXITCODE -ne 0)
 {
     throw "Backend tests failed with exit code $LASTEXITCODE."

@@ -178,6 +178,48 @@ function edgeColors(edge) {
     : { stroke: DATA_COLOR, dash: '4 3' };
 }
 
+// A line node renders one flow output per entry on its bound row's Choices
+// list. Port ids are index-stable (choice0..choiceN-1) so editing choice text
+// in the database only renames ports; edges always store which port they come
+// from, so they survive renames untouched.
+const CHOICE_PORT_PATTERN = /^choice\d+$/;
+
+// Choice labels from a row schema's Choices field, which round-trips as
+// comma-separated text (mirror of the backend's collection token). Returns
+// null when the row schema has not loaded or has no Choices field — the
+// node's stored outputs then stand as-is.
+function rowChoiceTexts(rowSchema) {
+  const field = (rowSchema?.fields || []).find((candidate) => (
+    candidate.name === 'Choices' && candidate.kind === 'collection'));
+  if (!field) return null;
+  const value = String(field.value ?? '').trim();
+  if (value.length === 0) return [];
+  return value.split(',').map((text) => text.trim());
+}
+
+// Full effective outputs for a line node: its stored non-choice ports plus
+// one flow port per Choices entry. Null when the row is unresolvable (no
+// database binding, no dataId, or no loaded schema).
+function lineChoiceOutputs(node, databaseName, rowSchemas) {
+  if (String(node.type) !== 'dialogue.line' || !databaseName || !node.properties?.dataId) return null;
+  const choices = rowChoiceTexts(rowSchemas[node.properties.dataId]);
+  if (choices === null) return null;
+  const statics = (node.outputs || []).filter((port) => !CHOICE_PORT_PATTERN.test(port.id));
+  const choicePorts = choices.map((text, index) => ({
+    id: `choice${index}`,
+    name: text || `Choice ${index + 1}`,
+    type: 'flow',
+    required: false,
+  }));
+  return [...statics, ...choicePorts];
+}
+
+function samePortList(left, right) {
+  if (left.length !== right.length) return false;
+  return left.every((port, index) => (
+    port.id === right[index].id && port.name === right[index].name && port.type === right[index].type));
+}
+
 export default function DialogueEditorTool() {
   const [graphs, setGraphs] = useState([]);
   const [nodeTypes, setNodeTypes] = useState([]);
@@ -307,6 +349,39 @@ export default function DialogueEditorTool() {
       });
     return () => { cancelled = true; };
   }, [edit?.databaseName, dataIdSignature]);
+
+  // Keep line nodes' outputs in step with their bound row's Choices list: the
+  // ports are derived from the row, not stored on the node. Port ids are
+  // index-stable, so text edits keep edges; shrinking the list drops edges
+  // from removed choice ports here and the backend validator reports any
+  // stale file that slips through.
+  useEffect(() => {
+    setEdit((current) => {
+      if (!current) return current;
+      let changed = false;
+      const nodes = current.nodes.map((node) => {
+        const outputs = lineChoiceOutputs(node, current.databaseName, rowSchemas);
+        if (!outputs || samePortList(outputs, node.outputs || [])) return node;
+        changed = true;
+        return { ...node, outputs };
+      });
+      if (!changed) return current;
+      const validPorts = new Map(nodes.map((node) => [node.id, new Set((node.outputs || []).map((port) => port.id))]));
+      return {
+        ...current,
+        nodes,
+        edges: current.edges.filter((edge) => {
+          const separator = edge.from.indexOf('.');
+          const fromNode = edge.from.slice(0, separator);
+          const fromPort = edge.from.slice(separator + 1);
+          const ports = validPorts.get(fromNode);
+          // Only choice ports are row-derived; every other source port is
+          // structural and must never be dropped by this sync.
+          return !ports || ports.has(fromPort) || !CHOICE_PORT_PATTERN.test(fromPort);
+        }),
+      };
+    });
+  }, [edit?.databaseName, dataIdSignature, rowSchemas]);
 
   const openGraph = useCallback(async (path) => {
     setError('');
@@ -458,34 +533,6 @@ export default function DialogueEditorTool() {
         ? { ...node, properties: { ...node.properties, [propertyId]: value } }
         : node)),
     }));
-  }, []);
-
-  // choiceCount is structural: regenerate out0..outN-1 by index so existing
-  // branches keep their connections; edges to removed ports are dropped here
-  // and the backend validator reports any stale file that slips through.
-  const updateChoiceCount = useCallback((nodeId, rawValue) => {
-    const count = Math.max(1, Math.min(16, Math.round(finiteNumber(rawValue, 2))));
-    setEdit((current) => {
-      if (!current) return current;
-      const outputs = Array.from({ length: count }, (_, index) => ({
-        id: `out${index}`,
-        name: `Choice ${index + 1}`,
-        type: 'flow',
-        required: false,
-      }));
-      const validPorts = new Set(outputs.map((port) => port.id));
-      return {
-        ...current,
-        nodes: current.nodes.map((node) => (node.id === nodeId
-          ? { ...node, properties: { ...node.properties, choiceCount: count }, outputs }
-          : node)),
-        edges: current.edges.filter((edge) => {
-          if (!edge.from.startsWith(`${nodeId}.`)) return true;
-          const portId = edge.from.slice(nodeId.length + 1);
-          return !portId.startsWith('out') || validPorts.has(portId);
-        }),
-      };
-    });
   }, []);
 
   const updateOnEnterField = useCallback((nodeId, field, value) => {
@@ -1236,15 +1283,6 @@ export default function DialogueEditorTool() {
                                       </option>
                                     ))}
                                   </select>
-                                ) : property.id === 'choiceCount' ? (
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    max="16"
-                                    style={propInputStyle}
-                                    value={finiteNumber(node.properties.choiceCount, finiteNumber(property.default, 2))}
-                                    onChange={(event) => updateChoiceCount(node.id, event.target.value)}
-                                  />
                                 ) : property.type === 'bool' ? (
                                   <input
                                     type="checkbox"
@@ -1378,14 +1416,6 @@ function makeNode(id, typeId, x, y, descriptorByType) {
   const outputs = (descriptor?.outputs || []).map((port) => ({
     id: port.id, name: port.name, type: port.type, required: false,
   }));
-  if (typeId === 'dialogue.choice') {
-    const count = Math.max(1, Math.min(16, Math.round(finiteNumber(properties.choiceCount, 2))));
-    properties.choiceCount = count;
-    outputs.length = 0;
-    for (let index = 0; index < count; index += 1) {
-      outputs.push({ id: `out${index}`, name: `Choice ${index + 1}`, type: 'flow', required: false });
-    }
-  }
 
   return {
     id,

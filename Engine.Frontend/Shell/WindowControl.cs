@@ -72,6 +72,10 @@ public static class WindowControl
                 Win32Window.PostClose(window);
                 break;
 
+            case WindowControlAction.Raise:
+                _ = Win32Window.Raise(window);
+                break;
+
             case WindowControlAction.ResizeStart:
                 _ = Win32Window.BeginResize(
                     window,

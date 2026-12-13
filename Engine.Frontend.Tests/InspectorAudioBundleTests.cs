@@ -48,6 +48,18 @@ public class InspectorAudioBundleTests
     }
 
     [Fact]
+    public void InspectorSourceWiresTheMixerBusPicker()
+    {
+        var source = ReadInspectorSource();
+
+        // Phase 2 mixing: the AudioComponent.Bus field suggests the project
+        // mixer's bus names via audio.buses; the shipped bundle is refreshed by
+        // `npm run build` in Engine.Frontend/frontend.
+        Assert.Contains("audio.buses", source, StringComparison.Ordinal);
+        Assert.Contains("inspector-bus-keys", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void InspectorManifestDeclaresAudioCommandsAndReadmeListsThem()
     {
         var manifest = File.ReadAllText(Path.Combine(
@@ -57,10 +69,12 @@ public class InspectorAudioBundleTests
 
         Assert.Contains("\"audio.preview\"", manifest, StringComparison.Ordinal);
         Assert.Contains("\"audio.stopPreview\"", manifest, StringComparison.Ordinal);
+        Assert.Contains("\"audio.buses\"", manifest, StringComparison.Ordinal);
         Assert.Contains("\"scene:read\"", manifest, StringComparison.Ordinal);
 
         Assert.Contains("`audio.preview`", readme, StringComparison.Ordinal);
         Assert.Contains("`audio.stopPreview`", readme, StringComparison.Ordinal);
+        Assert.Contains("`audio.buses`", readme, StringComparison.Ordinal);
     }
 
     [Fact]

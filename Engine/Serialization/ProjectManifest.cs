@@ -78,6 +78,24 @@ namespace Engine.Core.Serialization
         public EditorPreferencesDto Editor { get; set; } = new();
         public List<string> RegisteredScenes { get; set; } = new();
         public string StartupScene { get; set; } = "";
+
+        /// <summary>
+        /// Project-relative path of the project-level AudioMixer asset (e.g.
+        /// "Content/Assets/Audio/Mixer.mixer"); empty means no mixer, and every
+        /// scene keeps the implicit unity-gain Master bus. Referenced via
+        /// AudioMixerSerializer (YAML), not the compiled content pipeline.
+        /// </summary>
+        public string AudioMixer { get; set; } = "";
+
+        /// <summary>
+        /// Opts the project into the software DSP mixing graph (48 kHz stereo,
+        /// dedicated audio thread, bus graph) instead of the default hardware
+        /// <c>SoundEffectInstance</c> playback path. False keeps every scene on
+        /// the hardware backend unchanged; the software backend only activates
+        /// when AudioSystem resolves this flag at session start.
+        /// </summary>
+        public bool AudioSoftwareMixing { get; set; }
+
         public ContentSettingsDto Content { get; set; } = new();
 
         internal void Normalize()
@@ -101,6 +119,7 @@ namespace Engine.Core.Serialization
             Editor.GizmoMode = string.IsNullOrWhiteSpace(Editor.GizmoMode) ? "Transform" : Editor.GizmoMode;
             Editor.PanelState ??= new Dictionary<string, string>();
             RegisteredScenes ??= new List<string>();
+            AudioMixer = string.IsNullOrWhiteSpace(AudioMixer) ? "" : AudioMixer;
             Content ??= new ContentSettingsDto();
             Content.ContentRoot = string.IsNullOrWhiteSpace(Content.ContentRoot) ? "Content" : Content.ContentRoot;
             Content.AssetsRoot = string.IsNullOrWhiteSpace(Content.AssetsRoot) ? "Content/Assets" : Content.AssetsRoot;

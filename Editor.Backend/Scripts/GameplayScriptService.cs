@@ -324,7 +324,19 @@ public sealed class GameplayScriptService
     /// ReadToEnd pair can deadlock when a full stderr pipe blocks the child), and
     /// a ten-minute watchdog kills a hung build so the reload gate can recover.
     /// </summary>
-    private static async Task<ScriptBuildResult> BuildGameplayProject(string projectRoot, string projectName)
+    /// <summary>
+    /// Builds the gameplay project only (WinForms parity: <c>dotnet build</c>
+    /// with <c>--no-incremental</c>) without touching the loaded assembly or the
+    /// active scene. This is the build-job facing entry point
+    /// (<c>build.jobs.start</c> kind <c>scripts</c>); the hot-reload swap itself
+    /// stays on the synchronous <c>scripts.reloadTypes</c> path.
+    /// <paramref name="cancellationToken"/> is linked into the 10-minute
+    /// watchdog so a cancelled job kills the child build process.
+    /// </summary>
+    public static async Task<ScriptBuildResult> BuildGameplayProject(
+        string projectRoot,
+        string projectName,
+        CancellationToken cancellationToken = default)
     {
         var csprojPath = ProjectPaths.GetGameplayProjectPath(projectRoot, projectName);
         if (!File.Exists(csprojPath))
@@ -353,7 +365,8 @@ public sealed class GameplayScriptService
             process.Start();
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
-            using var watchdog = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(10));
+            using var watchdog = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            watchdog.CancelAfter(TimeSpan.FromMinutes(10));
             try
             {
                 await process.WaitForExitAsync(watchdog.Token).ConfigureAwait(false);
@@ -380,10 +393,10 @@ public sealed class GameplayScriptService
                     // The child is already gone; the watchdog result stands.
                 }
 
-                return new ScriptBuildResult(
-                    false,
-                    $"The gameplay build exceeded the 10-minute watchdog and was killed.",
-                    string.Empty);
+                var reason = cancellationToken.IsCancellationRequested
+                    ? "The gameplay build was cancelled."
+                    : "The gameplay build exceeded the 10-minute watchdog and was killed.";
+                return new ScriptBuildResult(false, reason, string.Empty);
             }
         }
         catch (Exception ex)

@@ -3,6 +3,8 @@ namespace Editor.Backend.Events;
 public static class EditorEventTypes
 {
     public const string ActiveSceneChanged = "ActiveSceneChanged";
+    public const string BuildJobCompleted = "BuildJobCompleted";
+    public const string BuildJobUpdated = "BuildJobUpdated";
     public const string CommandFailed = "CommandFailed";
     public const string DatabaseChanged = "DatabaseChanged";
     public const string DirtyStateChanged = "DirtyStateChanged";

@@ -210,15 +210,24 @@ public sealed class FrontendViewportRenderer : IDisposable
         FillRect(new Rectangle(minX, 0, maxX - minX, 1), _theme.Current.Colors["axisY"]);
     }
 
+    /// <summary>
+    /// Resolves the frame's SelectedId to its entity through the manager's
+    /// indexed Guid lookup (O(1) dictionary access). Entity ids are stable
+    /// Guids, so this needs no cache or invalidation signal — the manager's
+    /// dictionary is the always-current index. Replaces the former per-frame
+    /// overlay walk over the serializable-entities list, which allocated a
+    /// fresh list plus a Guid-to-string and compare per entity on every editor
+    /// frame. "D" exact-format parsing mirrors the old "D"-string comparison.
+    /// </summary>
+    private static GameObject? ResolveSelectedEntity(GameScene scene, string selectedId)
+        => Guid.TryParseExact(selectedId, "D", out var id) ? scene.Entities.Find(id) : null;
+
     private void DrawSelectionOverlay(GameScene scene, EditorViewportFrame frame)
     {
         if (!ViewportOverlayPolicy.ShouldDraw(frame))
             return;
 
-        var selectedId = frame.SelectedId!;
-        var entity = scene.Entities.GetSerializableEntities()
-            .FirstOrDefault(candidate => candidate is not null &&
-                string.Equals(candidate.Id.ToString("D"), selectedId, StringComparison.OrdinalIgnoreCase));
+        var entity = ResolveSelectedEntity(scene, frame.SelectedId!);
         var transform = entity?.GetComponent<TransformComponent>();
         if (transform is null)
             return;
@@ -275,44 +284,41 @@ public sealed class FrontendViewportRenderer : IDisposable
         if (!ViewportOverlayPolicy.ShouldDraw(frame) || string.IsNullOrWhiteSpace(frame.SelectedId))
             return;
 
-        var selectedId = frame.SelectedId;
-        foreach (var entity in scene.Entities.GetSerializableEntities())
-        {
-            if (entity is null ||
-                !string.Equals(entity.Id.ToString("D"), selectedId, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
+        // Only the SELECTED camera entity draws (see the doc comment above): the
+        // id match resolves to exactly one entity, so the former full walk
+        // enumerating every serializable entity per frame reduced to this.
+        var entity = ResolveSelectedEntity(scene, frame.SelectedId);
+        if (entity is null)
+            return;
 
-            var camera = entity.GetComponent<GameCameraComponent>();
-            if (camera is null)
-                continue;
+        var camera = entity.GetComponent<GameCameraComponent>();
+        if (camera is null)
+            return;
 
-            var transform = entity.GetComponent<TransformComponent>();
-            if (transform is null)
-                continue;
+        var transform = entity.GetComponent<TransformComponent>();
+        if (transform is null)
+            return;
 
-            var zoom = MathF.Max(0.01f, camera.Zoom);
-            // The authored view is the project target divided by zoom. Falling
-            // back to the fit rect keeps free-aspect projects working (and the
-            // legacy no-manifest path honest).
-            var (targetWidth, targetHeight) = TargetResolution;
-            var viewWidth = targetWidth > 0 ? targetWidth : gameViewport.Width;
-            var viewHeight = targetHeight > 0 ? targetHeight : gameViewport.Height;
-            var halfWidth = viewWidth / 2f / zoom;
-            var halfHeight = viewHeight / 2f / zoom;
-            var center = transform.WorldPosition + camera.Offset;
-            var rect = new Rectangle(
-                (int)MathF.Round(center.X - halfWidth),
-                (int)MathF.Round(center.Y - halfHeight),
-                (int)MathF.Round(halfWidth * 2f),
-                (int)MathF.Round(halfHeight * 2f));
-            if (rect.Width <= 0 || rect.Height <= 0)
-                continue;
+        var zoom = MathF.Max(0.01f, camera.Zoom);
+        // The authored view is the project target divided by zoom. Falling
+        // back to the fit rect keeps free-aspect projects working (and the
+        // legacy no-manifest path honest).
+        var (targetWidth, targetHeight) = TargetResolution;
+        var viewWidth = targetWidth > 0 ? targetWidth : gameViewport.Width;
+        var viewHeight = targetHeight > 0 ? targetHeight : gameViewport.Height;
+        var halfWidth = viewWidth / 2f / zoom;
+        var halfHeight = viewHeight / 2f / zoom;
+        var center = transform.WorldPosition + camera.Offset;
+        var rect = new Rectangle(
+            (int)MathF.Round(center.X - halfWidth),
+            (int)MathF.Round(center.Y - halfHeight),
+            (int)MathF.Round(halfWidth * 2f),
+            (int)MathF.Round(halfHeight * 2f));
+        if (rect.Width <= 0 || rect.Height <= 0)
+            return;
 
-            DrawOutline(rect, _theme.Current.Colors["cyan"], 2);
-            OverlayDrawsLastFrame++;
-        }
+        DrawOutline(rect, _theme.Current.Colors["cyan"], 2);
+        OverlayDrawsLastFrame++;
     }
 
     /// <summary>

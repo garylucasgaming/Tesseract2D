@@ -43,6 +43,12 @@ namespace Engine.Core.ECS.Components.UI
         private int _lastStructureSignature = -1;
         private bool _hasStructureSignature;
 
+        // Load-pass gating: the ContentLoadVersion the font sweep last ran at.
+        // Starts below the counter's initial 0 so the very first pass always
+        // runs. Only the font loop is gated — the BF29 rebuild path still needs
+        // the full ReloadChildren/sprite-push work every rebuild.
+        private int _lastFontSweptLoadVersion = -1;
+
         /// <summary>Invalidates the canvas's built sprite/label set so the next
         /// render pass rebuilds it (BF29).</summary>
         public void MarkHierarchyDirty()
@@ -73,6 +79,20 @@ namespace Engine.Core.ECS.Components.UI
 
         public void LoadSprites(ContentManager cm)
         {
+            // Load-pass gating (BF31 residue, mirrors SpriteRenderSystem.LoadSprites):
+            // font loads used to re-run on every BF29 rebuild even when no font
+            // changed. They ride the same scene-scoped SystemsManager.ContentLoadVersion
+            // counter — a rebuild alone no longer re-sweeps every child's font;
+            // only a content change (e.g. a LabelComponent.FontAssetPath change,
+            // which bumps the counter) does. Sprite pushes stay unguarded: the
+            // isSpriteLoaded check makes them idempotent and near-free.
+            var systems = gameObject?.ContextScene?.Systems;
+            int fontVersionAtStart = _lastFontSweptLoadVersion;
+            bool fontSweepDue = systems == null || systems.ContentLoadVersion != fontVersionAtStart;
+            if(fontSweepDue && systems != null)
+                _lastFontSweptLoadVersion = systems.ContentLoadVersion;
+            bool fontLoadFailed = false;
+
             ReloadChildren();
 
             foreach(var child in ChildElements)
@@ -101,7 +121,7 @@ namespace Engine.Core.ECS.Components.UI
                 if(child.gameObject.HasComponent<LabelComponent>())
                 {
                     var label = child.gameObject.GetComponent<LabelComponent>();
-                    if(label != null)
+                    if(label != null && fontSweepDue)
                     {
                         try
                         {
@@ -113,10 +133,18 @@ namespace Engine.Core.ECS.Components.UI
                         catch(Exception ex)
                         {
                             Log.Error($"[UI Error] Failed to load SpriteFont from path '{label.FontAssetPath}': {ex.Message}");
+                            fontLoadFailed = true;
                         }
                     }
                 }
             }
+
+            // A failed load (e.g. content not built yet) must not pin the
+            // version: roll back so the next pass retries instead of skipping
+            // the failed label forever. Successful loads stay (label.Font
+            // keeps them).
+            if(fontLoadFailed && systems != null)
+                _lastFontSweptLoadVersion = fontVersionAtStart;
         }
 
         public void ReloadChildren()

@@ -234,6 +234,9 @@ public sealed class FrontendGame : Game
                     _host.TickUpdate(TargetTickTime);
                     _physicsAccumulator -= TargetTickTime;
                 }
+
+                // Profiler tool: feed the spiral-of-death signal per frame.
+                _host.ReportFixedStepAccumulator(_physicsAccumulator * 1000.0);
             }, captureInput: false);
         }
         catch (Exception exception)

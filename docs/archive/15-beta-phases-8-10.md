@@ -1,6 +1,6 @@
 # 15a — Beta Phases 8–10 detail (accepted 2026-12-10)
 
-Full detail for the items collapsed into [15-beta-todo.md](../15-beta-todo.md) ("Completed Phases 8–10"). Same standing constraints as the BF series: scratch copies for round-trip tests, `Engine/` (`Engine.Core`) decoupled from the editor, no static globals, `MockGame` untouched. Final suite state: `Engine.Tests` **763/763**, `Editor.Backend.Tests` **590/590**.
+Full detail for the items collapsed into [15-beta-todo.md](15-beta-todo.md) ("Completed Phases 8–10"). Same standing constraints as the BF series: scratch copies for round-trip tests, `Engine/` (`Engine.Core`) decoupled from the editor, no static globals, `MockGame` untouched. Final suite state: `Engine.Tests` **763/763**, `Editor.Backend.Tests` **590/590**.
 
 ## Phase 8 — GlobalManager (game-wide, non-scene state)
 

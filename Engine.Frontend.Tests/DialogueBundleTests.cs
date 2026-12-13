@@ -54,7 +54,7 @@ public class DialogueBundleTests
         Assert.Contains("SELF_SOURCES = new Set(['dialogue.save', 'dialogue.row.set', 'dialogue.sampleDatabase'])",
             source, StringComparison.Ordinal);
         Assert.Contains("function portTypesCompatible(", source, StringComparison.Ordinal);
-        Assert.Contains("updateChoiceCount", source, StringComparison.Ordinal);
+        Assert.Contains("lineChoiceOutputs", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -86,14 +86,15 @@ public class DialogueBundleTests
         var directory = Path.Combine(RepositoryRoot, "Editor.Backend", "Graphs", "NodeTypes");
 
         var line = File.ReadAllText(Path.Combine(directory, "dialogue.line.nodetype.yaml"));
-        var choice = File.ReadAllText(Path.Combine(directory, "dialogue.choice.nodetype.yaml"));
         var end = File.ReadAllText(Path.Combine(directory, "dialogue.end.nodetype.yaml"));
 
         Assert.Contains("Id: dialogue.line", line, StringComparison.Ordinal);
-        Assert.Contains("Id: dialogue.choice", choice, StringComparison.Ordinal);
-        Assert.Contains("choiceCount", choice, StringComparison.Ordinal);
         Assert.Contains("Id: dialogue.end", end, StringComparison.Ordinal);
         Assert.Contains("Type: flow", line, StringComparison.Ordinal);
+        // Choices moved onto the line's row: the separate choice node is gone
+        // from the palette and its descriptor ships no more.
+        Assert.False(File.Exists(Path.Combine(directory, "dialogue.choice.nodetype.yaml")),
+            "dialogue.choice.nodetype.yaml should be removed; choices live on the line row now.");
     }
 
     [Fact]
@@ -109,7 +110,7 @@ public class DialogueBundleTests
     }
 
     [Fact]
-    public async Task DialogueSaveStampsChoicePortsAndWritesScalarProperties()
+    public async Task DialogueSaveStampsRowChoicesAsLinePortsAndWritesScalarProperties()
     {
         using var host = new EditorBackendHost(SettingsPath());
         var root = CreateProject(out var scenePath);
@@ -121,7 +122,19 @@ public class DialogueBundleTests
             }),
             "project.open"));
 
-        var rowId = Guid.NewGuid();
+        // The per-choice ports derive from the bound row's Choices list, so the
+        // sample database is created and a row's choices are authored first.
+        await Dispatch(host, "dialogue.sampleDatabase", new { });
+        var rowId = "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9";
+        var setRow = await Dispatch(host, "dialogue.row.set", new
+        {
+            databaseName = "DialogueLines",
+            assetId = rowId,
+            fieldName = "Choices",
+            rawValue = "Yes, No",
+        });
+        Assert.True(setRow.Success, setRow.Error);
+
         var payload = new
         {
             name = "Intro",
@@ -136,7 +149,7 @@ public class DialogueBundleTests
                     y = 10,
                     properties = new
                     {
-                        dataId = rowId.ToString("D"),
+                        dataId = rowId,
                         onEnter = new
                         {
                             targetGameObjectId = Guid.NewGuid().ToString("D"),
@@ -144,14 +157,6 @@ public class DialogueBundleTests
                             methodName = "Refresh",
                         },
                     },
-                },
-                new
-                {
-                    id = "pick",
-                    type = "dialogue.choice",
-                    x = 220,
-                    y = 10,
-                    properties = new { choiceCount = 3, dataId = rowId.ToString("D") },
                 },
                 new
                 {
@@ -164,35 +169,174 @@ public class DialogueBundleTests
             },
             edges = new[]
             {
-                new { from = "start.exec", to = "pick.exec" },
-                new { from = "pick.out2", to = "end.exec" },
+                new { from = "start.choice1", to = "end.exec" },
             },
         };
 
-        var result = await host.Dispatcher.DispatchAsync(new CommandRequest(
-            "dialogue.save",
-            JsonSerializer.SerializeToElement(payload, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            })));
-
+        var result = await Dispatch(host, "dialogue.save", payload);
         Assert.True(result.Success, result.Error);
+
         var relativePath = result.Output.GetProperty("relativePath").GetString();
         Assert.False(string.IsNullOrWhiteSpace(relativePath));
 
         var fullPath = Path.Combine(root, relativePath!.Replace('/', Path.DirectorySeparatorChar));
         var text = File.ReadAllText(fullPath);
         Assert.Contains("DatabaseName: DialogueLines", text, StringComparison.Ordinal);
-        Assert.Contains(rowId.ToString("D"), text, StringComparison.Ordinal);
+        Assert.Contains(rowId, text, StringComparison.Ordinal);
         Assert.Contains("methodName: Refresh", text, StringComparison.Ordinal);
+        Assert.Contains("start.choice1", text, StringComparison.Ordinal);
         Assert.DoesNotContain("ValueKind", text, StringComparison.Ordinal);
 
         var graph = GraphSerializer.Load(fullPath);
-        var choice = graph.FindNode("pick");
-        Assert.NotNull(choice);
-        Assert.Equal(3, choice!.Outputs.Count(port => port.Id.StartsWith("out", StringComparison.Ordinal)));
-        Assert.Equal("flow", choice.FindPort(NodePortDirection.Output, "out2")!.Type);
-        Assert.True(choice.Inputs.Any(port => port.Id == "exec" && port.IsFlow));
+        var line = graph.FindNode("start");
+        Assert.NotNull(line);
+        var choice0 = line!.FindPort(NodePortDirection.Output, "choice0");
+        var choice1 = line.FindPort(NodePortDirection.Output, "choice1");
+        Assert.NotNull(choice0);
+        Assert.NotNull(choice1);
+        Assert.Equal("Yes", choice0!.Name);
+        Assert.Equal("No", choice1!.Name);
+        Assert.Equal("flow", choice1.Type);
+        Assert.True(line.Inputs.Any(port => port.Id == "exec" && port.IsFlow));
+        Assert.True(line.Outputs.Any(port => port.Id == "row" && !port.IsFlow));
+    }
+
+    [Fact]
+    public async Task DialogueOpenMigratesLegacyChoiceNodesIntoRowChoices()
+    {
+        using var host = new EditorBackendHost(SettingsPath());
+        var root = CreateProject(out var scenePath);
+        host.EventBus.Publish(new EditorEvent(
+            EditorEventTypes.ProjectOpened,
+            JsonSerializer.SerializeToElement(ProjectInfo(root, scenePath), new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            }),
+            "project.open"));
+
+        await Dispatch(host, "dialogue.sampleDatabase", new { });
+
+        // A pre-migration graph: line → dialogue.choice (2 branches) → ends.
+        // Legacy choice nodes stored no per-branch text, so the migration
+        // appends blank choices and rewires each out{i} edge by index.
+        var legacyPath = Path.Combine(root, "Content", "Assets", "Graphs", "Legacy.graph");
+        Directory.CreateDirectory(Path.GetDirectoryName(legacyPath)!);
+        var rowId = "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9";
+        await File.WriteAllTextAsync(legacyPath, $$"""
+            Version: 1
+            Name: Legacy
+            DatabaseName: DialogueLines
+            Nodes:
+            - Id: start
+              Type: dialogue.line
+              X: 10
+              Y: 10
+              Inputs:
+              - Id: exec
+                Name: Exec
+                Type: flow
+              Outputs:
+              - Id: exec
+                Name: Exec
+                Type: flow
+              - Id: row
+                Name: Row
+                Type: data:string
+              Properties:
+                dataId: {{rowId}}
+            - Id: pick
+              Type: dialogue.choice
+              X: 220
+              Y: 10
+              Inputs:
+              - Id: exec
+                Name: Exec
+                Type: flow
+              Outputs:
+              - Id: out0
+                Name: Choice 1
+                Type: flow
+              - Id: out1
+                Name: Choice 2
+                Type: flow
+              Properties:
+                choiceCount: 2
+                dataId: {{rowId}}
+            - Id: left
+              Type: dialogue.end
+              X: 430
+              Y: 0
+              Inputs:
+              - Id: exec
+                Name: Exec
+                Type: flow
+              Outputs: []
+              Properties: {}
+            - Id: right
+              Type: dialogue.end
+              X: 430
+              Y: 120
+              Inputs:
+              - Id: exec
+                Name: Exec
+                Type: flow
+              Outputs: []
+              Properties: {}
+            Edges:
+            - From: start.exec
+              To: pick.exec
+            - From: pick.out0
+              To: left.exec
+            - From: pick.out1
+              To: right.exec
+            """);
+
+        var firstOpen = await Dispatch(host, "dialogue.open", new { path = "Content/Assets/Graphs/Legacy.graph" });
+        Assert.True(firstOpen.Success, firstOpen.Error);
+
+        var graph = GraphSerializer.Load(legacyPath);
+        Assert.DoesNotContain(graph.Nodes, node => string.Equals(node.TypeId, "dialogue.choice", StringComparison.OrdinalIgnoreCase));
+        var line = graph.FindNode("start");
+        Assert.NotNull(line);
+        Assert.NotNull(line!.FindPort(NodePortDirection.Output, "choice0"));
+        Assert.NotNull(line.FindPort(NodePortDirection.Output, "choice1"));
+        Assert.Contains(graph.Edges, edge => edge.FromNode == "start" && edge.FromPort == "choice0" && edge.ToNode == "left");
+        Assert.Contains(graph.Edges, edge => edge.FromNode == "start" && edge.FromPort == "choice1" && edge.ToNode == "right");
+        // The conversion is reported, including the dropped prompt-row property.
+        Assert.Contains("choiceMigration", firstOpen.Output.GetRawText(), StringComparison.Ordinal);
+
+        // The migrated choices landed on the bound row.
+        var rowSchema = await Dispatch(host, "dialogue.rowSchema", new
+        {
+            databaseName = "DialogueLines",
+            assetId = rowId,
+        });
+        Assert.True(rowSchema.Success, rowSchema.Error);
+        Assert.Contains("\"Choices\"", rowSchema.Output.GetRawText(), StringComparison.Ordinal);
+
+        // Idempotent: the second open re-runs the migration against the
+        // already-migrated files — the graph and database bytes are unchanged
+        // and no new migration warnings appear.
+        var graphBefore = await File.ReadAllTextAsync(legacyPath);
+        var databaseBefore = await File.ReadAllTextAsync(
+            Path.Combine(root, "Content", "Assets", "Databases", "DialogueLines.database"));
+        var secondOpen = await Dispatch(host, "dialogue.open", new { path = "Content/Assets/Graphs/Legacy.graph" });
+        Assert.True(secondOpen.Success, secondOpen.Error);
+        Assert.DoesNotContain("choiceMigration", secondOpen.Output.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(graphBefore, await File.ReadAllTextAsync(legacyPath));
+        Assert.Equal(databaseBefore, await File.ReadAllTextAsync(
+            Path.Combine(root, "Content", "Assets", "Databases", "DialogueLines.database")));
+    }
+
+    private static async Task<CommandResult> Dispatch(EditorBackendHost host, string commandId, object payload)
+    {
+        var result = await host.Dispatcher.DispatchAsync(new CommandRequest(
+            commandId,
+            JsonSerializer.SerializeToElement(payload, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            })));
+        return result;
     }
 
     private static string SettingsPath()

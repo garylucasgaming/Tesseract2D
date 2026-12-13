@@ -2132,6 +2132,55 @@ input[type="text"]:focus {
   line-height: 1.5;
 }
 
+/* Runtime console row (debug tools plan, Tool 5): toggle + command input
+   routed through the backend console.exec bridge. */
+.console-tool .console-runtime {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.console-tool .console-runtime-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.console-tool .console-runtime-toggle span {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.console-tool .console-runtime-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.72);
+  font: inherit;
+  outline: none;
+}
+
+.console-tool .console-runtime-input:focus {
+  border-color: var(--t2d-cyan);
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+.console-tool .console-runtime-input:disabled {
+  opacity: 0.55;
+}
+
+.console-tool .console-runtime-note {
+  margin: 0;
+  font-size: 9px;
+}
 .fps-counter {
   display: inline-flex;
   align-items: baseline;
@@ -2242,6 +2291,34 @@ input[type="text"]:focus {
   border-radius: 7px;
   background: color-mix(in srgb, var(--neon-red) 8%, transparent);
   line-height: 1.4;
+}
+
+/* Component card order segmented control (A→Z / Added ↑ / Added ↓). */
+.inspector-sort {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inspector-sort-option {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.65);
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.inspector-sort-option.active {
+  color: var(--t2d-text-primary);
+  border-color: var(--neon-purple);
+  background: color-mix(in srgb, var(--neon-purple) 18%, transparent);
+  font-weight: 700;
 }
 
 .inspector-cards {
@@ -2627,6 +2704,65 @@ input[type="text"]:focus {
   color: var(--t2d-text-muted);
   font-size: 10px;
   letter-spacing: 0.04em;
+}
+
+/* Tag-chip editor for string-element collections (StateComponent.States). */
+.inspector-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.inspector-chip {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(36, 230, 255, 0.08);
+}
+
+.inspector-chip-name {
+  padding: 2px 6px;
+  color: var(--t2d-text-primary);
+  background: transparent;
+  border: none;
+  font: inherit;
+  font-size: 10px;
+  cursor: default;
+  outline: none;
+}
+
+.inspector-chip-remove {
+  padding: 2px 5px;
+  color: var(--t2d-text-muted);
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.inspector-chip-remove:hover:not(:disabled) {
+  color: var(--t2d-text-primary);
+  background: rgba(255, 64, 96, 0.18);
+}
+
+.inspector-chip-remove:disabled,
+.inspector-chip-name:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.inspector-chip-rename {
+  width: 90px;
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+.inspector-chip-input {
+  max-width: 220px;
 }
 
 .inspector-field input,
@@ -4160,6 +4296,77 @@ input[type="text"]:focus {
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* EyeDropper fallback (no native WebView EyeDropper): a frozen one-shot screen
+   snapshot shown in a small modal; clicking the preview samples the snapshot
+   through the backend eyedropper.* commands. */
+.color-picker-eyedropper-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 4, 22, 0.72);
+  cursor: crosshair;
+}
+
+.color-picker-eyedropper-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(92vw, 960px);
+  max-height: 88vh;
+  padding: 10px 12px;
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.96);
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+.color-picker-eyedropper-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.color-picker-eyedropper-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 64vh;
+  border: 1px solid var(--border-muted);
+  cursor: crosshair;
+}
+
+.color-picker-eyedropper-note {
+  margin: 0;
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+}
+
+.color-picker-eyedropper-close,
+.color-picker-eyedropper-retry {
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--t2d-border-active);
+  border-radius: 6px;
+  color: var(--t2d-text-primary);
+  background: color-mix(in srgb, var(--t2d-cyan) 10%, transparent);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.color-picker-eyedropper-close:hover,
+.color-picker-eyedropper-retry:hover {
+  background: color-mix(in srgb, var(--t2d-cyan) 18%, transparent);
+  box-shadow: var(--t2d-glow-cyan);
 }
 
 @media (max-width: 900px) {
@@ -6587,3 +6794,804 @@ input[type="number"] {
 .sg-rename-input:focus {
   outline: none;
 }
+
+/* Profiler tool — every rule is scoped to the stable tool id. */
+.profiler-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+/* The sections table can list every instrumented system, so only the table
+   scrolls: the RECORDING toggle and frame summary stay pinned at the top of
+   even the smallest initial tool window. */
+.profiler-tool .profiler-controls,
+.profiler-tool .profiler-frames,
+.profiler-tool > .muted,
+.profiler-tool > .inspector-error {
+  flex-shrink: 0;
+}
+
+.profiler-tool .profiler-sections-scroll {
+  flex: 1 1 auto;
+  min-height: 80px;
+  overflow-y: auto;
+}
+
+.profiler-tool .profiler-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.profiler-tool .profiler-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.profiler-tool .profiler-frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 11px;
+}
+
+.profiler-tool .profiler-sections {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.profiler-tool .profiler-sections th,
+.profiler-tool .profiler-sections td {
+  padding: 3px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--t2d-border);
+  color: var(--t2d-text-primary);
+}
+
+.profiler-tool .profiler-sections th {
+  color: var(--t2d-text-muted);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  /* Opaque enough to hide rows scrolling beneath the pinned header. */
+  background: rgba(8, 4, 22, 0.92);
+  padding: 0;
+  border-bottom: none;
+}
+
+.profiler-tool .profiler-sections .profiler-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 3px 8px;
+  border: none;
+  border-bottom: 1px solid var(--t2d-border);
+  background: transparent;
+  color: var(--t2d-text-muted);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profiler-tool .profiler-sections .profiler-sort:hover {
+  color: var(--t2d-text-primary);
+}
+
+.profiler-tool .profiler-sections .profiler-sort.is-active {
+  color: var(--t2d-cyan);
+}
+
+.profiler-tool .profiler-sections .profiler-sort-arrow {
+  min-width: 10px;
+  font-size: 8px;
+}
+
+.profiler-tool .profiler-sections .profiler-name {
+  color: var(--t2d-cyan);
+}
+
+/* Test Runner tool — every rule is scoped to the stable tool id. */
+.test-runner-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.test-runner-tool .test-runner-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.test-runner-tool .test-runner-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.test-runner-tool .test-runner-run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 11px;
+}
+
+.test-runner-tool .test-runner-projects {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.test-runner-tool .test-runner-project {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 8px;
+  border: 1px solid var(--t2d-border);
+  font-size: 11px;
+  color: var(--t2d-text-primary);
+}
+
+.test-runner-tool .test-runner-project-name {
+  color: var(--t2d-cyan);
+}
+
+.test-runner-tool .test-runner-failures ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--t2d-text-primary);
+}
+
+.test-runner-tool .test-runner-output {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--t2d-border);
+  font-size: 11px;
+  max-height: 220px;
+  overflow: auto;
+  color: var(--t2d-text-primary);
+  white-space: pre-wrap;
+}
+/* ---- Chiptune tool (Phase 4b-2) ---- */
+.chip-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+}
+
+.chip-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip-toolbar-gap {
+  width: 10px;
+}
+
+.chip-file-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+}
+
+.chip-save-name {
+  width: 140px;
+}
+
+.chip-song-path {
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+}
+
+.chip-number,
+.chip-text {
+  width: 76px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  color: var(--t2d-text-primary);
+  font-size: 11px;
+  padding: 1px 4px;
+}
+
+.chip-text {
+  width: 140px;
+}
+
+.chip-message {
+  font-size: 11px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+}
+
+.chip-error {
+  color: var(--danger-text);
+  border-color: var(--danger-text);
+}
+
+.chip-status {
+  color: var(--t2d-cyan);
+}
+
+.chip-empty {
+  color: var(--t2d-text-muted);
+  font-size: 12px;
+  padding: 12px;
+}
+
+.chip-columns {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.chip-left {
+  width: 290px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chip-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.chip-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chip-panel h3 {
+  margin: 0;
+  font-size: 12px;
+  color: var(--t2d-cyan);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.chip-channel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chip-channel-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chip-channel-list li.is-selected .chip-channel-label,
+.chip-channel-list li.is-selected .chip-channel-index {
+  color: var(--t2d-cyan);
+}
+
+.chip-channel-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: var(--t2d-text-primary);
+  font-size: 11px;
+  text-align: left;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.chip-channel-name input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  color: var(--t2d-text-primary);
+  font-size: 11px;
+  padding: 1px 4px;
+}
+
+.chip-channel-index {
+  color: var(--t2d-text-muted);
+  min-width: 16px;
+}
+
+.chip-channel-remove {
+  background: transparent;
+  border: none;
+  color: var(--t2d-text-muted);
+  cursor: pointer;
+}
+
+.chip-channel-remove:hover {
+  color: var(--danger-text);
+}
+
+.chip-waveform {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.chip-waveform button {
+  font-size: 11px;
+  padding: 2px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  color: var(--t2d-text-primary);
+  cursor: pointer;
+}
+
+.chip-waveform button.is-active {
+  border-color: var(--t2d-cyan);
+  color: var(--t2d-cyan);
+}
+
+.chip-group {
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  margin: 0;
+  padding: 4px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chip-group legend {
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+  padding: 0 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.chip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--t2d-text-muted);
+}
+
+.chip-row > span:first-child {
+  min-width: 78px;
+}
+
+.chip-row-value {
+  min-width: 34px;
+  color: var(--t2d-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-row select {
+  flex: 1;
+}
+
+.chip-add-effect {
+  align-self: flex-start;
+  font-size: 11px;
+  padding: 2px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  color: var(--t2d-text-primary);
+  cursor: pointer;
+}
+
+/* Effect slots (shared with the Mixer tool). */
+.effect-slot {
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.effect-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.effect-slot-index {
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+}
+
+.effect-slot-type {
+  flex: 1;
+  font-size: 11px;
+}
+
+.effect-slot-remove {
+  background: transparent;
+  border: none;
+  color: var(--t2d-text-muted);
+  cursor: pointer;
+}
+
+.effect-slot-remove:hover {
+  color: var(--danger-text);
+}
+
+.effect-slot-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.effect-slot-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--t2d-text-muted);
+}
+
+.effect-slot-field-input {
+  width: 68px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  color: var(--t2d-text-primary);
+  font-size: 11px;
+  padding: 1px 4px;
+}
+
+/* Pattern bar + piano roll. */
+.chip-pattern-bar,
+.chip-roll-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip-pattern-hint {
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+}
+
+.chip-roll-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-panel);
+}
+
+.chip-roll {
+  display: flex;
+  flex-direction: column;
+}
+
+.chip-roll-row {
+  display: flex;
+  height: 16px;
+}
+
+.chip-roll-row.chip-roll-head {
+  height: 18px;
+}
+
+.chip-roll-label {
+  width: 40px;
+  flex-shrink: 0;
+  font-size: 9px;
+  line-height: 16px;
+  text-align: right;
+  padding-right: 4px;
+  color: var(--t2d-text-primary);
+  background: var(--bg-input);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.chip-roll-label.is-black {
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--t2d-text-muted);
+}
+
+.chip-roll-stepnum {
+  width: 26px;
+  flex-shrink: 0;
+  font-size: 9px;
+  color: var(--t2d-text-muted);
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+
+.chip-roll-stepnum.is-active {
+  color: var(--t2d-cyan);
+  font-weight: bold;
+}
+
+.chip-roll-cell {
+  width: 26px;
+  flex-shrink: 0;
+  height: 100%;
+  font-size: 8px;
+  line-height: 1;
+  background: transparent;
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  color: var(--t2d-cyan);
+  cursor: pointer;
+  padding: 0;
+}
+
+.chip-roll-cell.is-black {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.chip-roll-cell.is-note {
+  background: var(--t2d-cyan);
+  color: var(--bg-input);
+}
+
+.chip-roll-cell.is-off {
+  background: var(--danger-text);
+}
+
+.chip-roll-cell.is-selected {
+  outline: 1px solid var(--t2d-amber, #ffb84d);
+  outline-offset: -1px;
+}
+
+.chip-roll-cell.is-cursor {
+  box-shadow: inset 2px 0 0 var(--t2d-cyan);
+}
+
+/* FL-style keyboard strip. */
+.chip-keyboard-scroll {
+  overflow-x: auto;
+}
+
+.chip-keyboard {
+  position: relative;
+  height: 88px;
+}
+
+.chip-key {
+  position: absolute;
+  top: 0;
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  padding: 0;
+}
+
+.chip-key-white {
+  width: 34px;
+  height: 88px;
+  background: #d8d8e0;
+  border-radius: 0 0 3px 3px;
+}
+
+.chip-key-white.is-active {
+  background: var(--t2d-cyan);
+}
+
+.chip-key-black {
+  width: 20px;
+  height: 54px;
+  background: #16121f;
+  border-radius: 0 0 3px 3px;
+  z-index: 1;
+}
+
+.chip-key-black.is-active {
+  background: var(--t2d-cyan);
+}
+
+.chip-export .chip-export-result {
+  font-size: 11px;
+  color: var(--t2d-text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ---- Mixer tool (Phase 4b-2) ---- */
+.mixer-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+}
+
+.mixer-buses {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.mixer-bus {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mixer-bus-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mixer-bus-index {
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+  min-width: 18px;
+}
+
+.mixer-bus-name {
+  flex: 1;
+  max-width: 220px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  color: var(--t2d-text-primary);
+  font-size: 12px;
+  padding: 2px 6px;
+}
+
+.mixer-bus-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--t2d-text-muted);
+}
+
+.mixer-bus-remove {
+  background: transparent;
+  border: none;
+  color: var(--t2d-text-muted);
+  cursor: pointer;
+}
+
+.mixer-bus-remove:hover {
+  color: var(--danger-text);
+}
+
+.mixer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--t2d-text-muted);
+}
+
+.mixer-row > span:first-child {
+  min-width: 92px;
+}
+
+.mixer-row select {
+  flex: 1;
+  max-width: 220px;
+}
+
+.mixer-send {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mixer-send .mixer-row {
+  flex: 1;
+}
+
+.mixer-send-remove {
+  background: transparent;
+  border: none;
+  color: var(--t2d-text-muted);
+  cursor: pointer;
+}
+
+.mixer-send-remove:hover {
+  color: var(--danger-text);
+}
+
+/* Project Settings tool: reuses the preference form classes above for the
+   toolbar/scroll/fieldset/row layout; it only needs its own surface treatment
+   and the read-only static value style. */
+.project-settings-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 12px;
+  overflow: hidden;
+  background: linear-gradient(145deg, var(--t2d-surface-start), var(--t2d-surface-end));
+}
+
+.project-settings-tool ::selection {
+  color: var(--t2d-canvas);
+  background: var(--t2d-cyan);
+}
+
+.project-settings-tool :focus-visible {
+  outline: 1px solid var(--t2d-cyan);
+  outline-offset: 1px;
+}
+
+.project-settings-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.project-settings-static {
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+

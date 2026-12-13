@@ -15,8 +15,9 @@ public class BuiltInToolManifestTests
     {
         "hierarchy", "database", "tilemap", "inspector", "console", "input-actions", "assets",
         "preferences", "sprite-editor", "scripts", "managers-systems", "build", "curve-editor",
-        "timeline-editor", "graph-editor", "noise-editor", "dialogue-editor", "animation-tree",
-        "shader-preview", "juicefx", "tool-wizard", "scene-graph",
+        "timeline-editor", "noise-editor", "dialogue-editor", "animation-tree",
+        "juicefx", "tool-wizard", "scene-graph", "profiler", "test-runner",
+        "chiptune", "mixer", "project-settings",
     };
 
     [Fact]
@@ -57,6 +58,7 @@ public class BuiltInToolManifestTests
     [InlineData("curve-editor")]
     [InlineData("timeline-editor")]
     [InlineData("tool-wizard")]
+    [InlineData("project-settings")]
     public void BuiltInManifestLoadsWithValidApiVersion(string id)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -83,8 +85,10 @@ public class BuiltInToolManifestTests
     [InlineData("curve-editor", 860, 520)]
     [InlineData("timeline-editor", 900, 560)]
     [InlineData("noise-editor", 960, 600)]
-    [InlineData("shader-preview", 860, 560)]
     [InlineData("juicefx", 1100, 640)]
+    [InlineData("chiptune", 960, 600)]
+    [InlineData("mixer", 860, 560)]
+    [InlineData("project-settings", 760, 640)]
     public void SizedBuiltInsDeclareTheirPracticalDefaultGeometry(string id, int width, int height)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -363,7 +367,6 @@ public class BuiltInToolManifestTests
             ["database"] = "Content",
             ["input-actions"] = "Content",
             ["curve-editor"] = "Graph",
-            ["graph-editor"] = "Graph",
             ["noise-editor"] = "Graph",
             ["timeline-editor"] = "Graph",
             ["animation-tree"] = "Graph",
@@ -372,12 +375,16 @@ public class BuiltInToolManifestTests
             ["managers-systems"] = "Systems",
             ["scripts"] = "Systems",
             ["console"] = "Systems",
+            ["profiler"] = "Debugging",
+            ["test-runner"] = "Debugging",
             ["preferences"] = "Utilities",
             ["build"] = "Utilities",
+            ["project-settings"] = "Utilities",
             ["tool-wizard"] = "Utilities",
-            ["shader-preview"] = "Content",
             ["juicefx"] = "Graph",
             ["scene-graph"] = "Graph",
+            ["chiptune"] = "Content",
+            ["mixer"] = "Content",
         };
 
         foreach (var manifest in LoadBuiltIns())

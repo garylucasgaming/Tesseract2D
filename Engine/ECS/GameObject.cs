@@ -479,6 +479,29 @@ namespace Engine.Core.ECS
             ContextScene.Entities.RemoveEntity(this);
         }
 
+        /// <summary>
+        /// Bare-delete teardown (used by <see cref="EntityManager.RemoveEntity"/>
+        /// for editor hierarchy deletes and list-item despawns that bypass
+        /// <see cref="Destroy"/>): fire <c>OnDestroy</c> on this object's own
+        /// components — unhooking fixture delegates and other external
+        /// subscriptions — without recursing into children or touching the
+        /// hierarchy/registry. Uses the same guard as the Destroy cascade, so
+        /// a Destroy-driven <c>RemoveEntity</c> (which already ran step 3 of
+        /// the cascade) bails instead of firing <c>OnDestroy</c> twice.
+        /// </summary>
+        public void TeardownOwnComponents()
+        {
+            if(_isDestroyed)
+                return;
+
+            _isDestroyed = true;
+
+            foreach(var component in Components.Values)
+            {
+                component.OnDestroy();
+            }
+        }
+
 
 
     }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 // Fixed category grouping order; unknown categories follow alphabetically.
-const CATEGORY_ORDER = ['Content', 'Graph', 'Systems', 'Utilities', 'General'];
+const CATEGORY_ORDER = ['Content', 'Graph', 'Systems', 'Debugging', 'Utilities', 'General'];
 
 function categoryOf(tool) {
   return tool.category || 'General';

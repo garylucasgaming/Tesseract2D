@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
@@ -5,6 +8,8 @@ using Editor.Backend.Scenes;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Systems;
+using Engine.Core.Runtime;
+using Engine.Core.Serialization;
 
 namespace Editor.Backend.Audio;
 
@@ -55,6 +60,14 @@ public static class AudioCommands
                 Array.Empty<string>(),
                 "scene:read"),
             (_, _) => Serialize(StopPreview(session)));
+
+        catalog.Register(
+            CreateMetadata(
+                "audio.buses",
+                "List Mixer Buses",
+                Array.Empty<string>(),
+                "files:read"),
+            (_, _) => Serialize(ListBuses(session)));
     }
 
     /// <summary>
@@ -121,6 +134,35 @@ public static class AudioCommands
             .FirstOrDefault();
     }
 
+    /// <summary>
+    /// Bus names for the Inspector's AudioComponent.Bus dropdown, sourced from
+    /// the project's AudioMixer asset (ProjectManifest.AudioMixer, a
+    /// project-relative <c>.mixer</c> YAML path). "Master" always comes first —
+    /// it is the implicit fallback for projects with no mixer asset (empty
+    /// list, since the loaded mixer itself always carries Master). Read-only:
+    /// like previews, the dispatcher never marks the scene dirty.
+    /// </summary>
+    private static MixerBusesDto ListBuses(EditorSceneSession session)
+    {
+        var manifest = session.RequireProjectManifest();
+        var mixerPath = manifest.AudioMixer;
+        if (!string.IsNullOrWhiteSpace(mixerPath))
+        {
+            var rootPath = session.RequireProjectRootPath();
+            var absolutePath = Path.Combine(
+                rootPath,
+                mixerPath.Replace('/', Path.DirectorySeparatorChar));
+            var mixer = AudioMixerSerializer.Load(absolutePath);
+            if (mixer is not null)
+            {
+                return new MixerBusesDto(
+                    mixer.Buses.Select(bus => bus.Name).ToArray());
+            }
+        }
+
+        return new MixerBusesDto(new[] { AudioMixer.MasterBusName });
+    }
+
     private static CommandMetadata CreateMetadata(
         string id,
         string title,
@@ -150,6 +192,12 @@ public static class AudioCommands
         public string? ComponentTypeName { get; set; }
     }
 }
+
+/// <summary>
+/// Result of <c>audio.buses</c>: bus names of the project's AudioMixer asset
+/// (Master first; the implicit Master-only list when the project has no mixer).
+/// </summary>
+public sealed record MixerBusesDto(IReadOnlyList<string> Buses);
 
 /// <summary>
 /// Result of <c>audio.preview</c>/<c>audio.stopPreview</c>: the previewed entity

@@ -135,6 +135,40 @@ public sealed class SceneGraphToolServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GameObjectNodesCarryParentIdAndDirectChildCount()
+    {
+        // The hierarchy-collapse work feeds the graph tool's client-side
+        // parent/child walk straight from the projection: Stress scene = 70
+        // roots × (self + 2 children), so every root carries two direct
+        // children and every child links back to its root by node id.
+        _session.Activate(StressScenePath);
+
+        var result = await _dispatcher.DispatchAsync(new CommandRequest("scenegraph.list", System.Text.Json.JsonSerializer.SerializeToElement(new { })));
+        Assert.True(result.Success, result.Message);
+
+        var gameObjects = result.Output.GetProperty("nodes").EnumerateArray().ToArray()
+            .Where(node => node.GetProperty("kind").GetString() == "gameObject").ToArray();
+        var roots = gameObjects.Where(node => node.GetProperty("name").GetString()!.StartsWith("Root", StringComparison.Ordinal)).ToArray();
+        var children = gameObjects.Where(node => node.GetProperty("name").GetString()!.StartsWith("Child", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(70, roots.Length);
+        Assert.Equal(140, children.Length);
+        Assert.All(roots, root =>
+        {
+            Assert.Empty(root.GetProperty("parentId").GetString()!);
+            Assert.Equal(2, root.GetProperty("childCount").GetInt32());
+        });
+        Assert.All(children, child =>
+        {
+            var parentId = child.GetProperty("parentId").GetString()!;
+            Assert.Matches("^go:[0-9a-f-]{36}$", parentId);
+            var parent = Assert.Single(gameObjects, node => node.GetProperty("id").GetString() == parentId);
+            Assert.StartsWith("Root", parent.GetProperty("name").GetString(), StringComparison.Ordinal);
+            Assert.Equal(0, child.GetProperty("childCount").GetInt32());
+        });
+    }
+
+    [Fact]
     public async Task CommandMetadataIsStrictlyReadOnly()
     {
         // Phase 1 is a read-only projection: no mutation flag, no undo entries,

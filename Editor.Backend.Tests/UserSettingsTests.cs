@@ -29,6 +29,33 @@ public class UserSettingsTests
     }
 
     [Fact]
+    public async Task PersistedBuiltInToolIdsExtendTheCanonicalGateForManifestTools()
+    {
+        // The host seeds the gate with every loaded built-in manifest id, so a
+        // non-workspace built-in like project-settings keeps its window
+        // placement across restarts; project-local ids stay unpersisted.
+        var settingsPath = Path.Combine(Path.GetTempPath(), $"t2d-settings-persisted-ids-{Guid.NewGuid():N}.json");
+        var service = new UserSettingsService(settingsPath, new[] { "project-settings" });
+        await service.SaveAsync(new UserSettingsDto
+        {
+            OpenBuiltInToolIds = new List<string> { "project-settings", "project.bespoke" },
+            WindowGeometryById = new Dictionary<string, WindowGeometryDto>
+            {
+                ["project-settings"] = new WindowGeometryDto(30, 40, 760, 640),
+                ["project.bespoke"] = new WindowGeometryDto(1, 2, 3, 4),
+            },
+        });
+
+        var loaded = await service.LoadAsync();
+
+        Assert.Equal(new[] { "project-settings" }, loaded.OpenBuiltInToolIds);
+        Assert.Equal(
+            new WindowGeometryDto(30, 40, 760, 640),
+            loaded.WindowGeometryById["project-settings"]);
+        Assert.DoesNotContain("project.bespoke", loaded.WindowGeometryById.Keys, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task SchemaTwoSettingsLoadWithNoThemeColorsUsesEmptyOverrideMap()
     {
         var settingsPath = Path.Combine(Path.GetTempPath(), $"t2d-settings-v2-theme-{Guid.NewGuid():N}.json");

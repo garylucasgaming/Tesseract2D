@@ -128,36 +128,54 @@ public sealed class NoiseToolService
     /// Rasterizes one preview PNG (see <see cref="NoisePreviewRenderer"/>) and
     /// returns it as a data URL the React preview panel can display directly.
     /// The preview is driven either by a saved <c>.noise</c> path or by the
-    /// inline editing document, so the panel can re-preview unsaved edits;
-    /// inline graphs must still satisfy the root-output contract. Curve
-    /// references resolve through the host engine context, exactly as they do
-    /// at runtime.
+    /// inline editing document, so the panel can re-preview unsaved edits.
+    /// Curve references resolve through the host engine context, exactly as
+    /// they do at runtime.
     /// </summary>
+    /// <remarks>
+    /// An invalid graph (broken root-output contract, broken curve reference,
+    /// unevaluable node) is a normal mid-editing state — the panel just dropped
+    /// a node it has not wired yet — so failures come back as
+    /// <see cref="NoisePreviewDto.Error"/> instead of a thrown exception. A
+    /// thrown command failure would also emit <c>CommandFailed</c>, pushing an
+    /// event broadcast through the bridge on every failed re-preview; see
+    /// docs/10-known-issues.md for why that surface must stay quiet.
+    /// </remarks>
     public NoisePreviewDto Preview(NoisePreviewRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        NodeGraph graph;
-        string? relativePath = null;
-        if (request.Graph is not null)
-        {
-            graph = _graphs.BuildGraph(request.Graph);
-            NoiseGraph.ValidateRootOutput(graph, string.IsNullOrWhiteSpace(graph.Name) ? "preview" : graph.Name);
-        }
-        else if (!string.IsNullOrWhiteSpace(request.Path))
-        {
-            var fullPath = ResolveNoiseFile(request.Path!, mustExist: true);
-            graph = NoiseGraphSerializer.Load(fullPath);
-            relativePath = Path.GetRelativePath(_session.RequireProjectRootPath(), fullPath).Replace('\\', '/');
-        }
-        else
+        if (request.Graph is null && string.IsNullOrWhiteSpace(request.Path))
         {
             throw new ArgumentException("Preview needs a .noise path or an inline graph document.", nameof(request));
         }
 
+        NodeGraph graph;
+        string? relativePath = null;
+        try
+        {
+            if (request.Graph is not null)
+            {
+                graph = _graphs.BuildGraph(request.Graph);
+                NoiseGraph.ValidateRootOutput(graph, string.IsNullOrWhiteSpace(graph.Name) ? "preview" : graph.Name);
+            }
+            else
+            {
+                var fullPath = ResolveNoiseFile(request.Path!, mustExist: true);
+                graph = NoiseGraphSerializer.Load(fullPath);
+                relativePath = Path.GetRelativePath(_session.RequireProjectRootPath(), fullPath).Replace('\\', '/');
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or FileNotFoundException)
+        {
+            return UnableToPreview(exception.Message);
+        }
+
         var parameters = request.FromRequest();
-        var raster = NoisePreviewRenderer.Render(graph, parameters, _session.RequireEngineContext());
-        return new NoisePreviewDto(
+        try
+        {
+            var raster = NoisePreviewRenderer.Render(graph, parameters, _session.RequireEngineContext());
+            return new NoisePreviewDto(
             "data:image/png;base64," + Convert.ToBase64String(raster.PngBytes),
             raster.Width,
             raster.Height,
@@ -170,7 +188,28 @@ public sealed class NoiseToolService
             parameters.FogAlpha,
             request.Graph is not null ? "inline" : "path",
             relativePath);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
+        {
+            return UnableToPreview(exception.Message);
+        }
     }
+
+    private static NoisePreviewDto UnableToPreview(string reason)
+        => new(
+            string.Empty,
+            0,
+            0,
+            "none",
+            0f,
+            0f,
+            0f,
+            0f,
+            0,
+            0f,
+            "error",
+            null,
+            $"Unable to preview: {reason}");
 
     private GraphSummaryDto ToSummary(string rootPath, FileInfo file)
     {
@@ -279,7 +318,14 @@ public sealed class NoiseToolService
     }
 }
 
-/// <summary>Result of <c>noise.preview</c>: the rendered PNG as a data URL plus the resolved parameters.</summary>
+/// <summary>
+/// Result of <c>noise.preview</c>: the rendered PNG as a data URL plus the
+/// resolved parameters. <see cref="Error"/> is null for a rendered preview;
+/// when the graph cannot be previewed (root-output contract broken, curve
+/// reference missing, node unevaluable) it carries the reason and
+/// <see cref="ImageDataUrl"/> is empty — a normal mid-editing state, not a
+/// command failure, so no <c>CommandFailed</c> event is emitted.
+/// </summary>
 public sealed record NoisePreviewDto(
     string ImageDataUrl,
     int Width,
@@ -292,7 +338,8 @@ public sealed record NoisePreviewDto(
     int Slices,
     float FogAlpha,
     string Source,
-    string? RelativePath);
+    string? RelativePath,
+    string? Error = null);
 
 /// <summary>Command input for <c>noise.preview</c>.</summary>
 public sealed class NoisePreviewRequest

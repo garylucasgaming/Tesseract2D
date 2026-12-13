@@ -108,10 +108,23 @@ public static class ToolCommands
             });
     }
 
+    /// <summary>
+    /// Tools temporarily withheld from tools.list (the feed for the ALL TOOLS
+    /// palette and the pinned strip) while they are not yet in a usable state.
+    /// Hidden tools stay registered and openable via tools.open, and their
+    /// tool.json / React bodies are untouched; remove the id here to re-list it.
+    /// </summary>
+    private static readonly HashSet<string> HiddenToolIds = new(StringComparer.Ordinal)
+    {
+        "chiptune",
+    };
+
     private static IReadOnlyList<ToolManifestDto> ListTools(ToolRegistry registry, ToolSession session)
     {
         var windows = session.ListWindows().ToDictionary(window => window.Id, StringComparer.Ordinal);
-        return Array.AsReadOnly(registry.Manifests.Select(manifest =>
+        return Array.AsReadOnly(registry.Manifests
+            .Where(manifest => !HiddenToolIds.Contains(manifest.Id))
+            .Select(manifest =>
         {
             windows.TryGetValue(manifest.Id, out var window);
             return manifest with

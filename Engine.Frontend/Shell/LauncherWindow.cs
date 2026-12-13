@@ -1,4 +1,5 @@
 using System.Drawing;
+using Engine.Core.Utilities;
 using Engine.Frontend.Bridge;
 using Engine.Frontend.Interop;
 using Engine.Frontend.Viewport;
@@ -18,6 +19,8 @@ public sealed class LauncherWindow : IDisposable
     private readonly ViewportWindowCoordinator _coordinator;
     private readonly EditorShellController _controller;
     private readonly PhotinoWindow _window;
+    /// <summary>Launcher-mode window geometry; restored when the editor returns.</summary>
+    private static readonly Size LauncherSize = new(1100, 760);
     private IntPtr _handle;
     private int _activated;
     private bool _disposed;
@@ -27,7 +30,8 @@ public sealed class LauncherWindow : IDisposable
         BackendBridge bridge,
         ViewportWindowCoordinator coordinator,
         Action startViewport,
-        Action onEditorClosing)
+        Action onEditorClosing,
+        Action? onReturnToLauncher = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(bridge);
@@ -45,7 +49,15 @@ public sealed class LauncherWindow : IDisposable
             startViewport,
             coordinator.ApplyPlacement,
             onEditorClosing,
-            setViewportOccluded: coordinator.SetOccluded);
+            setViewportOccluded: coordinator.SetOccluded,
+            onReturnToLauncher: onReturnToLauncher is null
+                ? null
+                : () =>
+                {
+                    onReturnToLauncher();
+                    ReturnToLauncher();
+                },
+            restoreViewport: coordinator.RestoreViewport);
 
         _window = window = new PhotinoWindow()
             .SetTitle("Tesseract2D — Launcher")
@@ -60,7 +72,7 @@ public sealed class LauncherWindow : IDisposable
             .SetUseOsDefaultLocation(false)
             .SetLocation(options.Location)
             .SetUseOsDefaultSize(false)
-            .SetSize(new Size(1100, 760))
+            .SetSize(LauncherSize)
             .SetResizable(true)
             .SetDevToolsEnabled(true)
             .SetContextMenuEnabled(false)
@@ -84,11 +96,35 @@ public sealed class LauncherWindow : IDisposable
     {
         try
         {
+            if (DiagnosticSwitches.ToolDiag
+                && (message.Contains("\"name\":\"ToolClosed\"") || message.Contains("\"name\":\"ToolOpened\"")))
+            {
+                Engine.Core.Utilities.Log.Warning(
+                    $"[Diag] launcher.SendMessage sending: {message}",
+                    "frontend",
+                    "diag");
+            }
             _window.SendWebMessage(message);
+            if (DiagnosticSwitches.ToolDiag
+                && (message.Contains("\"name\":\"ToolClosed\"") || message.Contains("\"name\":\"ToolOpened\"")))
+            {
+                Engine.Core.Utilities.Log.Warning(
+                    "[Diag] launcher.SendMessage returned",
+                    "frontend",
+                    "diag");
+            }
         }
         catch (ApplicationException)
         {
             // The webview is not ready or has already closed.
+            if (DiagnosticSwitches.ToolDiag
+                && (message.Contains("\"name\":\"ToolClosed\"") || message.Contains("\"name\":\"ToolOpened\"")))
+            {
+                Engine.Core.Utilities.Log.Warning(
+                    "[Diag] launcher.SendMessage ApplicationException (webview not ready/closed)",
+                    "frontend",
+                    "diag");
+            }
         }
     }
 
@@ -117,6 +153,30 @@ public sealed class LauncherWindow : IDisposable
     }
 
     public void Invoke(Action action) => _window.Invoke(action);
+
+    /// <summary>
+    /// Navigates the shared webview back to launcher mode on Photino's UI thread
+    /// and reshapes the window for the launcher shell. The frontend dispatched
+    /// <c>project.close</c> before sending the native message, so the editor
+    /// session is already torn down. Re-arms <see cref="ActivateEditor"/> by
+    /// resetting the activation latch.
+    /// </summary>
+    public void ReturnToLauncher()
+    {
+        _window.Invoke(() =>
+        {
+            _controller.Deactivate();
+            // The native viewport hides instead of dying: its game thread keeps
+            // running (a one-shot thread that cannot be restarted) and is
+            // un-hidden on the next editor activation's first slot report.
+            _coordinator.CloseViewport();
+            Win32Window.ClearFrameState(ResolveHandle());
+            _window.Title = "Tesseract2D — Launcher";
+            _window.Size = LauncherSize;
+            _window.Load(_options.LauncherHtmlUri);
+            Interlocked.Exchange(ref _activated, 0);
+        });
+    }
 
     public void Close() => _window.Close();
 
@@ -152,6 +212,9 @@ public sealed class LauncherWindow : IDisposable
             return;
 
         if (_controller.TryHandleViewportOcclusion(message))
+            return;
+
+        if (_controller.TryHandleReturnToLauncher(message))
             return;
 
         _ = _bridge.HandleAsync(message);

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
+using Engine.Core.Utilities;
 
 namespace Engine.Frontend.Bridge;
 
@@ -30,6 +31,7 @@ public sealed class BackendBridge : IDisposable
         SingleReader = true,
         SingleWriter = false,
     });
+    private int _outgoingDepth;
     private readonly CancellationTokenSource _deliveryCts = new();
     private readonly Task _deliveryWorker;
     private bool _disposed;
@@ -127,14 +129,45 @@ public sealed class BackendBridge : IDisposable
                     continue;
                 }
 
+                var (message, enqueuedAt) = item is ToolLifecycleMessage diag
+                    ? (diag.Text, diag.EnqueuedAt)
+                    : (item as string, -1L);
+
                 try
                 {
-                    if (item is string message)
+                    if (message is not null)
+                    {
+                        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
                         _sendToWeb(message);
+                        Interlocked.Decrement(ref _outgoingDepth);
+                        if (enqueuedAt >= 0)
+                        {
+                            var age = System.Diagnostics.Stopwatch.GetTimestamp() - enqueuedAt;
+                            if (DiagnosticSwitches.ToolDiag)
+                            {
+                                Engine.Core.Utilities.Log.Warning(
+                                    $"[Diag] delivered lifecycle event in {stopwatch.ElapsedMilliseconds}ms "
+                                    + $"(queued {TimeSpan.FromTicks(age).TotalMilliseconds:F0}ms, backlog {_outgoingDepth}): {message}",
+                                    "frontend",
+                                    "diag");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        Interlocked.Decrement(ref _outgoingDepth);
+                    }
                 }
-                catch (Exception)
+                catch (Exception exception)
                 {
                     // A closed webview must not break delivery for the others.
+                    if (DiagnosticSwitches.ToolDiag)
+                    {
+                        Engine.Core.Utilities.Log.Warning(
+                            $"[Diag] bridge delivery THREW: {exception.GetType().Name}: {exception.Message}",
+                            "frontend",
+                            "diag");
+                    }
                 }
             }
         }
@@ -143,6 +176,8 @@ public sealed class BackendBridge : IDisposable
             // Shutdown: pending messages are moot.
         }
     }
+
+    private sealed record ToolLifecycleMessage(string Text, long EnqueuedAt);
 
     private static bool TryParseEnvelope(
         string message,
@@ -201,6 +236,9 @@ public sealed class BackendBridge : IDisposable
     }
     private bool ShouldForwardLog(EditorEvent editorEvent)
     {
+        if (IsDiagLog(editorEvent))
+            return false;
+
         var key = GetLogEventKey(editorEvent);
         var now = _timeProvider.GetTimestamp();
         var windowTicks = (long)(LogDedupeWindow.TotalSeconds * _timeProvider.TimestampFrequency);
@@ -219,6 +257,18 @@ public sealed class BackendBridge : IDisposable
             _lastLogSeen[key] = now;
             return true;
         }
+    }
+
+    private static bool IsDiagLog(EditorEvent editorEvent)
+    {
+        var payload = editorEvent.Payload;
+        if (payload.ValueKind != JsonValueKind.Object)
+            return false;
+
+        static string Read(JsonElement payload, string propertyName)
+            => payload.TryGetProperty(propertyName, out var value) ? value.ToString() : string.Empty;
+
+        return string.Equals(Read(payload, "category"), "diag", StringComparison.Ordinal);
     }
 
     private static string GetLogEventKey(EditorEvent editorEvent)
@@ -250,6 +300,15 @@ public sealed class BackendBridge : IDisposable
         if (_disposed)
             return;
 
+        if (item is string text
+            && (text.Contains("\"name\":\"ToolClosed\"") || text.Contains("\"name\":\"ToolOpened\"")))
+        {
+            Interlocked.Increment(ref _outgoingDepth);
+            _outgoing.Writer.TryWrite(new ToolLifecycleMessage(text, System.Diagnostics.Stopwatch.GetTimestamp()));
+            return;
+        }
+
+        Interlocked.Increment(ref _outgoingDepth);
         _outgoing.Writer.TryWrite(item);
     }
 }

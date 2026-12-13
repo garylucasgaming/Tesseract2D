@@ -20,7 +20,7 @@
 
 ## 2. Build Commands & CI
 
-- Root `global.json` pins `.NET 8.0.428` (`rollForward: latestFeature`). `dotnet build Tesseract2D.sln` fails on Windows without .NET 9 mobile workloads—build maintained projects via `./scripts/build.ps1` (9 projects + 3 test suites, TRX output in `artifacts/test-results`; `.github/workflows/ci.yml:7-29`).
+- Root `global.json` pins `.NET 8.0.428` (`rollForward: latestFeature`). `dotnet build Tesseract2D.sln` fails on Windows without .NET 9 mobile workloads—build maintained projects via `./scripts/build.ps1` (9 projects, 3 of them test suites, TRX output in `artifacts/test-results`; `.github/workflows/ci.yml:7-29`).
 
 ```powershell
 ./scripts/build.ps1
@@ -29,7 +29,7 @@ dotnet run --project Engine.Frontend/Engine.Frontend.csproj
 
 ## 3. Content Pipeline & Packaging
 
-- **`DynamicBuilder` (`Engine.Content/Builder/DynamicBuilder.cs:29-56`):** Includes `*`, `""`, `*.spritefont`, and `IncludeCopy` for `*.yml`, `*.cs`, `*.scene`, `*.prefab`, `*.data` (`*.database` is omitted; `*.lua` commented out).
+- **`DynamicBuilder` (class at `Engine.Content/Builder/DynamicBuilder.cs:13`, generated rules at `:62-69`):** Includes `*`, `""`, `*.spritefont`, and `IncludeCopy` for `*.yml`, `*.cs`, `*.scene`, `*.prefab`, `*.data`, `*.database` (`*.lua` commented out at `:69`; `RawAssetExtensions.cs:28-42` is the central list).
 - **Invocation & Paths:** The Photino host (`EditorContentBuildService.cs:50-127`, triggered on project open via `EditorBackendHost.cs:223-298`) sets `WorkingDirectory` = `SourceDirectory` = `<project>/Content/Assets`, `OutputDirectory` = `<project>/Content/Bin`, `Platform` = `DesktopGL`, while runtime `Content.RootDirectory` is `<project>/Content/Bin/Content` and `AssetManager.GetAbsolutePhysicalPath` expects `<BinPath>/Content/Assets/<type>/<key>.xnb` (`Engine/Utilities/AssetManager.cs:105-121`). The original WinForms invocation (`Editor/Form1.cs:388-420`) is archived at [archive/07-editor-internals.md](archive/07-editor-internals.md).
 - **Dev-Branch Hot Content Pipeline (`Experimental`):** Author's out-of-tree MonoGame dev branch auto-registers new project files in `.mgcb` and hot-reloads assets without project rebuilds. `Engine/Utilities/MockGame.cs` exists solely to satisfy that loader's `Game` parameter—do not delete or wire it.
 - **Editor Packaging (`Build` tool):** `build.run { target: "desktopgl" }` runs `EditorContentBuildService`, recreates `<project>/Build/desktopgl`, and executes `dotnet publish <project>/Source/<Name>.Desktop/<Name>.Desktop.csproj -c Release -o <project>/Build/desktopgl` (`Editor.Backend/Builds/ProjectBuildService.cs`). Content build errors log without aborting publish.

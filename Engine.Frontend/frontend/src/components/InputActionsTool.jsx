@@ -555,6 +555,7 @@ function ActionsTab({
                 conflictingActions={conflictingActions}
                 busy={busy}
                 listen={listen}
+                conflicts={conflicts}
                 onSelect={onSelect}
                 onSetType={onSetType}
                 onCommitProperty={onCommitProperty}
@@ -585,6 +586,7 @@ function ActionRow({
   conflictingActions,
   busy,
   listen,
+  conflicts,
   onSelect,
   onSetType,
   onCommitProperty,

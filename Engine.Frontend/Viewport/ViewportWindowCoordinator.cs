@@ -79,6 +79,19 @@ public sealed class ViewportWindowCoordinator
     }
 
     /// <summary>
+    /// Clears the launcher-return hide: the next slot report shows the viewport
+    /// again. A no-op while no viewport handle exists (first startup, where the
+    /// game thread has nothing to show yet).
+    /// </summary>
+    public void RestoreViewport()
+    {
+        lock (_gate)
+            _hidden = false;
+
+        MarkDirty();
+    }
+
+    /// <summary>
     /// Applies one pending placement change. Called from the MonoGame update loop.
     /// </summary>
     public ViewportPlacement? ApplyPending()

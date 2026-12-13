@@ -220,6 +220,84 @@ public sealed class PlayerControllerSystemTests
         Assert.Equal(1f, component.ResolveMoveVector(1.5f, 0f).X, 3f);
     }
 
+    [Fact]
+    public void ButtonPressWithStateBindingTransitionsStateComponent()
+    {
+        var (scene, source, session) = CreateScene(out var entity, out var player);
+        var state = entity.AddComponent<StateComponent>();
+        state.AddState("Ground");
+        state.AddState("Air");
+        player.JumpAction = "Jump";
+        player.JumpState = "Air";
+        session.InputManager.SetActionMap(MovementMap());
+
+        source.KeyboardState = new KeyboardState(Keys.Space);
+        session.InputManager.Update();
+        scene.Update(0.1f, playModeActive: true);
+
+        Assert.Equal("Air", state.CurrentState);
+
+        // Held: SetState no-ops on the already-current state; no event churn.
+        session.InputManager.Update();
+        scene.Update(0.1f, playModeActive: true);
+        Assert.Equal("Air", state.CurrentState);
+
+        // Landing back to Ground, a re-press re-enters Air.
+        state.SetState("Ground");
+        source.KeyboardState = new KeyboardState();
+        session.InputManager.Update();
+        scene.Update(0.1f, playModeActive: true);
+        Assert.Equal("Ground", state.CurrentState);
+
+        source.KeyboardState = new KeyboardState(Keys.Space);
+        session.InputManager.Update();
+        scene.Update(0.1f, playModeActive: true);
+        Assert.Equal("Air", state.CurrentState);
+    }
+
+    [Fact]
+    public void ButtonPressWithUnregisteredStateBindingIsANoOp()
+    {
+        var (scene, source, session) = CreateScene(out var entity, out var player);
+        var state = entity.AddComponent<StateComponent>();
+        state.AddState("Ground");
+        player.JumpAction = "Jump";
+        player.JumpState = "Air"; // declared on the controller, never registered
+        session.InputManager.SetActionMap(MovementMap());
+
+        source.KeyboardState = new KeyboardState(Keys.Space);
+        session.InputManager.Update();
+        scene.Update(0.1f, playModeActive: true);
+
+        // Strict SetState: no silent registration, no transition.
+        Assert.Null(state.CurrentState);
+        Assert.Single(state.States);
+    }
+
+    [Fact]
+    public void EmptyStateBindingsAreANoOp()
+    {
+        var (scene, source, session) = CreateScene(out var entity, out var player);
+        var state = entity.AddComponent<StateComponent>();
+        state.AddState("Ground");
+        player.JumpAction = "Jump";
+        // No JumpState/FireState/InteractState binding: press must not touch state.
+        session.InputManager.SetActionMap(MovementMap());
+
+        source.KeyboardState = new KeyboardState(Keys.Space);
+        session.InputManager.Update();
+        scene.Update(0.1f, playModeActive: true);
+
+        Assert.Null(state.CurrentState);
+
+        // A binding with no StateComponent on the entity is equally inert.
+        player.JumpState = "Ground";
+        entity.RemoveComponent(state);
+        source.KeyboardState = new KeyboardState();
+        session.InputManager.Update();
+        scene.Update(0.1f, playModeActive: true);
+    }
+
     private sealed class ListenerComponent : GameComponent
     {
         public int PressCount { get; private set; }

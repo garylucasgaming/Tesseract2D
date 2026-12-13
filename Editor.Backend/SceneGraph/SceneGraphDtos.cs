@@ -44,6 +44,17 @@ namespace Editor.Backend.SceneGraph;
 /// wireable output pins. Target fields carry the serialized triple verbatim;
 /// empty when the pin is unwired.
 /// </param>
+/// <param name="ParentId">
+/// GameObject nodes: the parent GameObject's node id (<c>go:&lt;entityGuid&gt;</c>);
+/// empty for scene roots and all other kinds. Lets the graph tool build the
+/// parent/child walk client-side the way the hierarchy tool does from the
+/// hierarchy DTO.
+/// </param>
+/// <param name="ChildCount">
+/// GameObject nodes: number of direct child GameObjects in the hierarchy
+/// projection; 0 for roots without children and all other kinds. Feeds the
+/// collapsed-branch "N children" chip without a client-side recount.
+/// </param>
 public sealed record SceneGraphNodeDto(
     string Id,
     string Kind,
@@ -56,7 +67,9 @@ public sealed record SceneGraphNodeDto(
     int Order,
     string Detail,
     IReadOnlyList<string> ComponentTypeNames,
-    IReadOnlyList<SceneGraphEventPinDto>? EventPins = null);
+    IReadOnlyList<SceneGraphEventPinDto>? EventPins = null,
+    string ParentId = "",
+    int ChildCount = 0);
 
 /// <summary>
 /// One wireable GameEvent pin on a component node (Phase 4). The triple fields
@@ -138,13 +151,21 @@ public sealed record SceneGraphGroupBoxDto(
 /// id (<c>go:&lt;guid&gt;</c>, <c>comp:&lt;guid&gt;:&lt;Type&gt;#n</c> — both carry the
 /// entity GUID — and <c>system:/manager:&lt;FullName&gt;</c>), so persistence keys
 /// stay stable for as long as the underlying entity exists.
+/// <see cref="Expansions"/> carries the per-GameObject component-card
+/// disclosure (large-scene work): absent = collapsed, <c>true</c> = the owner's
+/// component cards render.
+/// <see cref="GameObjectExpansions"/> carries the per-GameObject child-branch
+/// disclosure (absent = children collapsed, <c>true</c> = descendant
+/// GameObject cards render) — the collapsed-by-default hierarchy mode.
 /// </summary>
 public sealed record SceneGraphLayoutDto(
     string ScenePath,
     bool Exists,
     IReadOnlyDictionary<string, SceneGraphLayoutPointDto> Nodes,
     IReadOnlyDictionary<string, string> Modes,
-    IReadOnlyList<SceneGraphGroupBoxDto> Groups);
+    IReadOnlyList<SceneGraphGroupBoxDto> Groups,
+    IReadOnlyDictionary<string, bool>? Expansions = null,
+    IReadOnlyDictionary<string, bool>? GameObjectExpansions = null);
 
 /// <summary>
 /// Input of <c>scenegraph.layout.set</c> (Phase 5): the layout the frontend
@@ -157,7 +178,9 @@ public sealed record SceneGraphLayoutSetRequest(
     string? ScenePath,
     IReadOnlyDictionary<string, SceneGraphLayoutPointDto>? Nodes,
     IReadOnlyDictionary<string, string>? Modes,
-    IReadOnlyList<SceneGraphGroupBoxDto>? Groups);
+    IReadOnlyList<SceneGraphGroupBoxDto>? Groups,
+    IReadOnlyDictionary<string, bool>? Expansions = null,
+    IReadOnlyDictionary<string, bool>? GameObjectExpansions = null);
 
 /// <summary>
 /// Full read-only projection of the active scene. <see cref="Status"/> is set

@@ -297,6 +297,25 @@ internal static class Program
                 }
 
                 session.OnShellClosing();
+            },
+            onReturnToLauncher: () =>
+            {
+                // Tool windows are separate webviews served by the project
+                // session; none may survive a return to the launcher, where no
+                // project is open. CloseAll (not the shutdown variant) lets
+                // each window publish its normal ToolClosed bookkeeping so the
+                // next project starts with a clean tool session.
+                try
+                {
+                    tools?.CloseAll();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(
+                        $"[Shell] Failed to close tool windows on return to launcher: {ex.Message}",
+                        "frontend",
+                        "lifecycle");
+                }
             });
         windows.SetLauncher(launcher.SendMessage);
 
@@ -311,6 +330,13 @@ internal static class Program
                 // Never sync-block the native window-teardown thread on the
                 // dispatcher: the ToolClosed fan-out closes webviews reentrantly.
                 _ = nativeToolClosePublisher.PublishIfClosedAsync(id, generation);
+                if (DiagnosticSwitches.ToolDiag)
+                {
+                    Engine.Core.Utilities.Log.Info(
+                        $"[Diag] native close publisher dispatched for '{id}' (generation {generation})",
+                        "frontend",
+                        "diag");
+                }
             }
             catch (Exception ex)
             {

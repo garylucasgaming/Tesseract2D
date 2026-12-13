@@ -7,7 +7,8 @@ public sealed record SceneEntityDto(
     int Order,
     int Depth,
     bool IsActive,
-    IReadOnlyList<string> ComponentTypeNames);
+    IReadOnlyList<string> ComponentTypeNames,
+    IReadOnlyList<string>? ComponentAttachOrder = null);
 
 public sealed record SceneHierarchyDto(
     string? SceneName,

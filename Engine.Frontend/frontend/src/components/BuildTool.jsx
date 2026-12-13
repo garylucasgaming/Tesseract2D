@@ -1,17 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
-import { sendCommand } from '../bridge.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { sendCommand, subscribe } from '../bridge.js';
 
 function failureMessage(failure, fallback) {
   const message = typeof failure === 'string' ? failure : failure?.message;
   return message || fallback;
 }
 
+const STAGE_LABELS = {
+  queued: 'Queued…',
+  content: 'Building content…',
+  publish: 'Publishing package…',
+};
+
 export default function BuildTool() {
   const [targets, setTargets] = useState([]);
   const [selectedId, setSelectedId] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [job, setJob] = useState(null); // { jobId, state, stage } while running
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const jobRef = useRef(null);
+
+  useEffect(() => {
+    jobRef.current = job;
+  }, [job]);
 
   useEffect(() => {
     let active = true;
@@ -27,27 +38,58 @@ export default function BuildTool() {
       .catch((failure) => {
         if (active) setError(failureMessage(failure, 'Could not list build targets.'));
       });
+    // A tool reload mid-job resyncs from the backend instead of assuming idle.
+    sendCommand('build.jobs.status')
+      .then((dto) => {
+        if (!active) return;
+        const status = dto?.job;
+        if (status?.state === 'queued' || status?.state === 'running') {
+          setJob({ jobId: status.jobId, state: status.state, stage: status.stage });
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
 
+  // Build jobs report progress and completion from the backend's job thread,
+  // so the body listens on the event bridge instead of polling status.
+  useEffect(() => subscribe((envelope) => {
+    const payload = envelope?.payload;
+    if (envelope?.name === 'BuildJobUpdated' && payload?.jobId === jobRef.current?.jobId) {
+      setJob((current) => current && {
+        ...current,
+        state: payload.state || current.state,
+        stage: payload.stage || current.stage,
+      });
+    } else if (envelope?.name === 'BuildJobCompleted' && payload?.jobId === jobRef.current?.jobId) {
+      setJob(null);
+      setResult({
+        success: Boolean(payload.success),
+        message: payload.message || '',
+        targetId: payload.target || '',
+        executablePath: payload.executablePath || '',
+        outputDirectory: payload.outputDirectory || '',
+        outputLog: payload.outputLog || '',
+      });
+      if (!payload.success) setError(payload.message || 'The build failed.');
+    }
+  }), []);
+
+  const busy = job !== null;
   const selected = targets.find((target) => target.id === selectedId);
   const canBuild = Boolean(selected?.available) && !busy;
 
   const run = useCallback(async () => {
     if (!selectedId) return;
-    setBusy(true);
     setError('');
     setResult(null);
     try {
-      const dto = await sendCommand('build.run', { target: selectedId });
-      setResult(dto);
-      if (!dto?.success) setError(dto?.message || 'The build failed.');
+      const dto = await sendCommand('build.jobs.start', { kind: 'package', target: selectedId });
+      setJob({ jobId: dto?.jobId, state: 'queued', stage: 'queued' });
     } catch (failure) {
       setError(failureMessage(failure, 'The build failed.'));
-    } finally {
-      setBusy(false);
     }
   }, [selectedId]);
 
@@ -104,7 +146,7 @@ export default function BuildTool() {
         disabled={!canBuild}
         onClick={() => void run()}
       >
-        {busy ? 'BUILDING…' : 'Build package'}
+        {busy ? (STAGE_LABELS[job?.stage] || 'BUILDING…') : 'Build package'}
       </button>
 
       {error && <p className="inspector-error" role="alert">{error}</p>}

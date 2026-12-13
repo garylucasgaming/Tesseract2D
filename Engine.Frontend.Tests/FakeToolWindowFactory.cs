@@ -22,6 +22,8 @@ internal sealed class FakeToolWindowFactory : IToolWindowFactory
 
     public bool CloseThrows { get; init; }
 
+    public bool CreateThrows { get; init; }
+
     public Action? BeforeLoad { get; init; }
 
     public IToolWindowHandle Create(
@@ -29,6 +31,9 @@ internal sealed class FakeToolWindowFactory : IToolWindowFactory
         Action<string> onMessage,
         Action onClosing)
     {
+        if (CreateThrows)
+            throw new ApplicationException("native window creation failed");
+
         var handle = new FakeToolWindowHandle(window.Id, onMessage, onClosing)
         {
             InvokeClosingHandlerOnClose = InvokeClosingHandlerOnClose,

@@ -11,7 +11,8 @@ namespace Engine.Core.ECS.Systems
     /// — for every entity with a <see cref="PlayerControllerComponent"/> and maps them
     /// onto movement and authored GameEvents. Axis actions flow through the component's
     /// own radial deadzone and diagonal normalization; button actions fire their
-    /// GameEvent on the press edge only.
+    /// GameEvent on the press edge only, and an optional per-action StateComponent
+    /// binding transitions the same GameObject's state on that same edge.
     /// <para>
     /// Play-mode only (<c>UsedInEditor</c> stays false, the <c>GameSystem</c> default):
     /// movement must never run while editing, and the component keeps no edge state,
@@ -54,9 +55,9 @@ namespace Engine.Core.ECS.Systems
                     GetActionAxis(component.VerticalAction));
                 component.MoveInput = moveInput;
 
-                FireButtonEvent(component.JumpAction, component.OnJumpPressed);
-                FireButtonEvent(component.FireAction, component.OnFirePressed);
-                FireButtonEvent(component.InteractAction, component.OnInteractPressed);
+                HandleButtonPress(entity, component.JumpAction, component.OnJumpPressed, component.JumpState);
+                HandleButtonPress(entity, component.FireAction, component.OnFirePressed, component.FireState);
+                HandleButtonPress(entity, component.InteractAction, component.OnInteractPressed, component.InteractState);
 
                 ApplyMovement(entity, component, moveInput, deltaTime);
             }
@@ -66,14 +67,35 @@ namespace Engine.Core.ECS.Systems
         private float GetActionAxis(string actionName) =>
             string.IsNullOrWhiteSpace(actionName) ? 0f : _inputManager.GetActionAxis(actionName);
 
-        private void FireButtonEvent(string actionName, GameEvent gameEvent)
+        /// <summary>
+        /// Press-edge handling for one button action: fires the authored
+        /// GameEvent, then — when a state binding is set — transitions the same
+        /// GameObject's <see cref="StateComponent"/>. The binding runs after
+        /// the GameEvent so scripted reactions get the first say and the
+        /// declarative binding has the final one.
+        /// </summary>
+        private void HandleButtonPress(GameObject entity, string actionName, GameEvent gameEvent, string stateBinding)
         {
-            if(string.IsNullOrWhiteSpace(actionName))
+            if(string.IsNullOrWhiteSpace(actionName) || !_inputManager.WasActionPressed(actionName))
                 return;
 
             // Press edge only: releases intentionally fire nothing here.
-            if(_inputManager.WasActionPressed(actionName))
-                gameEvent.Invoke();
+            gameEvent.Invoke();
+            ApplyStateBinding(entity, stateBinding);
+        }
+
+        /// <summary>
+        /// Optional action → state binding: an empty binding is a no-op. Uses
+        /// strict <c>SetState</c>, matching how <c>AnimTreeSystem</c> consumes
+        /// states — unregistered names no-op rather than silently registering
+        /// states the StateComponent's authored vocabulary never declared.
+        /// </summary>
+        private static void ApplyStateBinding(GameObject entity, string stateBinding)
+        {
+            if(string.IsNullOrWhiteSpace(stateBinding))
+                return;
+
+            entity.GetComponent<StateComponent>()?.SetState(stateBinding);
         }
 
         private static void ApplyMovement(

@@ -69,6 +69,8 @@ try {
   const { default: EditorShell } = await server.ssrLoadModule('/src/components/EditorShell.jsx');
   const { default: ColorPicker } = await server.ssrLoadModule('/src/components/ColorPicker.jsx');
   const { default: SceneGraphTool } = await server.ssrLoadModule('/src/components/SceneGraphTool.jsx');
+  const { default: ChiptuneTool } = await server.ssrLoadModule('/src/components/ChiptuneTool.jsx');
+  const { default: MixerTool } = await server.ssrLoadModule('/src/components/MixerTool.jsx');
   const html = renderToStaticMarkup(createElement(EditorShell));
   const colorPickerHtml = renderToStaticMarkup(
     createElement(ColorPicker, { token: 'cyan', value: '#24E6FF', onChange: () => {} }),
@@ -76,8 +78,11 @@ try {
   // Mounting SceneGraphTool matters beyond markup: its first render evaluates
   // every useCallback/useEffect deps array, so a deps array that references a
   // const declared later in the component body (a TDZ) crashes here even
-  // though vite build and EditorShell never touch it.
+  // though vite build and EditorShell never touch it. The audio tools get the
+  // same mount for the same reason.
   const sceneGraphHtml = renderToStaticMarkup(createElement(SceneGraphTool));
+  const chiptuneHtml = renderToStaticMarkup(createElement(ChiptuneTool));
+  const mixerHtml = renderToStaticMarkup(createElement(MixerTool));
 
   for (const marker of requiredMarkers) {
     if (!html.includes(marker)) throw new Error(`Rendered HTML is missing: ${marker}`);
@@ -87,6 +92,11 @@ try {
   }
   for (const marker of sceneGraphMarkers) {
     if (!sceneGraphHtml.includes(marker)) throw new Error(`Rendered SceneGraphTool HTML is missing: ${marker}`);
+  }
+  for (const marker of ['Create a new song', 'Open a project to load its mixer']) {
+    if (!`${chiptuneHtml}${mixerHtml}`.includes(marker)) {
+      throw new Error(`Rendered audio tool HTML is missing: ${marker}`);
+    }
   }
 
   assertButtonDisabled(html, 'Play simulation', false);

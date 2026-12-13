@@ -32,9 +32,9 @@ Lua is not offered (as in the original WinForms explorer).
 | System | `Engine.Core.ECS.GameSystem` (`Engine/ECS/GameSystem.cs:14`) | `scene.Systems.AddSystem(s)` (`SystemsManager.cs:197`) | Set `RequiredComponents` (`Query.Has<T>()...`), `UsedInEditor` (default `false`), `UpdatePolicy` (default `FrameUpdate`: `FrameUpdate`, `TickUpdate`, `FixedUpdate`, `EntityUpdate`, `Manual`). Bucketed at registration; duplicate concrete types rejected. Null query logs warning + empty cache. |
 | Script | `Engine.Core.ECS.Components.ScriptComponent` (`ScriptComponent.cs:11`) | Attach as component; driven by `ScriptComponentSystem` (`ScriptComponentSystem.cs:19-56`) | Overrides `OnEnable()`, `OnDisable()`, `Start()`, `Update()` (note spelling vs `GameComponent.OnEnabled/Disabled`). |
 | Manager | `Engine.Core.Runtime.GameManager` (`GameManager.cs:11`) | `scene.Managers.AddManager(m)` (`ManagersManager.cs:23-37`) | Implements `Initialize()`, `Update(float)`, `Shutdown()`. Driven by host `SceneManager`; `IsPersistent` is inert. Duplicate concrete types rejected. |
-| DataComponent | `Engine.Core.ECS.Components.DataComponent` (`DataComponent.cs:12`) | Database row / component ref | Abstract `DisplayName`, `Guid AssetID`, `DatabaseReference`, `DataReference`. Row-level `Clone()` is a shallow `MemberwiseClone` (`DataComponent.cs:51-54`); only `Database.Clone()` deep-copies rows via a serializer round-trip (`Database.cs:73-91`). |
+| DataComponent | `Engine.Core.ECS.Components.DataComponent` (`DataComponent.cs:12`) | Database row / component ref | Abstract `DisplayName`, `Guid AssetID`, `DatabaseReference`, `DataReference`. Row-level `Clone()` is a deep serializer round-trip (BF14, `DataComponent.cs:52-70`); `Database.Clone()` deep-copies all rows via the same round-trip (`Database.cs:73-91`). |
 
-Twenty built-in systems are constructed and registered by the `SystemsManager` constructor (`SystemsManager.cs:73-194`); the 11 in `SaveScene`'s skip list are excluded from the scene YAML `Systems` list (`SceneSerializer.cs:129-149`) — the other 9 round-trip as scene systems.
+Twenty built-in systems are constructed and registered by the `SystemsManager` constructor (`SystemsManager.cs:73-194`); the 11 in `SaveScene`'s skip list are excluded from the scene YAML `Systems` list (`SceneSerializer.cs:80-93`) — the other 9 round-trip as scene systems.
 
 ## 4. Serialization & YAML Surface
 
@@ -45,4 +45,4 @@ Twenty built-in systems are constructed and registered by the `SystemsManager` c
 
 ## See also
 
-[00-status-and-scope.md](00-status-and-scope.md) · [02-ecs.md](02-ecs.md) · [03-projects-and-serialization.md](03-projects-and-serialization.md) · [04-databases.md](04-databases.md) · [05-runtime.md](05-runtime.md) · [archive/07-editor-internals.md](archive/07-editor-internals.md) · [09-build-and-content.md](09-build-and-content.md) · [10-known-issues.md](10-known-issues.md) · [15-beta-todo.md](15-beta-todo.md)
+[00-status-and-scope.md](00-status-and-scope.md) · [02-ecs.md](02-ecs.md) · [03-projects-and-serialization.md](03-projects-and-serialization.md) · [04-databases.md](04-databases.md) · [05-runtime.md](05-runtime.md) · [archive/07-editor-internals.md](archive/07-editor-internals.md) · [09-build-and-content.md](09-build-and-content.md) · [10-known-issues.md](10-known-issues.md) · [archive/15-beta-todo.md](archive/15-beta-todo.md)

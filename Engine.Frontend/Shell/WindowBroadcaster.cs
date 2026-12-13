@@ -1,3 +1,5 @@
+using Engine.Core.Utilities;
+
 namespace Engine.Frontend.Shell;
 
 /// <summary>
@@ -24,6 +26,15 @@ public sealed class WindowBroadcaster
         {
             launcher = _launcher;
             tools = _tools;
+        }
+
+        if (DiagnosticSwitches.ToolDiag
+            && (message.Contains("\"name\":\"ToolClosed\"") || message.Contains("\"name\":\"ToolOpened\"")))
+        {
+            Engine.Core.Utilities.Log.Warning(
+                $"[Diag] broadcaster fan-out: launcher={launcher is not null} tools={tools is not null} msg={message}",
+                "frontend",
+                "diag");
         }
 
         launcher?.Invoke(message);

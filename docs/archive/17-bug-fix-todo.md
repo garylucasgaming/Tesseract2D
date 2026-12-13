@@ -1,4 +1,4 @@
-Archived 2026-12-10 — superseded by [docs/15-beta-todo.md](../15-beta-todo.md): the BF series covers these items (B-series items map to their BF equivalents in the active queue; e.g. A2 → BF10, B6 → BF25). Historical, no new work.
+Archived 2026-12-10 — superseded by [15-beta-todo.md](15-beta-todo.md): the BF series covers these items (B-series items map to their BF equivalents; e.g. A2 → BF10, B6 → BF25). Historical, no new work.
 
 # Bug Fix TODO
 

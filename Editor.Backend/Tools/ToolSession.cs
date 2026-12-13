@@ -1,5 +1,6 @@
 using Editor.Backend.Events;
 using Editor.Backend.Settings;
+using Engine.Core.Utilities;
 
 namespace Editor.Backend.Tools;
 
@@ -96,9 +97,13 @@ public sealed class ToolSession
             var manifest = FindOrThrow(id);
             var existing = _windows.TryGetValue(id, out var window) ? window : null;
             var generation = NextGeneration(id);
+            // A reopen without an explicit rectangle restores the last placement
+            // the tool reported (close keeps it in settings); the manifest default
+            // is only the fallback for tools never placed in a previous run.
+            _settingsDto.WindowGeometryById.TryGetValue(id, out var savedGeometry);
             var resolvedGeometry = ResolveGeometry(
                 manifest,
-                geometry ?? existing?.Geometry ?? manifest.DefaultGeometry);
+                geometry ?? existing?.Geometry ?? savedGeometry ?? manifest.DefaultGeometry);
             var opened = existing is null
                 ? CreateWindow(manifest, resolvedGeometry, generation, isVisible: true)
                 : existing with
@@ -176,11 +181,27 @@ public sealed class ToolSession
         {
             if (!_windows.TryGetValue(id, out var window))
             {
+                if (DiagnosticSwitches.ToolDiag)
+                {
+                    Engine.Core.Utilities.Log.Warning(
+                        $"[Diag] tools.close rejected (no window record): id={id} requestedGeneration={(generation.HasValue ? generation.Value.ToString() : "null")}",
+                        "tools",
+                        "diag");
+                }
+
                 return false;
             }
 
             if (generation.HasValue && window.Generation != generation.Value)
             {
+                if (DiagnosticSwitches.ToolDiag)
+                {
+                    Engine.Core.Utilities.Log.Warning(
+                        $"[Diag] tools.close rejected (generation mismatch): id={id} requestedGeneration={generation.Value} recordGeneration={window.Generation}",
+                        "tools",
+                        "diag");
+                }
+
                 return false;
             }
 

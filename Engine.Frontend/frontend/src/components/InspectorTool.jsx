@@ -42,6 +42,49 @@ function entityLabel(entity) {
 
 const GAMEOBJECT_TYPE_NAME = 'Engine.Core.ECS.GameObject';
 
+// Component card ordering. 'az' (default) reproduces the alphabetical order the
+// backend reports in componentTypeNames; the other modes use the attach order
+// the session tracks in componentAttachOrder (order the components were added).
+const CARD_SORT_MODES = [
+  { id: 'az', label: 'A→Z', title: 'Sort components alphabetically' },
+  { id: 'added-asc', label: 'Added ↑', title: 'Added oldest→newest' },
+  { id: 'added-desc', label: 'Added ↓', title: 'Added newest→first' },
+];
+// Module-level so the chosen mode survives InspectorTool remounts for the
+// whole frontend session (no localStorage; resets on app restart).
+let sessionCardSortMode = 'az';
+
+// Ordinal comparison — matches the backend's StringComparer.Ordinal ordering
+// for componentTypeNames so the default mode reproduces the current behavior.
+function compareOrdinal(a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+// Stable card sort for the selected entity. Cards whose type name is missing
+// from the attach order keep alphabetical order after the known entries.
+function sortCards(cards, mode, attachOrder) {
+  const list = [...cards];
+  if (mode === 'az') {
+    return list.sort((a, b) => compareOrdinal(String(a.typeName), String(b.typeName)));
+  }
+
+  const rank = new Map((Array.isArray(attachOrder) ? attachOrder : []).map((name, index) => [String(name), index]));
+  const unknown = mode === 'added-asc' ? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;
+  const keyed = list.map((card) => {
+    const typeName = String(card.typeName);
+    const index = rank.get(typeName);
+    return {
+      card,
+      key: index === undefined ? unknown : (mode === 'added-asc' ? index : -index),
+      typeName,
+    };
+  });
+  keyed.sort((a, b) => (a.key - b.key) || compareOrdinal(a.typeName, b.typeName));
+  return keyed.map((entry) => entry.card);
+}
+
 // Asset pickers prefer the annotation's asset type and fall back to the legacy
 // member-name convention for unannotated members.
 function assetListIdForField(field) {
@@ -53,18 +96,57 @@ function assetListIdForField(field) {
   if (assetType.includes('Curve')) return 'inspector-curve-keys';
   if (assetType.includes('Timeline')) return 'inspector-timeline-keys';
   if (assetType.includes('NoiseGraph')) return 'inspector-noise-keys';
+  if (assetType.includes('AnimTree')) return 'inspector-animtree-keys';
   if (assetType.includes('NodeGraph')) return 'inspector-graph-keys';
 
   const name = field?.name;
   if (name === 'SoundPath') return 'inspector-audio-keys';
+  if (name === 'Bus') return 'inspector-bus-keys';
   if (name === 'TexturePath') return 'inspector-texture-keys';
   if (name === 'SpriteSheetPath') return 'inspector-sheet-keys';
   if (name === 'CurvePath') return 'inspector-curve-keys';
   if (name === 'TimelinePath') return 'inspector-timeline-keys';
   if (name === 'NoisePath') return 'inspector-noise-keys';
+  if (name === 'AnimTreePath') return 'inspector-animtree-keys';
   if (name === 'GraphPath') return 'inspector-graph-keys';
   return null;
 }
+
+// A 'Default<State>'-style string field (StateComponent.DefaultState ↔
+// States) suggests its values from the sibling '<base>s' string-collection
+// field's live value, so the choices follow chip adds/removes/renames. The
+// input itself always shows the raw token, so a stale default (not currently
+// in the list) still displays and free text always works.
+function defaultChoiceSourceFor(fieldName, siblingValues) {
+  const name = String(fieldName || '');
+  if (!name.startsWith('Default') || name.length <= 'Default'.length) return null;
+  const collectionName = `${name.slice('Default'.length)}s`;
+  const sibling = siblingValues?.[collectionName];
+  return sibling?.kind === 'collection' && Array.isArray(sibling?.items)
+    ? collectionName
+    : null;
+}
+
+// The inverse mapping, used by the chip editor's rename cascade: a
+// '<State>s' collection follows renames into the 'Default<State>' string
+// sibling when that sibling currently holds the old name.
+function defaultSiblingFor(collectionName, siblingValues) {
+  const name = String(collectionName || '');
+  if (!name.endsWith('s') || name.length <= 1) return null;
+  const candidate = `Default${name.slice(0, -1)}`;
+  const sibling = siblingValues?.[candidate];
+  return sibling?.kind === 'string' ? candidate : null;
+}
+
+// [PlayerControllerComponent] The '<X>Action' fields bind to names declared in
+// the project's single input action map.
+const PLAYER_ACTION_FIELDS = new Set([
+  'HorizontalAction', 'VerticalAction', 'JumpAction', 'FireAction', 'InteractAction',
+]);
+
+// [PlayerControllerComponent] The '<X>State' fields optionally bind that
+// action's press edge to a StateComponent state on the same GameObject.
+const PLAYER_STATE_FIELDS = new Set(['JumpState', 'FireState', 'InteractState']);
 
 function isTruthyToken(token) {
   const text = String(token ?? '').trim().toLowerCase();
@@ -247,7 +329,130 @@ function CurvePreview({ path }) {
   );
 }
 
-function InspectorField({ typeName, field, value, entities, disabled, onCommit, assetKeys }) {
+// String-element collections (StateComponent.States and friends) render as
+// tag chips: typing a name + Enter adds a chip, ✕ removes it, and
+// double-clicking a chip turns it into an inline rename field. The list
+// round-trips through the same comma-joined token the backend collection
+// kind parses (names containing commas are rejected client-side), and a
+// rename of the value currently held by the sibling 'Default<State>' string
+// field follows the rename in the same save.
+function TagChipEditor({
+  label, hintId, items, readOnly, onCommitList,
+  defaultFieldName, defaultValue, onCommitSibling,
+}) {
+  const [nameDraft, setNameDraft] = useState('');
+  const [renameIndex, setRenameIndex] = useState(null);
+  const [renameDraft, setRenameDraft] = useState('');
+
+  const validName = (name, skipIndex = null) =>
+    name.length > 0 && !name.includes(',') &&
+    !items.some((item, index) => index !== skipIndex && item === name);
+
+  const commitItems = (next) => onCommitList(next);
+
+  const addChip = () => {
+    const name = nameDraft.trim();
+    if (!validName(name)) return;
+    commitItems([...items, name]);
+    setNameDraft('');
+  };
+
+  const removeChip = (index) => commitItems(items.filter((_, itemIndex) => itemIndex !== index));
+
+  const startRename = (index) => {
+    setRenameIndex(index);
+    setRenameDraft(items[index]);
+  };
+
+  const finishRename = () => {
+    const index = renameIndex;
+    const name = renameDraft.trim();
+    setRenameIndex(null);
+    if (index === null || name === items[index] || !validName(name, index)) return;
+    commitItems(items.map((item, itemIndex) => (itemIndex === index ? name : item)));
+    if (defaultFieldName && onCommitSibling && defaultValue === items[index]) {
+      onCommitSibling(name);
+    }
+  };
+
+  return (
+    <div className="inspector-field">
+      <span className="inspector-label">{label}</span>
+      {items.length === 0 && (
+        <span className="inspector-hint">No names yet; type one below and press Enter.</span>
+      )}
+      <span className="inspector-chip-list">
+        {items.map((item, index) => (
+          index === renameIndex ? (
+            <input
+              key={`${item}-${index}-rename`}
+              className="inspector-chip-rename"
+              aria-label={`${label} rename item ${index + 1}`}
+              value={renameDraft}
+              autoFocus
+              onChange={(event) => setRenameDraft(event.target.value)}
+              onBlur={finishRename}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  finishRename();
+                } else if (event.key === 'Escape') {
+                  setRenameIndex(null);
+                }
+              }}
+            />
+          ) : (
+            <span key={`${item}-${index}`} className="inspector-chip">
+              <button
+                type="button"
+                className="inspector-chip-name"
+                title={`Double-click to rename '${item}'`}
+                disabled={readOnly}
+                onDoubleClick={() => startRename(index)}
+              >
+                {item}
+              </button>
+              <button
+                type="button"
+                className="inspector-chip-remove"
+                aria-label={`Remove ${item}`}
+                disabled={readOnly}
+                onClick={() => removeChip(index)}
+              >
+                ✕
+              </button>
+            </span>
+          )
+        ))}
+      </span>
+      <input
+        type="text"
+        className="inspector-chip-input"
+        aria-label={`${label} add item`}
+        aria-describedby={hintId}
+        placeholder="Add a name, press Enter"
+        value={nameDraft}
+        readOnly={readOnly}
+        disabled={readOnly}
+        onChange={(event) => setNameDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          addChip();
+        }}
+        onBlur={addChip}
+      />
+      <span className="inspector-hint" id={hintId}>
+        {`Enter adds a chip; ✕ removes; double-click a chip to rename.` +
+          (defaultFieldName
+            ? ` Renaming the current ${defaultFieldName} value follows the rename.`
+            : '')}
+      </span>
+    </div>
+  );
+}
+
+function InspectorField({ typeName, field, value, entities, disabled, onCommit, assetKeys, stateChoices, siblingValues }) {
   const current = value || {};
   const label = current.displayName || field.displayName || field.name;
   const rawValue = String(current.value ?? '');
@@ -335,6 +540,38 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
   useEffect(() => {
     if (joinedItems !== null) setDraft(joinedItems);
   }, [joinedItems]);
+
+  // [AnimTreeComponent] DefaultTrigger: trigger names parsed from the
+  // transitions of the tree selected in the sibling AnimTreePath field
+  // (animtree.open re-parses the file per path, so the suggestions cascade on
+  // path change). With no path, an unparseable file, or zero parsed triggers
+  // the field renders as plain free text — free text always commits.
+  const triggerListId = `inspector-animtree-triggers-${typeName}`;
+  const animTreePathValue = String(siblingValues?.AnimTreePath?.value ?? '').trim();
+  const [triggerChoices, setTriggerChoices] = useState([]);
+  useEffect(() => {
+    if (field.kind !== 'string' || field.name !== 'DefaultTrigger') return undefined;
+    if (!animTreePathValue) {
+      setTriggerChoices([]);
+      return undefined;
+    }
+
+    let active = true;
+    sendCommand('animtree.open', { path: animTreePathValue })
+      .then((dto) => {
+        if (!active) return;
+        const transitions = dto?.tree?.transitions;
+        setTriggerChoices([...new Set(
+          (Array.isArray(transitions) ? transitions : [])
+            .map((transition) => String(transition?.trigger ?? '').trim())
+            .filter(Boolean),
+        )]);
+      })
+      .catch(() => {
+        if (active) setTriggerChoices([]);
+      });
+    return () => { active = false; };
+  }, [field.kind, field.name, animTreePathValue]);
 
   const commit = (nextValue) => {
     if (!readOnly) onCommit(typeName, field, nextValue);
@@ -809,6 +1046,31 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
     );
   }
 
+  // String-element collections (List<string>, e.g. StateComponent.States)
+  // render as a tag-chip editor; numeric collections keep the joined-token
+  // editor below.
+  if (field.kind === 'collection' && editableItems &&
+      String(current.elementType ?? '') === 'System.String' &&
+      !String(current.typeName ?? '').endsWith('[]')) {
+    const defaultField = defaultSiblingFor(field.name, siblingValues);
+    return (
+      <TagChipEditor
+        label={label}
+        hintId={hintId}
+        items={current.items}
+        readOnly={readOnly}
+        onCommitList={(nextItems) => commit(nextItems.join(','))}
+        defaultFieldName={defaultField}
+        defaultValue={defaultField
+          ? String(siblingValues[defaultField]?.value ?? '')
+          : null}
+        onCommitSibling={defaultField
+          ? (nextDefault) => onCommit(typeName, { name: defaultField, kind: 'string' }, nextDefault)
+          : null}
+      />
+    );
+  }
+
   if (field.kind === 'collection') {
     const count = Number.isInteger(current.count) ? current.count : rawValue;
     if (editableItems) {
@@ -949,14 +1211,15 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
     );
   }
 
-  // [NoiseGraph]/[Graph] fields: a string asset key plus an Edit link into the
-  // GraphEditor (or NoiseEditor) tool; the picker datalist comes from the
-  // generic string branch below via assetListIdForField.
+  // [NoiseGraph]/[Graph] fields: a string asset key; noise keys get an Edit
+  // link into the NoiseEditor tool, generic graph keys are plain text fields
+  // (the standalone GraphEditor tool was removed). The picker datalist comes
+  // from the generic string branch below via assetListIdForField.
   if (field.widget === 'graph' && field.kind === 'string') {
     const assetListId = assetListIdForField(field);
     const isNoise = assetListId === 'inspector-noise-keys';
-    const openGraphEditor = () => {
-      sendCommand('tools.open', { id: isNoise ? 'noise-editor' : 'graph-editor' }).catch(() => {});
+    const openNoiseEditor = () => {
+      sendCommand('tools.open', { id: 'noise-editor' }).catch(() => {});
     };
     return (
       <label className="inspector-field inspector-graph">
@@ -977,13 +1240,15 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
             }}
             onBlur={commitDraft}
           />
-          <button
-            type="button"
-            aria-label={`Open ${label} in ${isNoise ? 'NoiseEditor' : 'GraphEditor'}`}
-            onClick={openGraphEditor}
-          >
-            Edit
-          </button>
+          {isNoise && (
+            <button
+              type="button"
+              aria-label={`Open ${label} in NoiseEditor`}
+              onClick={openNoiseEditor}
+            >
+              Edit
+            </button>
+          )}
         </span>
         <datalist id="inspector-graph-keys">
           {(Array.isArray(assetKeys?.graphs) ? assetKeys.graphs : []).map((key) => (
@@ -998,7 +1263,141 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
         <span className="inspector-hint" id={hintId}>
           {isNoise
             ? '.noise asset key; Edit opens the graph in the NoiseEditor tool.'
-            : '.graph asset key; Edit opens the graph in the GraphEditor tool.'}
+            : '.graph asset key.'}
+        </span>
+      </label>
+    );
+  }
+
+  // [AnimTreeComponent] DefaultTrigger: a combobox over the trigger names
+  // parsed from the tree selected in the sibling AnimTreePath field. The
+  // input always shows the raw token, so a trigger the file doesn't declare
+  // (or free text) still commits; with no path or no parsed triggers there is
+  // no datalist at all and the field is a plain text input.
+  if (field.kind === 'string' && field.name === 'DefaultTrigger') {
+    const showTriggerList = animTreePathValue.length > 0 && triggerChoices.length > 0;
+    return (
+      <label className="inspector-field">
+        <span className="inspector-label">{label}</span>
+        <input
+          type="text"
+          aria-label={label}
+          aria-describedby={hintId}
+          list={showTriggerList ? triggerListId : undefined}
+          value={draft}
+          readOnly={readOnly}
+          disabled={readOnly}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            commitDraft();
+          }}
+          onBlur={commitDraft}
+        />
+        {showTriggerList && (
+          <datalist id={triggerListId}>
+            {triggerChoices.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        )}
+        <span className="inspector-hint" id={hintId}>
+          Trigger name from the selected tree's transitions; pick one or type any name. Empty does nothing.
+        </span>
+      </label>
+    );
+  }
+
+  // [PlayerControllerComponent] Action and state-binding fields: comboboxes
+  // over the names declared in the project's single input action map
+  // (PLAYER_ACTION_FIELDS, cached per scene refresh in assetKeys.inputActions)
+  // and over the same object's registered StateComponent states
+  // (PLAYER_STATE_FIELDS, fed by the already-loaded cards). The input always
+  // shows the raw token — a name the source doesn't declare (or free text)
+  // still commits; with no choices there is no datalist at all and the field
+  // is a plain text input.
+  const nameChoices = field.kind !== 'string'
+    ? null
+    : PLAYER_ACTION_FIELDS.has(field.name)
+      ? (Array.isArray(assetKeys?.inputActions) ? assetKeys.inputActions : [])
+      : PLAYER_STATE_FIELDS.has(field.name)
+        ? (Array.isArray(stateChoices) ? stateChoices : [])
+        : null;
+  if (nameChoices) {
+    const nameListId = `inspector-name-choices-${field.name}`;
+    return (
+      <label className="inspector-field">
+        <span className="inspector-label">{label}</span>
+        <input
+          type="text"
+          aria-label={label}
+          aria-describedby={hintId}
+          list={nameChoices.length > 0 ? nameListId : undefined}
+          value={draft}
+          readOnly={readOnly}
+          disabled={readOnly}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            commitDraft();
+          }}
+          onBlur={commitDraft}
+        />
+        {nameChoices.length > 0 && (
+          <datalist id={nameListId}>
+            {nameChoices.map((choice) => (
+              <option key={choice} value={choice} />
+            ))}
+          </datalist>
+        )}
+        <span className="inspector-hint" id={hintId}>
+          {PLAYER_ACTION_FIELDS.has(field.name)
+            ? 'Action name from the project\'s input action map; pick one or type any name. Empty does nothing.'
+            : 'State name from this object\'s StateComponent; pick one or type any name. Empty disables the binding.'}
+        </span>
+      </label>
+    );
+  }
+
+  // 'Default<State>' fields (StateComponent.DefaultState): a combobox over the
+  // sibling string-collection's live items, so the choices follow chip adds,
+  // removals, and renames without a reload. The input always shows the raw
+  // token — a stale default (not currently in the list) still displays, and
+  // free text works when the collection is empty.
+  const defaultSourceName = defaultChoiceSourceFor(field.name, siblingValues);
+  if (field.kind === 'string' && defaultSourceName) {
+    const choices = siblingValues[defaultSourceName].items;
+    const choiceListId = `inspector-${typeName}-${field.name}-choices`;
+    return (
+      <label className="inspector-field">
+        <span className="inspector-label">{label}</span>
+        <input
+          type="text"
+          aria-label={label}
+          aria-describedby={hintId}
+          list={choices.length > 0 ? choiceListId : undefined}
+          value={draft}
+          readOnly={readOnly}
+          disabled={readOnly}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            commitDraft();
+          }}
+          onBlur={commitDraft}
+        />
+        {choices.length > 0 && (
+          <datalist id={choiceListId}>
+            {choices.map((choice) => (
+              <option key={choice} value={choice} />
+            ))}
+          </datalist>
+        )}
+        <span className="inspector-hint" id={hintId}>
+          {`Pick from ${defaultSourceName} or type a name; empty does nothing.`}
         </span>
       </label>
     );
@@ -1008,19 +1407,23 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
   if (field.kind === 'string' && assetListId) {
     const keys = assetListId === 'inspector-audio-keys'
       ? assetKeys?.audio
-      : assetListId === 'inspector-texture-keys'
-        ? assetKeys?.texture
-        : assetListId === 'inspector-curve-keys'
-          ? assetKeys?.curves
-          : assetListId === 'inspector-timeline-keys'
-            ? assetKeys?.timelines
-            : assetListId === 'inspector-noise-keys'
-              ? assetKeys?.noises
-              : assetListId === 'inspector-graph-keys'
-                ? assetKeys?.graphs
-                : assetListId === 'inspector-effect-keys'
-                  ? assetKeys?.effects
-                  : assetKeys?.sheets;
+      : assetListId === 'inspector-bus-keys'
+        ? assetKeys?.buses
+        : assetListId === 'inspector-texture-keys'
+          ? assetKeys?.texture
+          : assetListId === 'inspector-curve-keys'
+            ? assetKeys?.curves
+            : assetListId === 'inspector-timeline-keys'
+              ? assetKeys?.timelines
+              : assetListId === 'inspector-noise-keys'
+                ? assetKeys?.noises
+                : assetListId === 'inspector-graph-keys'
+                  ? assetKeys?.graphs
+                  : assetListId === 'inspector-animtree-keys'
+                    ? assetKeys?.animtrees
+                    : assetListId === 'inspector-effect-keys'
+                      ? assetKeys?.effects
+                      : assetKeys?.sheets;
     return (
       <label className="inspector-field">
         <span className="inspector-label">{label}</span>
@@ -1045,7 +1448,9 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
           ))}
         </datalist>
         <span className="inspector-hint" id={hintId}>
-          Asset key without extension; pick from discovered assets or type one.
+          {assetListId === 'inspector-bus-keys'
+            ? 'Mixer bus name; pick from the project mixer or type one (unknown/empty = Master).'
+            : 'Asset key without extension; pick from discovered assets or type one.'}
         </span>
       </label>
     );
@@ -1165,6 +1570,16 @@ export default function InspectorTool() {
   // names; the generic ShaderComponent fields hide when shadowed (legacy
   // fields stay serialized — only the display hides).
   const [shaderParamShadow, setShaderParamShadow] = useState('');
+  // Component card sort mode; module-backed so the choice survives remounts.
+  const [cardSortMode, setCardSortModeState] = useState(sessionCardSortMode);
+  const setCardSortMode = useCallback((mode) => {
+    sessionCardSortMode = mode;
+    setCardSortModeState(mode);
+  }, []);
+  // Attach order for the selected entity's components (backend-tracked order
+  // the components were added; absent for entities the session never mutated —
+  // the DTO then mirrors componentTypeNames' source order).
+  const [attachOrder, setAttachOrder] = useState([]);
   const handleShaderParamShadowNames = useCallback((names) => {
     const joined = (names || []).join(',');
     setShaderParamShadow((current) => (current === joined ? current : joined));
@@ -1178,32 +1593,47 @@ export default function InspectorTool() {
     hierarchyRef.current = hierarchy;
   }, [hierarchy]);
 
-  // Discovered asset keys for the asset pickers (audio, texture, curve,
-  // timeline, graph, noise, effect). Reloaded per scene so a different
-  // project's assets never leak in; failures leave the previous lists (the
-  // fields stay free-text).
+  // Discovered asset keys for the asset pickers (audio, mixer buses, texture,
+  // curve, timeline, graph, noise, effect, animtree), plus the project input
+  // action map's names for the PlayerController action comboboxes. Reloaded per
+  // scene so a different project's assets never leak in; failures leave the
+  // previous lists (the fields stay free-text).
   useEffect(() => {
     let active = true;
     Promise.all([
       sendCommand('assets.keys', { assetType: 'audio' }).catch(() => null),
+      // Project mixer bus names for the AudioComponent.Bus suggestions; Master
+      // is always valid even when the project has no mixer asset.
+      sendCommand('audio.buses', {}).catch(() => null),
       sendCommand('assets.keys', { assetType: 'texture' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'curve' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'timeline' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'graph' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'noise' }).catch(() => null),
       sendCommand('assets.keys', { assetType: 'effect' }).catch(() => null),
+      sendCommand('assets.keys', { assetType: 'animtree' }).catch(() => null),
       sendCommand('spritesheet.keys').catch(() => null),
-    ]).then(([audio, texture, curves, timelines, graphs, noises, effects, sheets]) => {
+      // Project input action names for the PlayerController action comboboxes;
+      // one fetch per scene refresh, never per keystroke or per field.
+      sendCommand('input.actions.list').catch(() => null),
+    ]).then(([audio, buses, texture, curves, timelines, graphs, noises, effects, animtrees, sheets, inputActions]) => {
       if (!active) return;
       setAssetKeys({
         audio: Array.isArray(audio?.keys) ? audio.keys : [],
+        buses: Array.isArray(buses?.buses) ? buses.buses : [],
         texture: Array.isArray(texture?.keys) ? texture.keys : [],
         curves: Array.isArray(curves?.keys) ? curves.keys : [],
         timelines: Array.isArray(timelines?.keys) ? timelines.keys : [],
         graphs: Array.isArray(graphs?.keys) ? graphs.keys : [],
         noises: Array.isArray(noises?.keys) ? noises.keys : [],
         effects: Array.isArray(effects?.keys) ? effects.keys : [],
+        animtrees: Array.isArray(animtrees?.keys) ? animtrees.keys : [],
         sheets: Array.isArray(sheets?.keys) ? sheets.keys : [],
+        inputActions: Array.isArray(inputActions?.actions)
+          ? inputActions.actions
+            .map((action) => String(action?.name ?? '').trim())
+            .filter(Boolean)
+          : [],
       });
     });
     return () => { active = false; };
@@ -1249,12 +1679,16 @@ export default function InspectorTool() {
     const typeNames = Array.isArray(selected?.componentTypeNames)
       ? selected.componentTypeNames
       : [];
+    const attachOrderNames = Array.isArray(selected?.componentAttachOrder)
+      ? selected.componentAttachOrder.map((name) => String(name))
+      : [];
 
     if (!selectedId || typeNames.length === 0) {
       const entityCardData = selectedId ? await loadEntityCard(selectedId) : null;
       if (mountedRef.current && request === requestRef.current) {
         setEntityCard(entityCardData);
         setCards([]);
+        setAttachOrder([]);
       }
       return;
     }
@@ -1298,6 +1732,7 @@ export default function InspectorTool() {
     if (mountedRef.current && request === requestRef.current) {
       setEntityCard(entityCardData);
       setCards(loaded);
+      setAttachOrder(attachOrderNames);
     }
   }, [loadEntityCard]);
 
@@ -1552,12 +1987,22 @@ export default function InspectorTool() {
     ? selectedEntity.componentTypeNames
     : [];
   const attachedTypes = new Set(attachedTypeNames);
+  // Component cards in the chosen order (A→Z default, or attach order).
+  const sortedCards = sortCards(cards, cardSortMode, attachOrder);
   const selectedTypeAttached = Boolean(pendingComponentType) &&
     attachedTypeNames.some((name) =>
       name === pendingComponentType ||
       (name === shortTypeName(pendingComponentType) && pendingComponentType !== 'TransformComponent'));
   const canAddComponent = Boolean(selectedId && pendingComponentType && !selectedTypeAttached && !busy);
   const entityCardHeader = entityCard?.schema?.fields?.find?.((field) => field.name === 'Name')?.layout?.header || null;
+  // Registered state names from the selected entity's StateComponent card,
+  // feeding the PlayerControllerComponent state-binding comboboxes. Read from
+  // the already-loaded cards — no extra command round-trip; an empty list
+  // leaves the binding fields plain free text.
+  const stateComponentCard = cards.find((card) => shortTypeName(card.typeName) === 'StateComponent');
+  const stateChoices = Array.isArray(stateComponentCard?.values?.States?.items)
+    ? stateComponentCard.values.States.items
+    : [];
 
   const renderFieldBlock = (typeName, field, values) => (
     <div className="inspector-field-block" key={`${typeName}|${field.name}`}>
@@ -1579,6 +2024,8 @@ export default function InspectorTool() {
         disabled={saving}
         onCommit={applyValue}
         assetKeys={assetKeys}
+        stateChoices={stateChoices}
+        siblingValues={values}
       />
     </div>
   );
@@ -1666,6 +2113,23 @@ export default function InspectorTool() {
         </div>
       )}
 
+      {cards.length > 1 && (
+        <div className="inspector-sort" role="group" aria-label="Component card order">
+          {CARD_SORT_MODES.map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              className={`inspector-sort-option${cardSortMode === mode.id ? ' active' : ''}`}
+              aria-pressed={cardSortMode === mode.id}
+              title={mode.title}
+              onClick={() => setCardSortMode(mode.id)}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="inspector-cards">
         {selectedEntity && (
           <article
@@ -1735,7 +2199,7 @@ export default function InspectorTool() {
         {cards.length === 0 && selectedEntity && (
           <p className="inspector-empty">This entity has no component properties.</p>
         )}
-        {cards.map((card) => {
+        {sortedCards.map((card) => {
           const key = `${selectedId}|${card.typeName}`;
           const isExpanded = expanded[key] !== false;
           const fields = Array.isArray(card.schema?.fields) ? card.schema.fields : [];

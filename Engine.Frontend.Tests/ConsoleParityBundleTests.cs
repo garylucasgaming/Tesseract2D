@@ -77,31 +77,34 @@ public sealed class ConsoleParityBundleTests
     }
 
     [Fact]
-    public void ConsoleToolKeepsReplayAndLiveEntriesInTheFiveHundredLineCap()
+    public void ConsoleToolKeepsReplayLiveEntriesAndRuntimeResultsInTheFiveHundredLineCap()
     {
         var source = ReadComponentSource("ConsoleTool.jsx");
 
         Assert.Contains("sendCommand('log.replay')", source, StringComparison.Ordinal);
         Assert.Contains("envelope.name !== 'LogEntryReceived'", source, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Matches(source, @"\.slice\(-MAX_LINES\)").Count);
+        // Replay, live events and runtime-command results all share the cap.
+        Assert.Equal(3, Regex.Matches(source, @"\.slice\(-MAX_LINES\)").Count);
         Assert.Contains("MAX_LINES = 500", source, StringComparison.Ordinal);
 
         var commandIds = Regex.Matches(source, @"sendCommand\('([^']+)'")
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(new[] { "log.replay" }, commandIds);
+        Assert.Equal(
+            new[] { "log.replay", "console.status", "console.setEnabled", "console.exec" },
+            commandIds);
     }
 
     [Fact]
-    public void ConsoleManifestIsReactSurfacedAndDeclaresOnlyTheLandedLogBridge()
+    public void ConsoleManifestIsReactSurfacedAndDeclaresTheLogBridgePlusRuntimeCommands()
     {
         using var manifest = JsonDocument.Parse(File.ReadAllText(ManifestPath()));
         var root = manifest.RootElement;
 
         Assert.Equal("react", root.GetProperty("surface").GetString());
         Assert.Equal(
-            new[] { "log.replay" },
+            new[] { "log.replay", "console.exec", "console.setEnabled", "console.status" },
             root.GetProperty("commands").EnumerateArray()
                 .Select(item => item.GetString())
                 .ToArray());
@@ -110,8 +113,11 @@ public sealed class ConsoleParityBundleTests
             root.GetProperty("events").EnumerateArray()
                 .Select(item => item.GetString())
                 .ToArray());
+        // Permissions stay the union of the declared commands' backend
+        // permissions: log.replay is console:read, the runtime console.* trio
+        // is diagnostics:read/write.
         Assert.Equal(
-            new[] { "console:read" },
+            new[] { "console:read", "diagnostics:read", "diagnostics:write" },
             root.GetProperty("permissions").EnumerateArray()
                 .Select(item => item.GetString())
                 .ToArray());
@@ -128,7 +134,7 @@ public sealed class ConsoleParityBundleTests
     public void FpsCounterIsKeptUnwiredUntilTheDebugTool()
     {
         // The FPS readout was removed from the main header; the component stays
-        // in the tree so the planned debug tool can adopt it (docs/15-beta-todo.md).
+        // in the tree so the planned debug tool can adopt it (docs/archive/15-beta-todo.md).
         Assert.True(File.Exists(Path.Combine(
             RepositoryRoot, "Engine.Frontend", "frontend", "src", "components", "FpsCounter.jsx")));
 

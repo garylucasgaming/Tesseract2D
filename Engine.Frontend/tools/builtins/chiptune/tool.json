@@ -1,0 +1,23 @@
+{
+  "id": "chiptune",
+  "category": "Content",
+  "title": "Chiptune",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write", "scene:read"],
+  "commands": [
+    "song.list",
+    "song.create",
+    "song.open",
+    "song.save",
+    "song.preview",
+    "song.stopPreview",
+    "song.export",
+    "audio.buses"
+  ],
+  "events": ["ProjectFilesChanged", "CommandFailed"],
+  "menu": "Window/Chiptune",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 960, "height": 600 }
+}

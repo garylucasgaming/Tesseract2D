@@ -7,6 +7,8 @@
     "generate:theme": "node ../tools/generate-theme.mjs",
     "dev": "npm run generate:theme && vite --host 127.0.0.1",
     "test:color": "node --test tools/color.test.mjs",
+    "test:projectSettings": "node --test tools/projectSettings.test.mjs",
+    "test:eyeDropper": "node --test tools/eyeDropper.test.mjs",
     "test:render": "node tools/render-smoke.mjs",
     "build": "npm run generate:theme && vite build && node tools/inline-build.mjs && node tools/render-smoke.mjs"
   },

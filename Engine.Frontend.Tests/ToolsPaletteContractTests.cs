@@ -37,7 +37,7 @@ public class ToolsPaletteContractTests
         var source = ReadPalette();
 
         Assert.Contains(
-            "const CATEGORY_ORDER = ['Content', 'Graph', 'Systems', 'Utilities', 'General'];",
+            "const CATEGORY_ORDER = ['Content', 'Graph', 'Systems', 'Debugging', 'Utilities', 'General'];",
             source,
             StringComparison.Ordinal);
         Assert.Contains("categoryOf(tool)", source, StringComparison.Ordinal);

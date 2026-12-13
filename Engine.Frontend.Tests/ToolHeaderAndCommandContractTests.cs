@@ -15,11 +15,11 @@ public sealed class ToolHeaderAndCommandContractTests
     {
         ("assets", "AssetsBrowserTool", "AssetsBrowserTool.jsx"),
         ("build", "BuildTool", "BuildTool.jsx"),
+        ("chiptune", "ChiptuneTool", "ChiptuneTool.jsx"),
         ("console", "ConsoleTool", "ConsoleTool.jsx"),
         ("curve-editor", "CurveEditorTool", "CurveEditorTool.jsx"),
         ("scene-graph", "SceneGraphTool", "SceneGraphTool.jsx"),
         ("timeline-editor", "TimelineEditorTool", "TimelineEditorTool.jsx"),
-        ("graph-editor", "GraphEditorTool", "GraphEditorTool.jsx"),
         ("noise-editor", "NoiseEditorTool", "NoiseEditorTool.jsx"),
         ("dialogue-editor", "DialogueEditorTool", "DialogueEditorTool.jsx"),
         ("animation-tree", "AnimationTreeTool", "AnimationTreeTool.jsx"),
@@ -28,9 +28,12 @@ public sealed class ToolHeaderAndCommandContractTests
         ("input-actions", "InputActionsTool", "InputActionsTool.jsx"),
         ("inspector", "InspectorTool", "InspectorTool.jsx"),
         ("managers-systems", "ManagersSystemsTool", "ManagersSystemsTool.jsx"),
+        ("mixer", "MixerTool", "MixerTool.jsx"),
         ("preferences", "PreferencesTool", "PreferencesTool.jsx"),
+        ("project-settings", "ProjectSettingsTool", "ProjectSettingsTool.jsx"),
+        ("profiler", "ProfilerTool", "ProfilerTool.jsx"),
+        ("test-runner", "TestRunnerTool", "TestRunnerTool.jsx"),
         ("scripts", "ScriptsTool", "ScriptsTool.jsx"),
-        ("shader-preview", "ShaderPreviewTool", "ShaderPreviewTool.jsx"),
         ("juicefx", "ShaderFxTool", "ShaderFxTool.jsx"),
         ("sprite-editor", "SpriteEditorTool", "SpriteEditorTool.jsx"),
         ("tilemap", "TilemapTool", "TilemapTool.jsx"),
@@ -63,7 +66,7 @@ public sealed class ToolHeaderAndCommandContractTests
     {
         var host = SliceBetween(
             ReadComponent("ToolHost.jsx"),
-            "<header className=\"tool-header panel-edge\">",
+            "<header className=\"tool-header panel-edge\" onPointerDown={raiseWindow}>",
             "</header>");
 
         Assert.Contains("<span className=\"micro-label cyan\">TOOL WINDOW</span>", host, StringComparison.Ordinal);

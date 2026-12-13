@@ -12,6 +12,9 @@ DataEntries:
   question:
     DisplayName: question
     Text: "Will you head into the woods?"
+    Choices:
+    - Into the woods
+    - Stay on the road
     SpeakerName: Guide
     DisplayDuration: 2
     AssetID: 2b3c4d5e-6f70-4182-93a4-b5c6d7e8f901

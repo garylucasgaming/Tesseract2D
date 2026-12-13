@@ -24,6 +24,7 @@ public static class AssetKeyCommands
             ["graph"] = ("Graphs", new[] { ".graph" }),
             ["noise"] = ("Noises", new[] { ".noise" }),
             ["effect"] = ("Effects", new[] { ".fx" }),
+            ["animtree"] = ("AnimTrees", new[] { ".animtree" }),
         };
 
     private static readonly JsonSerializerOptions InputOptions = new()

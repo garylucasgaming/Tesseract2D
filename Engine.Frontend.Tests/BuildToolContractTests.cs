@@ -6,9 +6,9 @@ using Xunit;
 namespace Engine.Frontend.Tests;
 
 /// <summary>
-/// Guards the Build tool wiring: the React body talks to the three build
-/// commands, the tool host routes its id, and the shipped manifest stays a
-/// built-in.
+/// Guards the Build tool wiring: the React body talks to the build-job flow
+/// plus target/reveal commands, the tool host routes its id, and the shipped
+/// manifest stays a built-in.
 /// </summary>
 public class BuildToolContractTests : IDisposable
 {
@@ -27,14 +27,18 @@ public class BuildToolContractTests : IDisposable
     }
 
     [Fact]
-    public void BuildBodyCallsTargetDiscoveryAndRun()
+    public void BuildBodyListsTargetsAndRidesTheJobFlow()
     {
         var source = ReadFrontend("components", "BuildTool.jsx");
 
         Assert.Contains("sendCommand('build.targets.list')", source, StringComparison.Ordinal);
-        Assert.Contains("sendCommand('build.run', { target: selectedId })", source, StringComparison.Ordinal);
+        Assert.Contains("sendCommand('build.jobs.start', { kind: 'package', target: selectedId })", source, StringComparison.Ordinal);
+        Assert.Contains("sendCommand('build.jobs.status')", source, StringComparison.Ordinal);
         Assert.Contains("sendCommand('build.reveal', { target: result.targetId })", source, StringComparison.Ordinal);
         Assert.Contains("disabled={!canBuild}", source, StringComparison.Ordinal);
+        // Progress/completion arrive through the backend job events, not polling.
+        Assert.Contains("'BuildJobUpdated'", source, StringComparison.Ordinal);
+        Assert.Contains("'BuildJobCompleted'", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -47,7 +51,7 @@ public class BuildToolContractTests : IDisposable
     }
 
     [Fact]
-    public void BuildIsABuiltInReactToolWithBothCommands()
+    public void BuildIsABuiltInReactToolWithAllCommands()
     {
         Assert.Contains(BuiltInToolIds.Build, BuiltInToolIds.All);
 
@@ -59,6 +63,11 @@ public class BuildToolContractTests : IDisposable
         Assert.Contains("build.targets.list", manifest.Commands);
         Assert.Contains("build.run", manifest.Commands);
         Assert.Contains("build.reveal", manifest.Commands);
+        Assert.Contains("build.jobs.start", manifest.Commands);
+        Assert.Contains("build.jobs.status", manifest.Commands);
+        Assert.Contains("build.jobs.cancel", manifest.Commands);
+        Assert.Contains("BuildJobUpdated", manifest.Events);
+        Assert.Contains("BuildJobCompleted", manifest.Events);
     }
 
     [Fact]
@@ -70,6 +79,9 @@ public class BuildToolContractTests : IDisposable
         var list = described.Single(item => item.Id == "build.targets.list");
         var run = described.Single(item => item.Id == "build.run");
         var reveal = described.Single(item => item.Id == "build.reveal");
+        var start = described.Single(item => item.Id == "build.jobs.start");
+        var status = described.Single(item => item.Id == "build.jobs.status");
+        var cancel = described.Single(item => item.Id == "build.jobs.cancel");
 
         Assert.Equal(new[] { "project:read" }, list.Permissions);
         Assert.Equal(new[] { "project:manage" }, run.Permissions);
@@ -82,6 +94,21 @@ public class BuildToolContractTests : IDisposable
         Assert.False(reveal.Undoable);
         Assert.False(reveal.RequiresEditorMode);
         Assert.Empty(reveal.EmittedEvents);
+
+        // The job surface mirrors build.run's gate: starting one package job is
+        // an editor-mode, project:manage action; status is read-only; cancel is
+        // project:manage and stays available while the simulation plays.
+        Assert.Equal(new[] { "project:manage" }, start.Permissions);
+        Assert.True(start.RequiresEditorMode);
+        Assert.False(start.MutatesScene);
+        Assert.False(start.Undoable);
+        Assert.Empty(start.EmittedEvents);
+        Assert.Equal(new[] { "project:read" }, status.Permissions);
+        Assert.False(status.RequiresEditorMode);
+        Assert.Empty(status.EmittedEvents);
+        Assert.Equal(new[] { "project:manage" }, cancel.Permissions);
+        Assert.False(cancel.RequiresEditorMode);
+        Assert.Empty(cancel.EmittedEvents);
     }
 
     private static string ReadFrontend(params string[] parts)

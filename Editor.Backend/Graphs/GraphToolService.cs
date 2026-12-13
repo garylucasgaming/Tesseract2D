@@ -23,6 +23,15 @@ public sealed class GraphToolService
     private readonly Editor.Backend.Scenes.EditorSceneSession _session;
     private readonly NodeTypeRegistry _nodeTypes;
 
+    /// <summary>
+    /// Optional consumer hook that appends per-instance output ports beyond the
+    /// descriptor's static set — e.g. the dialogue tool derives a line node's
+    /// per-choice flow outputs from the <c>Choices</c> list on its bound
+    /// database row. Receives the graph being built (for its database binding)
+    /// and the node; returning null keeps the descriptor's ports alone.
+    /// </summary>
+    public Func<NodeGraph, GraphNode, IEnumerable<NodePort>?>? DynamicOutputProvider { get; set; }
+
     public GraphToolService(Editor.Backend.Scenes.EditorSceneSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -85,6 +94,9 @@ public sealed class GraphToolService
             ToDocument(relativePath, graph),
             ValidateGraph(graph).Issues);
     }
+
+    /// <summary>Exposed for tool-specific load migrations (dialogue choice-node conversion).</summary>
+    internal string ResolveGraphFilePath(string relativePath) => ResolveGraphFile(relativePath, mustExist: true);
 
     /// <summary>
     /// Writes one <c>.graph</c>. With no <paramref name="request.RelativePath"/>
@@ -152,7 +164,7 @@ public sealed class GraphToolService
                 Properties = NormalizeProperties(requestNode.Properties),
             };
 
-            StampPorts(node, requestNode);
+            StampPorts(graph, node, requestNode);
             graph.Nodes.Add(node);
         }
 
@@ -418,7 +430,7 @@ public sealed class GraphToolService
         nodeId,
         null);
 
-    private void StampPorts(GraphNode node, SaveGraphNodeRequest requestNode)
+    private void StampPorts(NodeGraph graph, GraphNode node, SaveGraphNodeRequest requestNode)
     {
         if (_nodeTypes.TryGet(node.TypeId, out var descriptor) && descriptor is not null)
         {
@@ -434,28 +446,6 @@ public sealed class GraphToolService
                 });
             }
 
-            // dialogue.choice declares no static outputs: its branches are
-            // derived per instance from choiceCount (out0..outN-1). Port ids
-            // are index-stable, so increasing the count preserves existing
-            // edges; decreasing it leaves removed ports dangling for
-            // validation to report.
-            if (string.Equals(descriptor.Id, "dialogue.choice", StringComparison.OrdinalIgnoreCase))
-            {
-                var count = DialogueNodeProperties.ReadChoiceCount(node.Properties);
-                for (var index = 0; index < count; index++)
-                {
-                    node.Outputs.Add(new NodePort
-                    {
-                        Id = $"out{index}",
-                        Name = $"Choice {index + 1}",
-                        Type = "flow",
-                        Direction = NodePortDirection.Output,
-                    });
-                }
-
-                return;
-            }
-
             foreach (var port in descriptor.Outputs)
             {
                 node.Outputs.Add(new NodePort
@@ -465,6 +455,20 @@ public sealed class GraphToolService
                     Type = port.Type,
                     Direction = NodePortDirection.Output,
                 });
+            }
+
+            // Consumer-derived outputs (e.g. a dialogue line's per-choice flow
+            // ports, one per Choices entry on the bound row) are appended after
+            // the descriptor's static set. Port ids are index-stable, so row
+            // text edits preserve existing edges; removing a choice leaves its
+            // port (and any edge into it) dangling for validation to report.
+            var extraOutputs = DynamicOutputProvider?.Invoke(graph, node);
+            if (extraOutputs is not null)
+            {
+                foreach (var port in extraOutputs)
+                {
+                    node.Outputs.Add(port);
+                }
             }
 
             return;

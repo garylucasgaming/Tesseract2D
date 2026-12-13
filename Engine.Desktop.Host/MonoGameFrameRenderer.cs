@@ -1,3 +1,4 @@
+using Engine.Core.Diagnostics;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components.UI;
 using Engine.Core.ECS.Systems;
@@ -13,8 +14,10 @@ namespace Engine.Desktop.Host
     /// Presents a host scene through the real MonoGame DesktopGL window. Renders
     /// letterboxed to the project's authored resolution so a resized window keeps
     /// the project framing; at the authored window size the game area fills it.
+    /// Also presents the engine's debug overlay (Tool 2) over the full back
+    /// buffer when the DebugOverlay debug tool is enabled.
     /// </summary>
-    public sealed class MonoGameFrameRenderer : IFrameRenderer
+    public sealed class MonoGameFrameRenderer : IFrameRenderer, IFrameDebugOverlay
     {
         // Pure black: the lighting composite multiplies the unlit game area
         // down to black, so any lighter bar tint reads as a light leak along
@@ -26,11 +29,14 @@ namespace Engine.Desktop.Host
         private readonly ContentManager _content;
         private SpriteBatch? _spriteBatch;
         private Texture2D? _pixel;
+        private readonly DebugOverlayRenderer _overlayRenderer;
 
         public MonoGameFrameRenderer(GraphicsDevice graphicsDevice, ContentManager content)
         {
             _graphicsDevice = graphicsDevice;
             _content = content;
+            // 2x pixel scale so the 8px glyphs stay readable at common window sizes.
+            _overlayRenderer = new DebugOverlayRenderer(graphicsDevice, scale: 2);
         }
 
         public void Initialize(SessionGlobals session)
@@ -88,12 +94,42 @@ namespace Engine.Desktop.Host
             }
         }
 
+        /// <summary>
+        /// Debug overlay (Tool 2): GameHost calls this once per frame after its
+        /// scene render passes, while the DebugOverlay tool is enabled. Drawn
+        /// over the full back buffer (not the letterboxed game viewport) so the
+        /// panel stays at the window's top-left corner.
+        /// </summary>
+        public void DrawOverlay(DebugOverlaySnapshot snapshot)
+        {
+            var spriteBatch = _spriteBatch ?? throw new InvalidOperationException(
+                "[MonoGameFrameRenderer] Initialize must be called before Render.");
+
+            var backBuffer = _graphicsDevice.PresentationParameters;
+            var fullViewport = new Viewport(0, 0, backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
+
+            _graphicsDevice.Viewport = fullViewport;
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            try
+            {
+                _overlayRenderer.Draw(
+                    spriteBatch,
+                    snapshot,
+                    new Rectangle(0, 0, fullViewport.Width, fullViewport.Height));
+            }
+            finally
+            {
+                spriteBatch.End();
+            }
+        }
+
         public void Shutdown()
         {
             _spriteBatch?.Dispose();
             _spriteBatch = null;
             _pixel?.Dispose();
             _pixel = null;
+            _overlayRenderer.Dispose();
         }
     }
 }

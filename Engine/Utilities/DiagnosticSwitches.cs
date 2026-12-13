@@ -48,10 +48,27 @@ namespace Engine.Core.Utilities
         /// </summary>
         public static bool RefRegistry => !IsDisabled("TESSERACT2D_REF_REGISTRY");
 
+        /// <summary>
+        /// <c>TESSERACT2D_TOOL_DIAG</c> — opt-in tool-window lifecycle tracing
+        /// (<c>[Diag]</c> lines in the tool open/close paths). OFF by default:
+        /// these lines sit on the tool-event delivery path, and every emitted
+        /// line itself becomes a forwarded <c>LogEntryReceived</c> event, which
+        /// used to grow exponentially and bury the shell webview in messages.
+        /// </summary>
+        public static bool ToolDiag => IsEnabled("TESSERACT2D_TOOL_DIAG");
+
         private static bool IsDisabled(string variable)
         {
             var raw = Environment.GetEnvironmentVariable(variable);
             return raw is "0" or "false" or "False" or "FALSE";
+        }
+
+        // Inverse default of IsDisabled: unset/empty means OFF, only an
+        // affirmative value turns the switch on.
+        private static bool IsEnabled(string variable)
+        {
+            var raw = Environment.GetEnvironmentVariable(variable);
+            return raw is "1" or "true" or "True" or "TRUE";
         }
     }
 }

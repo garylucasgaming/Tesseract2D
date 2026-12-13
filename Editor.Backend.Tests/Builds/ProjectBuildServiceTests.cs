@@ -159,6 +159,39 @@ public sealed class ProjectBuildServiceTests : IDisposable
         Assert.False(runner.SawStaleFile);
     }
 
+    [Fact]
+    public async Task BuildReportsContentThenPublishStagesToProgress()
+    {
+        WriteDesktopProject();
+        var service = CreateService(out _, out _);
+        var stages = new List<string>();
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Desktop" }, BuildTargets.DesktopGl,
+            progress: stages.Add);
+
+        Assert.True(result.Success);
+        // Content is built before the publish stage is announced, so a build job
+        // relays truthful coarse milestones ("content", then "publish").
+        Assert.Equal(new[] { "content", "publish" }, stages);
+    }
+
+    [Fact]
+    public async Task BuildWithoutProgressStillBuildsUnchanged()
+    {
+        WriteDesktopProject();
+        var service = CreateService(out var content, out var runner);
+
+        // The synchronous build.run path passes no progress callback; the
+        // overload must not change its observable behavior.
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Desktop" }, BuildTargets.DesktopGl);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, content.Calls);
+        Assert.Single(runner.Invocations);
+    }
+
     private ProjectBuildService CreateService(
         out FakeContentBuildService content,
         out FakeProcessRunner runner)

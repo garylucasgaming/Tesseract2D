@@ -8,6 +8,7 @@ using Editor.Backend.Commands;
 using Editor.Backend.Content;
 using Editor.Backend.Databases;
 using Editor.Backend.Dialogue;
+using Editor.Backend.Diagnostics;
 using Editor.Backend.Events;
 using Editor.Backend.Files;
 using Editor.Backend.Graphs;
@@ -63,33 +64,43 @@ public sealed class EditorBackendHost : IDisposable
     private bool _disposed;
 
     public EditorBackendHost(string settingsPath)
-        : this(new UserSettingsService(settingsPath), null, null)
+        : this(settingsPath, null, null)
     {
     }
 
     public EditorBackendHost(
         Func<IInputSource>? inputSourceFactory = null,
         IContentBuildService? contentBuildService = null)
-        : this(new UserSettingsService(), inputSourceFactory, contentBuildService)
+        : this(null, inputSourceFactory, contentBuildService)
     {
     }
 
     private EditorBackendHost(
-        UserSettingsService settings,
+        string? settingsPath,
         Func<IInputSource>? inputSourceFactory,
         IContentBuildService? contentBuildService)
     {
         _contentBuildService = contentBuildService ?? new EditorContentBuildService();
-        Settings = settings;
+
+        var toolsDirectory = Path.Combine(AppContext.BaseDirectory, "Tools");
+        var builtInDirectory = Path.Combine(toolsDirectory, "builtins");
+        var builtInManifests = ToolManifestLoader.LoadDirectory(builtInDirectory);
+        // Every loaded built-in manifest id joins the persisted-tool gate so its
+        // window geometry (and open/visibility state) survives host restarts;
+        // project-local and third-party tool ids stay unpersisted.
+        var persistedBuiltInToolIds = builtInManifests
+            .Select(manifest => manifest.Id)
+            .ToList();
+        Settings = settingsPath is null
+            ? new UserSettingsService(persistedBuiltInToolIds)
+            : new UserSettingsService(settingsPath, persistedBuiltInToolIds);
         EntityIcons = new EntityIconService(Settings);
         EventBus = new EventBus();
         Dirty = new DirtyState(EventBus);
         Undo = new UndoStack();
         Logs = new LogBridge(EventBus);
 
-        var toolsDirectory = Path.Combine(AppContext.BaseDirectory, "Tools");
-        var builtInDirectory = Path.Combine(toolsDirectory, "builtins");
-        Tools = new ToolRegistry(ToolManifestLoader.LoadDirectory(builtInDirectory), new[] { toolsDirectory });
+        Tools = new ToolRegistry(builtInManifests, new[] { toolsDirectory });
         var recycleBin = new RecycleBinDeleter();
         Projects = new ProjectService(Settings, recycleBin);
         SceneSession = new EditorSceneSession(Settings, inputSourceFactory, Dirty);
@@ -101,9 +112,13 @@ public sealed class EditorBackendHost : IDisposable
         Properties = new PropertySchemaService(resolveEntity);
 
         Catalog = new CommandCatalog();
-        ProjectCommands.Register(Catalog, Projects);
+        ProjectCommands.Register(Catalog, Projects, CurrentProjectRoot, CloseProject);
         SettingsCommands.Register(Catalog, Settings);
         ThemeCssCommands.Register(Catalog, Settings);
+        // Theme ColorPicker EyeDropper fallback: one-shot GDI screen snapshot
+        // plus normalized sampling from the frozen preview (Windows only; no
+        // global input hooks).
+        EyeDropperCommands.Register(Catalog, new EyeDropperCaptureService(new GdiScreenCapture()));
         EntityIconCommands.Register(Catalog, EntityIcons, SceneSession);
         HierarchyOrderCommands.Register(Catalog, new HierarchyOrderService(Settings), SceneSession);
         SceneCommands.Register(Catalog, SceneSession);
@@ -128,8 +143,15 @@ public sealed class EditorBackendHost : IDisposable
         EntityCommands.Register(Catalog, SceneSession);
         PrefabCommands.Register(Catalog, SceneSession);
         AudioCommands.Register(Catalog, SceneSession);
+        // Chiptune tool (Phase 4b): song assets, preview, WAV export.
+        SongCommands.Register(Catalog, new SongToolService(SceneSession));
+        // Mixer editor (Phase 4b): project .mixer asset load/save.
+        MixerCommands.Register(Catalog, new MixerToolService(SceneSession));
         AssetKeyCommands.Register(Catalog, SceneSession);
         ProjectSettingsCommands.Register(Catalog, SceneSession);
+        // Project Settings tool: manifest-level get/save over the loaded
+        // manifest (load-modify-save projection; see ProjectManifestCommands).
+        ProjectManifestCommands.Register(Catalog, SceneSession);
         ComponentCommands.Register(Catalog, SceneSession);
         LifecycleCommands.Register(Catalog, SceneSession);
         _gameplayScripts = new GameplayScriptService(SceneSession, EventBus);
@@ -159,12 +181,14 @@ public sealed class EditorBackendHost : IDisposable
         NoiseCommands.Register(Catalog, new NoiseToolService(SceneSession));
         AnimTreeCommands.Register(Catalog, new AnimTreeToolService(SceneSession));
         DialogueCommands.Register(Catalog, new DialogueToolService(SceneSession, Properties));
-        // Shader bundle (Phase 4): the reload step is pure backend work, while the
-        // preview renderer owns a headless GraphicsDevice inside this host —
-        // registered through the same catalog either way.
+        // Shader bundle (Phase 4): the reload step is pure backend work.
         ShaderCommands.Register(Catalog, new ShaderReloadService(SceneSession, _contentBuildService));
+        // The preview renderer has no catalog command of its own (the
+        // shader-preview tool was removed); it stays as the shared
+        // RenderTarget→PNG render path used by the JuiceFX tool's
+        // juicefx.preview command (JuiceFxPreviewCommands) and is pumped on
+        // the viewport thread by FrontendGame.
         _shaderPreview = new ShaderPreviewService(SceneSession);
-        ShaderPreviewCommands.Register(Catalog, _shaderPreview);
         // JuiceFX tool (P2): graph CRUD through Editor.Backend, preview through
         // the same B4 render path (temp compile → viewport device → data URL).
         var juiceFxService = new JuiceFxShaderService(SceneSession);
@@ -187,8 +211,11 @@ public sealed class EditorBackendHost : IDisposable
             SceneSession);
         InputActionCommands.Register(Catalog, SceneSession);
         ToolCommands.Register(Catalog, Tools, ToolSession);
-        BuildCommands.Register(Catalog, SceneSession, new ProjectBuildService(_contentBuildService));
+        BuildCommands.Register(Catalog, SceneSession, new ProjectBuildService(_contentBuildService), EventBus);
         LogCommands.Register(Catalog, Logs);
+        ProfilerCommands.Register(Catalog);
+        TestRunnerCommands.Register(Catalog);
+        RuntimeConsoleCommands.Register(Catalog, SceneSession);
         Dispatcher = new CommandDispatcher(
             Catalog,
             EventBus,
@@ -495,13 +522,50 @@ public sealed class EditorBackendHost : IDisposable
             return;
         }
 
+        ResetProjectState(currentRootPath);
+    }
+
+    /// <summary>
+    /// project.close: tears the open project's session down without deleting
+    /// anything on disk, so the shell can return to the launcher and open a
+    /// (possibly different) project with a fresh session. Throws when no
+    /// project is open so the caller sees a command failure.
+    /// </summary>
+    private void CloseProject()
+    {
+        var currentRootPath = SceneSession.ListScenes().RootPath;
+        if (string.IsNullOrWhiteSpace(currentRootPath))
+        {
+            throw new InvalidOperationException("No project is open.");
+        }
+
+        ResetProjectState(currentRootPath);
+    }
+
+    private string? CurrentProjectRoot()
+    {
+        var rootPath = SceneSession.ListScenes().RootPath;
+        return string.IsNullOrWhiteSpace(rootPath) ? null : rootPath;
+    }
+
+    /// <summary>
+    /// Shared session teardown for project close and project delete: shuts the
+    /// scene host down, clears navigation/tool state, unloads the gameplay
+    /// assembly, and forgets the shell activation so re-opening the same root
+    /// re-runs the editor shell navigation with a fresh session.
+    /// </summary>
+    private void ResetProjectState(string currentRootPath)
+    {
         try
         {
             SceneSession.Clear();
             _navigationTarget.Clear();
-            // The deleted project's gameplay assembly must not satisfy the next
+            // The closed project's gameplay assembly must not satisfy the next
             // project's type resolution through the preferred-assembly preference.
             _gameplayScripts.UnloadCurrentAssembly();
+            // Nothing is open anymore, so the dirty flag must not leak into the
+            // next project's unsaved-changes guard.
+            Dirty.MarkClean("project.close");
         }
         catch (Exception ex)
         {
@@ -516,7 +580,12 @@ public sealed class EditorBackendHost : IDisposable
                 });
         }
 
-        // The deleted project's Tools directory must not leak its manifests into
+        foreach (var shellRoot in _shellProjects.Where(root => RootsMatch(root, currentRootPath)).ToList())
+        {
+            _shellProjects.Remove(shellRoot);
+        }
+
+        // The closed project's Tools directory must not leak its manifests into
         // the launcher state; built-ins-only is the baseline between projects.
         Tools.SetProjectDirectories(Array.Empty<string>());
 

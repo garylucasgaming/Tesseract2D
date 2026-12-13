@@ -1,8 +1,10 @@
+using System.Linq;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Systems;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
+using Microsoft.Xna.Framework;
 using Xunit;
 using GameComponent = Engine.Core.ECS.GameComponent;
 
@@ -32,6 +34,7 @@ public sealed class FakeAudioPlayback : IAudioPlayback
     public string AssetKey { get; }
     public float Volume { get; set; } = 1f;
     public float Pitch { get; set; }
+    public float Pan { get; set; }
     public bool IsLooping { get; set; }
     public bool Disposed { get; private set; }
     public int PlayCount { get; private set; }
@@ -76,6 +79,14 @@ public sealed class AudioSystemTests
         component.SoundPath = soundPath;
         component.PlayOnStart = playOnStart;
         return component;
+    }
+
+    /// <summary>Spawns a positioned GameObject carrying the scene's audio listener.</summary>
+    private static GameObject AddListener(GameScene scene, float x = 0f, float y = 0f)
+    {
+        var entity = scene.Spawn("Listener", x, y);
+        entity.AddComponent<AudioListenerComponent>();
+        return entity;
     }
 
     [Fact]
@@ -329,5 +340,320 @@ public sealed class AudioSystemTests
         Assert.Equal(-0.5f, target.Pitch);
         Assert.True(target.IsLooping);
         Assert.False(target.PlayOnStart);
+    }
+
+    [Fact]
+    public void SpatialDefaultsRoundTripAndPreserveTodayBehavior()
+    {
+        // Loading an existing scene (no spatial keys in the YAML) must keep the
+        // new fields at their defaults, which reproduce pre-spatialization output.
+        var exported = ComponentSerializer.ExportComponent(new AudioComponent { SoundPath = "beep" });
+        var target = new AudioComponent();
+        ComponentSerializer.ImportComponent(target, exported);
+
+        Assert.False(target.SpatialEnabled);
+        Assert.Equal(AudioComponent.DefaultMaxDistance, target.MaxDistance);
+        Assert.Equal(1f, target.RolloffExponent);
+        Assert.Equal(0f, target.DopplerLevel);
+    }
+
+    [Fact]
+    public void SpatializedEmitterWithoutListenerStaysCenteredAtFullVolume()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        var entity = scene.Spawn("Music", 500f, 0f);
+        var component = AddAudio(entity);
+        component.SpatialEnabled = true;
+        component.Volume = 0.8f;
+
+        scene.Update(0.016f, playModeActive: true);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0f, playback.Pan);
+        Assert.Equal(0.8f, playback.Volume);
+    }
+
+    [Fact]
+    public void SpatializedEmitterOnTheListenerPlaysCenteredAtFullVolume()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        AddListener(scene);
+        var entity = scene.Spawn("Music", 0f, 0f);
+        var component = AddAudio(entity);
+        component.SpatialEnabled = true;
+        component.Volume = 0.8f;
+
+        scene.Update(0.016f, playModeActive: true);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0f, playback.Pan);
+        Assert.Equal(0.8f, playback.Volume);
+    }
+
+    [Fact]
+    public void SpatializedEmitterOffCenterPansAndAttenuatesLinearly()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        AddListener(scene);
+        var entity = scene.Spawn("Music", 500f, 0f); // half of the default MaxDistance
+        var component = AddAudio(entity);
+        component.SpatialEnabled = true;
+        component.Volume = 0.8f;
+
+        scene.Update(0.016f, playModeActive: true);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0.5f, playback.Pan);
+        Assert.Equal(0.4f, playback.Volume); // 0.8 * (1 - 0.5)^1
+
+        // A squared rolloff drops the same distance faster.
+        component.RolloffExponent = 2f;
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal(0.2f, playback.Volume); // 0.8 * (1 - 0.5)^2
+    }
+
+    [Fact]
+    public void SpatializedEmitterBeyondMaxDistanceIsSilentAndClamped()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        AddListener(scene);
+        var entity = scene.Spawn("Music", 3000f, 0f);
+        var component = AddAudio(entity);
+        component.SpatialEnabled = true;
+        component.Volume = 0.8f;
+
+        scene.Update(0.016f, playModeActive: true);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(1f, playback.Pan); // clamped hard right
+        Assert.Equal(0f, playback.Volume);
+    }
+
+    [Fact]
+    public void DopplerShiftsPitchFromRelativeVelocityAndCanBeDisabled()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        AddListener(scene);
+        var entity = scene.Spawn("Music", 100f, 0f);
+        var component = AddAudio(entity);
+        component.SpatialEnabled = true;
+        component.DopplerLevel = 0.5f;
+        component.Pitch = 0.25f;
+
+        // Frame 1: no history, so no Doppler yet.
+        scene.Update(0.016f, playModeActive: true);
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0.25f, playback.Pitch);
+
+        // Recede along the axis at 600 px/s (0.016 s * 600 = 9.6 px): shift -0.5.
+        var transform = entity.GetComponent<TransformComponent>();
+        transform!.X = 109.6f;
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal(-0.25f, playback.Pitch, 3);
+
+        // DopplerLevel 0 leaves the component pitch untouched.
+        component.DopplerLevel = 0f;
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal(0.25f, playback.Pitch);
+    }
+
+    [Fact]
+    public void PreviewAlwaysBypassesSpatialization()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, context, _) = SceneInPlay(bank);
+        AddListener(scene);
+        var entity = scene.Spawn("Music", 250f, 0f);
+        var component = AddAudio(entity);
+        component.SpatialEnabled = true;
+        component.Volume = 0.8f;
+        context.PlayState = false;
+
+        scene.Systems.audioSystem.RequestPreview(component);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0f, playback.Pan);
+        Assert.Equal(0.8f, playback.Volume); // component volume, not attenuated
+
+        // Even with play running afterwards, the preview voice stays centered.
+        context.PlayState = true;
+        scene.Update(0.016f, playModeActive: true);
+        Assert.Equal(0f, playback.Pan);
+        Assert.Equal(0.8f, playback.Volume);
+    }
+
+    // --- Phase 2 mixing: buses + AudioMixer asset --------------------------
+
+    [Fact]
+    public void BusGainMultipliesVoiceVolume()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        var entity = scene.Spawn("Music");
+        var component = AddAudio(entity);
+        component.Volume = 0.8f;
+        component.Bus = "Music";
+        scene.Systems.audioSystem.Mixer = new AudioMixer(
+        [
+            new AudioBus("Music") { Gain = 0.25f },
+        ]);
+
+        scene.Update(0.016f, playModeActive: true);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0.2f, playback.Volume, 3); // 0.8 × 0.25
+    }
+
+    [Fact]
+    public void MutedBusSilencesItsVoices()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        var entity = scene.Spawn("Music");
+        var component = AddAudio(entity);
+        component.Bus = "Music";
+        scene.Systems.audioSystem.Mixer = new AudioMixer(
+        [
+            new AudioBus("Music") { Mute = true },
+        ]);
+
+        scene.Update(0.016f, playModeActive: true);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0f, playback.Volume);
+    }
+
+    [Fact]
+    public void SoloMutesNonSoloedBusesAndKeepsMasterAudible()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        var musicEntity = scene.Spawn("Music");
+        var musicComponent = AddAudio(musicEntity);
+        musicComponent.Bus = "Music";
+        var sfxEntity = scene.Spawn("Sfx");
+        var sfxComponent = AddAudio(sfxEntity, "sfx");
+        sfxComponent.Bus = "SFX";
+        // Default (Master) routing during solo mode: the output bus stays audible.
+        AddAudio(scene.Spawn("Ui"), "ui");
+        scene.Systems.audioSystem.Mixer = new AudioMixer(
+        [
+            new AudioBus("Music") { Gain = 0.5f, Solo = true },
+            new AudioBus("SFX") { Gain = 0.8f },
+        ]);
+
+        scene.Update(0.016f, playModeActive: true);
+
+        Assert.Equal(3, bank.Created.Count);
+        // Soloed Music passes with its bus gain; non-soloed SFX is muted.
+        // Master-routed voices stay audible through the exempt output bus.
+        // (Playback order is HashSet-dependent, so resolve by clip key.)
+        var music = bank.Created.Single(voice => voice.AssetKey == "Audio/beep");
+        var sfx = bank.Created.Single(voice => voice.AssetKey == "Audio/sfx");
+        var ui = bank.Created.Single(voice => voice.AssetKey == "Audio/ui");
+        Assert.Equal(0.5f, music.Volume, 3);
+        Assert.Equal(0f, sfx.Volume);
+        Assert.Equal(1f, ui.Volume, 3);
+    }
+
+    [Fact]
+    public void MasterMuteSilencesEveryVoice()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        var entity = scene.Spawn("Music");
+        var component = AddAudio(entity);
+        component.Bus = "Music";
+        scene.Systems.audioSystem.Mixer = new AudioMixer(
+        [
+            new AudioBus("Master") { Mute = true },
+            new AudioBus("Music") { Gain = 0.5f },
+        ]);
+
+        scene.Update(0.016f, playModeActive: true);
+
+        Assert.Equal(0f, Assert.Single(bank.Created).Volume);
+    }
+
+    [Fact]
+    public void UnknownBusFallsBackToImplicitMaster()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        var entity = scene.Spawn("Music");
+        var component = AddAudio(entity);
+        component.Bus = "Nope";
+        scene.Systems.audioSystem.Mixer = new AudioMixer(
+        [
+            new AudioBus("Master") { Gain = 0.5f },
+        ]);
+
+        scene.Update(0.016f, playModeActive: true);
+
+        Assert.Equal(0.5f, Assert.Single(bank.Created).Volume, 3);
+    }
+
+    [Fact]
+    public void NoMixerKeepsUnityGainPreMixingBehavior()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        var entity = scene.Spawn("Music");
+        var component = AddAudio(entity);
+        component.Volume = 0.6f;
+        component.Bus = "Music";
+
+        scene.Update(0.016f, playModeActive: true);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0.6f, playback.Volume, 3);
+    }
+
+    [Fact]
+    public void PreviewBypassesBusMute()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, context, _) = SceneInPlay(bank);
+        var entity = scene.Spawn("Music");
+        var component = AddAudio(entity);
+        component.Volume = 0.7f;
+        component.Bus = "Music";
+        scene.Systems.audioSystem.Mixer = new AudioMixer(
+        [
+            new AudioBus("Music") { Mute = true },
+        ]);
+        context.PlayState = false;
+
+        scene.Systems.audioSystem.RequestPreview(component);
+
+        var playback = Assert.IsType<FakeAudioPlayback>(Assert.Single(bank.Created));
+        Assert.Equal(0.7f, playback.Volume, 3); // component volume, un-mixed
+    }
+
+    [Fact]
+    public void BusGainStacksWithSpatialAttenuation()
+    {
+        var bank = new FakeAudioClipBank();
+        var (scene, _, _) = SceneInPlay(bank);
+        AddListener(scene);
+        // Same position as the listener: attenuation 1, so the mixer gain shows directly.
+        var entity = scene.Spawn("Music", 0f, 0f);
+        var component = AddAudio(entity);
+        component.SpatialEnabled = true;
+        component.Volume = 0.9f;
+        component.Bus = "Music";
+        scene.Systems.audioSystem.Mixer = new AudioMixer(
+        [
+            new AudioBus("Music") { Gain = 0.5f },
+        ]);
+
+        scene.Update(0.016f, playModeActive: true);
+
+        Assert.Equal(0.45f, Assert.Single(bank.Created).Volume, 3); // 0.9 × 0.5
     }
 }

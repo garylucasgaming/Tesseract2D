@@ -1,29 +1,32 @@
 import { useEffect, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
 import { applyUserCss, loadUserCss, readUserCssPayload, themePayloadObject } from '../theme.js';
-import { beginWindowDrag } from '../windowControls.js';
+import { beginWindowDrag, raiseWindow } from '../windowControls.js';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
 import AssetsBrowserTool from './AssetsBrowserTool.jsx';
 import AnimationTreeTool from './AnimationTreeTool.jsx';
 import BuildTool from './BuildTool.jsx';
+import ChiptuneTool from './ChiptuneTool.jsx';
 import ConsoleTool from './ConsoleTool.jsx';
 import CreateToolWizard from './CreateToolWizard.jsx';
 import CurveEditorTool from './CurveEditorTool.jsx';
 import DatabaseTool from './DatabaseTool.jsx';
 import DialogueEditorTool from './DialogueEditorTool.jsx';
-import GraphEditorTool from './GraphEditorTool.jsx';
 import NoiseEditorTool from './NoiseEditorTool.jsx';
 import HierarchyTool from './HierarchyTool.jsx';
 import InputActionsTool from './InputActionsTool.jsx';
 import InspectorTool from './InspectorTool.jsx';
 import ManagersSystemsTool from './ManagersSystemsTool.jsx';
+import MixerTool from './MixerTool.jsx';
 import PreferencesTool from './PreferencesTool.jsx';
+import ProfilerTool from './ProfilerTool.jsx';
+import ProjectSettingsTool from './ProjectSettingsTool.jsx';
 import ScriptsTool from './ScriptsTool.jsx';
 import SceneGraphTool from './SceneGraphTool.jsx';
 import ShaderFxTool from './ShaderFxTool.jsx';
-import ShaderPreviewTool from './ShaderPreviewTool.jsx';
 import SpriteEditorTool from './SpriteEditorTool.jsx';
+import TestRunnerTool from './TestRunnerTool.jsx';
 import TilemapTool from './TilemapTool.jsx';
 import TimelineEditorTool from './TimelineEditorTool.jsx';
 import ToolPlaceholder from './ToolPlaceholder.jsx';
@@ -32,22 +35,25 @@ const REAL_TOOL_BODIES = {
   assets: AssetsBrowserTool,
   'animation-tree': AnimationTreeTool,
   build: BuildTool,
+  chiptune: ChiptuneTool,
   console: ConsoleTool,
   'curve-editor': CurveEditorTool,
   database: DatabaseTool,
   'dialogue-editor': DialogueEditorTool,
-  'graph-editor': GraphEditorTool,
   'noise-editor': NoiseEditorTool,
   hierarchy: HierarchyTool,
   'input-actions': InputActionsTool,
   inspector: InspectorTool,
   'managers-systems': ManagersSystemsTool,
+  mixer: MixerTool,
   'scene-graph': SceneGraphTool,
   preferences: PreferencesTool,
+  profiler: ProfilerTool,
+  'project-settings': ProjectSettingsTool,
   scripts: ScriptsTool,
   juicefx: ShaderFxTool,
-  'shader-preview': ShaderPreviewTool,
   'sprite-editor': SpriteEditorTool,
+  'test-runner': TestRunnerTool,
   tilemap: TilemapTool,
   'timeline-editor': TimelineEditorTool,
   'tool-wizard': CreateToolWizard,
@@ -136,7 +142,7 @@ export default function ToolHost() {
     <>
       <WindowResizeGrips />
       <div className="tool-window">
-      <header className="tool-header panel-edge">
+      <header className="tool-header panel-edge" onPointerDown={raiseWindow}>
         <div className="window-drag-region" onPointerDown={beginWindowDrag} aria-hidden="true" />
         <span className="brand-mark" aria-hidden="true" />
         <div>

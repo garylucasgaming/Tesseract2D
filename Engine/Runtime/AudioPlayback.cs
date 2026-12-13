@@ -17,6 +17,9 @@ namespace Engine.Core.Runtime
 
         float Pitch { get; set; }
 
+        /// <summary>Stereo pan: -1 full left, 0 center, 1 full right.</summary>
+        float Pan { get; set; }
+
         bool IsLooping { get; set; }
 
         bool IsPlaying { get; }
@@ -58,6 +61,12 @@ namespace Engine.Core.Runtime
         {
             get => _instance.Pitch;
             set => _instance.Pitch = Math.Clamp(value, -1f, 1f);
+        }
+
+        public float Pan
+        {
+            get => _instance.Pan;
+            set => _instance.Pan = Math.Clamp(value, -1f, 1f);
         }
 
         public bool IsLooping

@@ -38,8 +38,9 @@ change `id` and `title`, then run `tools.reload`.
 All dialogue commands are public backend commands listed by `command.describe`;
 this bundle needs no private path. The node types are declarative
 `Editor.Backend/Graphs/NodeTypes/dialogue.*.nodetype.yaml` descriptors, shared
-with the generic GraphEditor. A `dialogue.choice` node stamps `out0..outN-1`
-from its `choiceCount` property on save. Row edits in the node panel go through
+with the generic GraphEditor. A line node stamps one `choice{i}` flow output per
+entry on its bound row's `Choices` list; legacy `dialogue.choice` nodes convert
+into row choices when the graph is opened. Row edits in the node panel go through
 `dialogue.row.set`, which applies the database tool's save-verify guard and
 emits `DatabaseChanged` so the Database tool refreshes.
 

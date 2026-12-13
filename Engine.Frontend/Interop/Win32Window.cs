@@ -68,6 +68,24 @@ internal static class Win32Window
         return SetWindowPos(window, insertAfter, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
     }
 
+    /// <summary>
+    /// Raises the window to the top of its Z band without moving or resizing it,
+    /// letting it activate so it also gains keyboard focus. Used to lift an
+    /// already open tool window above the viewport and its sibling tool windows;
+    /// it cannot put DOM content over a native window.
+    /// </summary>
+    public static bool Raise(IntPtr window)
+    {
+        if (!IsWindow(window))
+            return false;
+
+        const uint SWP_NOSIZE = 0x0001;
+        const uint SWP_NOMOVE = 0x0002;
+
+        // HWND_TOP is the constant 0.
+        return SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+    }
+
     public static bool MoveTo(IntPtr window, int x, int y, int width, int height)
     {
         if (!IsWindow(window))

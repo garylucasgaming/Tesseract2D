@@ -114,6 +114,30 @@ namespace Engine.Core.ECS.Systems
         }
 
         /// <summary>
+        /// Scene-boundary prune: removes the Aether bodies of entities that are
+        /// no longer registered in the scene (bare-removed via
+        /// EntityManager.RemoveEntity since the last tick) directly from the
+        /// world, outside Step. Called once from the host's scene
+        /// deactivate/unload teardown, so a body bare-deleted without a final
+        /// tick cannot linger past a scene boundary. In-play deletes keep the
+        /// accepted one-tick latency via the tick's prune pass below.
+        /// </summary>
+        public void PruneStalePairs()
+        {
+            if(ContextScene?.Physics == null)
+                return;
+
+            physicsSpace = ContextScene.Physics.PhysicsSpace;
+            if(physicsSpace == null)
+                return;
+
+            // Empty live set: every cached pair falls through to the
+            // registration check, so only unregistered (bare-removed) entities
+            // are pruned; registered ones keep their body for reactivation.
+            PruneStalePairs(new HashSet<GameObject>());
+        }
+
+        /// <summary>
         /// BF28: drops cached pairs for entities that are genuinely gone from
         /// the scene registry (destroy cascade, editor bare delete). Entities
         /// that merely left this system's warm cache — deactivated, or

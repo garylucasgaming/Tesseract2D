@@ -33,6 +33,14 @@ public sealed class EditorSceneSession
     private GameHost? _host;
     private string? _activeScenePath;
     private string? _selectedId;
+    /// <summary>
+    /// Per-entity attach order of component type names, recorded when this
+    /// session's component add/remove commands mutate an entity. Entities the
+    /// editor never touched fall back to the GameObject's component-table order
+    /// at read time. Keyed by entity id ("D" format); entries die with the
+    /// entity or the scene (see <see cref="Commit"/>).
+    /// </summary>
+    private readonly Dictionary<string, List<string>> _componentAttachOrder = new(StringComparer.Ordinal);
     private string _simulationMode = SimulationModes.Editor;
     private string _viewportMode = ViewportToolModes.Translate;
     private string? _snapshotPath;
@@ -151,6 +159,7 @@ public sealed class EditorSceneSession
             _selectedId = null;
             _simulationMode = SimulationModes.Editor;
             _snapshotPath = null;
+            _componentAttachOrder.Clear();
         }
 
         previous?.Shutdown();
@@ -310,6 +319,19 @@ public sealed class EditorSceneSession
                 .OrderBy(typeName => typeName, StringComparer.Ordinal)
                 .ToList();
 
+            // Attach order: tracked when this session added/removed components
+            // on the entity, otherwise the component-table order — which on
+            // disk-loaded scenes is the file order the deserializer inserted
+            // (GameObjectSerializer imports components in file order).
+            var attachOrder = _componentAttachOrder.TryGetValue(
+                gameObject.Id.ToString("D"),
+                out var tracked)
+                ? tracked.ToList()
+                : gameObject.Components.Values
+                    .Where(component => component is not null)
+                    .Select(component => component.GetType().Name)
+                    .ToList();
+
             var id = gameObject.Id.ToString("D");
             entities.Add(new SceneEntityDto(
                 id,
@@ -318,7 +340,8 @@ public sealed class EditorSceneSession
                 entities.Count,
                 depth,
                 gameObject.isActive,
-                componentTypeNames));
+                componentTypeNames,
+                attachOrder));
 
             foreach (var child in gameObject.Children)
             {
@@ -372,12 +395,16 @@ public sealed class EditorSceneSession
             throw new InvalidOperationException($"Component '{type.Name}' is already attached to '{entity.Name}'.");
         }
 
+        var order = GetOrSeedAttachOrder(entity, type.Name);
+
         if (Activator.CreateInstance(type) is not GameComponent component)
         {
             throw new InvalidOperationException($"Component type '{type.FullName}' could not be instantiated.");
         }
 
         entity.AddComponent(component);
+        order.Remove(type.Name);
+        order.Add(type.Name);
         _selectedId = entity.Id.ToString("D");
         return GetHierarchy();
     }
@@ -394,9 +421,38 @@ public sealed class EditorSceneSession
             .FirstOrDefault(candidate => candidate is not null && candidate.GetType() == type)
             ?? throw new InvalidOperationException($"Component '{type.Name}' is not attached to '{entity.Name}'.");
 
+        var order = GetOrSeedAttachOrder(entity, type.Name);
         entity.RemoveComponent(component);
+        order.Remove(type.Name);
         _selectedId = entity.Id.ToString("D");
         return GetHierarchy();
+    }
+
+    /// <summary>
+    /// Returns the tracked attach-order list for an entity, seeding it from the
+    /// live component table on first mutation so the baseline preserves the
+    /// load (file) order. <paramref name="requiredType"/> is the component the
+    /// caller is about to add/remove, guaranteed to be present in the seed so
+    /// the following list update is well-defined.
+    /// </summary>
+    private List<string> GetOrSeedAttachOrder(GameObject entity, string requiredType)
+    {
+        var id = entity.Id.ToString("D");
+        if (!_componentAttachOrder.TryGetValue(id, out var order))
+        {
+            order = entity.Components.Values
+                .Where(component => component is not null)
+                .Select(component => component.GetType().Name)
+                .ToList();
+            if (!order.Contains(requiredType))
+            {
+                order.Add(requiredType);
+            }
+
+            _componentAttachOrder[id] = order;
+        }
+
+        return order;
     }
 
     /// <summary>
@@ -487,6 +543,11 @@ public sealed class EditorSceneSession
         if (_selectedId is not null && removedIds.Contains(_selectedId))
         {
             _selectedId = null;
+        }
+
+        foreach (var removedId in removedIds)
+        {
+            _componentAttachOrder.Remove(removedId);
         }
 
         return GetHierarchy();
@@ -777,6 +838,17 @@ public sealed class EditorSceneSession
     {
         EnsureProjectOpen();
         return _host!.Context.NoisesPath;
+    }
+
+    /// <summary>
+    /// Resolves the open project's Audio assets folder through the host
+    /// context (<see cref="EngineContext.AudioPath"/>) — the root for
+    /// <c>.song</c> chiptune assets and exported WAV files (Phase 4b).
+    /// </summary>
+    public string RequireAudioRootPath()
+    {
+        EnsureProjectOpen();
+        return _host!.Context.AudioPath;
     }
 
     /// <summary>
@@ -1274,6 +1346,9 @@ public sealed class EditorSceneSession
             _host = host;
             _activeScenePath = scenePath;
             _selectedId = null;
+            // A fresh host means a fresh scene load: tracked attach orders from
+            // the previous scene must not leak into the new entity ids.
+            _componentAttachOrder.Clear();
         }
 
         previous?.Shutdown();

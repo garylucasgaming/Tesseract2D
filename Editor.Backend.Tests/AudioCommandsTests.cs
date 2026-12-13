@@ -159,6 +159,68 @@ public sealed class AudioCommandsTests : IDisposable
         Assert.Equal(1, playback.PlayCount);
     }
 
+    // --- Phase 2 mixing: the audio.buses dropdown source -------------------
+
+    [Fact]
+    public async Task BusesReturnsMasterFirstAndProjectMixerBuses()
+    {
+        var audioDir = Path.Combine(_root, "Content", "Assets", "Audio");
+        Directory.CreateDirectory(audioDir);
+        AudioMixerSerializer.Save(
+            new Engine.Core.Runtime.AudioMixer(
+            [
+                new Engine.Core.Runtime.AudioBus("Music") { Gain = 0.5f },
+                new Engine.Core.Runtime.AudioBus("SFX"),
+            ]),
+            Path.Combine(audioDir, "Mixer.mixer"));
+        _session.ApplyProjectManifest(new ProjectManifest
+        {
+            AudioMixer = "Content/Assets/Audio/Mixer.mixer",
+        });
+
+        var result = await Dispatch("audio.buses", new { });
+
+        Assert.True(result.Success);
+        var buses = result.Output.GetProperty("buses").EnumerateArray()
+            .Select(value => value.GetString()!)
+            .ToList();
+        Assert.Equal(new List<string> { "Master", "Music", "SFX" }, buses);
+        AssertStateClean();
+    }
+
+    [Fact]
+    public async Task BusesWithoutAMixerAssetFallsBackToMasterOnly()
+    {
+        _session.ApplyProjectManifest(new ProjectManifest());
+
+        var result = await Dispatch("audio.buses", new { });
+
+        Assert.True(result.Success);
+        var buses = result.Output.GetProperty("buses").EnumerateArray()
+            .Select(value => value.GetString()!)
+            .ToList();
+        Assert.Equal(new List<string> { "Master" }, buses);
+        AssertStateClean();
+    }
+
+    [Fact]
+    public async Task BusesWithAMissingMixerFileFallsBackToMasterOnly()
+    {
+        _session.ApplyProjectManifest(new ProjectManifest
+        {
+            AudioMixer = "Content/Assets/Audio/Gone.mixer",
+        });
+
+        var result = await Dispatch("audio.buses", new { });
+
+        Assert.True(result.Success);
+        var buses = result.Output.GetProperty("buses").EnumerateArray()
+            .Select(value => value.GetString()!)
+            .ToList();
+        Assert.Equal(new List<string> { "Master" }, buses);
+        AssertStateClean();
+    }
+
     private List<EditorEvent> Subscribe()
     {
         var published = new List<EditorEvent>();
@@ -212,6 +274,7 @@ public sealed class AudioCommandsTests : IDisposable
     {
         public float Volume { get; set; }
         public float Pitch { get; set; }
+        public float Pan { get; set; }
         public bool IsLooping { get; set; }
         public bool IsPlaying { get; private set; }
         public bool Disposed { get; private set; }

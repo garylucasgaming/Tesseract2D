@@ -40,6 +40,17 @@ export function closeWindow() {
 }
 
 /**
+ * Lift the window above its sibling tool windows without moving or resizing
+ * it. Wired on tool-window headers: clicking a partly covered tool raises it
+ * deterministically instead of relying on the webview's native activation.
+ * DOM content still can never overlay a native window.
+ */
+export function raiseWindow(event) {
+  if (event?.button !== 0) return;
+  sendWindowControl('raise');
+}
+
+/**
  * Edge/corner resize driven by absolute screen coordinates. The native side
  * snapshots the start rectangle, so only pointer positions cross the bridge.
  * requestAnimationFrame coalesces bursts of pointermove events.

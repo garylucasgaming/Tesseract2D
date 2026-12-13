@@ -1,4 +1,5 @@
 using Engine.Core.ECS.Attributes;
+using System.Collections.Generic;
 
 namespace Engine.Core.ECS.Components
 {
@@ -16,6 +17,14 @@ namespace Engine.Core.ECS.Components
 
         [TextArea(2, 6)]
         public string Text { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Choice labels offered after this line. A dialogue graph node bound to
+        /// this row renders one flow output per entry (ids <c>choice0..choiceN-1</c>,
+        /// index-stable) and the runtime waits for <c>Choose(index)</c> before
+        /// continuing; an empty list keeps the plain single-exit line.
+        /// </summary>
+        public List<string> Choices { get; set; } = new List<string>();
 
         public string SpeakerName { get; set; } = string.Empty;
 

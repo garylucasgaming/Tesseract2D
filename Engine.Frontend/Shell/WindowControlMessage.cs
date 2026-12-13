@@ -14,6 +14,7 @@ public enum WindowControlAction
     Minimize,
     Maximize,
     Close,
+    Raise,
     ResizeStart,
     ResizeMove,
     ResizeEnd,
@@ -71,6 +72,10 @@ public readonly record struct WindowControlMessage(
 
                 case "close":
                     message = new WindowControlMessage(WindowControlAction.Close);
+                    return true;
+
+                case "raise":
+                    message = new WindowControlMessage(WindowControlAction.Raise);
                     return true;
 
                 case "state":

@@ -50,6 +50,10 @@ export default function EditorShell() {
   const [viewportMode, setViewportMode] = useState('Translate');
   const [targetWidth, setTargetWidth] = useState('');
   const [targetHeight, setTargetHeight] = useState('');
+  // Unsaved-changes guard for returning to the launcher: DirtyStateChanged is
+  // the backend's single dirty signal (scene/project writes and saves).
+  const [dirty, setDirty] = useState(false);
+  const [exitPrompt, setExitPrompt] = useState(false);
   const tilemapOpen = tools.some((tool) => tool.id === 'tilemap' && tool.isOpen);
   const { canPlay, canPause, canStop } = simulationAvailability(simulationMode);
 
@@ -89,6 +93,13 @@ export default function EditorShell() {
       .catch((failure) => setError(failure.message));
     return () => { active = false; };
   }, []);
+
+  // Chip state can desync while the strip is hidden; opening the ALL TOOLS
+  // palette is a cheap reconciliation point, so re-sync the tools list there.
+  useEffect(() => {
+    if (!paletteOpen) return;
+    refreshTools().catch((failure) => setError(failure.message));
+  }, [paletteOpen]);
 
   // Inject persisted user css once per document (shell and every tool window).
   useEffect(() => {
@@ -148,6 +159,9 @@ export default function EditorShell() {
     // the strip here instead of the removed onCreated callback plumbing.
     if (envelope.name === 'ToolOpened' || envelope.name === 'ToolManifestsChanged') {
       refreshTools().catch((failure) => setError(failure.message));
+    }
+    if (envelope.name === 'DirtyStateChanged') {
+      setDirty(Boolean(envelope.payload?.dirty));
     }
     if (envelope.name === 'SimulationStateChanged') {
       const mode = envelope.payload?.mode;
@@ -317,6 +331,44 @@ export default function EditorShell() {
     }
   }
 
+  // Back to Launcher: after project.close tears the session down, the host
+  // window navigates this shared webview back to the launcher page, so this
+  // component unmounts with the navigation.
+  async function performReturnToLauncher() {
+    try {
+      await sendCommand('project.close');
+    } catch (failure) {
+      setError(failure.message);
+      setExitPrompt(false);
+      return;
+    }
+
+    setExitPrompt(false);
+    sendMessage({ type: 'return-to-launcher' });
+  }
+
+  function returnToLauncher() {
+    setError('');
+    if (dirty) {
+      setExitPrompt(true);
+      return;
+    }
+
+    void performReturnToLauncher();
+  }
+
+  async function saveAndReturnToLauncher() {
+    setError('');
+    try {
+      await sendCommand('scene.save');
+      await sendCommand('project.save');
+      await performReturnToLauncher();
+    } catch (failure) {
+      // Keep the dialog open so Save can be retried or the return cancelled.
+      setError(failure.message);
+    }
+  }
+
   // Enter in a resolution field applies both dimensions immediately: persist to
   // the manifest and drive the live viewport letterbox without an Apply button.
   async function applyTargetResolution() {
@@ -460,6 +512,15 @@ export default function EditorShell() {
             >
               Build
             </button>
+            <button
+              type="button"
+              className="simulation-button launcher-return-button"
+              data-testid="launcher-return"
+              title="Return to the project launcher"
+              onClick={returnToLauncher}
+            >
+              Back to Launcher
+            </button>
           </div>
           <div className="filebar-actions resolution-group" role="group" aria-label="Viewport resolution">
             <span className="micro-label cyan">RES</span>
@@ -538,6 +599,26 @@ export default function EditorShell() {
         <span className="cyan">EDITOR SHELL READY</span>
         {error && <span className="launcher-error">{error}</span>}
       </footer>
+
+      {exitPrompt && (
+        <div className="hierarchy-modal-overlay" role="dialog" aria-modal="true" aria-label="Unsaved changes">
+          <div className="hierarchy-modal">
+            <div className="hierarchy-modal-header">
+              <span className="panel-kicker">UNSAVED CHANGES</span>
+            </div>
+            <p className="hierarchy-modal-hint">
+              The project has unsaved changes. Save them before returning to the launcher, or discard them.
+            </p>
+            <div className="hierarchy-modal-actions">
+              <button type="button" onClick={saveAndReturnToLauncher}>Save</button>
+              <button type="button" className="danger-button" onClick={() => void performReturnToLauncher()}>
+                Discard
+              </button>
+              <button type="button" onClick={() => setExitPrompt(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </>
   );

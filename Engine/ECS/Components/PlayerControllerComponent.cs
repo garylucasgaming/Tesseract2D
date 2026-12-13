@@ -75,6 +75,23 @@ namespace Engine.Core.ECS.Components
 
         public GameEvent OnInteractPressed { get; set; } = new GameEvent();
 
+        /// <summary>
+        /// Optional StateComponent bindings, applied by the system on the same
+        /// press edge as the GameEvents above: when a binding names a state the
+        /// same GameObject's <see cref="StateComponent"/> has registered, it
+        /// transitions there after the GameEvent fires. Empty disables the
+        /// binding; unregistered names no-op (strict <c>SetState</c>).
+        /// </summary>
+        [Header("State Bindings")]
+        [HelpBox("Optional: on the action's press edge, this object's StateComponent transitions to this registered state (after the GameEvent fires). Empty disables the binding.")]
+        public string JumpState { get; set; } = string.Empty;
+
+        [HelpBox("Optional: on the action's press edge, this object's StateComponent transitions to this registered state (after the GameEvent fires). Empty disables the binding.")]
+        public string FireState { get; set; } = string.Empty;
+
+        [HelpBox("Optional: on the action's press edge, this object's StateComponent transitions to this registered state (after the GameEvent fires). Empty disables the binding.")]
+        public string InteractState { get; set; } = string.Empty;
+
         /// <summary>Last deadzone/normalized move vector computed by the system; debug/tests only, never serialized.</summary>
         [IgnoreAttribute]
         public Vector2 MoveInput { get; internal set; }

@@ -6,6 +6,10 @@ Inputs:
   - Id: in
     Name: In
     Type: flow
+Outputs:
+  - Id: out
+    Name: Out
+    Type: flow
 Properties:
   - Id: sheetPath
     Name: Sprite Sheet

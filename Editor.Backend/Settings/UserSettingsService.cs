@@ -21,13 +21,30 @@ public sealed class UserSettingsService
     };
 
     private readonly string _settingsPath;
+    /// <summary>
+    /// Canonical persisted-tool-id gate (canonical casing → id). Always seeded with
+    /// the workspace built-ins; the host extends it with every loaded built-in
+    /// manifest so their window geometry also survives restarts. Standalone
+    /// instances (most tests, other writers) keep the workspace-only default.
+    /// </summary>
+    private readonly Dictionary<string, string> _persistedToolIds;
 
     public UserSettingsService()
-        : this(GetDefaultSettingsPath())
+        : this(GetDefaultSettingsPath(), null)
     {
     }
 
     public UserSettingsService(string settingsPath)
+        : this(settingsPath, null)
+    {
+    }
+
+    public UserSettingsService(IReadOnlyCollection<string>? persistedBuiltInToolIds)
+        : this(GetDefaultSettingsPath(), persistedBuiltInToolIds)
+    {
+    }
+
+    public UserSettingsService(string settingsPath, IReadOnlyCollection<string>? persistedBuiltInToolIds)
     {
         if (string.IsNullOrWhiteSpace(settingsPath))
         {
@@ -35,6 +52,32 @@ public sealed class UserSettingsService
         }
 
         _settingsPath = Path.GetFullPath(settingsPath);
+        _persistedToolIds = BuildPersistedToolIds(persistedBuiltInToolIds);
+    }
+
+    private static Dictionary<string, string> BuildPersistedToolIds(
+        IReadOnlyCollection<string>? persistedBuiltInToolIds)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in BuiltInToolIds.All)
+        {
+            result[id] = id;
+        }
+
+        if (persistedBuiltInToolIds is null)
+        {
+            return result;
+        }
+
+        foreach (var id in persistedBuiltInToolIds)
+        {
+            if (!string.IsNullOrWhiteSpace(id))
+            {
+                result[id] = id;
+            }
+        }
+
+        return result;
     }
 
     public string SettingsPath => _settingsPath;
@@ -160,7 +203,7 @@ public sealed class UserSettingsService
     private static UserSettingsDto CreateDefaults()
         => new() { SchemaVersion = CurrentSchemaVersion };
 
-    private static UserSettingsDto Normalize(UserSettingsDto settings)
+    private UserSettingsDto Normalize(UserSettingsDto settings)
     {
         settings.SchemaVersion = settings.SchemaVersion <= 0
             ? CurrentSchemaVersion
@@ -179,7 +222,7 @@ public sealed class UserSettingsService
         return settings;
     }
 
-    private static List<string> NormalizeBuiltInIds(IEnumerable<string>? source)
+    private List<string> NormalizeBuiltInIds(IEnumerable<string>? source)
     {
         var result = new List<string>();
         if (source is null)
@@ -200,7 +243,7 @@ public sealed class UserSettingsService
         return result;
     }
 
-    private static Dictionary<string, T> NormalizeBuiltInMap<T>(Dictionary<string, T>? source)
+    private Dictionary<string, T> NormalizeBuiltInMap<T>(Dictionary<string, T>? source)
     {
         var result = new Dictionary<string, T>(StringComparer.Ordinal);
         if (source is null)
@@ -405,22 +448,14 @@ public sealed class UserSettingsService
         => platforms?.Where(platform => !string.IsNullOrWhiteSpace(platform)).ToList()
            ?? new List<string>();
 
-    private static string? CanonicalBuiltInId(string? id)
+    private string? CanonicalBuiltInId(string? id)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
             return null;
         }
 
-        foreach (var builtIn in BuiltInToolIds.All)
-        {
-            if (string.Equals(builtIn, id, StringComparison.OrdinalIgnoreCase))
-            {
-                return builtIn;
-            }
-        }
-
-        return null;
+        return _persistedToolIds.TryGetValue(id, out var canonical) ? canonical : null;
     }
 
     private static string GetDefaultSettingsPath()

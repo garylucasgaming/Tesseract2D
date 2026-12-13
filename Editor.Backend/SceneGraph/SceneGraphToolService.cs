@@ -93,9 +93,22 @@ public sealed class SceneGraphToolService
             entitiesById[entity.Id] = entity;
         }
 
+        // Direct child counts keyed by entity id — one pass feeds the
+        // GameObject nodes' ChildCount (the collapsed-branch chip on the
+        // frontend) without a recount per node.
+        var childCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entity in hierarchy.Entities)
+        {
+            if (!string.IsNullOrEmpty(entity.ParentId))
+            {
+                childCounts[entity.ParentId] = (childCounts.TryGetValue(entity.ParentId, out var count) ? count : 0) + 1;
+            }
+        }
+
         foreach (var entity in hierarchy.Entities)
         {
             var gameObjectId = GameObjectNodeId(entity.Id);
+            var parentEntityId = entity.ParentId ?? string.Empty;
             nodes.Add(new SceneGraphNodeDto(
                 gameObjectId,
                 GameObjectKind,
@@ -107,7 +120,10 @@ public sealed class SceneGraphToolService
                 entity.Depth,
                 entity.Order,
                 string.Empty,
-                entity.ComponentTypeNames));
+                entity.ComponentTypeNames,
+                EventPins: null,
+                ParentId: string.IsNullOrEmpty(parentEntityId) ? string.Empty : GameObjectNodeId(parentEntityId),
+                ChildCount: childCounts.TryGetValue(entity.Id, out var childCount) ? childCount : 0));
 
             // SceneEntityDto lists short component type names in sorted order;
             // duplicates (two components of the same type on one GameObject) get

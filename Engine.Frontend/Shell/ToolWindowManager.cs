@@ -11,8 +11,10 @@ namespace Engine.Frontend.Shell;
 /// that is already present replaces its native window; the highest generation
 /// wins when overlapping opens publish their events out of order. A normal
 /// window close reports its final geometry and generation through the supplied callback;
-/// the host decides whether that close also needs a ToolClosed event. Shutdown
-/// closes windows with the callback suppressed so persisted open state survives.
+/// the host decides whether that close also needs a ToolClosed event. An open
+/// that fails before a window exists rolls back through the same callback (with
+/// no geometry) only when it still owns the backend record. Shutdown closes
+/// windows with the callback suppressed so persisted open state survives.
 /// </summary>
 public sealed class ToolWindowManager
 {
@@ -175,6 +177,42 @@ public sealed class ToolWindowManager
             // it from the registry a moment later. A cancelled open is no longer
             // usable, so report it as closed immediately.
             return _opens.TryGetValue(id, out var open) && !open.Cancelled;
+        }
+    }
+
+    /// <summary>
+    /// Lifts the native window of an already open tool above the viewport and its
+    /// sibling tool windows without recreating it. Unlike tools.open (which
+    /// replaces the webview and reloads the tool body), this keeps the tool's
+    /// live state; it is a native z-order move only and can never put DOM
+    /// content over a native window. Returns false for unknown or closed tools.
+    /// </summary>
+    public bool Raise(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return false;
+
+        IToolWindowHandle? native;
+        lock (_gate)
+        {
+            if (!_opens.TryGetValue(id, out var open) ||
+                open.Cancelled ||
+                open.Native is null)
+            {
+                return false;
+            }
+
+            native = open.Native;
+        }
+
+        try
+        {
+            return Win32Window.Raise(native.NativeHandle);
+        }
+        catch (Exception)
+        {
+            // A raise must never break input; the next activation refreshes Z order.
+            return false;
         }
     }
 
@@ -381,8 +419,9 @@ public sealed class ToolWindowManager
             native = open.Native;
         }
 
-        // In-app window chrome (drag/minimize/maximize/close/resize) is handled by
-        // the surface itself; it never reaches the backend command catalog.
+        // In-app window chrome (drag/minimize/maximize/close/resize/raise) is
+        // handled by the surface itself; it never reaches the backend command
+        // catalog.
         if (native is not null && native.HandleWindowControl(message))
             return;
 
@@ -390,13 +429,31 @@ public sealed class ToolWindowManager
             _ = _bridge.HandleAsync(message);
     }
 
+    /// <summary>
+    /// Rolls a failed native-window creation back. When the failing attempt is
+    /// still the current open for its id, it notifies the backend through the
+    /// same close callback as a real close (with null geometry — nothing was
+    /// created) so the record and tool-strip state do not stay open forever.
+    /// A cancelled or replaced attempt stays silent; the newer attempt owns the
+    /// backend record.
+    /// </summary>
     private void FailOpen(PendingOpen open)
     {
+        bool suppressCallback;
         lock (_gate)
         {
-            if (TryRemove(open))
-                open.Cancelled = true;
+            if (!TryRemove(open))
+            {
+                open.Lifetime.OnClosing();
+                return;
+            }
+
+            open.Cancelled = true;
+            suppressCallback = _suppressWindowClosedCallbacks;
         }
+
+        if (!suppressCallback)
+            _onWindowClosed(open.Window.Id, open.Window.Generation, null);
 
         open.Lifetime.OnClosing();
     }
@@ -424,7 +481,17 @@ public sealed class ToolWindowManager
         var geometry = native?.CapturedGeometry;
 
         if (!suppressCallback)
+        {
+            if (Engine.Core.Utilities.DiagnosticSwitches.ToolDiag)
+            {
+                Engine.Core.Utilities.Log.Warning(
+                    $"[Diag] tool-window close callback fired: id={open.Window.Id} generation={open.Window.Generation}",
+                    "frontend",
+                    "diag");
+            }
+
             _onWindowClosed(open.Window.Id, open.Window.Generation, geometry);
+        }
     }
 
     private bool TryRemove(PendingOpen open)

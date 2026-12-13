@@ -27,7 +27,7 @@ All YAML serializers (`SceneSerializer`, `TileMapSerializer`, `DatabaseSerialize
 - **Versioning (BF36 contract, `SerializationVersion.cs:6-28`):** Each serializer DTO pins its own per-file `FormatVersion` constant (e.g., `SceneSerializer.cs:71,74`, `TileMapSerializer.cs:72`, `DatabaseSerializer.cs:41`, `GameplayInputActionMapSerializer.cs:64-65`) and its `Version` property defaults to that constant — a file missing `Version` deserializes as that format's **oldest supported version**, never a future `Current`. Future versions throw `SerializationVersionException`; stale versions warn (`SerializationVersion.Validate`, `SerializationVersion.cs:16-28`); no migration hook exists.
 - **Strict vs. Default Load:** `LoadScene(..., strict: true)`, `LoadMap(..., strict: true)`, and `LoadDatabase(..., strict: true)` throw on malformed GUIDs, unknown types, missing maps, or unresolved tile rows; default loads warn and recover (`SceneSerializer.cs:185-458`, `TileMapSerializer.cs:148-219`, `DatabaseSerializer.cs:86-137, 179-244`).
 - **Type Resolution (`Engine/Utilities/TypeResolver.cs:14-237`):** Cached by `(typeName, requiredBaseType)` with `IsAssignableFrom`. Checks preferred gameplay assembly first (simple-name match so hot-reloaded versions win), then exact assembly identity across loaded assemblies, then short name (rejecting ambiguous matches). Cleared on gameplay assembly load/reload/unload (`Editor.Backend/Scripts/GameplayScriptService.cs:145-250`).
-- **Scene Load/Save (`SceneSerializer.cs:86-458`):** Writes `<Scene>.scene` + `<SceneName>_<MapName>.yaml` (clamping `ActiveMapIndex`, excluding 11 built-in systems from `Systems` via the `SaveScene` skip list, `SceneSerializer.cs:129-149`). Load runs 4 passes after maps/managers/systems: (1) instantiate `GameObject`s & primitives, (2) rebuild `ParentId` hierarchy, (3) `scene.AddGameObject`, (4) resolve `$ref`s by DTO/entity index pair → `GameScene.FinalizeInitialization()` (`SceneSerializer.cs:448`).
+- **Scene Load/Save (`SceneSerializer.cs:86-458`):** Writes `<Scene>.scene` + `<SceneName>_<MapName>.yaml` (clamping `ActiveMapIndex`, excluding 11 built-in systems from `Systems` via the `SaveScene` skip list, `SceneSerializer.cs:80-93`, check at `:153`). Load runs 4 passes after maps/managers/systems: (1) instantiate `GameObject`s & primitives, (2) rebuild `ParentId` hierarchy, (3) `scene.AddGameObject`, (4) resolve `$ref`s by DTO/entity index pair → `GameScene.FinalizeInitialization()` (`SceneSerializer.cs:499`).
 
 | DTO | Anchor | Key Fields |
 |---|---|---|
@@ -43,7 +43,7 @@ All YAML serializers (`SceneSerializer`, `TileMapSerializer`, `DatabaseSerialize
   - `GameObject`: `{ $ref: <GameObject.FullName>, Id: <guid> }` (`:134-141`)
   - `GameComponent`: `{ $ref: <GameComponent.FullName>, GameObjectId: <guid>, ComponentType: <shortName> }` (`:144-160`) — database rows carry no owning GameObject, so `DataComponent` refs add the fourth key `AssetId` (the row's `AssetID`) and resolve by it first (`:154-157`)
   - `GameEvent`: `{ $ref: <GameEvent.FullName>, TargetGameObjectId: <guid>, TargetComponentTypeName: <name>, MethodName: <method> }` (`:162-173`)
-  - `Database`: `{ $ref: <Database.FullName>, Id: <database guid> }` (`:124-131`; resolves only against the database being loaded, `:572-580`)
+  - `Database`: `{ $ref: <Database.FullName>, Id: <database guid> }` (`:224`; resolves only against the database being loaded, `:880-940`)
 - **`[Ignore]` matching (`:28-46`):** `typeof(IgnoreAttribute)` identity check first, with the `"IgnoreAttribute"` type-name string kept as a fallback for attribute types loaded in collectible ALCs.
 - **Unsupported values** return `null` on export and skip the member with a `Log.Warning` naming the component type, member, and value type (`:70` fields, `:87` properties; BF10).
 - **Replacement rule (`GameObjectSerializer.cs:72-97`):** When deserializing a component type already present on the entity (e.g., auto-added by `AnimationComponent.OnEnabled`), `ImportGameObject` swaps it and **must** set `isEnabled = true`.
@@ -56,9 +56,9 @@ All YAML serializers (`SceneSerializer`, `TileMapSerializer`, `DatabaseSerialize
 ## 5. Map, Database & Content Gotchas
 
 - `TileMapSerializer` round-trips `TileIndexDataDictionary` (stamped with `AssetID`) and rebuilds the derived tile grid on load (`TileMapSerializer.cs:57-86, 145-200`).
-- `DynamicBuilder` (`Engine.Content/Builder/DynamicBuilder.cs:37-76`) copies `*.yml`, `*.cs`, `*.scene`, `*.prefab`, `*.data`, and compiles `*.spritefont`, but **omits `*.database`** (BF20 pending). `Engine.Content/BuildContent.targets` is dead.
+- `DynamicBuilder` (`Engine.Content/Builder/DynamicBuilder.cs:13`, BF20, landed) copies `*.yml`, `*.cs`, `*.scene`, `*.prefab`, `*.data`, **`*.database`** (`RawAssetExtensions.cs:28-42` is the central list; `:30` includes the extension), and compiles `*.spritefont`; it also emits generated `IncludeCopy` rules for generated assets (`DynamicBuilder.cs:62-69`). `Engine.Content/BuildContent.targets` is dead.
 - **Format references:** Never use `SavedGameProjectData/Content/Scenes/HierarchyTest.scene` (stale JSON). Use `Engine.Tests/TestContent/Fonts/Content/Assets/Scenes/Main.scene` and `.../Databases/tiledb.database`.
 
 ## See also
 
-[00-status-and-scope.md](00-status-and-scope.md) · [02-ecs.md](02-ecs.md) · [04-databases.md](04-databases.md) · [05-runtime.md](05-runtime.md) · [08-react-editor-boundary.md](08-react-editor-boundary.md) · [09-build-and-content.md](09-build-and-content.md) · [10-known-issues.md](10-known-issues.md) · [15-beta-todo.md](15-beta-todo.md)
+[00-status-and-scope.md](00-status-and-scope.md) · [02-ecs.md](02-ecs.md) · [04-databases.md](04-databases.md) · [05-runtime.md](05-runtime.md) · [08-react-editor-boundary.md](08-react-editor-boundary.md) · [09-build-and-content.md](09-build-and-content.md) · [10-known-issues.md](10-known-issues.md) · [archive/15-beta-todo.md](archive/15-beta-todo.md)

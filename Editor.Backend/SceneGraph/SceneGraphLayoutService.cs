@@ -10,8 +10,8 @@ namespace Editor.Backend.SceneGraph;
 /// <summary>
 /// Phase 5: layout persistence for the Scene Graph tool. The sidecar file
 /// (<c>&lt;scene name&gt;.scenegraph</c>, sitting next to the scene file) stores the
-/// tool's canvas metadata — node positions, disclosure modes, group/comment
-/// boxes — keyed by node id. Node ids already carry the stable identity the
+/// tool's canvas metadata — node positions, disclosure modes, per-GameObject
+/// component-card expansions, and group/comment boxes — keyed by node id. Node ids already carry the stable identity the
 /// plan asks for (<c>go:&lt;entityGuid&gt;</c>, <c>comp:&lt;entityGuid&gt;:&lt;Type&gt;#n</c>,
 /// <c>system:/manager:&lt;FullName&gt;</c>), so entries survive entity edits for as
 /// long as the underlying entity exists; anything else goes stale and is
@@ -43,6 +43,7 @@ public sealed class SceneGraphLayoutService
     // frontend cannot write an unbounded file.
     private const int MaxNodeEntries = 4096;
     private const int MaxModeEntries = 4096;
+    private const int MaxExpansionEntries = 4096;
     private const int MaxGroupCount = 256;
     private const int MaxKeyLength = 200;
     private const int MaxTitleLength = 120;
@@ -57,7 +58,9 @@ public sealed class SceneGraphLayoutService
         int Version,
         IReadOnlyDictionary<string, SceneGraphLayoutPointDto>? Nodes,
         IReadOnlyDictionary<string, string>? Modes,
-        IReadOnlyList<SceneGraphGroupBoxDto>? Groups);
+        IReadOnlyList<SceneGraphGroupBoxDto>? Groups,
+        IReadOnlyDictionary<string, bool>? Expansions = null,
+        IReadOnlyDictionary<string, bool>? GameObjectExpansions = null);
 
     private readonly EditorSceneSession _session;
     private readonly SceneGraphToolService _graph;
@@ -83,9 +86,11 @@ public sealed class SceneGraphLayoutService
         var nodes = new Dictionary<string, SceneGraphLayoutPointDto>(StringComparer.Ordinal);
         var modes = new Dictionary<string, string>(StringComparer.Ordinal);
         var groups = new List<SceneGraphGroupBoxDto>();
+        var expansions = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var gameObjectExpansions = new Dictionary<string, bool>(StringComparer.Ordinal);
         if (!File.Exists(sidecarPath))
         {
-            return new SceneGraphLayoutDto(scenePath, false, nodes, modes, groups);
+            return new SceneGraphLayoutDto(scenePath, false, nodes, modes, groups, expansions, gameObjectExpansions);
         }
 
         SidecarFile? file = null;
@@ -108,7 +113,7 @@ public sealed class SceneGraphLayoutService
 
         if (file is null || file.Version != SidecarVersion)
         {
-            return new SceneGraphLayoutDto(scenePath, true, nodes, modes, groups);
+            return new SceneGraphLayoutDto(scenePath, true, nodes, modes, groups, expansions, gameObjectExpansions);
         }
 
         var liveIds = LiveNodeIds();
@@ -158,7 +163,44 @@ public sealed class SceneGraphLayoutService
             }
         }
 
-        return new SceneGraphLayoutDto(scenePath, true, nodes, modes, groups);
+        if (file.Expansions is not null)
+        {
+            foreach (var pair in file.Expansions)
+            {
+                if (expansions.Count >= MaxExpansionEntries) break;
+                if (pair.Key.Length == 0
+                    || pair.Key.Length > MaxKeyLength
+                    || !liveIds.Contains(pair.Key)
+                    || !pair.Value)
+                {
+                    continue; // stale, malformed, or the collapsed default — dropped
+                }
+
+                expansions[pair.Key] = true;
+            }
+        }
+
+        // Child-branch disclosure: same validation shape as the component
+        // expansion map, keyed by the GameObject's own node id. Only "expanded"
+        // entries survive — absent means children collapsed (the default).
+        if (file.GameObjectExpansions is not null)
+        {
+            foreach (var pair in file.GameObjectExpansions)
+            {
+                if (gameObjectExpansions.Count >= MaxExpansionEntries) break;
+                if (pair.Key.Length == 0
+                    || pair.Key.Length > MaxKeyLength
+                    || !liveIds.Contains(pair.Key)
+                    || !pair.Value)
+                {
+                    continue;
+                }
+
+                gameObjectExpansions[pair.Key] = true;
+            }
+        }
+
+        return new SceneGraphLayoutDto(scenePath, true, nodes, modes, groups, expansions, gameObjectExpansions);
     }
 
     /// <summary>
@@ -212,15 +254,56 @@ public sealed class SceneGraphLayoutService
         }
 
         // Only non-default disclosure modes are persisted: "collapsed" is what
-        // every card starts as, so storing it would just grow the file.
+        // every card starts as, so storing it would just grow the file. The
+        // same rule drives the component-expansion map: only "expanded"
+        // GameObjects are written; absent = collapsed.
+        var expansions = new Dictionary<string, bool>(StringComparer.Ordinal);
+        if (request.Expansions is not null)
+        {
+            foreach (var pair in request.Expansions)
+            {
+                if (expansions.Count >= MaxExpansionEntries) break;
+                if (pair.Key.Length == 0
+                    || pair.Key.Length > MaxKeyLength
+                    || !liveIds.Contains(pair.Key)
+                    || !pair.Value)
+                {
+                    continue;
+                }
+
+                expansions[pair.Key] = true;
+            }
+        }
+
+        // Child-branch disclosure: same non-default rule as component
+        // expansions — only expanded GameObjects are written; absent =
+        // children collapsed (the load default).
+        var gameObjectExpansions = new Dictionary<string, bool>(StringComparer.Ordinal);
+        if (request.GameObjectExpansions is not null)
+        {
+            foreach (var pair in request.GameObjectExpansions)
+            {
+                if (gameObjectExpansions.Count >= MaxExpansionEntries) break;
+                if (pair.Key.Length == 0
+                    || pair.Key.Length > MaxKeyLength
+                    || !liveIds.Contains(pair.Key)
+                    || !pair.Value)
+                {
+                    continue;
+                }
+
+                gameObjectExpansions[pair.Key] = true;
+            }
+        }
+
         var groups = (request.Groups ?? Array.Empty<SceneGraphGroupBoxDto>())
             .Where(IsValidGroup)
             .Take(MaxGroupCount)
             .ToList();
 
-        var file = new SidecarFile(SidecarVersion, nodes, modes, groups);
+        var file = new SidecarFile(SidecarVersion, nodes, modes, groups, expansions, gameObjectExpansions);
         File.WriteAllText(sidecarPath, JsonSerializer.Serialize(file, FileOptions));
-        return new SceneGraphLayoutDto(scenePath, true, nodes, modes, groups);
+        return new SceneGraphLayoutDto(scenePath, true, nodes, modes, groups, expansions, gameObjectExpansions);
     }
 
     /// <summary>

@@ -14,9 +14,10 @@ namespace Editor.Backend.Tests;
 /// <summary>
 /// Phase 5 verification for the Scene Graph layout sidecar: the sidecar must
 /// sit next to the scene file, round-trip positions/modes/boxes keyed by node
-/// id, drop stale entries (GUIDs no longer in the scene) without ever writing
-/// them back, never touch the .scene file or the dirty state, and refuse to
-/// resolve a sidecar without (or outside) the active scene.
+/// id (plus the component and child-branch expansion maps), drop stale entries
+/// (GUIDs no longer in the scene) without ever writing them back, never touch
+/// the .scene file or the dirty state, and refuse to resolve a sidecar without
+/// (or outside) the active scene.
 /// </summary>
 public sealed class SceneGraphLayoutServiceTests : IDisposable
 {
@@ -139,6 +140,39 @@ public sealed class SceneGraphLayoutServiceTests : IDisposable
         Assert.Equal("box:1", group.GetProperty("id").GetString());
         Assert.Equal("Platform stuff", group.GetProperty("title").GetString());
         Assert.Equal(320.0, group.GetProperty("width").GetDouble());
+    }
+
+    [Fact]
+    public async Task GameObjectExpansionsRoundTripAndDropStaleAndCollapsedDefaults()
+    {
+        _session.Activate(LayoutScenePath);
+        var gameObjectIds = await GameObjectNodeIds();
+        const string staleGuid = "00000000-0000-0000-0000-000000000000";
+
+        var set = await _dispatcher.DispatchAsync(new CommandRequest(
+            "scenegraph.layout.set",
+            System.Text.Json.JsonSerializer.SerializeToElement(new
+            {
+                scenePath = LayoutScenePath,
+                gameObjectExpansions = new Dictionary<string, bool>
+                {
+                    [gameObjectIds[0]] = true,
+                    [gameObjectIds[1]] = false, // the collapsed default — never written
+                    [$"go:{staleGuid}"] = true, // stale GUID — dropped
+                },
+            })));
+        Assert.True(set.Success, set.Message);
+
+        // Same non-default rule as component expansions: only expanded branches
+        // persist, and stale ids are excluded from both response and disk.
+        Assert.Equal(
+            gameObjectIds[0],
+            Assert.Single(set.Output.GetProperty("gameObjectExpansions").EnumerateObject()).Name);
+
+        var get = await Dispatch("scenegraph.layout.get", new { });
+        Assert.Equal(
+            gameObjectIds[0],
+            Assert.Single(get.GetProperty("gameObjectExpansions").EnumerateObject()).Name);
     }
 
     [Fact]

@@ -1,4 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { sendCommand } from '../bridge.js';
+import {
+  captureFromPayload,
+  colorFromSamplePayload,
+  nativeEyeDropperAvailable,
+  previewDataUri,
+  sampleInputFromPoint,
+} from '../eyeDropper.js';
 import { hexToHsv, hsvToHex, normalizeHexInput } from '../color.js';
 import { themeDefaults } from '../generated/themeDefaults.js';
 
@@ -17,10 +25,23 @@ export default function ColorPicker({ token, value, onChange }) {
   const hsv = hexToHsv(normalized) ?? fallbackHsv();
   const [hexDraft, setHexDraft] = useState(normalized);
   const [hexFocused, setHexFocused] = useState(false);
+  // EyeDropper fallback state when the WebView lacks the native API:
+  // null (closed) or { phase: 'capturing' | 'picking' | 'error', capture, error }.
+  const [eyeDropper, setEyeDropper] = useState(null);
 
   useEffect(() => {
     if (!hexFocused) setHexDraft(normalized);
   }, [hexFocused, normalized]);
+
+  // Escape closes the snapshot modal like a canceled native pick.
+  useEffect(() => {
+    if (!eyeDropper) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setEyeDropper(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [eyeDropper]);
 
   function emit(nextHsv) {
     onChange(token, hsvToHex(nextHsv.h, nextHsv.s, nextHsv.v));
@@ -57,15 +78,61 @@ export default function ColorPicker({ token, value, onChange }) {
     emit(next);
   }
 
+  function openEyeDropperFallback() {
+    setEyeDropper({ phase: 'capturing', capture: null, error: '' });
+    sendCommand('eyedropper.capture')
+      .then((payload) => {
+        const capture = captureFromPayload(payload);
+        if (!capture) throw new Error('The screen snapshot response was invalid.');
+        setEyeDropper({ phase: 'picking', capture, error: '' });
+      })
+      .catch((failure) => {
+        setEyeDropper({ phase: 'error', capture: null, error: failure.message || 'Screen capture failed.' });
+      });
+  }
+
   async function pickWithEyedropper() {
-    if (typeof window === 'undefined' || !window.EyeDropper) return;
+    if (eyeDropper) return;
+    if (hasEyeDropper) {
+      try {
+        const picker = new window.EyeDropper();
+        const result = await picker.open();
+        const picked = normalizeHexInput(result?.sRGBHex);
+        if (picked) onChange(token, picked);
+      } catch {
+        // User canceled or browser rejected the request.
+      }
+      return;
+    }
+
+    // No native API: pick from a one-shot frozen screen snapshot instead.
+    openEyeDropperFallback();
+  }
+
+  async function sampleFromPreview(event) {
+    if (!eyeDropper?.capture) return;
+    const image = event.currentTarget;
+    const input = sampleInputFromPoint(
+      eyeDropper.capture,
+      image.getBoundingClientRect(),
+      image.naturalWidth,
+      image.naturalHeight,
+      event.clientX,
+      event.clientY,
+    );
+    if (!input) return;
+
     try {
-      const picker = new window.EyeDropper();
-      const result = await picker.open();
-      const picked = normalizeHexInput(result?.sRGBHex);
+      const payload = await sendCommand('eyedropper.sampleAt', input);
+      const picked = normalizeHexInput(colorFromSamplePayload(payload));
       if (picked) onChange(token, picked);
-    } catch {
-      // User canceled or browser rejected the request.
+      setEyeDropper(null);
+    } catch (failure) {
+      setEyeDropper({
+        ...eyeDropper,
+        phase: 'error',
+        error: failure.message || 'Sampling the snapshot failed.',
+      });
     }
   }
 
@@ -77,7 +144,7 @@ export default function ColorPicker({ token, value, onChange }) {
     left: `${hsv.s * 100}%`,
     top: `${(1 - hsv.v) * 100}%`,
   };
-  const hasEyeDropper = typeof window !== 'undefined' && typeof window.EyeDropper === 'function';
+  const hasEyeDropper = nativeEyeDropperAvailable();
 
   return (
     <div className="color-picker" aria-label={`${token} color picker`}>
@@ -139,14 +206,61 @@ export default function ColorPicker({ token, value, onChange }) {
             type="button"
             className="color-picker-eyedropper"
             aria-label={`${token} eyedropper`}
-            disabled={!hasEyeDropper}
-            title={hasEyeDropper ? 'Pick a color from the screen' : 'EyeDropper unavailable in this environment'}
+            disabled={eyeDropper?.phase === 'capturing'}
+            title={hasEyeDropper ? 'Pick a color from the screen' : 'Pick a color from a screen snapshot'}
             onClick={pickWithEyedropper}
           >
-            Eyedropper
+            {eyeDropper?.phase === 'capturing' ? 'Capturing' : 'Eyedropper'}
           </button>
         </div>
       </div>
+
+      {eyeDropper && (
+        <div className="color-picker-eyedropper-overlay">
+          <div
+            className="color-picker-eyedropper-modal"
+            role="dialog"
+            aria-label={`${token} eyedropper snapshot`}
+          >
+            <div className="color-picker-eyedropper-header">
+              <span>Click the color to sample</span>
+              <button
+                type="button"
+                className="color-picker-eyedropper-close"
+                aria-label="Close eyedropper snapshot"
+                onClick={() => setEyeDropper(null)}
+              >
+                ×
+              </button>
+            </div>
+            {eyeDropper.capture ? (
+              <img
+                className="color-picker-eyedropper-preview"
+                src={previewDataUri(eyeDropper.capture)}
+                alt="Frozen screen snapshot to pick a color from"
+                onPointerDown={sampleFromPreview}
+              />
+            ) : (
+              <p className="color-picker-eyedropper-note">
+                {eyeDropper.error || 'Capturing the screen…'}
+              </p>
+            )}
+            {eyeDropper.phase === 'error' && (
+              <button
+                type="button"
+                className="color-picker-eyedropper-retry"
+                onClick={openEyeDropperFallback}
+              >
+                Capture again
+              </button>
+            )}
+            <p className="color-picker-eyedropper-note">
+              The snapshot is frozen when captured; sampling it never moves the
+              mouse. Esc cancels.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

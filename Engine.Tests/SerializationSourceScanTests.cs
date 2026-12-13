@@ -37,6 +37,10 @@ public class SerializationSourceScanTests
         "GameObjectSerializer.cs",
         // BF42: the .noise load path re-asserts the graph format guard.
         "NoiseGraphSerializer.cs",
+        // Phase 2 mixing: the project-level .mixer asset.
+        "AudioMixerSerializer.cs",
+        // Phase 4a chiptune: the .song asset.
+        "SongSerializer.cs",
     };
 
     /// <summary>Matches a C# property initializer `public int Version { get; set; } = SerializationVersion.Current;`.</summary>
@@ -108,6 +112,37 @@ public class SerializationSourceScanTests
 
         Assert.True(offenders.Count == 0,
             $"Save paths stamping Version from SerializationVersion.Current instead of the pinned per-format constant: {string.Join(", ", offenders)}");
+    }
+
+    /// <summary>
+    /// Matches a migration registration that passes
+    /// <c>SerializationVersion.Current</c> as any version argument. Migration
+    /// targets must be the format's own pinned per-format constant:
+    /// <c>Current</c> is a loadability ceiling shared by every format, so
+    /// targeting it would silently re-version a migration whenever any
+    /// unrelated format bumps the global ceiling.
+    /// </summary>
+    private static readonly Regex MigrationRegisteringCurrentVersion = new(
+        @"SerializationMigrations\.Register\s*\([^;]*?SerializationVersion\.Current\b",
+        RegexOptions.Compiled | RegexOptions.Singleline);
+
+    [Fact]
+    public void NoMigrationRegistrationTargetsSerializationVersionCurrent()
+    {
+        string serializationDir = FindSerializationDirectory();
+
+        var offenders = new List<string>();
+        foreach(string sourcePath in Directory.EnumerateFiles(serializationDir, "*.cs"))
+        {
+            string text = File.ReadAllText(sourcePath);
+            if(MigrationRegisteringCurrentVersion.IsMatch(text))
+            {
+                offenders.Add(Path.GetFileName(sourcePath));
+            }
+        }
+
+        Assert.True(offenders.Count == 0,
+            $"Migrations registered against SerializationVersion.Current instead of the pinned per-format constant: {string.Join(", ", offenders)}");
     }
 
     /// <summary>

@@ -131,6 +131,62 @@ public class DialogueSessionTests
     }
 
     [Fact]
+    public void LineNodeWithChoicePortsWaitsForChoose()
+    {
+        // Choices live on the line node now: one flow output per row choice,
+        // ports choice0..choiceN-1 (stamped by the editor from the row data).
+        var line = Line("line", Guid.NewGuid());
+        for (var index = 0; index < 2; index++)
+        {
+            line.Outputs.Add(Port(DialogueSession.ChoicePortId(index), "flow", NodePortDirection.Output));
+        }
+
+        var graph = new NodeGraph
+        {
+            Name = "Branching",
+            Nodes = { line, End("a"), End("b") },
+            Edges =
+            {
+                Edge("line.choice0", "a.exec"),
+                Edge("line.choice1", "b.exec"),
+            },
+        };
+
+        var session = new DialogueSession(graph);
+        Assert.True(session.Start());
+        Assert.True(session.IsRunning);
+        Assert.True(session.IsWaitingForChoice);
+        Assert.Equal(2, session.ChoiceCount);
+
+        // A waiting line must not advance past its choices.
+        Assert.False(session.Advance());
+        Assert.Equal("line", session.CurrentNode!.Id);
+
+        Assert.True(session.Choose(1));
+        Assert.Equal("b", session.CurrentNode!.Id);
+        Assert.False(session.IsRunning);
+    }
+
+    [Fact]
+    public void PlainLineNodeStillAdvancesThroughExec()
+    {
+        var graph = new NodeGraph
+        {
+            Name = "Plain",
+            Nodes = { Line("line", Guid.NewGuid()), End("end") },
+            Edges = { Edge("line.exec", "end.exec") },
+        };
+
+        var session = new DialogueSession(graph);
+        Assert.True(session.Start());
+        Assert.False(session.IsWaitingForChoice);
+        Assert.Equal(0, session.ChoiceCount);
+
+        Assert.True(session.Advance());
+        Assert.Equal("end", session.CurrentNode!.Id);
+    }
+
+    [Fact]
     public void DialogueEvaluatorsRunThroughGraphEvaluator()
     {
         var graph = new NodeGraph

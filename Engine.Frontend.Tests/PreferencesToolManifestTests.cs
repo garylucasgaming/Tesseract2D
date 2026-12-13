@@ -51,6 +51,8 @@ public sealed class PreferencesToolManifestTests
         Assert.Contains("theme.preset.list", manifest.Commands);
         Assert.Contains("theme.preset.apply", manifest.Commands);
         Assert.Contains("theme.preset.import", manifest.Commands);
+        Assert.Contains("eyedropper.capture", manifest.Commands);
+        Assert.Contains("eyedropper.sampleAt", manifest.Commands);
         Assert.Contains("SettingsChanged", manifest.Events);
         Assert.Contains("ThemePreviewChanged", manifest.Events);
         Assert.True(manifest.MinWidth > 0);

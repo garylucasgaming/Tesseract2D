@@ -15,6 +15,7 @@ public class WindowControlTests
     [InlineData("minimize", WindowControlAction.Minimize)]
     [InlineData("maximize", WindowControlAction.Maximize)]
     [InlineData("close", WindowControlAction.Close)]
+    [InlineData("raise", WindowControlAction.Raise)]
     [InlineData("state", WindowControlAction.QueryState)]
     public void ParsesHeaderButtonGestures(string action, WindowControlAction expected)
     {
@@ -113,6 +114,19 @@ public class WindowControlTests
         Assert.Equal(
             """{"type":"window-state","maximized":false}""",
             WindowControl.StateMessage(IntPtr.Zero));
+    }
+
+    [Fact]
+    public void RaiseOnZeroHandleIsConsumedAndReportsNoEffect()
+    {
+        // Parsing/dispatch must consume the gesture even before the native
+        // handle is cached; a zero handle simply has nothing to raise.
+        Assert.True(WindowControl.TryHandle(
+            """{"type":"window-control","action":"raise"}""",
+            IntPtr.Zero,
+            minWidth: 100,
+            minHeight: 100,
+            reply: null));
     }
 
     [Fact]

@@ -61,6 +61,12 @@ namespace Engine.Core.ECS.Components.UI
                     return;
                 _fontAssetPath = value;
                 MarkOwnerCanvasDirty();
+
+                // Load-pass gating: the canvas's font sweep in LoadSprites is
+                // gated on the scene's ContentLoadVersion (same counter the
+                // sprite/shader passes ride), so a font key change must bump it
+                // or the gated sweep would never re-run for the new key.
+                gameObject?.ContextScene?.Systems?.MarkContentLoadDirty();
             }
         }
 

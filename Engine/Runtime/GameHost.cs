@@ -1,8 +1,10 @@
+using Engine.Core.Diagnostics;
 using Engine.Core.ECS;
 using Engine.Core.Serialization;
 using Engine.Core.Utilities;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -39,6 +41,17 @@ namespace Engine.Core.Runtime
 
         private bool _initialized;
         private bool _shutdown;
+
+        // Frame statistics recording (Profiler debug tool, opt-in). One pending
+        // sample per frame: Update starts it (and the frame's update span),
+        // TickUpdate extends the fixed-step count, Render flushes it into
+        // FrameRecorder.Frames. Ticks scheduled inside Update's
+        // beforeSceneUpdate callback are covered by the update span; only
+        // standalone TickUpdate calls add their own tick span.
+        private FrameSample _pendingFrameSample;
+        private double _pendingUpdateMs;
+        private double _pendingTickMs;
+        private bool _insideUpdate;
 
         private sealed record ManifestSceneEntry(string Name, string RelativePath, string FullPath);
 
@@ -431,6 +444,23 @@ namespace Engine.Core.Runtime
         /// </summary>
         public void Update(float deltaTime, Action? beforeSceneUpdate = null, bool captureInput = true)
         {
+            // Profiler/overlay tools (opt-in): one scope for the whole
+            // variable-step pass plus a pending frame sample that Render
+            // flushes. Begin/End stay balanced on both exits below. The
+            // frame-sample recording also runs while the DebugOverlay tool is
+            // on (its frame-time graph reads the shared ring); Profiler.Begin
+            // no-ops on its own gate when only the overlay is enabled.
+            var recording = Profiler.Enabled || DebugTools.IsEnabled(DebugTool.DebugOverlay);
+            long updateStart = 0;
+            if(recording)
+            {
+                _pendingFrameSample = new FrameSample { DeltaSeconds = deltaTime };
+                _pendingTickMs = 0.0;
+                _insideUpdate = true;
+                updateStart = Stopwatch.GetTimestamp();
+                Profiler.Begin("GameHost.Update");
+            }
+
             Initialize();
             if(captureInput)
                 Session.UpdateInput();
@@ -453,6 +483,14 @@ namespace Engine.Core.Runtime
                 // zero entities) or the bucket stopwatch never stops.
                 if(profiling)
                     FrameProfiler.EndUpdate(0, 0);
+
+                if(recording)
+                {
+                    Profiler.End();
+                    _pendingUpdateMs = ElapsedMs(updateStart);
+                    _insideUpdate = false;
+                }
+
                 return;
             }
 
@@ -474,6 +512,13 @@ namespace Engine.Core.Runtime
                     entityCount += scene.Entities?.EntityCount ?? 0;
                 FrameProfiler.EndUpdate(activeScenes.Count, entityCount);
             }
+
+            if(recording)
+            {
+                Profiler.End();
+                _pendingUpdateMs = ElapsedMs(updateStart);
+                _insideUpdate = false;
+            }
         }
 
         public void TickUpdate(float fixedDeltaTime)
@@ -482,8 +527,29 @@ namespace Engine.Core.Runtime
             if(profiling)
                 FrameProfiler.BeginTick();
 
+            // Profiler tool: standalone tick passes time their own span; ticks
+            // scheduled inside Update's beforeSceneUpdate callback are already
+            // covered by the update span (no double counting). The frame-sample
+            // recording also runs for the DebugOverlay tool (see Update).
+            var recording = Profiler.Enabled || DebugTools.IsEnabled(DebugTool.DebugOverlay);
+            long tickStart = 0;
+            if(recording)
+            {
+                tickStart = Stopwatch.GetTimestamp();
+                Profiler.Begin("GameHost.TickUpdate");
+            }
+
             foreach(var scene in Scenes.GetActiveScenes())
                 scene.TickUpdate(fixedDeltaTime, Context.PlayState);
+
+            if(recording)
+            {
+                Profiler.End();
+                if(!_insideUpdate)
+                    _pendingTickMs += ElapsedMs(tickStart);
+
+                _pendingFrameSample.FixedStepsRun++;
+            }
 
             if(profiling)
                 FrameProfiler.EndTick();
@@ -495,11 +561,91 @@ namespace Engine.Core.Runtime
             if(profiling)
                 FrameProfiler.BeginDraw();
 
+            // Profiler/overlay tools: one scope for the draw pass; the scope
+            // closes by flushing the pending frame sample into
+            // FrameRecorder.Frames. The DebugOverlay tool needs those samples
+            // too (its frame-time graph), so the gate covers either tool.
+            var recording = Profiler.Enabled || DebugTools.IsEnabled(DebugTool.DebugOverlay);
+            long drawStart = 0;
+            if(recording)
+            {
+                drawStart = Stopwatch.GetTimestamp();
+                Profiler.Begin("GameHost.Render");
+            }
+
             foreach(var scene in Scenes.GetActiveScenes())
                 Renderer.Render(scene, Session);
 
+            if(recording)
+            {
+                Profiler.End();
+                RecordFrameSample(ElapsedMs(drawStart));
+            }
+
+            // Debug overlay (Tool 2): drawn once, after every scene's render
+            // pass, and after the frame sample flush so the overlay's own
+            // draw cost never lands in the sample it displays.
+            DrawDebugOverlay();
+
             if(profiling)
                 FrameProfiler.EndDraw();
+        }
+
+        /// <summary>
+        /// Reports the fixed-step accumulator remainder the calling game loop
+        /// was left with after its tick catch-up pass for the current frame
+        /// (milliseconds). Persistently growing values are the spiral-of-death
+        /// signal; no-op while the Profiler and DebugOverlay debug tools are
+        /// both off (the overlay shows the accumulator alongside the profiler).
+        /// </summary>
+        public void ReportFixedStepAccumulator(double remainingMs)
+        {
+            if(!Profiler.Enabled && !DebugTools.IsEnabled(DebugTool.DebugOverlay))
+                return;
+
+            _pendingFrameSample.AccumulatorRemainingMs = Math.Max(0.0, remainingMs);
+        }
+
+        /// <summary>Milliseconds between <paramref name="startTicks"/> and now.</summary>
+        private static double ElapsedMs(long startTicks)
+            => (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
+
+        /// <summary>
+        /// Flushes the pending frame sample into the shared frame ring. The
+        /// frame spans this frame's update pass, its standalone fixed ticks,
+        /// and this draw pass; entity/load counts are read at flush time.
+        /// </summary>
+        private void RecordFrameSample(double drawMs)
+        {
+            var sample = _pendingFrameSample;
+            sample.FrameMs = _pendingUpdateMs + _pendingTickMs + drawMs;
+
+            var entityCount = 0;
+            foreach(var scene in Scenes.GetActiveScenes())
+                entityCount += scene.Entities?.EntityCount ?? 0;
+            sample.EntityCount = entityCount;
+
+            FrameRecorder.Frames.Record(in sample);
+        }
+
+        /// <summary>
+        /// Draws the debug overlay (Tool 2) when the DebugOverlay tool is on
+        /// and the frame renderer can present one. The snapshot is a thin
+        /// capture from the shared frame ring, the profiler, and GC counters;
+        /// renderers without overlay support (headless, editor viewport) skip
+        /// it silently.
+        /// </summary>
+        private void DrawDebugOverlay()
+        {
+            if(!DebugTools.IsEnabled(DebugTool.DebugOverlay))
+                return;
+
+            if(Renderer is not IFrameDebugOverlay overlayRenderer)
+                return;
+
+            var scene = Scenes.PrimaryActiveScene;
+            var entityCount = scene?.Entities?.EntityCount ?? 0;
+            overlayRenderer.DrawOverlay(DebugOverlay.Capture(Scenes.PrimaryActiveSceneName, entityCount));
         }
 
         public void RunFrames(int frameCount, float deltaTime, float fixedDeltaTime = 1f / 60f)

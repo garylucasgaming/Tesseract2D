@@ -49,8 +49,22 @@ namespace Engine.Core.ECS.Managers
         private sealed class QueryCacheEntry
         {
             public readonly HashSet<GameObject> Matches = new();
+
+            // Active-filtered view of Matches, handed out by GetQuery on cache
+            // hits WITHOUT copying (BF31 residue): the list is shared cache
+            // state, so callers must not mutate it. Rebuilt lazily whenever a
+            // reconcile/prune or an active-state toggle invalidates it.
+            public List<GameObject>? ActiveSnapshot;
+            public bool SnapshotValid;
             public long LastUsed;
         }
+
+        // BF31 residue: cached active-filtered bucket snapshots per component
+        // type — GetBucketSnapshot used to allocate a fresh list + HashSet on
+        // every call. Invalidated wholesale (cheap dictionary Clear) whenever
+        // bucket membership changes or an entity's active state toggles, at the
+        // same BF25 churn points that maintain the buckets themselves.
+        private readonly Dictionary<Type, List<GameObject>> _bucketSnapshotCache = new();
 
         // BF31 diagnostic (tests): number of full-registry scans the composite
         // fallback path has performed. A cache hit never increments this.
@@ -132,6 +146,14 @@ namespace Engine.Core.ECS.Managers
             if(!_entities.ContainsKey(entity.Id))
                 return;
 
+            // Bare-delete teardown: this path bypasses GameObject.Destroy(), so
+            // the components' OnDestroy hooks (ColliderComponent's fixture
+            // unhook included) would never run. Fire them here, once, for this
+            // entity's own components — children are not touched, mirroring the
+            // cascade's per-entity scope. Destroy-driven removals arrive with
+            // _isDestroyed already set and bail in the guard.
+            entity.TeardownOwnComponents();
+
             // BF15: sweep every GameEvent triple in the scene that still targets
             // this object before it leaves the registry. This is the single
             // choke point for GameObject removal — the Destroy cascade, the
@@ -148,12 +170,15 @@ namespace Engine.Core.ECS.Managers
 
             // BF25: scrape the entity out of only the quick-lookup buckets it actually
             // sits in, via the reverse index — O(components) instead of O(all buckets).
+            bool scrapedFromBucket = false;
             if(_entityBucketMemberships.Remove(entity, out var memberships))
             {
                 foreach(var componentType in memberships)
                 {
                     if(_componentTypeBuckets.TryGetValue(componentType, out var bucket) && bucket.Remove(entity))
                     {
+                        scrapedFromBucket = true;
+
                         // Drop empty buckets so polymorphic query expansion does not
                         // iterate dead keys as the scene churns.
                         if(bucket.Count == 0)
@@ -161,6 +186,9 @@ namespace Engine.Core.ECS.Managers
                     }
                 }
             }
+
+            if(scrapedFromBucket)
+                InvalidateBucketSnapshots();
 
             // BF31: a destroyed/removed entity must leave every cached composite
             // query set unconditionally — reconciliation would re-admit it because
@@ -213,15 +241,21 @@ namespace Engine.Core.ECS.Managers
         private void HandleComponentRemovedFromEntity(GameObject entity, GameComponent component)
         {
             var componentType = component.GetType();
+            bool removedFromBucket = false;
             if(_componentTypeBuckets.TryGetValue(componentType, out var bucket))
             {
-                if(bucket.Remove(entity) && bucket.Count == 0)
+                removedFromBucket = bucket.Remove(entity);
+                if(removedFromBucket && bucket.Count == 0)
                     _componentTypeBuckets.Remove(componentType);
             }
+            bool removedFromMemberships = false;
             if(_entityBucketMemberships.TryGetValue(entity, out var memberships))
             {
-                memberships.Remove(componentType);
+                removedFromMemberships = memberships.Remove(componentType);
             }
+
+            if(removedFromBucket || removedFromMemberships)
+                InvalidateBucketSnapshots();
 
             // BF31: re-evaluate the touched entity against every cached composite
             // query (O(1) per cache) so a set never keeps an entity whose component
@@ -235,6 +269,12 @@ namespace Engine.Core.ECS.Managers
         {
             if(_entities.ContainsKey(entity.Id))
             {
+                // Shared-snapshot invalidation (BF31 residue): both cached query
+                // views filter on isActive at read time, so a toggle must drop
+                // them or the next read would hand out a stale snapshot.
+                InvalidateBucketSnapshots();
+                MarkCompositeSnapshotsDirty();
+
                 OnEntityActiveChanged?.Invoke(entity);
             }
         }
@@ -296,6 +336,9 @@ namespace Engine.Core.ECS.Managers
                     _entityBucketMemberships[entity] = memberships;
                 }
                 memberships.Add(componentType);
+
+                // Bucket membership changed: cached snapshots are stale.
+                InvalidateBucketSnapshots();
             }
         }
 
@@ -305,6 +348,13 @@ namespace Engine.Core.ECS.Managers
             return _entities.Values.ToList();
         }
 
+        // Aliasing rule (BF31 residue): the returned list is SHARED CACHE STATE —
+        // callers must not mutate it. Both the bucket fast path and the composite
+        // cache hand out their cached snapshot without copying; every surveyed
+        // caller (SystemsManager warm-cache fill, AudioSystem listener resolve,
+        // tests) only enumerates. The list is invalidated and rebuilt internally
+        // on membership/active changes, so a stale reference observed later may
+        // have been replaced — read it at call time.
         public IReadOnlyList<GameObject> GetQuery(IComponentQuery query)
         {
             // A17 query planner: single Has<T> queries and And-of-Has chains
@@ -326,19 +376,19 @@ namespace Engine.Core.ECS.Managers
             // BF31: composite queries (Or/Not branches the bucket fast path cannot
             // serve) resolve from the cached predicate-match set when one exists,
             // filtered to active entities at read time. Only a cache miss pays the
-            // full-registry scan that builds the set.
+            // full-registry scan that builds the set. Cache hits return the shared
+            // snapshot list directly — no per-call copy.
             if (_compositeQueryCache.TryGetValue(query, out var cached) )
             {
                 cached.LastUsed = ++_compositeQueryCacheTick;
 
-                var cachedResult = new List<GameObject>();
-                foreach(var entity in cached.Matches)
+                if(!cached.SnapshotValid)
                 {
-                    if(entity.isActive)
-                        cachedResult.Add(entity);
+                    cached.ActiveSnapshot = FilterActiveMatches(cached.Matches);
+                    cached.SnapshotValid = true;
                 }
 
-                return cachedResult;
+                return cached.ActiveSnapshot!;
             }
 
             List<GameObject> matchingEntities = new();
@@ -355,8 +405,6 @@ namespace Engine.Core.ECS.Managers
                 }
             }
 
-            StoreCompositeQueryCacheEntry(query, matchingEntities);
-
             var scanResult = new List<GameObject>();
             foreach(var entity in matchingEntities)
             {
@@ -364,16 +412,24 @@ namespace Engine.Core.ECS.Managers
                     scanResult.Add(entity);
             }
 
+            StoreCompositeQueryCacheEntry(query, matchingEntities, scanResult);
+
             return scanResult;
         }
 
         /// <summary>
         /// Snapshot of the active entities in the queried bucket plus every
         /// derived component bucket (HasComponentQuery is polymorphic via
-        /// <c>IsAssignableFrom</c>).
+        /// <c>IsAssignableFrom</c>). Cached per component type (BF31 residue):
+        /// the returned list is shared cache state — callers must not mutate
+        /// it. Invalidated wholesale on bucket membership or active-state
+        /// changes (see the InvalidateBucketSnapshots call sites).
         /// </summary>
         private IReadOnlyList<GameObject> GetBucketSnapshot(Type componentType)
         {
+            if(_bucketSnapshotCache.TryGetValue(componentType, out var cached))
+                return cached;
+
             var seen = new HashSet<GameObject>();
             var result = new List<GameObject>();
             AppendActiveBucketMembers(componentType, seen, result);
@@ -385,7 +441,18 @@ namespace Engine.Core.ECS.Managers
                 }
             }
 
+            _bucketSnapshotCache[componentType] = result;
             return result;
+        }
+
+        // Bucket snapshots (and composite snapshots via
+        // MarkCompositeSnapshotsDirty) filter on isActive at read time, so both
+        // membership churn and active toggles drop them. Clear is O(cache size)
+        // and only runs when the cache is non-empty.
+        private void InvalidateBucketSnapshots()
+        {
+            if(_bucketSnapshotCache.Count > 0)
+                _bucketSnapshotCache.Clear();
         }
 
         /// <summary>Active entities matching every (polymorphically expanded) bucket.</summary>
@@ -450,11 +517,16 @@ namespace Engine.Core.ECS.Managers
 
         // --- BF31 composite-query cache ---
 
-        private void StoreCompositeQueryCacheEntry(IComponentQuery query, List<GameObject> matches)
+        private void StoreCompositeQueryCacheEntry(IComponentQuery query, List<GameObject> matches, List<GameObject> activeSnapshot)
         {
             CompositeQueryScanCount++;
 
-            var entry = new QueryCacheEntry { LastUsed = ++_compositeQueryCacheTick };
+            var entry = new QueryCacheEntry
+            {
+                LastUsed = ++_compositeQueryCacheTick,
+                ActiveSnapshot = activeSnapshot,
+                SnapshotValid = true,
+            };
             foreach(var entity in matches)
                 entry.Matches.Add(entity);
 
@@ -499,10 +571,13 @@ namespace Engine.Core.ECS.Managers
 
             foreach(var kvp in _compositeQueryCache)
             {
-                if(kvp.Key.IsMatched(entity))
-                    kvp.Value.Matches.Add(entity);
-                else
-                    kvp.Value.Matches.Remove(entity);
+                // Only an actual set change invalidates the shared snapshot; a
+                // no-op Add/Remove leaves the cached list as-is.
+                var changed = kvp.Key.IsMatched(entity)
+                    ? kvp.Value.Matches.Add(entity)
+                    : kvp.Value.Matches.Remove(entity);
+                if(changed)
+                    kvp.Value.SnapshotValid = false;
             }
         }
 
@@ -517,7 +592,29 @@ namespace Engine.Core.ECS.Managers
                 return;
 
             foreach(var entry in _compositeQueryCache.Values)
-                entry.Matches.Remove(entity);
+            {
+                if(entry.Matches.Remove(entity))
+                    entry.SnapshotValid = false;
+            }
+        }
+
+        // An active toggle changes what the active-filtered snapshots should
+        // contain without touching Matches, so every cached snapshot goes stale.
+        private void MarkCompositeSnapshotsDirty()
+        {
+            foreach(var entry in _compositeQueryCache.Values)
+                entry.SnapshotValid = false;
+        }
+
+        private static List<GameObject> FilterActiveMatches(HashSet<GameObject> matches)
+        {
+            var snapshot = new List<GameObject>();
+            foreach(var entity in matches)
+            {
+                if(entity.isActive)
+                    snapshot.Add(entity);
+            }
+            return snapshot;
         }
     }
 }

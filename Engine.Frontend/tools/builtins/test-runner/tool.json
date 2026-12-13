@@ -1,0 +1,16 @@
+{
+  "id": "test-runner",
+  "category": "Debugging",
+  "title": "Test Runner",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["diagnostics:read", "diagnostics:write"],
+  "commands": ["testrunner.list", "testrunner.setEnabled", "testrunner.run", "testrunner.status"],
+  "events": [],
+  "menu": "Window/Test Runner",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 760, "height": 560 },
+  "minWidth": 560,
+  "minHeight": 400
+}

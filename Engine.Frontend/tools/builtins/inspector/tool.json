@@ -16,6 +16,7 @@
     "property.set",
     "audio.preview",
     "audio.stopPreview",
+    "audio.buses",
     "assets.keys",
     "spritesheet.keys",
     "tools.open"

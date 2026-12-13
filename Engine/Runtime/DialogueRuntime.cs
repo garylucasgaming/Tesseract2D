@@ -231,8 +231,11 @@ namespace Engine.Core.Runtime
     /// enters one node at a time, exposes the referenced database row, and only
     /// moves when the caller asks (<see cref="Advance"/> or
     /// <see cref="Choose"/>) — never per frame. Node types follow the
-    /// <c>dialogue.line</c> / <c>dialogue.choice</c> / <c>dialogue.end</c>
-    /// contract; rows resolve through the supplied database lookup.
+    /// <c>dialogue.line</c> / <c>dialogue.end</c> contract — choices live on the
+    /// line's row and surface as per-choice flow outputs; the separate
+    /// <c>dialogue.choice</c> node type was removed from the editor palette and
+    /// is supported here only as a legacy reader for un-migrated graphs. Rows
+    /// resolve through the supplied database lookup.
     /// </summary>
     public sealed class DialogueSession
     {
@@ -241,6 +244,15 @@ namespace Engine.Core.Runtime
         public const string ChoiceNodeType = "dialogue.choice";
 
         public const string EndNodeType = "dialogue.end";
+
+        /// <summary>
+        /// Id prefix of a line node's per-choice flow outputs. The editor stamps
+        /// one <c>choice{i}</c> port per <c>Choices</c> entry on the bound row;
+        /// ids are index-stable so editing choice text never rewrites edges.
+        /// </summary>
+        public const string ChoicePortPrefix = "choice";
+
+        public static string ChoicePortId(int index) => $"{ChoicePortPrefix}{index}";
 
         private readonly NodeGraph _graph;
         private readonly Func<Guid, DataComponent?>? _rowResolver;
@@ -316,7 +328,11 @@ namespace Engine.Core.Runtime
             return MoveThrough(flowOutput?.Id ?? "exec");
         }
 
-        /// <summary>Picks one branch of a waiting <c>dialogue.choice</c> node.</summary>
+        /// <summary>
+        /// Picks one branch of a waiting node: a legacy <c>dialogue.choice</c>
+        /// node (ports <c>out{i}</c>) or a line node with per-choice flow
+        /// outputs (ports <c>choice{i}</c>).
+        /// </summary>
         public bool Choose(int index)
         {
             if (!IsRunning || !IsWaitingForChoice || CurrentNode is null)
@@ -328,7 +344,8 @@ namespace Engine.Core.Runtime
                 return false;
             }
 
-            var portId = $"out{index}";
+            var isLegacyChoice = string.Equals(CurrentNode.TypeId, ChoiceNodeType, StringComparison.OrdinalIgnoreCase);
+            var portId = isLegacyChoice ? $"out{index}" : ChoicePortId(index);
             if (CurrentNode.FindPort(NodePortDirection.Output, portId) is null)
             {
                 LastError = $"Node '{CurrentNode.Id}' has no choice output '{portId}'.";
@@ -366,7 +383,16 @@ namespace Engine.Core.Runtime
             }
             else if (string.Equals(node.TypeId, LineNodeType, StringComparison.OrdinalIgnoreCase))
             {
+                // A line node whose row carries Choices carries one flow output
+                // per choice (choice0..choiceN-1, stamped by the editor from the
+                // row data); the runner then waits for Choose(index) instead of
+                // continuing through exec. Ports on the node are the runtime
+                // authority — they were derived from the row at save time.
+                ChoiceCount = node.Outputs.Count(port =>
+                    port.IsFlow &&
+                    port.Id.StartsWith(ChoicePortPrefix, StringComparison.OrdinalIgnoreCase));
                 IsRunning = true;
+                IsWaitingForChoice = ChoiceCount > 0;
             }
             else if (string.Equals(node.TypeId, ChoiceNodeType, StringComparison.OrdinalIgnoreCase))
             {
@@ -481,7 +507,13 @@ namespace Engine.Core.Runtime
             public void Evaluate(NodeEvaluationContext context)
             {
                 context.Outputs["row"] = ReadRowToken(context.Node.Properties);
-                context.ContinueThrough("exec");
+                // One-shot evaluation takes the first choice branch when the
+                // line carries per-choice outputs; the stepped DialogueSession
+                // is the interactive path that waits for Choose(index).
+                var choicePort = context.Node.Outputs.FirstOrDefault(port =>
+                    port.IsFlow &&
+                    port.Id.StartsWith(DialogueSession.ChoicePortPrefix, StringComparison.OrdinalIgnoreCase));
+                context.ContinueThrough(choicePort?.Id ?? "exec");
             }
         }
 

@@ -21,7 +21,11 @@ public static class ProjectCommands
         PropertyNameCaseInsensitive = true,
     };
 
-    public static void Register(CommandCatalog catalog, ProjectService projects)
+    public static void Register(
+        CommandCatalog catalog,
+        ProjectService projects,
+        Func<string?>? currentProjectRoot = null,
+        Action? closeProject = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(projects);
@@ -91,6 +95,28 @@ public static class ProjectCommands
                 "project:read",
                 outputType: "array"),
             (_, _) => Serialize(Run(() => projects.GetRecentAsync())));
+
+        catalog.Register(
+            CreateMetadata(
+                "project.close",
+                "Close Project",
+                Array.Empty<string>(),
+                Array.Empty<string>(),
+                "project:manage",
+                outputType: "object"),
+            (_, _) =>
+            {
+                var rootPath = currentProjectRoot?.Invoke();
+                if (string.IsNullOrWhiteSpace(rootPath) || closeProject is null)
+                {
+                    throw new InvalidOperationException("No project is open.");
+                }
+
+                // The host owns the session teardown (scene host, watchers,
+                // gameplay assembly); the command only guards and delegates.
+                closeProject();
+                return Serialize(new { rootPath });
+            });
     }
 
     private static CommandMetadata CreateMetadata(

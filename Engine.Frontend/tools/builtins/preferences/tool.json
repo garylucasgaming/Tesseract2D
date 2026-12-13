@@ -17,7 +17,9 @@
     "theme.cssinfo.get",
     "theme.preset.list",
     "theme.preset.apply",
-    "theme.preset.import"
+    "theme.preset.import",
+    "eyedropper.capture",
+    "eyedropper.sampleAt"
   ],
   "events": ["SettingsChanged", "ThemePreviewChanged"],
   "menu": "Window/Preferences",

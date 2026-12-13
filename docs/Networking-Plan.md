@@ -2,7 +2,7 @@
 
 > Status: **Plan only** — nothing here is implemented yet. Networking is new scope for the
 > engine (currently out of scope per `docs/00-status-and-scope.md`); landing any of this
-> means adding items to `docs/15-beta-todo.md` and status entries to `docs/00`.
+> means adding items to `docs/archive/15-beta-todo.md` (the Beta v1 queue — closed 2026-12-13; new scope needs a fresh queue) and status entries to `docs/00`.
 
 ## Goal
 
@@ -78,7 +78,7 @@ Key mechanics:
 - **Client authority model**: `PlayerOwner` properties are client-predicted and
   server-corrected — one mechanism, no client trust. Server always wins.
 - **Registration**: hook the planned **BF33 `GameRuntime`** global-manager seam
-  (`docs/15-beta-todo.md`) instead of editing the hard-coded `SystemsManager` constructor
+  (`docs/archive/15-beta-todo.md`) instead of editing the hard-coded `SystemsManager` constructor
   (`Engine\ECS\Managers\SystemsManager.cs:85-160`). Land BF33 first — it is small and
   already decided. Session-scoped Guid→ushort `NetworkId` map also fits the BF33/BF34
   global-state seam.
@@ -118,7 +118,7 @@ Key mechanics:
 6. Editor inspector UI for `NetworkComponent`.
 7. Loopback integration tests: two headless `GameHost`s exchanging synced values
    (`GameHost` is already headless-capable).
-8. `docs/15-beta-todo.md` + `docs/00-status-and-scope.md` entries (networking is new scope).
+8. `docs/archive/15-beta-todo.md` (archived; closed 2026-12-13) + `docs/00-status-and-scope.md` entries (networking is new scope).
 
 ### Phase 2 — Authority & distribution
 

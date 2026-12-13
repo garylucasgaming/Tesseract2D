@@ -301,6 +301,23 @@ namespace Engine.Core.Serialization
                 return exportedParameters;
             }
 
+            // Targeted: AudioComponent effect slots (Phase 3b) — flat dict per
+            // slot (generic list path drops custom class items, same reason as
+            // ShaderParameterValue above).
+            if(value is List<AudioEffectSlot> audioEffectSlots)
+            {
+                var exportedSlots = new List<object>();
+                foreach(var slot in audioEffectSlots)
+                {
+                    if(slot == null)
+                        continue;
+
+                    exportedSlots.Add(slot.ExportFlat());
+                }
+
+                return exportedSlots;
+            }
+
             // Lists & Arrays of References or Values
             if(value is IList list)
             {
@@ -426,6 +443,14 @@ namespace Engine.Core.Serialization
                 return true;
             }
 
+            // Targeted: AudioComponent effect slots (Phase 3b — dictionary form
+            // per slot, mirrors the export branch above).
+            if(memberType == typeof(List<AudioEffectSlot>))
+            {
+                value = ParseAudioEffectSlotList(raw);
+                return true;
+            }
+
             // Convert.ChangeType(null, T) returned null and the caller's
             // SetValue(null) ran (succeeding for reference/string members,
             // throwing for value types — swallowed either way). Keep that.
@@ -532,6 +557,73 @@ namespace Engine.Core.Serialization
                     parameter.Vector = ParseVector4(entry["Vector"]);
 
                 result.Add(parameter);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Imports AudioComponent effect slots (Phase 3b) from the flat
+        /// per-slot dictionaries produced by <see cref="AudioEffectSlot.ExportFlat"/>.
+        /// Unknown type names are warned about and skipped, never fatal; every
+        /// known slot is schema-clamped through <see cref="AudioEffectSlot.Normalize"/>.
+        /// </summary>
+        private static List<AudioEffectSlot> ParseAudioEffectSlotList(object raw)
+        {
+            var result = new List<AudioEffectSlot>();
+
+            if(raw is not IList list)
+                return result;
+
+            foreach(var item in list)
+            {
+                if(item is not IDictionary entry)
+                    continue;
+
+                var typeName = entry.Contains("Type") ? entry["Type"]?.ToString() : null;
+                if(string.IsNullOrWhiteSpace(typeName))
+                    continue;
+
+                var slot = new AudioEffectSlot { Type = typeName! };
+                if(!slot.IsKnownType)
+                {
+                    Log.Warning($"[ComponentSerializer] Dropped audio effect slot with unknown type '{typeName}'.");
+                    continue;
+                }
+
+                if(entry.Contains("Mix"))
+                    slot.Mix = ToSingle(entry["Mix"]);
+                if(entry.Contains("TimeMs"))
+                    slot.TimeMs = ToSingle(entry["TimeMs"]);
+                if(entry.Contains("Feedback"))
+                    slot.Feedback = ToSingle(entry["Feedback"]);
+                if(entry.Contains("RateHz"))
+                    slot.RateHz = ToSingle(entry["RateHz"]);
+                if(entry.Contains("DepthMs"))
+                    slot.DepthMs = ToSingle(entry["DepthMs"]);
+                if(entry.Contains("CutoffHz"))
+                    slot.CutoffHz = ToSingle(entry["CutoffHz"]);
+                if(entry.Contains("Q"))
+                    slot.Q = ToSingle(entry["Q"]);
+                if(entry.Contains("Drive"))
+                    slot.Drive = ToSingle(entry["Drive"]);
+                if(entry.Contains("RoomSize"))
+                    slot.RoomSize = ToSingle(entry["RoomSize"]);
+                if(entry.Contains("Damp"))
+                    slot.Damp = ToSingle(entry["Damp"]);
+                if(entry.Contains("ThresholdDb"))
+                    slot.ThresholdDb = ToSingle(entry["ThresholdDb"]);
+                if(entry.Contains("Ratio"))
+                    slot.Ratio = ToSingle(entry["Ratio"]);
+                if(entry.Contains("AttackMs"))
+                    slot.AttackMs = ToSingle(entry["AttackMs"]);
+                if(entry.Contains("ReleaseMs"))
+                    slot.ReleaseMs = ToSingle(entry["ReleaseMs"]);
+                if(entry.Contains("MakeupDb"))
+                    slot.MakeupDb = ToSingle(entry["MakeupDb"]);
+
+                slot.Normalize();
+                result.Add(slot);
             }
 
             return result;
@@ -776,6 +868,11 @@ namespace Engine.Core.Serialization
             // item and overwrite the imported list with an empty one.
             if(rawValue is IList parameterList && targetType == typeof(List<ShaderParameterValue>))
                 return ParseShaderParameterList(parameterList);
+
+            // Targeted: AudioComponent effect slots re-parse from their
+            // dictionary form (same reason as the shader branch above).
+            if(rawValue is IList effectSlotList && targetType == typeof(List<AudioEffectSlot>))
+                return ParseAudioEffectSlotList(effectSlotList);
 
             // 1. Single Reference Payload
             if(rawValue is IDictionary dict)

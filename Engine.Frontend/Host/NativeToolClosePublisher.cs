@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
+using Engine.Core.Utilities;
 
 namespace Engine.Frontend.Host;
 
@@ -58,7 +59,15 @@ public sealed class NativeToolClosePublisher
             .DispatchAsync(new CommandRequest(CloseCommandId, input))
             .ConfigureAwait(false);
 
-        return result.Success
-               && result.Events.Any(editorEvent => editorEvent.Type == EditorEventTypes.ToolClosed);
+        var closedEvent = result.Events.Any(editorEvent => editorEvent.Type == EditorEventTypes.ToolClosed);
+        if (DiagnosticSwitches.ToolDiag)
+        {
+            Engine.Core.Utilities.Log.Warning(
+                $"[Diag] tools.close dispatch for '{id}' (generation {generation}): success={result.Success} toolClosedEmitted={closedEvent} error={result.Error} message={result.Message}",
+                "frontend",
+                "diag");
+        }
+
+        return result.Success && closedEvent;
     }
 }

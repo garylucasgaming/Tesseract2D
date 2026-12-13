@@ -1,3 +1,4 @@
+using Engine.Core.Diagnostics;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components.UI;
 using Engine.Core.Runtime;
@@ -32,6 +33,7 @@ namespace Engine.Desktop.Host
         private GameHost _host = null!;
         private DesktopLogFile? _logFile;
         private float _physicsAccumulator;
+        private bool _f3WasDown;
 
         public DesktopGame(DesktopLaunchOptions? options = null)
         {
@@ -151,6 +153,18 @@ namespace Engine.Desktop.Host
                 Exit();
             }
 
+            // Debug overlay (Tool 2): F3 flips the tool at runtime,
+            // edge-detected so holding the key toggles once.
+            var keyboard = Keyboard.GetState();
+            if(keyboard.IsKeyDown(Keys.F3) && !_f3WasDown)
+            {
+                DebugTools.SetEnabled(
+                    DebugTool.DebugOverlay,
+                    !DebugTools.IsEnabled(DebugTool.DebugOverlay));
+            }
+
+            _f3WasDown = keyboard.IsKeyDown(Keys.F3);
+
             var deltaTime = (float)gameTime.ElapsedGameTime.TotalSeconds;
             _host.Update(deltaTime, () =>
             {
@@ -160,6 +174,9 @@ namespace Engine.Desktop.Host
                     _host.TickUpdate(TargetTickTime);
                     _physicsAccumulator -= TargetTickTime;
                 }
+
+                // Profiler tool: feed the spiral-of-death signal per frame.
+                _host.ReportFixedStepAccumulator(_physicsAccumulator * 1000.0);
             });
 
             base.Update(gameTime);

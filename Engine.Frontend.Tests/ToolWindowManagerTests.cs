@@ -302,6 +302,86 @@ public class ToolWindowManagerTests
     }
 
     [Fact]
+    public void FailedOpenNotifiesWindowClosedCallbackWithNullGeometry()
+    {
+        var posted = new List<Action>();
+        var factory = new FakeToolWindowFactory { CreateThrows = true };
+        var callbacks = new List<(string Id, long Generation, WindowGeometryDto? Geometry)>();
+        using var bridge = CreateBridge();
+        var manager = new ToolWindowManager(
+            new ShellOptions("Tesseract2D", new Point(0, 0), new Size(1, 1), @"D:\T2D\wwwroot\index.html"),
+            bridge,
+            (id, generation, geometry) => callbacks.Add((id, generation, geometry)),
+            posted.Add,
+            factory);
+
+        manager.Open(CreateWindow(3));
+        var start = Assert.Single(posted);
+        start();
+
+        var callback = Assert.Single(callbacks);
+        Assert.Equal(("hierarchy", 3L, (WindowGeometryDto?)null), callback);
+        Assert.False(manager.IsOpen("hierarchy"));
+    }
+
+    [Fact]
+    public void FailedOpenAfterCloseAllForShutdownDoesNotInvokeWindowClosedCallback()
+    {
+        var factory = new FakeToolWindowFactory { CreateThrows = true };
+        var callbacks = new List<(string Id, long Generation, WindowGeometryDto? Geometry)>();
+        using var bridge = CreateBridge();
+        var manager = new ToolWindowManager(
+            new ShellOptions("Tesseract2D", new Point(0, 0), new Size(1, 1), @"D:\T2D\wwwroot\index.html"),
+            bridge,
+            (id, generation, geometry) => callbacks.Add((id, generation, geometry)),
+            action => action(),
+            factory);
+
+        manager.Open(CreateWindow(0));
+        manager.CloseAllForShutdown();
+        manager.Open(CreateWindow(1));
+
+        var callback = Assert.Single(callbacks);
+        Assert.Equal(("hierarchy", 0L, (WindowGeometryDto?)null), callback);
+        Assert.False(manager.IsOpen("hierarchy"));
+    }
+
+    [Fact]
+    public void FailedOpenThatWasAlreadyReplacedDoesNotInvokeWindowClosedCallback()
+    {
+        var posted = new List<Action>();
+        var callbacks = new List<(string Id, long Generation, WindowGeometryDto? Geometry)>();
+        using var bridge = CreateBridge();
+        ToolWindowManager? manager = null;
+        var factory = new FakeToolWindowFactory
+        {
+            BeforeLoad = () =>
+            {
+                manager!.Open(CreateWindow(1));
+                throw new InvalidOperationException("load failed");
+            },
+        };
+        manager = new ToolWindowManager(
+            new ShellOptions("Tesseract2D", new Point(0, 0), new Size(1, 1), @"D:\T2D\wwwroot\index.html"),
+            bridge,
+            (id, generation, geometry) => callbacks.Add((id, generation, geometry)),
+            posted.Add,
+            factory);
+
+        manager.Open(CreateWindow(0));
+        Assert.Single(posted);
+        posted[0]();
+        Assert.Equal(2, posted.Count);
+
+        // The failing generation 0 attempt was replaced while it was starting;
+        // only the replacement (generation 1, still pending) owns the record.
+        Assert.Empty(callbacks);
+        Assert.True(manager.IsOpen("hierarchy"));
+
+        manager.Close("hierarchy");
+    }
+
+    [Fact]
     public async Task NativeCloseCallbackReportsCapturedGeometryWithoutReadingNativePropertiesOffThread()
     {
         var posted = new List<Action>();
@@ -328,6 +408,45 @@ public class ToolWindowManagerTests
 
         await start.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(expected, await reported.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public void RaiseUnknownOrBlankToolIdReportsFalse()
+    {
+        var posted = new List<Action>();
+        using var bridge = CreateBridge();
+        var manager = new ToolWindowManager(
+            new ShellOptions("Tesseract2D", new Point(0, 0), new Size(1, 1), @"D:\T2D\wwwroot\index.html"),
+            bridge,
+            (_, _, _) => { },
+            posted.Add);
+
+        Assert.False(manager.Raise("hierarchy"));
+        Assert.False(manager.Raise("  "));
+    }
+
+    [Fact]
+    public void RaiseOnOpenToolWithFakeSurfaceIsANoThrowNoOp()
+    {
+        // Fake surfaces own no real HWND, so the raise reports no native effect;
+        // the contract is that a raise of a live open never throws or retires it.
+        var posted = new List<Action>();
+        var factory = new FakeToolWindowFactory { WaitForCloseReturnsImmediately = true };
+        using var bridge = CreateBridge();
+        var manager = new ToolWindowManager(
+            new ShellOptions("Tesseract2D", new Point(0, 0), new Size(1, 1), @"D:\T2D\wwwroot\index.html"),
+            bridge,
+            (_, _, _) => { },
+            posted.Add,
+            factory);
+
+        manager.Open(CreateWindow());
+        Assert.Single(posted);
+        posted[0].Invoke();
+        Assert.True(factory.CreatedSignal.WaitOne(TimeSpan.FromSeconds(5)));
+
+        Assert.False(manager.Raise("hierarchy"));
+        Assert.True(manager.IsOpen("hierarchy"));
     }
 
     private static BackendBridge CreateBridge(Action<string>? sendToWeb = null)
