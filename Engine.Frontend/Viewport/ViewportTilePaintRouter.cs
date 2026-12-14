@@ -201,6 +201,7 @@ public sealed class ViewportTilePaintRouter : IDisposable
             : _overlaySnapshot.TileSetPath;
         var selectedTileValue = ResolveSelectedTileValue(payload, selectedTileIndex) ?? _overlaySnapshot.SelectedTileValue;
         var eraseActive = TryReadBool(payload, "eraseActive", out var erase) ? erase : _overlaySnapshot.EraseActive;
+        var sprSheet = TryReadSprSheetMetrics(payload) ?? _overlaySnapshot.SprSheet;
 
         // Phase 3b tool state (absent fields keep their previous values).
         var tool = TryReadString(payload, "tool", out var toolText)
@@ -226,8 +227,38 @@ public sealed class ViewportTilePaintRouter : IDisposable
             gridValues,
             maps,
             tool,
-            brushSize);
+            brushSize,
+            sprSheet);
         OverlayState.Publish(_overlaySnapshot);
+    }
+
+    /// <summary>
+    /// The picker's optional spritesheet binding (sprSheetPath plus cell
+    /// metrics). Bound when the payload carries positive cell dimensions —
+    /// exactly <see cref="TileSheetMetrics.IsSpritesheet"/>, so a bound sheet
+    /// slices the ghost by the sheet's cell grid while null/zero metrics keep
+    /// the legacy uniform TileSize slicing. A payload without the spr* fields
+    /// at all (legacy payloads, some tests) keeps the previous metrics, while a
+    /// payload that carries them (the DTO always serializes them) resets the
+    /// binding — zero dims there mean the map unbound its sheet.
+    /// </summary>
+    private static TileSheetMetrics? TryReadSprSheetMetrics(JsonElement payload)
+    {
+        if (!payload.TryGetProperty("sprCellWidth", out _)
+            && !payload.TryGetProperty("sprCellHeight", out _))
+        {
+            return null;
+        }
+
+        var cellWidth = TryRead(payload, "sprCellWidth", out var width) ? width : 0;
+        var cellHeight = TryRead(payload, "sprCellHeight", out var height) ? height : 0;
+        var spacing = TryRead(payload, "sprSpacing", out var spacingValue) ? spacingValue : 0;
+        var margin = TryRead(payload, "sprMargin", out var marginValue) ? marginValue : 0;
+
+        if (cellWidth <= 0 || cellHeight <= 0)
+            return TileSheetMetrics.None;
+
+        return new TileSheetMetrics(cellWidth, cellHeight, Math.Max(0, spacing), Math.Max(0, margin));
     }
 
     /// <summary>

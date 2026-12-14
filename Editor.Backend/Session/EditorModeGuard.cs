@@ -26,6 +26,10 @@ public sealed class EditorModeGuard
     public bool IsPlaying
         => string.Equals(_simulationModeProvider(), SimulationModes.Playing, StringComparison.Ordinal);
 
+    /// <summary>The canonical simulation mode string (<see cref="SimulationModes.Editor"/>/
+    /// <see cref="SimulationModes.Playing"/>/<see cref="SimulationModes.Paused"/>) for status reporting.</summary>
+    public string CurrentMode => _simulationModeProvider();
+
     /// <summary>
     /// True while the session is swapping the scene host (save + reload). The
     /// dispatcher rejects MutatesScene commands during the window so an edit

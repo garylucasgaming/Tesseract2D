@@ -31,6 +31,24 @@ public static class DatabaseCommands
         PropertyNameCaseInsensitive = true,
     };
 
+    /// <summary>
+    /// Save-on-mutation seam for tools whose edits mutate a live database
+    /// outside the database command surface — the tilemap tool's row-data edits
+    /// and tag registrations run through the map commands. Takes the live
+    /// instance rather than a name lookup: the database a map tool mutates is
+    /// the one bound to the map, which the session manager may not have
+    /// registered under that name. Reuses the exact save the database.*
+    /// commands run after each row mutation (same canonical path, recovery
+    /// backup, and verified reload), so there is one save mechanism rather
+    /// than duplicated write logic. Immediate, not batch-deferred: a database
+    /// serializes its own row state, which never depends on a command.batch's
+    /// deferred tile-data-grid rebuild (the verification reload never replaces
+    /// the live manager instance — the registry is consulted read-only during
+    /// loads).
+    /// </summary>
+    internal static DatabaseSaveDto SaveDatabaseAsset(EditorSceneSession session, Database database)
+        => new DatabaseToolService(session, new PropertySchemaService()).SaveInstance(database);
+
     public static void Register(
         CommandCatalog catalog,
         EditorSceneSession session,
@@ -267,6 +285,10 @@ public static class DatabaseCommands
             }
 
             database.ComponentDatabase.Add(row.AssetID, row);
+            // Auto-save keeps the bound asset authoritative like the ruleset
+            // tools; a later scene.activate reloads from disk, so unsaved rows
+            // would be discarded.
+            Save(database.Name);
             return Describe(database.Name);
         }
 
@@ -298,6 +320,10 @@ public static class DatabaseCommands
                 throw new InvalidOperationException("AssetID cannot be changed by a field edit.");
             }
 
+            // Auto-save keeps the bound asset authoritative like the ruleset
+            // tools; a later scene.activate reloads from disk, so unsaved
+            // edits would be discarded.
+            Save(database.Name);
             return Describe(database.Name);
         }
 
@@ -310,12 +336,29 @@ public static class DatabaseCommands
             }
 
             database.ComponentDatabase.Remove(id);
+            // Auto-save keeps the bound asset authoritative like the ruleset
+            // tools; a later scene.activate reloads from disk, so the removed
+            // row would otherwise reappear.
+            Save(database.Name);
             return Describe(database.Name);
         }
 
         public DatabaseSaveDto Save(string databaseName)
         {
             var database = RequireDatabase(databaseName);
+            var path = ResolvePath(database.Name);
+            SaveVerified(database, path);
+            return new DatabaseSaveDto(database.Name, path.RelativePath, database.ComponentDatabase.Count, true);
+        }
+
+        /// <summary>
+        /// Same save as <see cref="Save"/>, for a live instance the caller already
+        /// holds (the map tool's bound rows may come from a database the session
+        /// manager did not register, so a name lookup would wrongly throw).
+        /// </summary>
+        public DatabaseSaveDto SaveInstance(Database database)
+        {
+            ArgumentNullException.ThrowIfNull(database);
             var path = ResolvePath(database.Name);
             SaveVerified(database, path);
             return new DatabaseSaveDto(database.Name, path.RelativePath, database.ComponentDatabase.Count, true);

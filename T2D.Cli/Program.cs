@@ -34,11 +34,10 @@ switch (verb)
     case "describe" when rest.Length <= 1:
         return await DescribeCommand.RunAsync(rest.Length == 1 ? rest[0] : null, cancellation).ConfigureAwait(false);
 
-    case "dispatch" when rest.Length <= 2:
-        return await DispatchCommand.RunAsync(
-            rest.Length > 0 ? rest[0] : null,
-            rest.Length > 1 ? rest[1] : null,
-            cancellation).ConfigureAwait(false);
+    case "dispatch":
+        // rest may carry a shell-mangled inline payload (ISS-013); DispatchCommand
+        // recovers it from the raw command line and also supports --file/--stdin.
+        return await DispatchCommand.RunAsync(rest, Environment.CommandLine, cancellation).ConfigureAwait(false);
 
     case "manifest" when rest.Length <= 2 && ParseOutPath(rest) is { } manifestPath:
         return await ManifestCommand.RunAsync(manifestPath, cancellation).ConfigureAwait(false);
@@ -98,6 +97,11 @@ static string Usage() => """
       describe [prefix]          list editor commands (id, title, mutability), filtered by id prefix
       dispatch <commandId> [jsonInput]
                                  one-shot command dispatch; prints raw output JSON
+      dispatch <commandId> --file <path> | --stdin
+                                 same, but the JSON input is read from a file or
+                                 piped stdin ('-' as the --file path also means
+                                 stdin) — avoids shell quote mangling and the
+                                 ~8KB Windows command-line length limit
       manifest [--out <path>]    write the full command surface as a JSON manifest
                                  (default: ./t2d-command-manifest.json)
       mcp-config                 print ready-to-paste MCP client config snippets

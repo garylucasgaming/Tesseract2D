@@ -54,8 +54,7 @@ public class DataComponentCloneTests
             DisplayName = "Tile",
             TileSize = 32,
             TileType = TileType.Grass,
-            hasCollider = true,
-            SpritePath = "tiles/grass"
+            hasCollider = true
         };
         row.Tags.Add("solid");
 
@@ -69,7 +68,6 @@ public class DataComponentCloneTests
         Assert.Equal(32, clone.TileSize);
         Assert.Equal(TileType.Grass, clone.TileType);
         Assert.True(clone.hasCollider);
-        Assert.Equal("tiles/grass", clone.SpritePath);
         Assert.NotSame(row.TileEvent, clone.TileEvent);
     }
 }

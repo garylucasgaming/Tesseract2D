@@ -4,7 +4,7 @@ import { beginWindowDrag } from '../windowControls.js';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
 
-const EMPTY_FORM = { parentDirectory: '', projectName: '', platforms: [] };
+const EMPTY_FORM = { parentDirectory: '', projectName: '', platforms: [], aiSetup: false };
 
 export default function Launcher() {
   const [recent, setRecent] = useState([]);
@@ -19,18 +19,36 @@ export default function Launcher() {
 
   useEffect(() => {
     let active = true;
+    // The request/response round trip can get lost while the window opens, so
+    // the load runs under a watchdog: if nothing settles within 10 seconds the
+    // form surfaces a recoverable error instead of "Loading build targets…".
+    let timer = 0;
+    const settle = () => {
+      active = false;
+      clearTimeout(timer);
+    };
+    timer = setTimeout(() => {
+      if (active) {
+        active = false;
+        setTargetsError('The build target list did not load. The editor may be busy.');
+      }
+    }, 10000);
     sendCommand('build.targets.list')
       .then((dto) => {
-        if (!active) return;
+        const wasActive = active;
+        settle();
+        if (!wasActive) return;
         setBuildTargets(Array.isArray(dto?.targets) ? dto.targets : []);
       })
       .catch((failure) => {
-        if (active) {
-          setTargetsError(failure.message || 'Could not load build targets.');
-        }
+        const wasActive = active;
+        settle();
+        if (!wasActive) return;
+        setTargetsError(failure.message || 'Could not load build targets.');
       });
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, []);
 
@@ -110,15 +128,26 @@ export default function Launcher() {
       setError('Select at least one build target.');
       return;
     }
+    // The AI setup opt-in is only sent when checked; the backend defaults to off.
+    const input = {
+      parentDirectory: form.parentDirectory.trim(),
+      projectName: form.projectName.trim(),
+      targetPlatforms,
+    };
+    if (form.aiSetup) input.aiSetup = true;
     const result = await run(
-      () => sendCommand('project.create', {
-        parentDirectory: form.parentDirectory.trim(),
-        projectName: form.projectName.trim(),
-        targetPlatforms,
-      }),
+      () => sendCommand('project.create', input),
       (info) => `Created ${info?.name || form.projectName.trim()}`,
     );
-    if (result) setForm(EMPTY_FORM);
+    if (result) {
+      // A hard setup failure throws and surfaces through run(); a soft one
+      // rides the DTO as an aiSetup result object.
+      const setup = result.aiSetup;
+      if (setup && setup.success === false) {
+        setError(setup.message || 'AI tools setup failed. You can retry from the editor toolbar.');
+      }
+      setForm(EMPTY_FORM);
+    }
   }
 
   async function deleteProject(path) {
@@ -280,6 +309,20 @@ export default function Launcher() {
                   </div>
                 )}
                 {targetsError && <span className="launcher-target-error">{targetsError}</span>}
+              </div>
+              <div className="launcher-field">
+                <span className="micro-label">AI TOOLS</span>
+                <label className={`launcher-target${form.aiSetup ? ' is-selected' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={form.aiSetup}
+                    aria-label="Set up AI tools (MCP/CLI)"
+                    onChange={(event) => setForm({ ...form, aiSetup: event.target.checked })}
+                  />
+                  <span className="launcher-target-copy">
+                    <span className="launcher-target-title">Set Up AI Tools (MCP/CLI)</span>
+                  </span>
+                </label>
               </div>
               <button type="submit" className="primary-button">Create Project</button>
             </form>

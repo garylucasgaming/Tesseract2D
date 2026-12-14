@@ -436,12 +436,18 @@ public sealed class TilemapGridOverlay
             return false;
 
         var tile = Math.Max(1, frame.TileSize);
-        var source = new Rectangle(
-            (index % frame.SheetColumns) * tile,
-            (index / frame.SheetColumns) * tile,
-            Math.Min(tile, texture.Width),
-            Math.Min(tile, texture.Height));
-        if (source.X >= texture.Width || source.Y >= texture.Height)
+        // The engine's SourceRect owns the slicing math: uniform TileSize
+        // squares when unbound, the sheet's cell grid (pitch = cell + spacing,
+        // honoring margin, clamped to the texture) when a spritesheet binding
+        // rides the frame.
+        var source = TileDisplayResolver.SourceRect(
+            index,
+            tile,
+            frame.SheetColumns,
+            texture.Width,
+            texture.Height,
+            frame.SprSheet);
+        if (source.IsEmpty || source.X >= texture.Width || source.Y >= texture.Height)
             return false;
 
         target.DrawSprite(texture, destination, source, TilemapOverlayModel.WithAlpha(Color.White, alpha));

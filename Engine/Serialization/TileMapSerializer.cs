@@ -41,6 +41,16 @@ namespace Engine.Core.Serialization
         // field loads unchanged.
         public string TileRulesetPath { get; set; } = string.Empty;
 
+        // Optional spritesheet binding for tileset slicing (project-relative
+        // .sprsheet asset plus its effective cell metrics; see Map.SprSheetPath).
+        // Defaults keep legacy YAML without these fields loading unchanged
+        // (uniform TileSize slicing).
+        public string SprSheetPath { get; set; } = string.Empty;
+        public int SprCellWidth { get; set; }
+        public int SprCellHeight { get; set; }
+        public int SprSpacing { get; set; }
+        public int SprMargin { get; set; }
+
         // World-space origin of cell (0,0) and parallax scroll factor. Both default
         // to the legacy behavior (origin at world zero, scroll with the world), so
         // older map YAML files that omit these fields load unchanged.
@@ -108,6 +118,11 @@ namespace Engine.Core.Serialization
                     IsEnabled = map.IsEnabled,
                     TileDatabaseName = map.TileDatabaseName,
                     TileRulesetPath = map.TileRulesetPath,
+                    SprSheetPath = map.SprSheetPath,
+                    SprCellWidth = map.SprCellWidth,
+                    SprCellHeight = map.SprCellHeight,
+                    SprSpacing = map.SprSpacing,
+                    SprMargin = map.SprMargin,
                     OriginX = map.Origin.X,
                     OriginY = map.Origin.Y,
                     ScrollFactorX = map.ScrollFactor.X,
@@ -228,6 +243,11 @@ namespace Engine.Core.Serialization
                 map.IsEnabled = dto.IsEnabled;
                 map.TileDatabaseName = dto.TileDatabaseName;
                 map.TileRulesetPath = dto.TileRulesetPath;
+                map.SprSheetPath = dto.SprSheetPath;
+                map.SprCellWidth = dto.SprCellWidth;
+                map.SprCellHeight = dto.SprCellHeight;
+                map.SprSpacing = dto.SprSpacing;
+                map.SprMargin = dto.SprMargin;
                 map.Origin = new Microsoft.Xna.Framework.Vector2(dto.OriginX, dto.OriginY);
                 map.ScrollFactor = new Microsoft.Xna.Framework.Vector2(dto.ScrollFactorX, dto.ScrollFactorY);
                 map.GridType = dto.GridType;

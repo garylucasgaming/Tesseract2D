@@ -36,6 +36,15 @@ public static class BuildJobCommands
                 "Start Build Job",
                 new[] { "kind" },
                 "project:manage",
+                properties: new
+                {
+                    kind = new
+                    {
+                        type = "string",
+                        @enum = new[] { BuildJobService.KindPackage, BuildJobService.KindScripts, BuildJobService.KindContent },
+                    },
+                    target = new { type = "string" },
+                },
                 requiresEditorMode: true),
             (input, _) =>
             {
@@ -48,7 +57,8 @@ public static class BuildJobCommands
                 "build.jobs.status",
                 "Build Job Status",
                 Array.Empty<string>(),
-                "project:read"),
+                "project:read",
+                properties: new { jobId = new { type = "string" } }),
             (input, _) =>
             {
                 var request = Deserialize<StatusJobRequest>(input);
@@ -66,7 +76,8 @@ public static class BuildJobCommands
                 "build.jobs.cancel",
                 "Cancel Build Job",
                 Array.Empty<string>(),
-                "project:manage"),
+                "project:manage",
+                properties: new { jobId = new { type = "string" } }),
             (input, _) =>
             {
                 var request = Deserialize<CancelJobRequest>(input);
@@ -84,11 +95,14 @@ public static class BuildJobCommands
         string title,
         string[] required,
         string permission,
+        object? properties = null,
         bool requiresEditorMode = false)
         => new(
             Id: id,
             Title: title,
-            InputSchema: JsonSerializer.SerializeToElement(new { type = "object", required }),
+            InputSchema: properties is null
+                ? JsonSerializer.SerializeToElement(new { type = "object", required })
+                : JsonSerializer.SerializeToElement(new { type = "object", required, properties }),
             OutputShape: JsonSerializer.SerializeToElement(new { type = "object" }),
             EmittedEvents: Array.Empty<string>(),
             Permissions: new[] { permission },

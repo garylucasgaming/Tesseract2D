@@ -9,6 +9,7 @@ using Engine.Core.Collections;
 using Engine.Core.ECS.Components;
 using Engine.Core.GamePlay;
 using Engine.Core.Gameplay;
+using Engine.Core.Serialization;
 using Xunit;
 
 namespace Editor.Backend.Tests;
@@ -249,5 +250,142 @@ public sealed class MapCellDataTests
         Assert.False(empty.HasData);
         Assert.Empty(empty.Tags);
         Assert.Equal(string.Empty, empty.TileType);
+    }
+
+    // ------------------------------------------------------------------
+    // M5: map.tile.value.set stamps the bound row's data onto empty cells,
+    // mirroring the viewport Paint path.
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void SetValueStampsBoundRowDataOnEmptyCell()
+    {
+        using var fixture = new MapCommandsTests.MapFixture();
+        var (harness, row, map) = CreateHarness(fixture);
+
+        // Tile index 1 carries custom value 11 in the fixture; the cell starts empty.
+        var result = harness.Service.SetValue(new CellValueRequest { X = 4, Y = 4, Value = 11 });
+
+        Assert.Equal(11, result.Value);
+        var stamped = Assert.IsType<TileDataComponent>(map.TileDataGrid[4, 4]);
+        Assert.Equal(row.AssetID, stamped.AssetID);
+        Assert.True(stamped.hasCollider);
+        Assert.Equal(new[] { "solid" }, stamped.Tags);
+        Assert.NotSame(row, stamped); // a fresh clone, same as the Paint path
+
+        // Cells that already hold data are never overwritten by a value write.
+        harness.Service.SetCellData(new CellDataRequest { X = 4, Y = 4, HasCollider = false });
+        harness.Service.SetValue(new CellValueRequest { X = 4, Y = 4, Value = 11 });
+        var kept = Assert.IsType<TileDataComponent>(map.TileDataGrid[4, 4]);
+        Assert.False(kept.hasCollider);
+        Assert.Equal(new[] { "solid" }, kept.Tags);
+    }
+
+    // ------------------------------------------------------------------
+    // M2: map.tileset.set / map.database.set write paths round-trip
+    // through the map serializer (bare-asset-key convention documented in
+    // the command input schemas).
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void TilesetAndDatabaseSettersRoundTripThroughSerializer()
+    {
+        using var fixture = new MapCommandsTests.MapFixture();
+        var harness = MapCommandsTests.CreateHarness(fixture);
+        var scene = harness.Session.RequireActiveScene();
+        var database = new Database
+        {
+            Name = "RoundTripDb",
+            DatabaseType = nameof(MapCommandsFixtureTileComponent),
+        };
+        scene.Database.Databases.Add(database);
+
+        var tileset = MapCommandsTests.Dispatch(
+            harness.Dispatcher, "map.tileset.set",
+            new { mapName = "Second", tilesetPath = "roundtrip.png" }).GetAwaiter().GetResult();
+        Assert.True(tileset.Success, tileset.Error);
+        Assert.Contains(tileset.Events, published => published.Type == EditorEventTypes.MapTileChanged);
+
+        var dbSet = MapCommandsTests.Dispatch(
+            harness.Dispatcher, "map.database.set",
+            new { mapName = "Second", databaseName = "RoundTripDb" }).GetAwaiter().GetResult();
+        Assert.True(dbSet.Success, dbSet.Error);
+
+        var map = scene.GetMapByName("Second")!;
+        Assert.Equal("roundtrip.png", map.TileSetPath);
+        Assert.Equal("RoundTripDb", map.TileDatabaseName);
+        Assert.Same(database, map.TileDatabase);
+
+        var path = Path.Combine(fixture.RootPath, "roundtrip-map.yaml");
+        TileMapSerializer.SaveMap(map, path);
+        var loaded = TileMapSerializer.LoadMap(path, scene);
+        Assert.Equal("roundtrip.png", loaded.TileSetPath);
+        Assert.Equal("RoundTripDb", loaded.TileDatabaseName);
+        Assert.NotNull(loaded.TileDatabase);
+        Assert.Equal("RoundTripDb", loaded.TileDatabase.Name);
+    }
+
+    // ------------------------------------------------------------------
+    // Spritesheet binding serialization: the .sprsheet reference + cell
+    // metrics round-trip, and legacy YAML without the fields still loads
+    // unchanged (uniform slicing).
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void SprSheetBindingRoundTripsThroughSerializer()
+    {
+        using var fixture = new MapCommandsTests.MapFixture();
+        var harness = MapCommandsTests.CreateHarness(fixture);
+        var scene = harness.Session.RequireActiveScene();
+        var map = scene.GetMapByName("Second")!;
+        map.SprSheetPath = "Content/Assets/Spritesheets/TestSheet.sprsheet";
+        map.SprCellWidth = 18;
+        map.SprCellHeight = 18;
+        map.SprSpacing = 1;
+        map.SprMargin = 0;
+
+        var path = Path.Combine(fixture.RootPath, "sprsheet-map.yaml");
+        TileMapSerializer.SaveMap(map, path);
+        var loaded = TileMapSerializer.LoadMap(path, scene);
+
+        Assert.Equal("Content/Assets/Spritesheets/TestSheet.sprsheet", loaded.SprSheetPath);
+        Assert.Equal(18, loaded.SprCellWidth);
+        Assert.Equal(18, loaded.SprCellHeight);
+        Assert.Equal(1, loaded.SprSpacing);
+        Assert.Equal(0, loaded.SprMargin);
+        Assert.True(loaded.SprSheetMetrics.IsSpritesheet);
+    }
+
+    [Fact]
+    public void LegacyMapYamlWithoutSprSheetFieldsLoadsUnchanged()
+    {
+        using var fixture = new MapCommandsTests.MapFixture();
+        const string legacyYaml = """
+            Version: 1
+            MapName: Legacy
+            Width: 2
+            Height: 2
+            TileSize: 16
+            LayerOrder: 0
+            TilesetPath: tiles.png
+            IsEnabled: true
+            TileDatabaseName: ""
+            GridFlattened: []
+            TileProperties: {}
+            TileIndexDataDictionary: {}
+            """;
+        var path = Path.Combine(fixture.RootPath, "legacy-map.yaml");
+        File.WriteAllText(path, legacyYaml);
+
+        var loaded = TileMapSerializer.LoadMap(path);
+
+        Assert.NotNull(loaded);
+        Assert.Equal("Legacy", loaded.MapName);
+        Assert.Equal(2, loaded.Width);
+        Assert.Equal(16, loaded.TileSize);
+        Assert.Equal("tiles.png", loaded.TileSetPath);
+        // No spritesheet binding: legacy uniform slicing.
+        Assert.Equal(string.Empty, loaded.SprSheetPath);
+        Assert.False(loaded.SprSheetMetrics.IsSpritesheet);
     }
 }

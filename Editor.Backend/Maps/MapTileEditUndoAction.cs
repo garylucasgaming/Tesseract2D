@@ -36,6 +36,9 @@ public sealed class MapTileEditUndoAction : IUndoAction
         _edits = edits;
     }
 
+    /// <summary>Test/save seam: the map this action edits (sidecar save on undo/redo).</summary>
+    internal Map TargetMap => _map;
+
     public void Undo()
     {
         // Reverse order so overlapping edits restore correctly.

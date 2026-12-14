@@ -45,6 +45,7 @@ internal static class ManifestCommand
                 id = command.Id,
                 title = command.Title,
                 mutatesScene = command.MutatesScene,
+                mutatesFiles = command.MutatesFiles,
                 undoable = command.Undoable,
                 requiresEditorMode = command.RequiresEditorMode,
                 available = command.Available,

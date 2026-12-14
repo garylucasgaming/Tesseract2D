@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using Editor.Backend.Events;
+using Editor.Backend.Processes;
 using Editor.Backend.Scenes;
 using Engine.Core.ECS.Attributes;
 using Engine.Core.Runtime;
@@ -83,6 +84,68 @@ public sealed class GameplayScriptService
     public bool IsAssemblyLoaded
     {
         get { lock (_gate) return _currentAssembly is not null; }
+    }
+
+    /// <summary>
+    /// Open-time repair for the "scripts were added or edited while the editor
+    /// was closed" state (A34): when the built gameplay assembly is missing or
+    /// older than the newest script, rebuilds it and loads the fresh DLL BEFORE
+    /// scene reconstruction, so user script types resolve during the first
+    /// import instead of being skipped. The previous flow rebuilt in the
+    /// background AFTER the scene had loaded; the first import then skipped the
+    /// unknown script components, and a save inside the recovery window
+    /// permanently stripped them from the scene file. A build failure returns
+    /// false and falls back to loading whatever assembly exists (stale types
+    /// beat missing types); the existing recovery machinery
+    /// (<c>ReloadSceneWithoutSave</c>) remains the backstop.
+    /// </summary>
+    public bool EnsureFreshAssembly(string rootPath, string projectName)
+    {
+        ArgumentNullException.ThrowIfNull(rootPath);
+        ArgumentNullException.ThrowIfNull(projectName);
+
+        var projectKey = ProjectKey(rootPath);
+        lock (_gate)
+        {
+            if (_currentAssembly is not null && _loadedProjectKey == projectKey)
+            {
+                return true;
+            }
+        }
+
+        if (!NeedsRebuild(rootPath, projectName))
+        {
+            return EnsureAssemblyLoaded(rootPath, projectName);
+        }
+
+        // Unload anything loaded (stale or foreign) first: the fresh load below
+        // must not compete with a stale preferred assembly during scene import.
+        UnloadCurrentAssembly();
+
+        Engine.Core.Utilities.Log.Info(
+            $"[ScriptService] Gameplay scripts newer than the built assembly; rebuilding '{projectName}.Gameplay' before scene reconstruction.",
+            source: "ScriptService",
+            category: "Scripts");
+
+        var build = _buildRunner(rootPath, projectName);
+        if (!build.Success)
+        {
+            Engine.Core.Utilities.Log.Error(
+                $"[ScriptService] Gameplay build failed at project open; scenes will open without (or with stale) user script types. {build.OutputLog}",
+                source: "ScriptService",
+                category: "Scripts");
+            // Degraded-open backstop: previous types beat missing types, exactly
+            // like Reload's "build failures keep the previous assembly" rule.
+            EnsureAssemblyLoaded(rootPath, projectName);
+            return false;
+        }
+
+        _ = LoadAssembly(build.AssemblyPath);
+        lock (_gate)
+        {
+            _loadedProjectKey = projectKey;
+        }
+        return true;
     }
 
     /// <summary>
@@ -189,7 +252,25 @@ public sealed class GameplayScriptService
             var sceneReloaded = false;
             if (_session.HasActiveScene && _session.SimulationMode != SimulationModes.Playing)
             {
-                _session.SaveAndReloadScene(source);
+                // If the live scene was reconstructed with skipped components
+                // (degraded open: the gameplay DLL was missing or stale at project
+                // open, so user script components were dropped at import), a save
+                // here would permanently strip them from the scene file. The
+                // fresh assembly is loaded at this point, so reloading the
+                // UNTOUCHED file restores every component; nothing is lost.
+                if (_session.HasUnresolvedComponentRecoveries)
+                {
+                    Log.Warning(
+                        "[ScriptService] Live scene has unresolved script components; reloading WITHOUT saving so the scene file keeps them.",
+                        source: "ScriptService",
+                        category: "Scripts");
+                    _session.ReloadSceneWithoutSave();
+                }
+                else
+                {
+                    _session.SaveAndReloadScene(source);
+                }
+
                 sceneReloaded = true;
             }
 
@@ -362,6 +443,10 @@ public sealed class GameplayScriptService
                     WorkingDirectory = Path.GetDirectoryName(csprojPath),
                 },
             };
+            // Same node-reuse hygiene as the packaging runner: msbuild worker
+            // nodes from this build must not outlive the editor.
+            process.StartInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+            EditorProcessRegistry.Register(process, $"script build: {csprojPath}");
             process.Start();
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
@@ -397,6 +482,10 @@ public sealed class GameplayScriptService
                     ? "The gameplay build was cancelled."
                     : "The gameplay build exceeded the 10-minute watchdog and was killed.";
                 return new ScriptBuildResult(false, reason, string.Empty);
+            }
+            finally
+            {
+                EditorProcessRegistry.Unregister(process);
             }
         }
         catch (Exception ex)

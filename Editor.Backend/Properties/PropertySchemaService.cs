@@ -43,11 +43,56 @@ public sealed class PropertySchemaService
             ?? throw new InvalidOperationException($"Unknown component type '{typeName}'.");
 
         var annotated = TryBuildAnnotatedSchema(type);
+        var defaultInstance = TryCreateDefaultInstance(type);
         var fields = GetMembers(type, includeReadOnly)
-            .Select(member => MergeAnnotations(CreateField(member), annotated))
+            .Select(member => MergeAnnotations(CreateField(member), annotated) with
+            {
+                DefaultValue = DefaultToken(defaultInstance, member),
+            })
             .ToArray();
 
         return new PropertySchemaDto(type.FullName ?? type.Name, DisplayNameFor(type), fields);
+    }
+
+    /// <summary>
+    /// Constructs one throwaway component instance so describe can report the
+    /// out-of-the-box values. Types without a usable parameterless constructor
+    /// (abstract bases, GameObjects, types with required constructor state)
+    /// yield null and every field stays default-less.
+    /// </summary>
+    private static object? TryCreateDefaultInstance(Type type)
+    {
+        if (type.IsAbstract || type.IsInterface || !typeof(GameComponent).IsAssignableFrom(type))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Activator.CreateInstance(type);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The token a fresh component reports for one member, or null.</summary>
+    private static string? DefaultToken(object? instance, PropertyMember member)
+    {
+        if (instance is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return ToToken(member.Get(instance), CreateField(member));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -699,6 +744,8 @@ public sealed class PropertySchemaService
 
                     error = $"Cannot convert '{rawValue}' to Vector4 for '{field.Name}'; expected 'x,y,z,w'.";
                     return false;
+                case PropertySchemaKinds.GameObject:
+                    return TryConvertGameObject(rawValue, out converted, out error);
                 case PropertySchemaKinds.GameEvent:
                     return TryConvertGameEvent(rawValue, current, out converted, out error);
                 case PropertySchemaKinds.Collection:
@@ -824,6 +871,38 @@ public sealed class PropertySchemaService
 
         gameEvent.ClearCache();
         converted = gameEvent;
+        return true;
+    }
+
+    /// <summary>
+    /// Converts an entity GUID string (as produced by the getter) into the
+    /// referenced <see cref="GameObject"/>. Empty text clears the reference.
+    /// </summary>
+    private bool TryConvertGameObject(string rawValue, out object? converted, out string error)
+    {
+        converted = null;
+        error = string.Empty;
+
+        var targetId = rawValue.Trim();
+        if (targetId.Length == 0)
+        {
+            return true;
+        }
+
+        if (_entityResolver is null)
+        {
+            error = "No entity resolver is available for entity references.";
+            return false;
+        }
+
+        var resolvedTarget = _entityResolver(targetId);
+        if (resolvedTarget is null)
+        {
+            error = $"Unknown entity '{targetId}'.";
+            return false;
+        }
+
+        converted = resolvedTarget;
         return true;
     }
 

@@ -1,5 +1,12 @@
 using Editor.Backend.Builds;
+using Editor.Backend.Commands;
 using Editor.Backend.Content;
+using Editor.Backend.Events;
+using Editor.Backend.Scenes;
+using Editor.Backend.Session;
+using Editor.Backend.Settings;
+using Engine.Core.Serialization;
+using System.Text.Json;
 using Xunit;
 
 namespace Editor.Backend.Tests;
@@ -54,7 +61,6 @@ public sealed class ProjectBuildServiceTests : IDisposable
     [InlineData("DESKTOPGL", "Desktop")]
     [InlineData("android", "Android")]
     [InlineData("web", "Web")]
-    [InlineData("ios", "iOS")]
     [InlineData("  Web  ", "Web")]
     public void TryNormalizePlatformAcceptsIdsAndSpellings(string value, string expected)
     {
@@ -68,6 +74,7 @@ public sealed class ProjectBuildServiceTests : IDisposable
     [InlineData("  ")]
     [InlineData("Node")]
     [InlineData("linux")]
+    [InlineData("ios")]
     public void TryNormalizePlatformRejectsUnknownValues(string? value)
     {
         Assert.False(BuildTargets.TryNormalizePlatform(value, out var platform));
@@ -99,6 +106,61 @@ public sealed class ProjectBuildServiceTests : IDisposable
         var webMissing = service.ListTargets(new[] { "Desktop" }).Targets.Single(target => target.Id == BuildTargets.Web);
         Assert.False(webMissing.Available);
         Assert.Contains("Web", webMissing.UnavailableReason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ListTargetsWithoutProjectReturnsCatalogDecidedByToolchainProbe()
+    {
+        var probe = new FakeProbe { AndroidReason = "the .NET Android workload is missing" };
+        var service = CreateService(out _, out _, probe);
+
+        var catalog = service.ListTargets();
+
+        Assert.Equal(
+            new[] { BuildTargets.DesktopGl, BuildTargets.Android, BuildTargets.Web },
+            catalog.Targets.Select(target => target.Id).ToArray());
+        var desktop = catalog.Targets.Single(target => target.Id == BuildTargets.DesktopGl);
+        Assert.True(desktop.Available);
+        Assert.Null(desktop.UnavailableReason);
+        var android = catalog.Targets.Single(target => target.Id == BuildTargets.Android);
+        Assert.False(android.Available);
+        Assert.Equal("the .NET Android workload is missing", android.UnavailableReason);
+        // Catalog mode has no manifest filter: nothing carries a manifest reason.
+        Assert.All(catalog.Targets, target =>
+            Assert.DoesNotContain("manifest", target.UnavailableReason ?? string.Empty, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task BuildTargetsListCommandWorksWithNoProjectOpen()
+    {
+        // The launcher's Create Project panel runs build.targets.list before any
+        // project exists; the command must return the full catalog instead of
+        // throwing "No project is open."
+        var probe = new FakeProbe { AndroidReason = "the .NET Android workload is missing" };
+        var service = CreateService(out _, out _, probe);
+        var bareSession = new EditorSceneSession(
+            new UserSettingsService(Path.Combine(_root, "no-project-settings.json")));
+        var eventBus = new EventBus();
+        var catalog = new CommandCatalog();
+        BuildCommands.Register(catalog, bareSession, service, eventBus);
+        var dispatcher = new CommandDispatcher(
+            catalog, eventBus, new DirtyState(eventBus), new UndoStack());
+
+        var result = await dispatcher.DispatchAsync(new CommandRequest(
+            "build.targets.list",
+            JsonSerializer.SerializeToElement(new { })));
+
+        Assert.True(result.Success, result.Message ?? "dispatch failed");
+        var targets = result.Output.GetProperty("targets");
+        Assert.Equal(3, targets.GetArrayLength());
+        var byId = targets.EnumerateArray()
+            .ToDictionary(entry => entry.GetProperty("id").GetString()!);
+        Assert.True(byId[BuildTargets.DesktopGl].GetProperty("available").GetBoolean());
+        var android = byId[BuildTargets.Android];
+        Assert.False(android.GetProperty("available").GetBoolean());
+        Assert.Equal(
+            "the .NET Android workload is missing",
+            android.GetProperty("unavailableReason").GetString());
     }
 
     [Fact]
@@ -245,6 +307,7 @@ public sealed class ProjectBuildServiceTests : IDisposable
     public async Task BuildWebPublishesEngineWebWithMandatoryKniFlags()
     {
         WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        WriteGameplayProject();
         var service = CreateService(out var content, out var runner);
 
         var result = await service.BuildAsync(
@@ -319,6 +382,7 @@ public sealed class ProjectBuildServiceTests : IDisposable
     [Fact]
     public async Task BuildReportsMissingEngineHostProject()
     {
+        WriteGameplayProject();
         var service = CreateService(out var content, out var runner);
 
         var result = await service.BuildAsync(
@@ -334,6 +398,7 @@ public sealed class ProjectBuildServiceTests : IDisposable
     public async Task BuildWebReportsPublishWithoutArtifact()
     {
         WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        WriteGameplayProject();
         var service = CreateService(out _, out var runner);
         runner.Result = new BuildProcessResult(0, "publish ok");
         runner.WriteArtifacts = false;
@@ -346,9 +411,143 @@ public sealed class ProjectBuildServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task BuildDesktopPackageCarriesProjectContent()
+    {
+        WriteDesktopProject();
+        WriteProjectContent();
+        var service = CreateService(out var content, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Desktop" }, BuildTargets.DesktopGl);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, content.Calls);
+
+        // Self-containment: manifest, raw assets, and built XNBs ride inside the
+        // package folder; pipeline obj intermediates do not.
+        var package = Path.Combine(_root, "Build", "desktopgl");
+        Assert.True(File.Exists(Path.Combine(package, "Content", "ProjectManifest.db")));
+        Assert.True(File.Exists(Path.Combine(package, "Content", "Assets", "Scenes", "Main.scene")));
+        Assert.True(File.Exists(Path.Combine(package, "Content", "Bin", "Content", "Assets", "Textures", "guy.xnb")));
+        Assert.False(Directory.Exists(Path.Combine(package, "Content", "Assets", "Scenes", "obj")));
+        Assert.Contains("self-contained", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BuildDesktopPackageWarnsWhenContentBuildProducesNothing()
+    {
+        WriteDesktopProject();
+        var service = CreateService(out _, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Desktop" }, BuildTargets.DesktopGl);
+
+        Assert.True(result.Success);
+        Assert.Contains("content build produced no assets", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BuildWebPackageCompilesUserGameplayAndEmbedsProjectBundle()
+    {
+        WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        WriteGameplayProject();
+        WriteProjectContent();
+        var service = CreateService(out _, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Web" }, BuildTargets.Web);
+
+        Assert.True(result.Success);
+        var invocation = Assert.Single(runner.Invocations);
+        // The wasm app compiles the USER gameplay project, not just Engine.Gameplay.
+        Assert.Contains(
+            $"-p:GameplayProject=\"{Path.Combine(_root, "Source", $"{ProjectName}.Gameplay", $"{ProjectName}.Gameplay.csproj")}\"",
+            invocation.Arguments,
+            StringComparison.Ordinal);
+
+        // The demo bundle is replaced by the user project; XNBs overlay content/.
+        var site = Path.Combine(_root, "Build", "web");
+        Assert.True(File.Exists(Path.Combine(site, "project", "Content", "ProjectManifest.db")));
+        Assert.True(File.Exists(Path.Combine(site, "project", "Content", "Assets", "Scenes", "Main.scene")));
+        Assert.True(File.Exists(Path.Combine(site, "content", "Assets", "Textures", "guy.xnb")));
+        Assert.False(Directory.Exists(Path.Combine(site, "project", "Content", "Bin")));
+        Assert.Contains("Serve this folder over HTTP", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BuildWebPackageWarnsWhenProjectHasNoManifest()
+    {
+        WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        WriteGameplayProject();
+        var service = CreateService(out _, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Web" }, BuildTargets.Web);
+
+        Assert.True(result.Success);
+        Assert.Contains("no content manifest", result.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(_root, "Build", "web", "project")));
+        // The gameplay project is mandatory now; the publish always binds it.
+        Assert.Contains("GameplayProject", Assert.Single(runner.Invocations).Arguments, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BuildWebFailsReadablyWhenGameplayProjectIsMissing()
+    {
+        WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        var service = CreateService(out var content, out var runner);
+
+        var result = await service.BuildAsync(
+            _root, ProjectName, new[] { "Web" }, BuildTargets.Web);
+
+        // A publish without the GameplayProject reference still SUCCEEDS and
+        // ships only the engine sample; it must fail like the desktop target
+        // treats an incomplete project instead of dropping the user's scripts.
+        Assert.False(result.Success);
+        Assert.Contains("looks incomplete", result.Message, StringComparison.Ordinal);
+        Assert.Contains("user script types", result.Message, StringComparison.Ordinal);
+        Assert.Equal(0, content.Calls);
+        Assert.Empty(runner.Invocations);
+    }
+
+    [Fact]
+    public void EnsureKniRetargetPatchesLegacyGameplayCsprojAndIsIdempotent()
+    {
+        WriteGameplayProject();
+        var gameplayPath = Path.Combine(
+            _root, "Source", $"{ProjectName}.Gameplay", $"{ProjectName}.Gameplay.csproj");
+
+        Assert.True(SolutionGenerator.EnsureKniRetarget(gameplayPath));
+        var patched = File.ReadAllText(gameplayPath);
+        Assert.Contains("KniWebTfm", patched, StringComparison.Ordinal);
+        // The static net8.0 TargetFramework stays; the conditional group overrides it.
+        Assert.Contains("<TargetFramework>net8.0</TargetFramework>", patched, StringComparison.Ordinal);
+        Assert.Contains("</Project>", patched, StringComparison.Ordinal);
+
+        // Second run: already retargeting, no-op.
+        Assert.False(SolutionGenerator.EnsureKniRetarget(gameplayPath));
+    }
+
+    [Fact]
+    public void GeneratedGameplayProjectCarriesKniChainRetarget()
+    {
+        WriteGameplayProject();
+        var gameplayPath = Path.Combine(
+            _root, "Source", $"{ProjectName}.Gameplay", $"{ProjectName}.Gameplay.csproj");
+
+        // Self-heal to simulate what the generator would write for new projects,
+        // then assert the shape the web publish depends on: a KniWebTfm
+        // conditional TargetFramework that overrides the static net8.0.
+        Assert.True(SolutionGenerator.EnsureKniRetarget(gameplayPath));
+        var patched = File.ReadAllText(gameplayPath);
+        Assert.Contains("Condition=\" '$(KniWebTfm)' != '' \">$(KniWebTfm)</TargetFramework>", patched, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task BuildWebFlattensTheBlazorWwwRootLayout()
     {
         WriteEngineHostProject("Engine.Web", "Engine.Web.csproj");
+        WriteGameplayProject();
         var service = CreateService(out _, out var runner);
         runner.WriteArtifacts = false;
         // Real Blazor WASM publish emits the servable site under wwwroot.
@@ -438,7 +637,9 @@ public sealed class ProjectBuildServiceTests : IDisposable
         var path = Path.Combine(
             _root, "Source", $"{ProjectName}.Gameplay", $"{ProjectName}.Gameplay.csproj");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        // Full-form csproj like every generated project (a self-closing <Project />
+        // has no </Project> anchor for the KNI retarget self-heal).
+        File.WriteAllText(path, "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>");
     }
 
     private void WriteEngineHostProject(string folder, string file)
@@ -446,6 +647,22 @@ public sealed class ProjectBuildServiceTests : IDisposable
         var path = Path.Combine(_root, folder, file);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+    }
+
+    /// <summary>A minimal project content tree: manifest, raw scenes, built XNBs, and a pipeline obj dir to exclude.</summary>
+    private void WriteProjectContent()
+    {
+        WriteFile(Path.Combine(_root, "Content", "ProjectManifest.db"), "{ }");
+        WriteFile(Path.Combine(_root, "Content", "GameplayInput.inputactions"), "{ }");
+        WriteFile(Path.Combine(_root, "Content", "Assets", "Scenes", "Main.scene"), "scene");
+        WriteFile(Path.Combine(_root, "Content", "Assets", "Scenes", "obj", "junk.tmp"), "junk");
+        WriteFile(Path.Combine(_root, "Content", "Bin", "Content", "Assets", "Textures", "guy.xnb"), "xnb");
+    }
+
+    private static void WriteFile(string path, string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
     }
 
     private string GetDesktopProjectPath()

@@ -41,7 +41,8 @@ public static class DialogueCommands
         Register(catalog, "dialogue.save", "Save Dialogue Graph",
             new[] { "name", "nodes", "edges" }, new[] { "files:read", "files:write" },
             new[] { EditorEventTypes.ProjectFilesChanged },
-            input => Serialize(new GraphSaveDto(service.Save(Deserialize<SaveGraphRequest>(input)))));
+            input => Serialize(new GraphSaveDto(service.Save(Deserialize<SaveGraphRequest>(input)))),
+            writesFiles: true);
 
         Register(catalog, "dialogue.validate", "Validate Dialogue Graph",
             new[] { "path" }, new[] { "files:read" }, Array.Empty<string>(),
@@ -73,12 +74,14 @@ public static class DialogueCommands
                 RequireString(input, "databaseName"),
                 RequireString(input, "assetId"),
                 RequireString(input, "fieldName"),
-                ReadString(input, "rawValue"))));
+                ReadString(input, "rawValue"))),
+            writesFiles: true);
 
         Register(catalog, "dialogue.sampleDatabase", "Create Sample Dialogue Database",
             Array.Empty<string>(), new[] { "files:write", "database:write" },
             new[] { EditorEventTypes.DatabaseChanged, EditorEventTypes.ProjectFilesChanged },
-            _ => Serialize(service.CreateSampleDatabase()));
+            _ => Serialize(service.CreateSampleDatabase()),
+            writesFiles: true);
     }
 
     private static void Register(
@@ -88,7 +91,8 @@ public static class DialogueCommands
         string[] required,
         string[] permissions,
         string[] emittedEvents,
-        Func<JsonElement, JsonElement> execute)
+        Func<JsonElement, JsonElement> execute,
+        bool writesFiles = false)
         => catalog.Register(
             new CommandMetadata(
                 Id: id,
@@ -98,7 +102,8 @@ public static class DialogueCommands
                 EmittedEvents: emittedEvents,
                 Permissions: permissions,
                 Undoable: false,
-                MutatesScene: false),
+                MutatesScene: false,
+                MutatesFiles: writesFiles),
             (input, _) => execute(input));
 
     private static T Deserialize<T>(JsonElement input)

@@ -57,6 +57,15 @@ public class InspectorAudioBundleTests
         // `npm run build` in Engine.Frontend/frontend.
         Assert.Contains("audio.buses", source, StringComparison.Ordinal);
         Assert.Contains("inspector-bus-keys", source, StringComparison.Ordinal);
+
+        // A mixer-tool save emits ProjectFilesChanged; the Inspector must
+        // re-run the cheap audio.buses fetch so new buses appear in the Bus
+        // suggestions without a scene reload (the full asset-keys batch stays
+        // per-scene).
+        var refresh = SliceBetween(
+            source, "Mixer bus names stay fresh across saves", "}, [busRevision]);");
+        Assert.Contains("ProjectFilesChanged", refresh, StringComparison.Ordinal);
+        Assert.Contains("audio.buses", refresh, StringComparison.Ordinal);
     }
 
     [Fact]

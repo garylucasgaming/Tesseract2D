@@ -29,6 +29,7 @@ namespace Engine.Core.ECS.Components
         private float _deadZone;
         private Vector2 _offset;
         private bool _snapToPixels;
+        private Vector4 _backgroundColor = new Vector4(0f, 0f, 0f, 1f);
 
         /// <summary>When several cameras exist, the first primary one in scene order drives the scene camera.</summary>
         public bool IsPrimary
@@ -164,6 +165,18 @@ namespace Engine.Core.ECS.Components
         {
             get => _snapToPixels;
             set => _snapToPixels = value;
+        }
+
+        /// <summary>
+        /// Game-area background fill while this camera is active (RGBA 0–1).
+        /// Alpha composites over the black-cleared back buffer, so lower alpha
+        /// reads darker rather than showing through to the window.
+        /// </summary>
+        [ColorPicker]
+        public Vector4 BackgroundColor
+        {
+            get => _backgroundColor;
+            set => _backgroundColor = value;
         }
 
         /// <summary>The anchor position this frame, before smoothing and limits (diagnostics only).</summary>

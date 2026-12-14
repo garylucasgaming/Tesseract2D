@@ -30,7 +30,6 @@ namespace Engine.Desktop.Host
         private SpriteBatch? _spriteBatch;
         private Texture2D? _pixel;
         private readonly DebugOverlayRenderer _overlayRenderer;
-
         public MonoGameFrameRenderer(GraphicsDevice graphicsDevice, ContentManager content)
         {
             _graphicsDevice = graphicsDevice;
@@ -78,7 +77,13 @@ namespace Engine.Desktop.Host
                 // effect for shader sprites.
                 var playBatchState = new SpriteBatchState { SamplerState = SamplerState.PointClamp };
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-                spriteBatch.Draw(_pixel, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), Color.CornflowerBlue);
+                // The authored camera paints its own background color; scenes
+                // without a camera fall back to opaque black. Alpha composites
+                // over the black bar clear, so lower alpha reads darker.
+                var background = scene.HasActiveCamera
+                    ? new Color(scene.ActiveCamera.BackgroundColor)
+                    : Color.Black;
+                spriteBatch.Draw(_pixel, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), background);
                 scene.Render(spriteBatch, _content);
                 scene.Systems.Render(spriteBatch, _content, playBatchState);
                 scene.Systems.RenderUI(spriteBatch, _content, UISpace.World);
@@ -106,6 +111,7 @@ namespace Engine.Desktop.Host
                 "[MonoGameFrameRenderer] Initialize must be called before Render.");
 
             var backBuffer = _graphicsDevice.PresentationParameters;
+
             var fullViewport = new Viewport(0, 0, backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
 
             _graphicsDevice.Viewport = fullViewport;

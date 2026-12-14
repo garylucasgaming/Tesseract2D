@@ -54,7 +54,8 @@ public static class TimelineCommands
                 "timeline.save",
                 "Save Timeline",
                 new[] { "name", "chains" },
-                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged }),
+                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged },
+                writesFiles: true),
             (input, _) =>
             {
                 var request = Deserialize<SaveTimelineRequest>(input);
@@ -67,7 +68,8 @@ public static class TimelineCommands
         string id,
         string title,
         string[] required,
-        string[] emittedEvents)
+        string[] emittedEvents,
+        bool writesFiles = false)
         => new(
             Id: id,
             Title: title,
@@ -76,7 +78,8 @@ public static class TimelineCommands
             EmittedEvents: emittedEvents,
             Permissions: new[] { "files:read", "files:write" },
             Undoable: false,
-            MutatesScene: false);
+            MutatesScene: false,
+            MutatesFiles: writesFiles);
 
     private static T Deserialize<T>(JsonElement input)
         where T : class

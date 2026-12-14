@@ -7,9 +7,8 @@ function categoryOf(tool) {
   return tool.category || 'General';
 }
 
-// Popover under the ALL TOOLS chip. Lists every registered tool (including
-// Preferences and Build — they are excluded from the pinned strip only), each
-// row showing a dot when the tool window is open.
+// Popover under the ALL TOOLS chip. Lists every registered tool, each row
+// showing a dot when the tool window is open.
 export default function ToolsPalette({ tools, openTool, closeTool, onClose, onPin, anchorRef, origin }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);

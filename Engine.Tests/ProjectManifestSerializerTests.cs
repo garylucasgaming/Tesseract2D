@@ -158,6 +158,74 @@ public class ProjectManifestSerializerTests
     }
 
     [Fact]
+    public void ManifestSerializerLoadsPhysicsCategoryNamesWithNormalization()
+    {
+        var path = WriteTempManifest(
+            "{\"Physics\":{\"CategoryNames\":[\" Player \",\"  \",\"Enemy\",null," +
+            "\"" + string.Join("\",\"", Enumerable.Range(5, 30).Select(index => $"Cat{index}")) + "\"]}}");
+
+        try
+        {
+            var manifest = ProjectManifestSerializer.Load(path);
+
+            Assert.Equal("Player", manifest.Physics.CategoryNames[0]);
+            // Whitespace-only entries mean "unnamed" (CatN fallback in the UI).
+            Assert.Null(manifest.Physics.CategoryNames[1]);
+            Assert.Equal("Enemy", manifest.Physics.CategoryNames[2]);
+            Assert.Null(manifest.Physics.CategoryNames[3]);
+            // Entries beyond bit 31 are dropped; only 31 slots survive.
+            Assert.Equal(31, manifest.Physics.CategoryNames.Count);
+        }
+        finally
+        {
+            DeleteTempManifest(path);
+        }
+    }
+
+    [Fact]
+    public void ManifestSerializerDefaultsPhysicsBlock()
+    {
+        var path = WriteTempManifest("{}");
+
+        try
+        {
+            var manifest = ProjectManifestSerializer.Load(path);
+
+            Assert.NotNull(manifest.Physics);
+            Assert.Empty(manifest.Physics.CategoryNames);
+        }
+        finally
+        {
+            DeleteTempManifest(path);
+        }
+    }
+
+    [Fact]
+    public void ManifestSerializerRoundTripsPhysicsCategoryNames()
+    {
+        var path = WriteTempManifest("{}");
+        var manifest = new ProjectManifest
+        {
+            Physics = new PhysicsSettingsDto
+            {
+                CategoryNames = new List<string?> { "Player", null, "Enemy", "World" }
+            }
+        };
+
+        try
+        {
+            ProjectManifestSerializer.Save(path, manifest);
+            var reloaded = ProjectManifestSerializer.Load(path);
+
+            Assert.Equal(manifest.Physics.CategoryNames, reloaded.Physics.CategoryNames);
+        }
+        finally
+        {
+            DeleteTempManifest(path);
+        }
+    }
+
+    [Fact]
     public void CreateInitialManifestWritesV1Defaults()
     {
         var projectRoot = Path.Combine(Path.GetTempPath(), $"t2d-manifest-{Guid.NewGuid():N}");

@@ -53,7 +53,7 @@ public class FrontendViewportRendererTests
         Assert.Contains("var fullViewport = new XnaViewport(0, 0, backBuffer.BackBufferWidth, backBuffer.BackBufferHeight)", source, StringComparison.Ordinal);
         Assert.Contains("_graphicsDevice.Clear(Color.Black);", source, StringComparison.Ordinal);
         Assert.Contains("_graphicsDevice.Viewport = gameViewport;", source, StringComparison.Ordinal);
-        Assert.Contains("DrawGameAreaChrome(gameViewport, frame.PlayModeActive)", source, StringComparison.Ordinal);
+        Assert.Contains("DrawGameAreaChrome(gameViewport, frame.PlayModeActive, playBackground)", source, StringComparison.Ordinal);
         Assert.Contains("var viewMatrix = camera.GetViewMatrix(gameViewport)", source, StringComparison.Ordinal);
         Assert.Contains("_graphicsDevice.Viewport = fullViewport;", source, StringComparison.Ordinal);
     }

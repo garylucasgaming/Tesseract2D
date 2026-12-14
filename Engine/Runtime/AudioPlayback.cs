@@ -37,6 +37,15 @@ namespace Engine.Core.Runtime
     public interface IAudioClipBank
     {
         IAudioPlayback CreateInstance(string assetKey);
+
+        /// <summary>
+        /// Whether the bank can hand out instances right now. The content-backed
+        /// bank needs a ContentManager, which the host render pass sets — on a
+        /// freshly swapped host the update can run before the first render, so
+        /// callers skip loading this frame (retry next Update) instead of
+        /// failing the whole scene update.
+        /// </summary>
+        bool CanCreateInstance => true;
     }
 
     /// <summary>
@@ -103,6 +112,9 @@ namespace Engine.Core.Runtime
         {
             _content = content;
         }
+
+        /// <summary>False until the host render pass set a ContentManager.</summary>
+        public bool CanCreateInstance => _content is not null;
 
         public IAudioPlayback CreateInstance(string assetKey)
         {

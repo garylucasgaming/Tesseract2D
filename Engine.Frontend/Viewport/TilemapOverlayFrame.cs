@@ -41,7 +41,10 @@ public sealed record TilemapOverlaySnapshot(
     IReadOnlyList<TilemapOverlayMapInfo> Maps,
     // Phase 3b tool state (defaults keep legacy payloads on the brush).
     MapViewportTool Tool = MapViewportTool.Brush,
-    int BrushSize = 1)
+    int BrushSize = 1,
+    // Optional spritesheet binding of the tileset (picker spr* metrics).
+    // Unbound (default) keeps the legacy uniform TileSize slicing.
+    TileSheetMetrics SprSheet = default)
 {
     public static TilemapOverlaySnapshot Empty { get; } = new(
         false,
@@ -88,4 +91,7 @@ public sealed record TilemapOverlayFrame(
     MapViewportTool Tool = MapViewportTool.Brush,
     int BrushSize = 1,
     MapCellRect? PreviewRect = null,
-    IReadOnlyList<MapCell>? PreviewCells = null);
+    IReadOnlyList<MapCell>? PreviewCells = null,
+    // Optional spritesheet binding of the tileset; unbound keeps the legacy
+    // uniform TileSize slicing in the ghost overlay.
+    TileSheetMetrics SprSheet = default);

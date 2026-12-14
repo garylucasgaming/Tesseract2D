@@ -63,6 +63,7 @@ namespace Engine.Core.ECS.Systems
             ContextScene.ActiveCamera.Position = output.final;
             ContextScene.ActiveCamera.Zoom = Math.Max(0.01f, selected.Zoom);
             ContextScene.ActiveCamera.Rotation = selected.IgnoreRotation ? 0f : selected.Rotation;
+            ContextScene.ActiveCamera.BackgroundColor = selected.BackgroundColor;
             ContextScene.HasActiveCamera = true;
         }
 

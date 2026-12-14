@@ -65,7 +65,8 @@ public static class GraphCommands
                 "graph.save",
                 "Save Graph",
                 new[] { "name", "nodes", "edges" },
-                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged }),
+                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged },
+                writesFiles: true),
             (input, _) =>
             {
                 var request = Deserialize<SaveGraphRequest>(input);
@@ -98,7 +99,8 @@ public static class GraphCommands
         string id,
         string title,
         string[] required,
-        string[] emittedEvents)
+        string[] emittedEvents,
+        bool writesFiles = false)
         => new(
             Id: id,
             Title: title,
@@ -107,7 +109,8 @@ public static class GraphCommands
             EmittedEvents: emittedEvents,
             Permissions: new[] { "files:read", "files:write" },
             Undoable: false,
-            MutatesScene: false);
+            MutatesScene: false,
+            MutatesFiles: writesFiles);
 
     private static T Deserialize<T>(JsonElement input)
         where T : class

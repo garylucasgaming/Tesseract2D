@@ -379,6 +379,18 @@ namespace Engine.Core.ECS.Systems
         {
             var device = spriteBatch.GraphicsDevice;
 
+            // No lighting components in the scene → the entire pass is a no-op:
+            // the lightmap would clear white and the composite would multiply
+            // white (no visual change). Skip the batch break entirely instead
+            // of paying the render-target round-trip. LightMapTexture stays
+            // null, which the EngineLightMap binder treats as its white
+            // fallback (locked lighting decision 16). Collected here (not in
+            // Update) so a scene flip 0→N lights resumes the pass next frame
+            // and stale state from a previous scene can't leak through.
+            CollectLights(gameObjects);
+            if(_lights.Count == 0)
+                return;
+
             // Both hosts set the device viewport to the game region (the sprite
             // pass region) before scene.Systems.Render — the editor in
             // FrontendViewportRenderer, play mode in MonoGameFrameRenderer —

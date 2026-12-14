@@ -51,6 +51,20 @@ public sealed class RecoveredLoadRegistry
     }
 
     /// <summary>
+    /// Returns the pending recovery report for a path WITHOUT consuming it
+    /// (unlike <see cref="PrepareSave"/>, which clears the record). Callers use
+    /// this to inspect what a load recovered — e.g. whether it skipped
+    /// components — before deciding whether a save over that path is safe.
+    /// </summary>
+    public LoadRecoveryReport? Peek(string fullPath)
+    {
+        lock (_lock)
+        {
+            return _pending.TryGetValue(Normalize(fullPath), out var report) ? report : null;
+        }
+    }
+
+    /// <summary>
     /// Called before a save overwrites <paramref name="fullPath"/>: writes
     /// <c>&lt;file&gt;.bak</c> with the recorded original bytes for every pending
     /// recovery on that path and clears those records. Returns the .bak paths
@@ -75,12 +89,53 @@ public sealed class RecoveredLoadRegistry
         }
 
         var backupPath = fullPath + ".bak";
+        RotateBackups(backupPath);
         File.WriteAllBytes(backupPath, originalBytes);
         Log.Info(
             $"[RecoveredLoadRegistry] Backed up the original bytes of the recovered file '{report.SourcePath}' to '{backupPath}' before the save overwrote it.",
             source: "RecoveredLoadRegistry",
             category: "Serialization");
         return new[] { backupPath };
+    }
+
+    /// <summary>
+    /// Number of prior backup generations kept per file: <c>&lt;file&gt;.bak</c>
+    /// is the newest, <c>&lt;file&gt;.bak.1</c> the previous, and so on. Rotation
+    /// matters because a save of an ALREADY-degraded file (e.g. a scene whose
+    /// script components were skipped at load) would otherwise overwrite the
+    /// single .bak holding the last intact copy.
+    /// </summary>
+    private const int MaxBackupVersions = 3;
+
+    /// <summary>
+    /// Shifts existing backups down one slot (<c>.bak</c> → <c>.bak.1</c> →
+    /// <c>.bak.2</c>) and drops the oldest. Best-effort: a locked or undeletable
+    /// backup must never block the upcoming save, so failures are swallowed.
+    /// </summary>
+    private static void RotateBackups(string backupPath)
+    {
+        for (var version = MaxBackupVersions - 1; version >= 1; version--)
+        {
+            var source = version == 1 ? backupPath : $"{backupPath}.{version - 1}";
+            var target = $"{backupPath}.{version}";
+            try
+            {
+                if (File.Exists(target))
+                {
+                    File.Delete(target);
+                }
+
+                if (File.Exists(source))
+                {
+                    File.Move(source, target);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Rotation is opportunistic; the primary .bak write below still
+                // proceeds even if an older generation could not be shifted.
+            }
+        }
     }
 
     private static string Normalize(string path)

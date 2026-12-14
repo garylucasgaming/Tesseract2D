@@ -48,6 +48,45 @@ public sealed class CommandDispatcher
     }
 
     /// <summary>
+    /// Zero-side-effect status probe for the AI bridge: the dispatcher answers,
+    /// so the command doubles as proof the bridge/editor process is alive and
+    /// reports the trivially-available session state (project open, simulation
+    /// mode, dirty, undo). Used by the MCP/CLI bridge as its ping; see
+    /// T2D.Cli ToolBridge.EditorStatus, which merges bridge-side state around it.
+    /// </summary>
+    private void RegisterEditorStatus(CommandCatalog catalog)
+    {
+        catalog.Register(
+            new CommandMetadata(
+                Id: "editor.status",
+                Title: "Editor Status",
+                InputSchema: JsonSerializer.SerializeToElement(new { type = "object" }),
+                OutputShape: JsonSerializer.SerializeToElement(new { type = "object" }),
+                EmittedEvents: Array.Empty<string>(),
+                Permissions: new[] { "project:read" },
+                Undoable: false,
+                MutatesScene: false),
+            (_, _) =>
+            {
+                var engineContext = Engine.Core.Runtime.EngineContext.Current;
+                var commandCount = _catalog.DescribeAsync().GetAwaiter().GetResult().Count;
+                return JsonSerializer.SerializeToElement(new
+                {
+                    editorRunning = true,
+                    projectOpen = engineContext.IsProjectLoaded,
+                    projectRoot = engineContext.CurrentProjectRoot,
+                    projectName = engineContext.CurrentProjectName,
+                    simulationMode = _modeGuard.CurrentMode,
+                    sceneSwapInProgress = _modeGuard.IsSceneSwapInProgress,
+                    dirty = _dirtyState.IsDirty,
+                    canUndo = _undoStack.CanUndo,
+                    canRedo = _undoStack.CanRedo,
+                    registeredCommands = commandCount,
+                });
+            });
+    }
+
+    /// <summary>
     /// Core commands the dispatcher itself owns (they need the dispatcher's
     /// private undo stack, dirty state, and dispatch core). Registered into
     /// the shared catalog so command.describe lists them like every other
@@ -56,6 +95,8 @@ public sealed class CommandDispatcher
     /// </summary>
     private void RegisterCoreCommands(CommandCatalog catalog)
     {
+        RegisterEditorStatus(catalog);
+
         catalog.Register(
             new CommandMetadata(
                 Id: "undo.execute",
@@ -267,6 +308,9 @@ public sealed class CommandDispatcher
         var results = new List<JsonElement>(subRequests.Count);
         var allOk = true;
         var failures = 0;
+        // Batch scope: handlers that defer heavy per-operation work register it
+        // here; disposing flushes the coalesced work once after the loop.
+        using var batchScope = CommandBatchScope.Begin();
         foreach (var subRequest in subRequests)
         {
             if (subRequest.Error is not null)
@@ -406,6 +450,7 @@ public sealed class CommandDispatcher
                 permissions = metadata.Permissions.ToArray(),
                 undoable = metadata.Undoable,
                 mutatesScene = metadata.MutatesScene,
+                mutatesFiles = metadata.MutatesFiles,
                 requiresEditorMode = metadata.RequiresEditorMode,
                 available = true,
                 unavailableReason = (string?)null,

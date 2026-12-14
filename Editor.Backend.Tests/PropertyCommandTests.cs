@@ -20,6 +20,28 @@ public sealed class PropertyCommandTests
     private const string OtherEntityId = "22222222-2222-2222-2222-222222222222";
 
     [Fact]
+    public async Task PropertyDescribeExposesConstructorDefaultValues()
+    {
+        var target = new PropertyCommandFixtureComponent { OnFire = new GameEvent() };
+        var (dispatcher, _, _) = CreateDispatcher(target, id => id == EntityId ? target.gameObject : null);
+
+        var described = await Dispatch(dispatcher, "property.describe", new { typeName = typeof(PropertyCommandFixtureComponent).FullName });
+        Assert.True(described.Success);
+
+        var fields = described.Output.GetProperty("fields").EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!, field => field);
+
+        // Tokens use the same encoding as property.get on a default instance.
+        Assert.Equal("7", fields["Health"].GetProperty("defaultValue").GetString());
+        Assert.Equal("fixture", fields["Label"].GetProperty("defaultValue").GetString());
+        Assert.Equal("Second", fields["Mode"].GetProperty("defaultValue").GetString());
+
+        // Reference members default to null; the token is the empty-string
+        // encoding property.get uses, never an invented id.
+        Assert.Equal(string.Empty, fields["Target"].GetProperty("defaultValue").GetString());
+    }
+
+    [Fact]
     public async Task PropertyGetReturnsKindCompatibleTokensForEverySchemaField()
     {
         var target = new PropertyCommandFixtureComponent { OnFire = new GameEvent() };
@@ -150,6 +172,46 @@ public sealed class PropertyCommandTests
         Assert.True(componentChanged.Success);
         Assert.Equal(typeof(PropertyCommandOtherFixtureComponent).FullName, target.OnFire!.TargetComponentTypeName);
         Assert.Equal(string.Empty, target.OnFire.MethodName);
+    }
+
+    [Fact]
+    public async Task PropertySetGameObjectRoundTripsEntityReference()
+    {
+        var target = new PropertyCommandFixtureComponent();
+        var referenced = new GameObject { Id = Guid.Parse(OtherEntityId) };
+        var (dispatcher, _, _) = CreateDispatcher(target, id => id == OtherEntityId ? referenced : null);
+
+        // Set accepts the GUID string the getter produces.
+        var set = await Dispatch(dispatcher, "property.set", new
+        {
+            entityId = EntityId,
+            componentTypeName = nameof(PropertyCommandFixtureComponent),
+            propertyName = "Target",
+            rawValue = OtherEntityId,
+        });
+        Assert.True(set.Success, set.Error);
+        Assert.Same(referenced, target.Target);
+
+        // Get returns the GUID string again.
+        var get = await Dispatch(dispatcher, "property.get", new
+        {
+            entityId = EntityId,
+            componentTypeName = nameof(PropertyCommandFixtureComponent),
+            propertyName = "Target",
+        });
+        Assert.True(get.Success);
+        Assert.Equal(OtherEntityId, get.Output.GetProperty("value").GetString());
+
+        // Empty text clears the reference.
+        var cleared = await Dispatch(dispatcher, "property.set", new
+        {
+            entityId = EntityId,
+            componentTypeName = nameof(PropertyCommandFixtureComponent),
+            propertyName = "Target",
+            rawValue = string.Empty,
+        });
+        Assert.True(cleared.Success, cleared.Error);
+        Assert.Null(target.Target);
     }
 
     [Fact]

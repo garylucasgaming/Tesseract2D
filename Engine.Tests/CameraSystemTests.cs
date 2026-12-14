@@ -40,6 +40,19 @@ public sealed class CameraSystemTests
     }
 
     [Fact]
+    public void PlayModeCarriesTheCameraBackgroundIntoTheSceneCamera()
+    {
+        var (scene, _) = Scene(playing: true);
+        var entity = scene.Spawn("CameraRig", 0f, 0f);
+        var camera = AddCamera(entity);
+        camera.BackgroundColor = new Vector4(0.1f, 0.2f, 0.3f, 0.4f);
+
+        scene.Update(0.016f, playModeActive: true);
+
+        Assert.Equal(new Vector4(0.1f, 0.2f, 0.3f, 0.4f), scene.ActiveCamera.BackgroundColor);
+    }
+
+    [Fact]
     public void NoAuthoredCameraLeavesTheEditorCameraInCharge()
     {
         var (scene, _) = Scene(playing: true);
@@ -249,6 +262,7 @@ public sealed class CameraSystemTests
             DeadZone = 12f,
             Offset = new Vector2(3f, 4f),
             SnapToPixels = true,
+            BackgroundColor = new Vector4(0.2f, 0.4f, 0.8f, 0.5f),
         };
 
         var exported = Engine.Core.Serialization.ComponentSerializer.ExportComponent(source);
@@ -275,6 +289,7 @@ public sealed class CameraSystemTests
         Assert.Equal(12f, loaded.DeadZone);
         Assert.Equal(new Vector2(3f, 4f), loaded.Offset);
         Assert.True(loaded.SnapToPixels);
+        Assert.Equal(new Vector4(0.2f, 0.4f, 0.8f, 0.5f), loaded.BackgroundColor);
         Assert.False(exported.ContainsKey("Position"));
         Assert.False(exported.ContainsKey("TargetPosition"));
     }

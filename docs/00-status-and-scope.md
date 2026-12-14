@@ -50,4 +50,4 @@ Badges: `Working` (functional in active path) · `Partial` (works with caveats/m
 
 ## See also
 
-[01-architecture.md](01-architecture.md) · [02-ecs.md](02-ecs.md) · [archive/07-editor-internals.md](archive/07-editor-internals.md) · [08-react-editor-boundary.md](08-react-editor-boundary.md) · [09-build-and-content.md](09-build-and-content.md) · [10-known-issues.md](10-known-issues.md) · [archive/14-alpha-todo.md](archive/14-alpha-todo.md) · [archive/15-beta-todo.md](archive/15-beta-todo.md)
+[01-architecture.md](01-architecture.md) · [02-ecs.md](02-ecs.md) · [archive/07-editor-internals.md](archive/07-editor-internals.md) · [08-react-editor-boundary.md](08-react-editor-boundary.md) · [09-build-and-content.md](09-build-and-content.md) · [10-known-issues.md](10-known-issues.md) · [archive/14-alpha-todo.md](archive/14-alpha-todo.md) · [archive/15-beta-todo.md](archive/15-beta-todo.md) · [22-agent-mcp-tools.md](22-agent-mcp-tools.md)

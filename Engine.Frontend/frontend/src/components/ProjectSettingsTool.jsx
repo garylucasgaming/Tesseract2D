@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sendCommand } from '../bridge.js';
 import {
+  CATEGORY_BIT_COUNT,
   PLATFORMS,
   draftFromPayload,
   savePayloadFromDraft,
@@ -90,6 +91,12 @@ export default function ProjectSettingsTool() {
       set.delete(platform);
     }
     updateField('targetPlatforms', set);
+  }
+
+  function updateCategoryName(bitIndex, value) {
+    const names = [...draftRef.current.categoryNames];
+    names[bitIndex] = value;
+    updateField('categoryNames', names);
   }
 
   useEffect(() => {
@@ -211,6 +218,32 @@ export default function ProjectSettingsTool() {
     </fieldset>
   );
 
+  // Collision category display names (bits 1..31 of the Aether.Physics2D
+  // Category enum). Editor-only naming — collider values stay bitmasks.
+  const physicsPanel = (
+    <fieldset className="preference-group project-settings-physics" key="physics">
+      <legend>Physics</legend>
+      <p className="preference-name">
+        Optional display names for collision category bits; blank falls back to
+        the built-in Cat name. Used by the inspector&apos;s category/mask pickers.
+      </p>
+      <div className="project-settings-category-grid">
+        {draft.categoryNames.map((name, index) => (
+          <div className="project-settings-category-row" key={`cat-bit-${index + 1}`}>
+            <span className="preference-name">{`Bit ${index + 1}`}</span>
+            <input
+              type="text"
+              aria-label={`Collision category ${index + 1} name`}
+              placeholder={`Cat${index + 1}`}
+              value={name}
+              onChange={(event) => updateCategoryName(index, event.target.value)}
+            />
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+
   return (
     <section className="project-settings-tool" aria-label="Project Settings tool">
       {error && <p className="preferences-error">{error}</p>}
@@ -232,6 +265,7 @@ export default function ProjectSettingsTool() {
           {editorPanel}
           {audioPanel}
           {contentPanel}
+          {physicsPanel}
         </div>
       </div>
     </section>

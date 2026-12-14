@@ -191,35 +191,72 @@ namespace Engine.Core.ECS.Components
 
         public void LoadSprite(ContentManager cm)
         {
-            if(TexturePath != null)
+            // A bound sheet loads first regardless of TexturePath so a
+            // sheet-only sprite (no flat texture) still renders.
+            Spritesheet? sheet = null;
+            if(!string.IsNullOrWhiteSpace(SpriteSheetPath))
             {
-                Spritesheet? sheet = null;
-                if(!string.IsNullOrWhiteSpace(SpriteSheetPath))
+                // Live scene context over the static Current (host-dependent).
+                sheet = Runtime.Spritesheet.TryLoad(cm, SpriteSheetPath, gameObject?.ContextScene?.Context);
+                if(sheet != null)
                 {
-                    // Live scene context over the static Current (host-dependent).
-                    sheet = Runtime.Spritesheet.TryLoad(cm, SpriteSheetPath, gameObject?.ContextScene?.Context);
-                    sheet?.LoadTexture(cm);
+                    try
+                    {
+                        sheet.LoadTexture(cm);
+                    }
+                    catch(Exception exception)
+                    {
+                        // The .sprsheet parsed but its texture is missing or
+                        // unbuilt: degrade to the flat texture / retry instead
+                        // of throwing out of the load pass (an exception here
+                        // used to abort the whole sprite sweep every frame).
+                        Log.Error($"[SpriteComponent] Sheet '{SpriteSheetPath}' texture failed to load: {exception.Message}");
+                        sheet = null;
+                    }
                 }
+            }
 
-                if (sheet is { IsTextureLoaded: true })
+            if (sheet is { IsTextureLoaded: true })
+            {
+                // The bound sheet is authoritative: its texture fills the
+                // sprite, and the slice cuts one cell out (-1 = first cell).
+                Texture = sheet.Texture;
+                SourceRectangle = null;
+                try
                 {
-                    // The bound sheet is authoritative: its texture fills the
-                    // sprite, and an authored SliceIndex cuts one cell out.
-                    Texture = sheet.Texture;
-                    SourceRectangle = SliceIndex >= 0 ? sheet.CellRectangle(SliceIndex) : null;
+                    SourceRectangle = sheet.CellRectangle(Math.Max(0, SliceIndex));
                 }
-                else
+                catch(Exception exception)
                 {
-                    // Resolve the clean, relative content path (e.g., "Assets/Textures/Enemies/goblin")
-                    string relativePath = AssetManager.GetContentRelativePath(TexturePath, AssetType.Texture);
-
-                    // MonoGame handles appending the .xnb extension and finding the file[cite: 18]
-                    Texture = cm.Load<Texture2D>(relativePath);
-                    SourceRectangle = null;
+                    Log.Warning($"[SpriteComponent] Slice {SliceIndex} out of range for sheet '{SpriteSheetPath}' ({exception.Message}); rendering full texture.");
                 }
 
                 isSpriteLoaded = true;
             }
+            else if(TexturePath != null)
+            {
+                if(sheet != null)
+                {
+                    // The bound sheet failed to load; degrade to the flat
+                    // texture when one is authored, never throw out of here.
+                    Log.Warning($"[SpriteComponent] Sheet '{SpriteSheetPath}' failed to load; falling back to texture '{TexturePath}'.");
+                }
+
+                // Resolve the clean, relative content path (e.g., "Assets/Textures/Enemies/goblin")
+                string relativePath = AssetManager.GetContentRelativePath(TexturePath, AssetType.Texture);
+
+                // MonoGame handles appending the .xnb extension and finding the file[cite: 18]
+                Texture = cm.Load<Texture2D>(relativePath);
+                SourceRectangle = null;
+
+                isSpriteLoaded = true;
+            }
+
+            // Sheet-only sprite whose sheet failed and no flat texture authored:
+            // isSpriteLoaded stays false on purpose — the render system's load
+            // pass retries it (see SpriteRenderSystem.LoadSprites) so a
+            // transient failure (host swap, content root not ready yet)
+            // self-heals instead of leaving the sprite invisible forever.
 
             // Tier 2: the normal map loads alongside the sprite so the
             // LightingSystem normals pass can pick it up the same frame. A

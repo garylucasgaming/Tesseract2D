@@ -12,10 +12,24 @@
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
     <PackageReference Include="Photino.NET" Version="4.0.16" />
+    <!-- viewport.screenshot scale/thumbnail: post-capture GDI+ resampling
+         (ScreenshotScaler) on the command thread. Windows-only editor host. -->
+    <PackageReference Include="System.Drawing.Common" Version="8.0.*" />
+  </ItemGroup>
+
+  <!-- Tests drive the screenshot input parsing (ViewportScreenshotCommands.ParseInput). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Engine.Frontend.Tests" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Editor.Backend\Editor.Backend.csproj" />
+    <!-- One-click AI setup (ai.setup): ship the T2D.Cli build output next to
+         the editor host binaries so the backend can install it into projects.
+         ReferenceOutputAssembly=false keeps this a build-order dependency
+         only — T2D.Cli stays standalone (no runtime coupling; only
+         T2D.Cli.Tests references it). -->
+    <ProjectReference Include="..\T2D.Cli\T2D.Cli.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,5 +40,21 @@
     <None Include="tools\builtins\**\*" Link="Tools\builtins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Editor.Backend\Graphs\NodeTypes\*.nodetype.yaml" Link="Graphs\NodeTypes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- One-click AI setup (ai.setup): copy the T2D.Cli build output (exe +
+       deps, .NET 8 framework-dependent) into a T2D.Cli/ subfolder of the
+       editor host's output directory. AiSetupService locates it relative to
+       AppContext.BaseDirectory at runtime. -->
+  <Target Name="ShipT2DCli" AfterTargets="Build">
+    <PropertyGroup>
+      <T2DCliOutputDir>$(MSBuildThisFileDirectory)..\T2D.Cli\bin\$(Configuration)\net8.0\</T2DCliOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_T2DCliFiles Include="$(T2DCliOutputDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_T2DCliFiles)"
+          DestinationFiles="@(_T2DCliFiles->'$(OutDir)T2D.Cli\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

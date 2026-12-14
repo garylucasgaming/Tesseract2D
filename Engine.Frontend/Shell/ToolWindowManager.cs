@@ -1,3 +1,4 @@
+using System.Threading;
 using Editor.Backend.Settings;
 using Editor.Backend.Tools;
 using Engine.Frontend.Bridge;
@@ -23,6 +24,7 @@ public sealed class ToolWindowManager
     private readonly IToolWindowFactory _factory;
     private readonly Action<string, long, WindowGeometryDto?> _onWindowClosed;
     private readonly Action<Action> _postToUiThread;
+    private readonly ShellWebviewGate _shellGate;
     private readonly object _gate = new();
     private readonly Dictionary<string, PendingOpen> _opens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _installedGenerationById = new(StringComparer.Ordinal);
@@ -34,7 +36,8 @@ public sealed class ToolWindowManager
         Action<string, long, WindowGeometryDto?> onWindowClosed,
         Action<Action>? postToUiThread = null,
         IToolWindowFactory? windowFactory = null,
-        Func<IntPtr>? ownerHandleProvider = null)
+        Func<IntPtr>? ownerHandleProvider = null,
+        ShellWebviewGate? shellGate = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(bridge);
@@ -45,6 +48,7 @@ public sealed class ToolWindowManager
         _onWindowClosed = onWindowClosed;
         _postToUiThread = postToUiThread ?? StartDedicatedThread;
         _factory = windowFactory ?? new PhotinoToolWindowFactory(options, ownerHandleProvider);
+        _shellGate = shellGate ?? new ShellWebviewGate();
     }
 
     public void OpenAll(IEnumerable<ToolWindowDto> windows)
@@ -70,6 +74,14 @@ public sealed class ToolWindowManager
             if (_installedGenerationById.TryGetValue(window.Id, out var installedGeneration)
                 && window.Generation <= installedGeneration)
             {
+                if (Engine.Core.Utilities.DiagnosticSwitches.ToolDiag)
+                {
+                    Engine.Core.Utilities.Log.Warning(
+                        $"[Diag] open ignored (stale generation): id={window.Id} incoming={window.Generation} installed={installedGeneration}",
+                        "frontend",
+                        "diag");
+                }
+
                 return;
             }
 
@@ -169,6 +181,84 @@ public sealed class ToolWindowManager
         CloseAll();
     }
 
+    /// <summary>
+    /// Exit-time teardown, run after the shell's message pump has returned.
+    /// Posts the normal shutdown closes first so any window that can still
+    /// process them takes its regular WM_CLOSE path, waits briefly for the
+    /// bookkeeping to drain, then destroys every surface still standing.
+    /// Photino's shared loop is already dead at this point, so a posted
+    /// WM_CLOSE is never delivered — the direct Win32 destroy on the cached
+    /// HWND (legal: tool windows are created on the main thread) is what
+    /// actually tears down the WebView2 surface before the process exits. The
+    /// manager must never touch Photino property getters here (blocking
+    /// cross-thread Invokes with no pump = guaranteed freeze).
+    /// </summary>
+    public void Shutdown(TimeSpan closeTimeout)
+    {
+        List<IToolWindowHandle> natives;
+        lock (_gate)
+        {
+            natives = _opens.Values
+                .Where(open => open.Native is not null)
+                .Select(open => open.Native!)
+                .ToList();
+        }
+
+        CloseAllForShutdown();
+
+        var deadline = DateTime.UtcNow + closeTimeout;
+        while (true)
+        {
+            lock (_gate)
+            {
+                if (_opens.Count == 0 || DateTime.UtcNow >= deadline)
+                    break;
+            }
+
+            Thread.Sleep(20);
+        }
+
+        foreach (var native in natives)
+            DestroyQuietly(native);
+
+        // Retire whatever bookkeeping survived (destroyed windows whose closing
+        // handler never ran) so waiter threads finish and nothing is held open.
+        List<PendingOpen> remaining;
+        lock (_gate)
+        {
+            remaining = _opens.Values.ToList();
+        }
+
+        foreach (var open in remaining)
+        {
+            bool removed;
+            lock (_gate)
+            {
+                removed = TryRemove(open);
+            }
+
+            if (removed)
+                open.Lifetime.OnClosing();
+        }
+    }
+
+    /// <summary>
+    /// Direct native destroy with no message pump. A no-op for surfaces with no
+    /// Win32 handle (fakes, non-Windows) or windows that are already gone.
+    /// </summary>
+    private static void DestroyQuietly(IToolWindowHandle native)
+    {
+        try
+        {
+            if (native.NativeHandle != IntPtr.Zero && OperatingSystem.IsWindows())
+                Win32Window.DestroyWindow(native.NativeHandle);
+        }
+        catch (Exception)
+        {
+            // The surface may already be gone; nothing else to tear down.
+        }
+    }
+
     public bool IsOpen(string id)
     {
         lock (_gate)
@@ -265,6 +355,15 @@ public sealed class ToolWindowManager
 
     public void Broadcast(string message)
     {
+        // Teardown gate: while the shell webview is closing or reloading, a
+        // message handed to Photino is natively buffered and flushes inside
+        // the message loop where a fault is fatal (2026-12-14 crash).
+        if (_shellGate.IsClosed)
+        {
+            _shellGate.LogDropped("toolWindowManager.Broadcast", message);
+            return;
+        }
+
         List<IToolWindowHandle> windows;
         lock (_gate)
         {
@@ -272,6 +371,19 @@ public sealed class ToolWindowManager
                 .Where(open => open.Ready && open.Native is not null)
                 .Select(open => open.Native!)
                 .ToList();
+
+            if (Engine.Core.Utilities.DiagnosticSwitches.ToolDiag && _opens.Count > windows.Count)
+            {
+                var skippedIds = string.Join(
+                    ",",
+                    _opens.Values
+                        .Where(open => !(open.Ready && open.Native is not null))
+                        .Select(open => open.Window.Id));
+                Engine.Core.Utilities.Log.Warning(
+                    $"[Diag] broadcast skipped {_opens.Count - windows.Count}/{_opens.Count} window(s) not ready/native: {skippedIds}",
+                    "frontend",
+                    "diag");
+            }
         }
 
         foreach (var window in windows)
@@ -280,9 +392,16 @@ public sealed class ToolWindowManager
             {
                 window.SendWebMessage(message);
             }
-            catch (ApplicationException)
+            catch (ApplicationException exception)
             {
                 // The webview is not ready or has already closed.
+                if (Engine.Core.Utilities.DiagnosticSwitches.ToolDiag)
+                {
+                    Engine.Core.Utilities.Log.Warning(
+                        $"[Diag] broadcast send THREW for a tool window: {exception.Message}",
+                        "frontend",
+                        "diag");
+                }
             }
         }
     }
@@ -413,7 +532,18 @@ public sealed class ToolWindowManager
         lock (_gate)
         {
             if (IsCancelledOrReplaced(open))
+            {
+                if (Engine.Core.Utilities.DiagnosticSwitches.ToolDiag)
+                {
+                    var prefix = message.Length <= 80 ? message : message[..80];
+                    Engine.Core.Utilities.Log.Warning(
+                        $"[Diag] dropped message from cancelled/replaced tool window: id={open.Window.Id} generation={open.Window.Generation} message={prefix}",
+                        "frontend",
+                        "diag");
+                }
+
                 return;
+            }
 
             open.Ready = true;
             native = open.Native;

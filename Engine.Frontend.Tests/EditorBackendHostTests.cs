@@ -45,6 +45,8 @@ public class EditorBackendHostTests : IDisposable
 
         var expected = new[]
         {
+            // One-click AI setup (mutating, project-level).
+            "ai.setup",
             "build.jobs.cancel",
             "build.jobs.start",
             "build.jobs.status",
@@ -52,9 +54,11 @@ public class EditorBackendHostTests : IDisposable
             "build.run",
             "build.targets.list",
             // Dispatcher-owned core commands (CommandDispatcher ctor): the
-            // batch loop, global undo/redo, and the dirty-state query.
+            // batch loop, global undo/redo, the dirty-state query, and the
+            // AI bridge's zero-side-effect status ping.
             "command.batch",
             "command.describe",
+            "editor.status",
             "project.dirty.get",
             "redo.execute",
             "undo.execute",
@@ -105,6 +109,7 @@ public class EditorBackendHostTests : IDisposable
             "log.replay",
             "map.collision.setEnabled",
             "map.create",
+            "map.database.set",
             "map.delete",
             "map.duplicate",
             "map.gridType.set",
@@ -133,15 +138,22 @@ public class EditorBackendHostTests : IDisposable
             "map.tile.custom-value.set",
             "map.tile.data.get",
             "map.tile.data.set",
+            "map.tile.rect.fill",
             "map.tile.row-data.set",
             "map.tile.select",
             "map.tile.size",
             "map.tile.type.set",
             "map.tile.value.set",
+            "map.tile.values.set",
+            "map.tileset.clear",
+            "map.tileset.set",
             "map.tool.brush",
             "map.tool.set",
             "map.undo",
             "map.redo",
+            // Tilemap paint-mode toggle registered by the Maps work; the tool
+            // mode lives on the tilemap, not the scene, hence the odd prefix.
+            "tilemap.enablepaintmode",
             "property.describe",
             "property.get",
             "property.set",

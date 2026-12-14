@@ -48,6 +48,17 @@ namespace Engine.Core.Serialization
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- KNI chain-retarget (same pattern as Engine.Gameplay.csproj): desktop stays
+       net8.0; when a KNI web/android host passes the EnableKni*/Tfm globals, this
+       project retargets to the host band so Engine.Core's KNI-typed reference
+       binds and the web wasm app can compile the project's gameplay assembly. -->
+  <PropertyGroup>
+    <KniAndroidTfm Condition="" '$(KniAndroidTfm)' == '' "">net8.0-android</KniAndroidTfm>
+    <TargetFramework Condition="" '$(KniWebTfm)' != '' "">$(KniWebTfm)</TargetFramework>
+    <TargetFramework Condition="" '$(KniWebTfm)' == '' and '$(EnableKniAndroid)' == 'true' "">$(KniAndroidTfm)</TargetFramework>
+    <IsRidAgnostic Condition="" '$(EnableKniAndroid)' == 'true' "">true</IsRidAgnostic>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include=""{relativeEngineCore}"" />
   </ItemGroup>
@@ -119,9 +130,6 @@ namespace Engine.Core.Serialization
             if(selectedPlatforms.Contains("Android", StringComparer.OrdinalIgnoreCase))
                 AddProjectToSln("Engine.Android", "Engine.Android.csproj", Guid.NewGuid().ToString());
 
-            if(selectedPlatforms.Contains("iOS", StringComparer.OrdinalIgnoreCase))
-                AddProjectToSln("Engine.Ios", "Engine.Ios.csproj", Guid.NewGuid().ToString());
-
             if(selectedPlatforms.Contains("Web", StringComparer.OrdinalIgnoreCase))
                 AddProjectToSln("Engine.Web", "Engine.Web.csproj", Guid.NewGuid().ToString());
 
@@ -190,6 +198,58 @@ namespace Engine.Core.Serialization
                     $"Could not generate {projectName}.Desktop under {projectRoot}: {ex.GetType().Name}: {ex.Message}",
                     ex);
             }
+        }
+
+        /// <summary>
+        /// Repairs a legacy gameplay csproj that predates the KNI chain-retarget:
+        /// legacy projects carry a static net8.0 TargetFramework, so the editor's
+        /// web publish (which retargets the whole chain through the KniWebTfm
+        /// global) cannot compile them for the browser band — NuGet fails with
+        /// NU1201. Appends the same retarget PropertyGroup the generator now
+        /// writes; a late property group overrides the static one only when its
+        /// condition holds, so desktop builds are unchanged. Idempotent: no-op
+        /// when the csproj already retargets.
+        /// </summary>
+        /// <param name="gameplayCsprojPath">Absolute path of the user gameplay csproj.</param>
+        /// <returns>True when the file was patched, false when already compatible.</returns>
+        public static bool EnsureKniRetarget(string gameplayCsprojPath)
+        {
+            if(!File.Exists(gameplayCsprojPath))
+            {
+                return false;
+            }
+
+            string content = File.ReadAllText(gameplayCsprojPath);
+            if(content.Contains("KniWebTfm", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            const string retargetGroup = """
+                  <!-- KNI chain-retarget (added by the editor's packaging; same pattern
+                       as Engine.Gameplay.csproj): inert for desktop builds, retargets
+                       to the web/android band when a KNI host passes its globals. -->
+                  <PropertyGroup>
+                    <KniAndroidTfm Condition=" '$(KniAndroidTfm)' == '' ">net8.0-android</KniAndroidTfm>
+                    <TargetFramework Condition=" '$(KniWebTfm)' != '' ">$(KniWebTfm)</TargetFramework>
+                    <TargetFramework Condition=" '$(KniWebTfm)' == '' and '$(EnableKniAndroid)' == 'true' ">$(KniAndroidTfm)</TargetFramework>
+                    <IsRidAgnostic Condition=" '$(EnableKniAndroid)' == 'true' ">true</IsRidAgnostic>
+                  </PropertyGroup>
+
+                """;
+            int closingIndex = content.LastIndexOf("</Project>", StringComparison.OrdinalIgnoreCase);
+            if(closingIndex < 0)
+            {
+                return false;
+            }
+
+            string updated = string.Concat(
+                content.AsSpan(0, closingIndex),
+                retargetGroup,
+                content.AsSpan(closingIndex));
+            File.WriteAllText(gameplayCsprojPath, updated);
+            Console.WriteLine($"[SolutionGenerator] Added KNI chain-retarget to {gameplayCsprojPath}");
+            return true;
         }
 
         /// <summary>

@@ -159,6 +159,14 @@ namespace Engine.Core.Gameplay
             foreach(var rect in entry.Rects)
                 entry.Fixtures[rect] = CreateFixture(entry.Body, map, rect, ppm);
 
+            // One-shot attach diagnostics: a zero rect count means the map's
+            // tile data grid was empty at play start (collision gate passed but
+            // no cell carried hasCollider data) — the usual silent "no
+            // collisions" cause.
+            Log.Info(
+                $"[TileMapColliderSystem] Attached '{map.MapName}': {map.Width}x{map.Height} @ {(map.TileSize > 0 ? map.TileSize : 32)}px, " +
+                $"ppm {ppm}, rects {entry.Rects.Count}, fixtures {entry.Fixtures.Count}");
+
             _entries[map] = entry;
             return entry;
         }

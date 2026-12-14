@@ -22,7 +22,12 @@ internal sealed class FakeBridgeServer : IDisposable
     }
 
     /// <summary>Starts the server. The connection is accepted in the background, racing the client's connect.</summary>
-    public static FakeBridgeServer Start(string pipeName, Func<string, string> respond)
+    /// <remarks>
+    /// A responder that returns <c>null</c> simulates the editor dying
+    /// mid-request: the request line is consumed but no response is written and
+    /// the server pipe is disposed, breaking the client's pending read.
+    /// </remarks>
+    public static FakeBridgeServer Start(string pipeName, Func<string, string?> respond)
     {
         var server = new NamedPipeServerStream(
             pipeName,
@@ -56,7 +61,15 @@ internal sealed class FakeBridgeServer : IDisposable
                         continue;
                     }
 
-                    await writer.WriteLineAsync(respond(line)).ConfigureAwait(false);
+                    if (respond(line) is not { } responseLine)
+                    {
+                        // Editor died mid-request: drop the pipe so the
+                        // client's pending read fails instead of hanging.
+                        server.Dispose();
+                        return;
+                    }
+
+                    await writer.WriteLineAsync(responseLine).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)

@@ -2687,10 +2687,92 @@ input[type="text"]:focus {
   background: rgba(36, 230, 255, 0.12);
 }
 
-.inspector-flags-row {
+/* Collapsed summary: one button instead of a checkbox wall. */
+.inspector-flags-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.inspector-flags-summary {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  color: var(--t2d-text-muted);
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+
+.inspector-flags-summary:hover:not(:disabled),
+.inspector-flags-summary[aria-expanded='true'] {
+  color: var(--t2d-cyan);
+  border-color: var(--t2d-cyan);
+}
+
+.inspector-flags-summary-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Popup list: searchable two-column checkbox rows with All/None/Invert. */
+.inspector-flags-popup {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  width: min(280px, 100%);
+  padding: 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.inspector-flags-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.inspector-flags-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 6px;
+  font-size: 9px;
+}
+
+.inspector-flags-toolbar button {
+  padding: 3px 6px;
+  color: var(--t2d-text-muted);
+  border: 1px solid var(--border-muted);
+  border-radius: 5px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+  font-size: 8px;
+  letter-spacing: 0.05em;
+}
+
+.inspector-flags-toolbar button:hover:not(:disabled) {
+  color: var(--t2d-cyan);
+  border-color: var(--t2d-cyan);
+}
+
+.inspector-flags-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+  max-height: 220px;
+  overflow: auto;
+  scrollbar-color: var(--border-muted) transparent;
+  scrollbar-width: thin;
 }
 
 .inspector-flag-option {
@@ -2700,6 +2782,17 @@ input[type="text"]:focus {
   color: var(--t2d-text-muted);
   font-size: 9px;
   letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.inspector-flag-option:hover {
+  color: var(--t2d-cyan);
+}
+
+.inspector-flags-empty {
+  grid-column: 1 / -1;
+  color: var(--t2d-text-muted);
+  font-size: 9px;
 }
 
 .inspector-vector-labels {
@@ -4187,6 +4280,29 @@ input[type="text"]:focus {
   background: rgba(8, 4, 22, 0.48);
 }
 
+/* Physics panel: 31 category-name inputs in a dense two-column grid. */
+.project-settings-category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+
+.project-settings-category-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-settings-category-row > span {
+  flex: 0 0 40px;
+}
+
+.project-settings-category-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .preference-group legend {
   padding: 0 6px;
   color: var(--t2d-cyan);
@@ -4477,7 +4593,9 @@ input[type="text"]:focus {
 .viewport-mode-button,
 .tool-chip button,
 .console-tool .console-level,
-.tree-row.active {
+.tree-row.active,
+.mixer-tool .mixer-button,
+.mixer-tool .chip-add-effect {
   --chamfer-cut: 7px;
   --chamfer-fill: var(--bg-input);
   --chamfer-edge: var(--border-subtle);
@@ -4500,7 +4618,9 @@ input[type="text"]:focus {
 .viewport-mode-button::before,
 .tool-chip button::before,
 .console-tool .console-level::before,
-.tree-row.active::before {
+.tree-row.active::before,
+.mixer-tool .mixer-button::before,
+.mixer-tool .chip-add-effect::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -4522,7 +4642,9 @@ input[type="text"]:focus {
 .simulation-button:focus-visible,
 .viewport-mode-button:focus-visible,
 .tool-chip button:focus-visible,
-.console-tool .console-level:focus-visible {
+.console-tool .console-level:focus-visible,
+.mixer-tool .mixer-button:focus-visible,
+.mixer-tool .chip-add-effect:focus-visible {
   outline: none;
   filter: drop-shadow(0 0 1px var(--neon-cyan)) drop-shadow(var(--glow-cyan));
 }
@@ -4664,6 +4786,7 @@ input[type="text"] {
 .tilemap-tool .tilemap-field input:focus,
 .tilemap-tool .tilemap-field select:focus,
 .tilemap-tool .tilemap-map-rename-input:focus,
+.tilemap-tool .tilemap-map-resize-input:focus,
 .input-actions-tool .binding-input:focus,
 .assets-browser-tool .assets-field select:focus,
 .inspector-component-menu:focus,
@@ -4733,7 +4856,8 @@ input[type="text"]:focus {
 /* Diamond toggles for boolean fields and the read-only Active flag. */
 .inspector-field input[type="checkbox"],
 .inspector-toggle-row input[type="checkbox"],
-.preference-toggle-row input[type="checkbox"] {
+.preference-toggle-row input[type="checkbox"],
+.mixer-bus-toggle input[type="checkbox"] {
   width: 13px;
   min-width: 13px;
   height: 13px;
@@ -4751,7 +4875,8 @@ input[type="text"]:focus {
 
 .inspector-field input[type="checkbox"]:checked,
 .inspector-toggle-row input[type="checkbox"]:checked,
-.preference-toggle-row input[type="checkbox"]:checked {
+.preference-toggle-row input[type="checkbox"]:checked,
+.mixer-bus-toggle input[type="checkbox"]:checked {
   border-color: var(--neon-cyan);
   background: var(--neon-cyan);
   box-shadow: var(--glow-cyan);
@@ -4759,14 +4884,16 @@ input[type="text"]:focus {
 
 .inspector-field input[type="checkbox"]:focus-visible,
 .inspector-toggle-row input[type="checkbox"]:focus-visible,
-.preference-toggle-row input[type="checkbox"]:focus-visible {
+.preference-toggle-row input[type="checkbox"]:focus-visible,
+.mixer-bus-toggle input[type="checkbox"]:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px rgba(36, 230, 255, 0.35), var(--glow-cyan);
 }
 
 .inspector-field input[type="checkbox"]:disabled,
 .inspector-toggle-row input[type="checkbox"]:disabled,
-.preference-toggle-row input[type="checkbox"]:disabled {
+.preference-toggle-row input[type="checkbox"]:disabled,
+.mixer-bus-toggle input[type="checkbox"]:disabled {
   opacity: 0.75;
   cursor: default;
 }
@@ -5036,7 +5163,9 @@ input[type="number"] {
 .build-tool .build-run:hover:not(:disabled),
 .managers-systems-tool .lifecycle-reload-types:hover:not(:disabled),
 .preferences-tool .preference-reset:hover:not(:disabled),
-.preferences-tool .preference-save:hover:not(:disabled) {
+.preferences-tool .preference-save:hover:not(:disabled),
+.mixer-tool .mixer-button:hover:not(:disabled),
+.mixer-tool .chip-add-effect:hover:not(:disabled) {
   --chamfer-fill: rgba(36, 230, 255, 0.22);
   filter: var(--bloom-cyan-filter);
 }
@@ -5074,7 +5203,9 @@ input[type="number"] {
 .build-tool .build-run:focus-visible,
 .managers-systems-tool .lifecycle-reload-types:focus-visible,
 .preferences-tool .preference-reset:focus-visible,
-.preferences-tool .preference-save:focus-visible {
+.preferences-tool .preference-save:focus-visible,
+.mixer-tool .mixer-button:focus-visible,
+.mixer-tool .chip-add-effect:focus-visible {
   outline: none;
   filter: var(--bloom-cyan-filter);
 }
@@ -5089,7 +5220,8 @@ input[type="number"] {
 .scripts-tool button:disabled,
 .build-tool .build-run:disabled,
 .managers-systems-tool button:disabled,
-.preferences-tool button:disabled {
+.preferences-tool button:disabled,
+.mixer-tool button:disabled {
   filter: none;
 }
 
@@ -5262,6 +5394,35 @@ input[type="number"] {
   color: var(--t2d-text-muted);
   font-family: var(--font-mono);
   font-size: 9px;
+}
+
+/* The size label doubles as the row's resize affordance (click to open the
+   inline width/height inputs); hover hints the click without shouting. */
+button.tilemap-map-size {
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+button.tilemap-map-size:hover:not(:disabled) {
+  color: var(--t2d-text-primary);
+  border-color: var(--border-muted);
+}
+
+/* Inline width/height pair opened by the size label (mirrors the rename
+   input, sized for the two-up layout with the × separator). */
+.tilemap-tool .tilemap-map-resize-input {
+  flex: 0 0 auto;
+  width: 46px;
+  min-width: 0;
+  padding: 3px 4px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background-color: var(--bg-input);
+  font-size: 11px;
 }
 
 /* Map-row glyph icons: tiny inline SVGs right after the visibility and
@@ -7542,63 +7703,152 @@ input[type="number"] {
   gap: 2px;
 }
 
-/* ---- Mixer tool (Phase 4b-2) ---- */
+/* ---- Mixer tool (Phase 4b-2, restyled to the preference-form language) ---- */
+/* Everything is scoped under .mixer-tool so the Chiptune tool keeps its legacy
+   chip-* look. Surface, glass cards, legends, diamond toggles, and the
+   chamfered toolbar buttons mirror the Preferences / Project Settings tools. */
 .mixer-tool {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   min-width: 0;
   height: 100%;
+  padding: 12px;
+  overflow: hidden;
+  background: linear-gradient(145deg, var(--t2d-surface-start), var(--t2d-surface-end));
+}
+
+.mixer-tool ::selection {
+  color: var(--t2d-canvas);
+  background: var(--t2d-cyan);
+}
+
+.mixer-tool :focus-visible {
+  outline: 1px solid var(--t2d-cyan);
+  outline-offset: 1px;
+}
+
+.mixer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  flex-wrap: wrap;
+}
+
+.mixer-path {
+  margin-right: auto;
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chamfer shape comes from the shared chamfer lists; this only adds the
+   button typography used by the preference tools. */
+.mixer-tool .mixer-button {
+  padding: 6px 12px;
+  color: var(--t2d-text-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Save gets the solid neon-cyan treatment, like "Save project settings".
+   Placed after the shared hover list so it wins for this button. */
+.mixer-tool .mixer-save {
+  --chamfer-fill: var(--neon-cyan);
+  color: var(--t2d-canvas);
+  filter: var(--bloom-cyan-filter);
+}
+
+.mixer-tool .mixer-save:hover:not(:disabled) {
+  --chamfer-fill: color-mix(in srgb, var(--neon-cyan) 82%, white);
+}
+
+.mixer-status {
+  flex: none;
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.mixer-empty {
+  margin: 0;
+  color: var(--t2d-text-muted);
+  font-size: 11px;
 }
 
 .mixer-buses {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
+  scrollbar-color: var(--border-muted) transparent;
+  scrollbar-width: thin;
+  padding-right: 2px;
 }
 
+/* One glass card per bus, with the cyan left accent used by the preference
+   panels (see .preferences-tool .preference-group). */
 .mixer-bus {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  padding: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-muted);
+  border-left: 3px solid var(--neon-cyan);
+  border-radius: 10px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 
 .mixer-bus-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-neutral);
 }
 
 .mixer-bus-index {
-  color: var(--t2d-text-muted);
-  font-size: 11px;
+  color: var(--t2d-cyan);
+  font-size: 10px;
+  font-weight: 800;
   min-width: 18px;
+  text-align: right;
 }
 
+/* Border/background/focus come from the shared input rules; this adds the
+   sizing. */
 .mixer-bus-name {
   flex: 1;
-  max-width: 220px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: 3px;
+  max-width: 260px;
   color: var(--t2d-text-primary);
   font-size: 12px;
-  padding: 2px 6px;
+  padding: 3px 8px;
 }
 
+/* Mute/Solo checkboxes get the shared diamond treatment via the checkbox
+   selector lists; only the label typography lives here. */
 .mixer-bus-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 10px;
   font-size: 11px;
-  color: var(--t2d-text-muted);
+  color: var(--t2d-text-primary);
+  cursor: pointer;
+}
+
+.mixer-bus-toggle input[type="checkbox"] {
+  margin: 0 2px;
 }
 
 .mixer-bus-remove {
@@ -7606,6 +7856,7 @@ input[type="number"] {
   border: none;
   color: var(--t2d-text-muted);
   cursor: pointer;
+  font-size: 12px;
 }
 
 .mixer-bus-remove:hover {
@@ -7615,18 +7866,107 @@ input[type="number"] {
 .mixer-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 8px;
+  font-size: 10px;
   color: var(--t2d-text-muted);
 }
 
 .mixer-row > span:first-child {
-  min-width: 92px;
+  min-width: 96px;
+}
+
+.mixer-row input[type="range"] {
+  flex: 1;
+  max-width: 240px;
+  accent-color: var(--t2d-cyan);
 }
 
 .mixer-row select {
   flex: 1;
-  max-width: 220px;
+  max-width: 240px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--t2d-text-primary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.mixer-row select:focus {
+  border-color: var(--neon-cyan);
+  box-shadow: var(--glow-cyan);
+  outline: none;
+}
+
+/* Gain / level / sidechain number fields: standard input look instead of
+   borrowing chip-number. */
+.mixer-number {
+  width: 76px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--t2d-text-primary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mixer-number:focus {
+  border-color: var(--neon-cyan);
+  box-shadow: var(--glow-cyan);
+  outline: none;
+}
+
+/* Section fieldsets: glass panels with cyan legends, matching the
+   preference-group panels. */
+.mixer-tool .chip-group {
+  border-color: var(--border-muted);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  padding: 6px 12px 12px;
+  gap: 6px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.mixer-tool .chip-group legend {
+  color: var(--t2d-cyan);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  padding: 0 6px;
+}
+
+/* Small chamfer for Add Effect / Add Send (shape from the shared lists). */
+.mixer-tool .chip-add-effect {
+  --chamfer-cut: 4px;
+  padding: 3px 10px;
+  color: var(--t2d-text-primary);
+}
+
+/* Effect slots keep their shared styles; soften the nested boxes so they sit
+   inside the glass section cards, and give the type select the standard input
+   look (it would otherwise fall back to UA styling). */
+.mixer-tool .effect-slot {
+  border-color: var(--border-neutral);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.mixer-tool .effect-slot-type {
+  padding: 2px 6px;
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--t2d-text-primary);
+  cursor: pointer;
+}
+
+.mixer-tool .effect-slot-field-input {
+  border-color: var(--border-muted);
+  border-radius: 4px;
+  padding: 2px 6px;
 }
 
 .mixer-send {
@@ -7639,14 +7979,16 @@ input[type="number"] {
   flex: 1;
 }
 
-.mixer-send-remove {
+.mixer-send-remove,
+.mixer-tool .effect-slot-remove {
   background: transparent;
   border: none;
   color: var(--t2d-text-muted);
   cursor: pointer;
 }
 
-.mixer-send-remove:hover {
+.mixer-send-remove:hover,
+.mixer-tool .effect-slot-remove:hover {
   color: var(--danger-text);
 }
 

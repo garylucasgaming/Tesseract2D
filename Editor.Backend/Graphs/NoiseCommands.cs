@@ -67,7 +67,8 @@ public static class NoiseCommands
                 "noise.save",
                 "Save Noise",
                 new[] { "name", "nodes", "edges" },
-                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged }),
+                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged },
+                writesFiles: true),
             (input, _) =>
             {
                 var request = Deserialize<SaveGraphRequest>(input);
@@ -106,7 +107,8 @@ public static class NoiseCommands
         string title,
         string[] required,
         string[] emittedEvents,
-        bool runsOnWorker = false)
+        bool runsOnWorker = false,
+        bool writesFiles = false)
         => new(
             Id: id,
             Title: title,
@@ -116,6 +118,7 @@ public static class NoiseCommands
             Permissions: new[] { "files:read", "files:write" },
             Undoable: false,
             MutatesScene: false,
+            MutatesFiles: writesFiles,
             RunsOnWorker: runsOnWorker);
 
     private static T Deserialize<T>(JsonElement input)

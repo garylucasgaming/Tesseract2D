@@ -29,7 +29,9 @@ internal static class DescribeCommand
 
         foreach (var command in entries)
         {
-            var flags = command.MutatesScene ? "mutates" : "read";
+            var flags = command.MutatesScene
+                ? "mutates"
+                : command.MutatesFiles ? "mutates-files" : "read";
             if (command.RequiresEditorMode)
             {
                 flags += " editor-mode";

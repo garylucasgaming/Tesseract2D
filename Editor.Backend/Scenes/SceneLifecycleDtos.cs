@@ -11,8 +11,9 @@ public sealed record LifecycleManagerDto(
 
 /// <summary>
 /// One registered scene system. UpdatePolicy is the engine's
-/// <c>SystemUpdatePolicy</c> enum name; Removable is false for the seven core
-/// systems the scene serializer treats as built-ins.
+/// <c>SystemUpdatePolicy</c> enum name; Removable is false for core systems
+/// (the set auto-created by SystemsManager's constructor — see
+/// EditorSceneSession.CoreSystemTypes).
 /// </summary>
 public sealed record LifecycleSystemDto(
     string Name,

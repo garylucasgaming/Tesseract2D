@@ -14,6 +14,7 @@ public sealed class ToolHeaderAndCommandContractTests
     private static readonly (string Id, string Component, string File)[] RealToolBodies =
     {
         ("assets", "AssetsBrowserTool", "AssetsBrowserTool.jsx"),
+        ("ai-setup", "AiSetupTool", "AiSetupTool.jsx"),
         ("build", "BuildTool", "BuildTool.jsx"),
         ("chiptune", "ChiptuneTool", "ChiptuneTool.jsx"),
         ("console", "ConsoleTool", "ConsoleTool.jsx"),

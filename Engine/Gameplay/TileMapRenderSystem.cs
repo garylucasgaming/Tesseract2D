@@ -1,5 +1,6 @@
 ﻿using Engine.Core.GamePlay;
 using Engine.Core.ECS;
+using Engine.Core.Runtime;
 using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -47,6 +48,12 @@ namespace Engine.Core.Gameplay
     {
         // Cache loaded textures to prevent reloading them every frame
         private readonly Dictionary<string, Texture2D> _textureCache = new Dictionary<string, Texture2D>();
+
+        // Resolved .sprsheet tileset bindings: map → (cached texture key, the
+        // sheet's own cell metrics). Metrics seed slicing for maps that bound
+        // a sheet without copying the Spr* dimensions onto the Map itself;
+        // Map's serialized fields are never mutated.
+        private readonly Dictionary<Map, (string TexturePath, TileSheetMetrics Metrics)> _sheetBindings = new();
 
         // Phase 4b smart tiling: rulesets load per map through TileRulesetSerializer
         // and are cached by absolute path + file timestamp, so editor saves pick up
@@ -100,7 +107,17 @@ namespace Engine.Core.Gameplay
             string TileSetPath,
             MapGridType GridType,
             float OriginX,
-            float OriginY);
+            float OriginY,
+            // Spritesheet binding: pitch changes must rebake even when the
+            // texture path is unchanged.
+            TileSheetMetrics SprSheet,
+            // Sheet-textured maps have no TileSetPath; the .sprsheet key then
+            // identifies the texture so swapping sheets re-bakes chunks.
+            string? SheetPath,
+            // Defense in depth: TileProperties mutations bump this stamp, so
+            // even a future in-place mutation that bypasses the Map mutators
+            // invalidates baked chunks on the next frame.
+            int TilePropertiesVersion);
 
         /// <summary>Advances the global tile-animation clock (call once per update with the scene delta).</summary>
         public void AdvanceAnimation(float deltaTime)
@@ -138,15 +155,40 @@ namespace Engine.Core.Gameplay
 
             foreach(var map in sortedMaps)
             {
-                if(string.IsNullOrEmpty(map.TileSetPath) || map.Grid == null || !map.IsEnabled)
+                // A sheet-bound map (no TileSetPath, .sprsheet key present)
+                // takes its tileset texture from the sheet asset; genuinely
+                // unbound maps still skip.
+                bool sheetTextured = string.IsNullOrEmpty(map.TileSetPath) && !string.IsNullOrWhiteSpace(map.SprSheetPath);
+                if((string.IsNullOrEmpty(map.TileSetPath) && !sheetTextured) || map.Grid == null || !map.IsEnabled)
                     continue;
 
-                Texture2D tilesetTexture = GetOrLoadTexture(cm, map.TileSetPath);
+                Texture2D tilesetTexture = sheetTextured
+                    ? GetOrLoadSheetTexture(cm, map)
+                    : GetOrLoadTexture(cm, map.TileSetPath);
                 if(tilesetTexture == null)
                     continue;
 
                 int tileSize = map.TileSize > 0 ? map.TileSize : 32;
-                int textureColumns = tilesetTexture.Width / tileSize;
+                // Spritesheet-bound maps slice by the sheet's computed cell
+                // grid (the effective column count also feeds ruleset template
+                // math); legacy maps keep uniform TileSize slicing.
+                int textureColumns;
+                var effectiveMetrics = GetEffectiveMetrics(map);
+                if (effectiveMetrics.IsSpritesheet)
+                {
+                    (textureColumns, _) = Spritesheet.ComputeGrid(
+                        effectiveMetrics.CellWidth,
+                        effectiveMetrics.CellHeight,
+                        effectiveMetrics.Spacing,
+                        effectiveMetrics.Margin,
+                        tilesetTexture.Width,
+                        tilesetTexture.Height);
+                }
+                else
+                {
+                    textureColumns = tilesetTexture.Width / tileSize;
+                }
+
                 if(textureColumns <= 0)
                     textureColumns = 1;
 
@@ -561,7 +603,7 @@ namespace Engine.Core.Gameplay
         }
 
         /// <summary>Draws a chunk's cells per-cell (budget-refusal fallback) with plain legacy semantics.</summary>
-        private static void DrawCellsLive(
+        private void DrawCellsLive(
             SpriteBatch sb,
             Map map,
             TileRuleset? ruleset,
@@ -641,7 +683,13 @@ namespace Engine.Core.Gameplay
 
         private void EnsureChunkState(Map map, TileRuleset? ruleset, int width, int height, int tileSize, float originX, float originY)
         {
-            var signature = new MapSignature(width, height, tileSize, map.TileSetPath, map.GridType, originX, originY);
+            var signature = new MapSignature(
+                width, height, tileSize, map.TileSetPath, map.GridType, originX, originY,
+                // Effective metrics: authored values, else the bound sheet's own
+                // grid (a sheet-side pitch change must rebake too).
+                GetEffectiveMetrics(map),
+                string.IsNullOrEmpty(map.TileSetPath) ? map.SprSheetPath : null,
+                map.TilePropertiesVersion);
             if (!_chunkStates.TryGetValue(map, out var state))
             {
                 state = new MapChunkState { Signature = signature, LastRuleset = ruleset };
@@ -663,11 +711,28 @@ namespace Engine.Core.Gameplay
 
         private void PruneRemovedMaps(List<Map> currentMaps)
         {
-            if (_chunkStates.Count == 0)
+            if (_chunkStates.Count == 0 && _sheetBindings.Count == 0)
                 return;
 
-            List<Map>? doomed = null;
-            foreach (var map in _chunkStates.Keys)
+            HashSet<Map>? doomed = null;
+            CollectDeadMaps(currentMaps, _chunkStates.Keys, ref doomed);
+            CollectDeadMaps(currentMaps, _sheetBindings.Keys, ref doomed);
+
+            if (doomed == null)
+                return;
+
+            foreach (var map in doomed)
+            {
+                _chunkCache.RemoveMap(map);
+                _chunkStates.Remove(map);
+                _sheetBindings.Remove(map);
+            }
+        }
+
+        // Shared dead-map scan for the per-map caches (reference-keyed).
+        private static void CollectDeadMaps(List<Map> currentMaps, ICollection<Map> tracked, ref HashSet<Map>? doomed)
+        {
+            foreach (var map in tracked)
             {
                 bool alive = false;
                 foreach (var current in currentMaps)
@@ -680,19 +745,7 @@ namespace Engine.Core.Gameplay
                 }
 
                 if (!alive)
-                {
-                    doomed ??= new List<Map>();
-                    doomed.Add(map);
-                }
-            }
-
-            if (doomed == null)
-                return;
-
-            foreach (var map in doomed)
-            {
-                _chunkCache.RemoveMap(map);
-                _chunkStates.Remove(map);
+                    (doomed ??= new HashSet<Map>()).Add(map);
             }
         }
 
@@ -741,7 +794,7 @@ namespace Engine.Core.Gameplay
         /// and draws at Origin + (x, y) * tileSize. Column-major order (x
         /// outer, y inner) as the legacy loop.
         /// </summary>
-        private static void RenderSquare(
+        private void RenderSquare(
             SpriteBatch sb,
             Map map,
             TileRuleset? ruleset,
@@ -767,7 +820,7 @@ namespace Engine.Core.Gameplay
         /// occlude upper rows. Smart tiling (Phase 4b) resolves family cells
         /// through the ruleset like the square path.
         /// </summary>
-        private static void RenderIsometric(
+        private void RenderIsometric(
             SpriteBatch sb,
             Map map,
             TileRuleset? ruleset,
@@ -800,7 +853,7 @@ namespace Engine.Core.Gameplay
         /// (template + overrides + variants); other display tiles keep the
         /// legacy slot → sheet-slot mapping.
         /// </summary>
-        private static void RenderDualGrid(
+        private void RenderDualGrid(
             SpriteBatch sb,
             Map map,
             TileRuleset? ruleset,
@@ -829,7 +882,7 @@ namespace Engine.Core.Gameplay
         /// bake — their source rect changes every animation frame). Returns the
         /// number of draws issued.
         /// </summary>
-        private static int DrawSquareCellRange(
+        private int DrawSquareCellRange(
             SpriteBatch batch,
             Map map,
             TileRuleset? ruleset,
@@ -866,7 +919,7 @@ namespace Engine.Core.Gameplay
         }
 
         /// <summary>Single square cell (inner body shared by bakes and live draws).</summary>
-        private static bool DrawSquareCell(
+        private bool DrawSquareCell(
             SpriteBatch batch,
             Map map,
             TileRuleset? ruleset,
@@ -904,7 +957,7 @@ namespace Engine.Core.Gameplay
                 tileSize);
 
             batch.Draw(tileset, destRect,
-                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns),
+                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map)),
                 Color.White);
             return true;
         }
@@ -917,7 +970,7 @@ namespace Engine.Core.Gameplay
         /// match the per-cell path exactly) and flag them via
         /// <paramref name="animatedFound"/> so the chunk re-bakes every frame.
         /// </summary>
-        private static int DrawIsometricCellRange(
+        private int DrawIsometricCellRange(
             SpriteBatch batch,
             Map map,
             TileRuleset? ruleset,
@@ -954,7 +1007,7 @@ namespace Engine.Core.Gameplay
         }
 
         /// <summary>Single isometric cell (inner body shared by bakes and live draws).</summary>
-        private static bool DrawIsoCell(
+        private bool DrawIsoCell(
             SpriteBatch batch,
             Map map,
             TileRuleset? ruleset,
@@ -993,7 +1046,7 @@ namespace Engine.Core.Gameplay
                 tileSize);
 
             batch.Draw(tileset, destRect,
-                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns),
+                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map)),
                 Color.White);
             return true;
         }
@@ -1003,7 +1056,7 @@ namespace Engine.Core.Gameplay
         /// outer, dx inner), including the slot-0 skip. Bake mode records
         /// animated display tiles into <paramref name="recordAnimated"/>.
         /// </summary>
-        private static int DrawDualDisplayRange(
+        private int DrawDualDisplayRange(
             SpriteBatch batch,
             Map map,
             TileRuleset? ruleset,
@@ -1040,7 +1093,7 @@ namespace Engine.Core.Gameplay
         }
 
         /// <summary>Single DualGrid display tile (inner body shared by bakes, overlays and live draws).</summary>
-        private static bool DrawDualDisplayCell(
+        private bool DrawDualDisplayCell(
             SpriteBatch batch,
             Map map,
             TileRuleset? ruleset,
@@ -1075,7 +1128,7 @@ namespace Engine.Core.Gameplay
                 }
 
                 batch.Draw(tileset, DualDestRect(originX, originY, dx, dy, tileSize, offsetX, offsetY),
-                    TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, familyBase, animationTime), tileSize, textureColumns),
+                    TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, familyBase, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map)),
                     Color.White);
                 return true;
             }
@@ -1103,7 +1156,7 @@ namespace Engine.Core.Gameplay
             }
 
             batch.Draw(tileset, DualDestRect(originX, originY, dx, dy, tileSize, offsetX, offsetY),
-                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, slot, animationTime), tileSize, textureColumns),
+                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, slot, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map)),
                 Color.White);
             return true;
         }
@@ -1182,26 +1235,110 @@ namespace Engine.Core.Gameplay
             if(string.IsNullOrEmpty(assetPath))
                 return null;
 
-            // MonoGame ContentManager expects just the asset name without folder paths or extensions[cite: 20]
-            string cleanPath = Path.GetFileNameWithoutExtension(assetPath);
-            var relativePath = AssetManager.GetContentRelativePath(cleanPath, AssetType.Texture);
+            // Direct key first: pass the full project-relative path through so
+            // nested textures (e.g. "kenney_pixel-platformer/Tilemap/pack")
+            // resolve to their real Content subfolder — the same way the sprite
+            // side resolves TexturePath.
+            var directPath = AssetManager.GetContentRelativePath(assetPath, AssetType.Texture);
 
-            if(_textureCache.TryGetValue(relativePath, out var cachedTexture))
+            if(_textureCache.TryGetValue(directPath, out var cachedTexture))
             {
                 return cachedTexture;
             }
 
             try
             {
-                var texture = cm.Load<Texture2D>(relativePath);
-                _textureCache[relativePath] = texture;
+                var texture = cm.Load<Texture2D>(directPath);
+                _textureCache[directPath] = texture;
+                return texture;
+            }
+            catch(Exception)
+            {
+                // A miss here falls through to the legacy stripped key below;
+                // the error is only reported once BOTH keys have failed.
+            }
+
+            // Legacy fallback: maps authored with a bare filename (or flat
+            // Content layouts) strip the subfolder, as this method always did.
+            string cleanPath = Path.GetFileNameWithoutExtension(assetPath);
+            var legacyPath = AssetManager.GetContentRelativePath(cleanPath, AssetType.Texture);
+            if(string.Equals(legacyPath, directPath, StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Error($"[TileMapRenderSystem] Failed to load tileset '{directPath}'.");
+                return null;
+            }
+
+            if(_textureCache.TryGetValue(legacyPath, out cachedTexture))
+            {
+                return cachedTexture;
+            }
+
+            try
+            {
+                var texture = cm.Load<Texture2D>(legacyPath);
+                _textureCache[legacyPath] = texture;
                 return texture;
             }
             catch(Exception ex)
             {
-                Log.Error($"[TileMapRenderSystem] Failed to load tileset '{relativePath}': {ex.Message}");
+                Log.Error($"[TileMapRenderSystem] Failed to load tileset '{directPath}' (legacy key '{legacyPath}' also missing): {ex.Message}");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Tileset texture for a sheet-bound map: loads the map's
+        /// <c>.sprsheet</c> asset, loads its texture through the same
+        /// <see cref="_textureCache"/> keys the legacy tilesets use (so the
+        /// scene-boundary sweep and release cover it), and remembers the
+        /// sheet's own cell metrics for <see cref="GetEffectiveMetrics"/>.
+        /// Returns null (logged, never throws) when the sheet or its texture
+        /// cannot load, skipping the map for this frame.
+        /// </summary>
+        private Texture2D? GetOrLoadSheetTexture(ContentManager cm, Map map)
+        {
+            if(_sheetBindings.TryGetValue(map, out var binding) &&
+               _textureCache.TryGetValue(binding.TexturePath, out var cachedTexture))
+                return cachedTexture;
+
+            // Live scene context over the static Current (host-dependent),
+            // mirroring the sprite side.
+            var sheet = Spritesheet.TryLoad(cm, map.SprSheetPath, map.ContextScene?.Context);
+            if(sheet == null)
+            {
+                Log.Error($"[TileMapRenderSystem] Failed to load tileset sheet '{map.SprSheetPath}' for map '{map.MapName}'.");
+                return null;
+            }
+
+            try
+            {
+                sheet.LoadTexture(cm);
+            }
+            catch(Exception ex)
+            {
+                Log.Error($"[TileMapRenderSystem] Failed to load tileset texture for sheet '{map.SprSheetPath}': {ex.Message}");
+                return null;
+            }
+
+            var relativePath = AssetManager.GetContentRelativePath(sheet.TexturePath, AssetType.Texture);
+            _textureCache[relativePath] = sheet.Texture;
+            _sheetBindings[map] = (relativePath, new TileSheetMetrics(sheet.CellWidth, sheet.CellHeight, sheet.Spacing, sheet.Margin));
+            return sheet.Texture;
+        }
+
+        // The map's authored metrics when set; otherwise the bound sheet's own
+        // grid (author bound a sheet but did not copy the cell dimensions).
+        // Legacy maps (no binding) get None — uniform TileSize slicing as before.
+        private TileSheetMetrics GetEffectiveMetrics(Map map)
+        {
+            var authored = map.SprSheetMetrics;
+            if(authored.IsSpritesheet)
+                return authored;
+
+            if(_sheetBindings.TryGetValue(map, out var binding) && binding.Metrics.IsSpritesheet)
+                return binding.Metrics;
+
+            return TileSheetMetrics.None;
         }
 
         // BF35: tileset keys for the scene-boundary asset sweep.

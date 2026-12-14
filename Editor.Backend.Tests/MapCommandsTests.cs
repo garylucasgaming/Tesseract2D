@@ -41,6 +41,16 @@ public sealed class MapCommandsTests
         0x00, 0x00, 0x00, 0x00,
     ];
 
+    /// <summary>Header-only 5×4 PNG for the guttered spritesheet binding tests.</summary>
+    private static readonly byte[] GutteredSheetPng =
+    [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x04,
+        0x08, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+    ];
+
     private static readonly string[] MapCommandIds =
     {
         "map.list",
@@ -54,6 +64,10 @@ public sealed class MapCommandsTests
         "map.reorder",
         "map.setEnabled",
         "map.gridType.set",
+        // M2: write the map's spritesheet/tile-database references.
+        "map.tileset.set",
+        "map.tileset.clear",
+        "map.database.set",
         // Phase 6b tilemap runtime systems: per-map collision gate.
         "map.collision.setEnabled",
         "map.paint.mode.set",
@@ -69,6 +83,11 @@ public sealed class MapCommandsTests
         "map.tile.size",
         "map.tile.type.set",
         "map.tile.value.set",
+        // Bulk tile painting: 2D raw-grid writes and uniform rect fills.
+        "map.tile.values.set",
+        "map.tile.rect.fill",
+        // One-shot satisfaction of the whole tile paint gate.
+        "tilemap.enablepaintmode",
         // Phase 4b smart tiling: the ruleset lifecycle registers through the
         // map command surface.
         "map.ruleset.get",
@@ -322,6 +341,224 @@ public sealed class MapCommandsTests
         Assert.Equal(99, map.GetGridValue(4, 5));
         Assert.Equal(TexturePath, map.TileSetPath);
         Assert.Contains(EditorEventTypes.MapTileChanged, published.Select(item => item.Type));
+    }
+
+    [Fact]
+    public async Task TilemapEnablePaintModeSatisfiesTheWholeGate()
+    {
+        using var fixture = new MapFixture();
+        using var harness = CreateHarness(fixture);
+        // Start from the gate's refused state: Translate viewport mode and a
+        // closed Tilemap tool (the harness pre-configures the opposite).
+        harness.Modes.Set(ViewportToolModes.Translate);
+        Assert.True(harness.Tools.Close(BuiltInToolIds.Tilemap));
+        Assert.False(harness.Service.EffectivePaintMode);
+
+        var enabled = await Dispatch(harness.Dispatcher, "tilemap.enablepaintmode", new { });
+
+        Assert.True(enabled.Success, enabled.Error);
+        Assert.Equal(ViewportToolModes.TilePaint, harness.Modes.Mode);
+        Assert.True(harness.Tools.IsOpen(BuiltInToolIds.Tilemap));
+        Assert.True(harness.Service.EffectivePaintMode);
+        Assert.True(enabled.Output.GetProperty("paintMode").GetBoolean());
+        Assert.Contains(EditorEventTypes.MapPaintModeChanged, harness.Published.Select(item => item.Type));
+    }
+
+    [Fact]
+    public async Task TileValuesSetWritesBulkRowsAsOneUndoEntry()
+    {
+        using var fixture = new MapFixture();
+        using var harness = CreateHarness(fixture);
+        harness.Service.UndoStackOverride = new UndoStack();
+        var enabled = await Dispatch(harness.Dispatcher, "map.paint.mode.set", new { enabled = true });
+        Assert.True(enabled.Success, enabled.Error);
+
+        var result = await Dispatch(harness.Dispatcher, "map.tile.values.set", new
+        {
+            rows = new[]
+            {
+                new[] { 7, 0, 11 },
+                new[] { 0, 7, 7 },
+            },
+            x0 = 2,
+            y0 = 3,
+        });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(4, result.Output.GetProperty("changed").GetInt32());
+        var map = harness.Session.RequireActiveScene().ActiveMap;
+        Assert.Equal(7, map.GetGridValue(2, 3));
+        Assert.Equal(0, map.GetGridValue(3, 3));
+        Assert.Equal(11, map.GetGridValue(4, 3));
+        Assert.Equal(0, map.GetGridValue(2, 4));
+        Assert.Equal(7, map.GetGridValue(3, 4));
+        Assert.Equal(7, map.GetGridValue(4, 4));
+
+        // The whole batch is ONE undo entry: a single map.undo restores every
+        // written cell.
+        var undo = await Dispatch(harness.Dispatcher, "map.undo", new { });
+        Assert.True(undo.Success, undo.Error);
+        Assert.Equal(0, map.GetGridValue(2, 3));
+        Assert.Equal(0, map.GetGridValue(3, 4));
+        Assert.Equal(0, map.GetGridValue(4, 4));
+    }
+
+    [Fact]
+    public async Task TileValuesSetRejectsOutOfBoundsWithoutPartialWrites()
+    {
+        using var fixture = new MapFixture();
+        using var harness = CreateHarness(fixture);
+        var enabled = await Dispatch(harness.Dispatcher, "map.paint.mode.set", new { enabled = true });
+        Assert.True(enabled.Success, enabled.Error);
+
+        var before = harness.Session.RequireActiveScene().ActiveMap.GetGridValue(24, 18);
+
+        var result = await Dispatch(harness.Dispatcher, "map.tile.values.set", new
+        {
+            rows = new[]
+            {
+                new[] { 7, 7 },
+                new[] { 7, 7, 7 },
+            },
+            x0 = 23,
+            y0 = 17,
+        });
+
+        Assert.False(result.Success);
+        // The error names the first offending row/cell.
+        Assert.Contains("Row 1", FailureMessage(harness.Published));
+        // Nothing was written.
+        Assert.Equal(before, harness.Session.RequireActiveScene().ActiveMap.GetGridValue(24, 18));
+    }
+
+    [Fact]
+    public async Task TileRectFillWritesUniformRectAsOneUndoEntry()
+    {
+        using var fixture = new MapFixture();
+        using var harness = CreateHarness(fixture);
+        harness.Service.UndoStackOverride = new UndoStack();
+        var enabled = await Dispatch(harness.Dispatcher, "map.paint.mode.set", new { enabled = true });
+        Assert.True(enabled.Success, enabled.Error);
+
+        var result = await Dispatch(harness.Dispatcher, "map.tile.rect.fill", new
+        {
+            x = 1,
+            y = 1,
+            width = 3,
+            height = 2,
+            value = 11,
+        });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(6, result.Output.GetProperty("changed").GetInt32());
+        var map = harness.Session.RequireActiveScene().ActiveMap;
+        for (var y = 1; y < 3; y++)
+        {
+            for (var x = 1; x < 4; x++)
+            {
+                Assert.Equal(11, map.GetGridValue(x, y));
+            }
+        }
+
+        // Outside the rect nothing changed.
+        Assert.Equal(0, map.GetGridValue(0, 1));
+        Assert.Equal(0, map.GetGridValue(4, 2));
+
+        var undo = await Dispatch(harness.Dispatcher, "map.undo", new { });
+        Assert.True(undo.Success, undo.Error);
+        Assert.Equal(0, map.GetGridValue(1, 1));
+        Assert.Equal(0, map.GetGridValue(3, 2));
+    }
+
+    [Fact]
+    public async Task TilesetSetBindsSpritesheetAndStoresCellMetrics()
+    {
+        using var fixture = new MapFixture();
+        using var harness = CreateHarness(fixture);
+
+        // Fixture assets: a 5×4 texture and a guttered .sprsheet over it —
+        // 2×2 cells with 1px spacing → 2 columns × 1 row of cells.
+        var texturesRoot = Path.Combine(fixture.RootPath, "Content", "Assets", "Textures");
+        File.WriteAllBytes(Path.Combine(texturesRoot, "sheet.png"), GutteredSheetPng);
+        var sheetsRoot = Path.Combine(fixture.RootPath, "Content", "Assets", "Spritesheets");
+        Directory.CreateDirectory(sheetsRoot);
+        SpritesheetSerializer.Save(new Spritesheet
+        {
+            Name = "TestSheet",
+            TexturePath = "Assets/Textures/sheet.png",
+            CellWidth = 2,
+            CellHeight = 2,
+            Spacing = 1,
+            Margin = 0,
+        }, Path.Combine(sheetsRoot, "TestSheet.sprsheet"));
+
+        // Bare .sprsheet asset key form.
+        var bound = await Dispatch(harness.Dispatcher, "map.tileset.set", new { mapName = "Second", tilesetPath = "TestSheet" });
+        Assert.True(bound.Success, bound.Error);
+
+        var map = harness.Session.RequireActiveScene().GetMapByName("Second")!;
+        Assert.Equal("Assets/Textures/sheet.png", map.TileSetPath);
+        Assert.Equal("Content/Assets/Spritesheets/TestSheet.sprsheet", map.SprSheetPath);
+        Assert.Equal(2, map.SprCellWidth);
+        Assert.Equal(2, map.SprCellHeight);
+        Assert.Equal(1, map.SprSpacing);
+        Assert.Equal(0, map.SprMargin);
+
+        // The mismatch (tile size 32 vs 2×2 cells) surfaces as a picker warning
+        // for the bound map (the tileset.set response carries the ACTIVE map's
+        // picker, so select Second to read its warnings).
+        var selected = await Dispatch(harness.Dispatcher, "map.select", new { mapName = "Second" });
+        Assert.True(selected.Success, selected.Error);
+        var warnings = selected.Output.GetProperty("picker").GetProperty("warnings").EnumerateArray()
+            .Select(item => item.GetString() ?? string.Empty)
+            .ToArray();
+        Assert.Contains(warnings, warning => warning.Contains("spritesheet", StringComparison.OrdinalIgnoreCase));
+
+        // Binding a plain texture afterwards clears the spritesheet binding.
+        var texture = await Dispatch(harness.Dispatcher, "map.tileset.set", new { mapName = "Second", tilesetPath = "tiles.png" });
+        Assert.True(texture.Success, texture.Error);
+        Assert.Equal("tiles.png", map.TileSetPath);
+        Assert.Equal(string.Empty, map.SprSheetPath);
+        Assert.Equal(0, map.SprCellWidth);
+    }
+
+    [Fact]
+    public async Task TilesetSetResolvesPathFormSpritesheet()
+    {
+        using var fixture = new MapFixture();
+        using var harness = CreateHarness(fixture);
+        var texturesRoot = Path.Combine(fixture.RootPath, "Content", "Assets", "Textures");
+        File.WriteAllBytes(Path.Combine(texturesRoot, "sheet.png"), GutteredSheetPng);
+        var sheetsRoot = Path.Combine(fixture.RootPath, "Content", "Assets", "Spritesheets");
+        Directory.CreateDirectory(sheetsRoot);
+        SpritesheetSerializer.Save(new Spritesheet
+        {
+            Name = "TestSheet",
+            TexturePath = "Assets/Textures/sheet.png",
+            CellWidth = 2,
+            CellHeight = 2,
+        }, Path.Combine(sheetsRoot, "TestSheet.sprsheet"));
+
+        var bound = await Dispatch(
+            harness.Dispatcher, "map.tileset.set",
+            new { mapName = "Second", tilesetPath = "Content/Assets/Spritesheets/TestSheet.sprsheet" });
+
+        Assert.True(bound.Success, bound.Error);
+        var map = harness.Session.RequireActiveScene().GetMapByName("Second")!;
+        Assert.Equal(2, map.SprCellWidth);
+        Assert.Equal(2, map.SprCellHeight);
+    }
+
+    [Fact]
+    public async Task TilesetSetReportsMissingSpritesheetInsteadOfBindingTexture()
+    {
+        using var fixture = new MapFixture();
+        using var harness = CreateHarness(fixture);
+
+        var missing = await Dispatch(harness.Dispatcher, "map.tileset.set", new { mapName = "Second", tilesetPath = "Missing.sprsheet" });
+
+        Assert.False(missing.Success);
+        Assert.Contains("Missing.sprsheet", FailureMessage(harness.Published));
     }
 
     [Fact]
@@ -717,6 +954,13 @@ public sealed class MapCommandsTests
         Assert.Contains(descriptions["map.tile.select"].Permissions, permission => permission == "map:write");
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.size"].EmittedEvents);
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.value.set"].EmittedEvents);
+        Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.values.set"].EmittedEvents);
+        Assert.True(descriptions["map.tile.values.set"].MutatesScene);
+        Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.rect.fill"].EmittedEvents);
+        Assert.True(descriptions["map.tile.rect.fill"].MutatesScene);
+        Assert.False(descriptions["tilemap.enablepaintmode"].MutatesScene);
+        Assert.Contains(EditorEventTypes.MapPaintModeChanged, descriptions["tilemap.enablepaintmode"].EmittedEvents);
+        Assert.Contains(descriptions["tilemap.enablepaintmode"].Permissions, permission => permission == "map:write");
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.type.set"].EmittedEvents);
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.custom-value.set"].EmittedEvents);
         Assert.Contains(EditorEventTypes.MapTileChanged, descriptions["map.tile.data.set"].EmittedEvents);
@@ -745,6 +989,43 @@ public sealed class MapCommandsTests
             Assert.True(descriptions[mutatingId].MutatesScene, mutatingId);
             Assert.Contains(EditorEventTypes.MapTileChanged, descriptions[mutatingId].EmittedEvents);
         }
+    }
+
+    [Fact]
+    public async Task MapCommandsDeclareInputPropertyShapes()
+    {
+        using var fixture = new MapFixture();
+        using var harness = CreateHarness(fixture);
+
+        var descriptions = (await harness.Catalog.DescribeAsync())
+            .ToDictionary(item => item.Id);
+
+        // map.resize: required core fields are typed individually.
+        var resizeProperties = descriptions["map.resize"].InputSchema.GetProperty("properties");
+        Assert.Equal("string", resizeProperties.GetProperty("mapName").GetProperty("type").GetString());
+        Assert.Equal("integer", resizeProperties.GetProperty("width").GetProperty("type").GetString());
+        Assert.Equal("integer", resizeProperties.GetProperty("height").GetProperty("type").GetString());
+
+        // map.gridType.set: the enum values the service accepts.
+        var gridType = descriptions["map.gridType.set"].InputSchema
+            .GetProperty("properties").GetProperty("gridType");
+        Assert.Equal(
+            new[] { "Square", "DualGrid", "Isometric" },
+            gridType.GetProperty("enum").EnumerateArray().Select(item => item.GetString()).ToArray());
+
+        // map.tileset.set: properties join the existing top-level description.
+        var tilesetSchema = descriptions["map.tileset.set"].InputSchema;
+        Assert.True(tilesetSchema.TryGetProperty("description", out _));
+        Assert.Equal(
+            "string",
+            tilesetSchema.GetProperty("properties").GetProperty("tilesetPath").GetProperty("type").GetString());
+
+        // map.tile.data.set: object/list-valued fields carry their own shapes.
+        var cellProperties = descriptions["map.tile.data.set"].InputSchema.GetProperty("properties");
+        Assert.Equal("boolean", cellProperties.GetProperty("hasCollider").GetProperty("type").GetString());
+        var tags = cellProperties.GetProperty("tags");
+        Assert.Equal("array", tags.GetProperty("type").GetString());
+        Assert.Equal("string", tags.GetProperty("items").GetProperty("type").GetString());
     }
 
     [Fact]

@@ -237,7 +237,7 @@ public sealed class AiCommandHost : IDisposable
                     id,
                     ok: false,
                     error: result.Error ?? "CommandFailed",
-                    message: ExtractMessage(result.Output) ?? "Command failed.");
+                    message: result.Message ?? ExtractMessage(result.Output) ?? "Command failed.");
             }
             finally
             {

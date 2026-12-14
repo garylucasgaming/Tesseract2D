@@ -634,7 +634,10 @@ public sealed class FrontendGame : Game
             Tool: controller.Tool,
             BrushSize: controller.BrushSize,
             PreviewRect: controller.PreviewRect,
-            PreviewCells: controller.PreviewCells);
+            PreviewCells: controller.PreviewCells,
+            // Bound spritesheet metrics (picker spr* fields): the ghost slices
+            // the sheet by its cell grid instead of uniform TileSize squares.
+            SprSheet: snapshot.SprSheet);
     }
 
     private void DrawPlaceholder(GameTime gameTime)

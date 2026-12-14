@@ -10,20 +10,26 @@
          TargetFramework the GetTargetFrameworks query returns only net8.0 and hosts link the
          MonoGame-typed net8.0 Engine.Core instead of the KNI build. -->
     <TargetFramework Condition=" '$(EnableKniAndroid)' != 'true' and '$(EnableKniWeb)' != 'true' ">net8.0</TargetFramework>
-    <TargetFrameworks>$(TargetFramework)</TargetFrameworks>
+    <!-- TargetFrameworks must NOT exist in default builds: Visual Studio treats ANY project
+         that has TargetFrameworks (even a single value) as cross-targeting and feeds an empty
+         TargetFramework global property into its design-time/restore evaluation. Global
+         properties beat the conditional assignment above, so TargetFramework evaluates to ''
+         -> NETSDK1013 "The TargetFramework value '' was not recognized" on F5. Only set
+         TargetFrameworks when a KNI band is actually opted in (the three conditions below). -->
     <!-- Phase 2 (docs/buildtargetimplementation.md): the android TFM is parameterized so
          Engine.Android can build the same KNI shape on a different band. Route (b) builds
          with -p:KniAndroidTfm=net11.0-android (this machine has the 11-band android packs,
          not the 8-band ones). Nothing sets KniAndroidTfm by default: desktop/CI builds are
          bit-identical to before. -->
     <KniAndroidTfm Condition=" '$(KniAndroidTfm)' == '' ">net8.0-android</KniAndroidTfm>
-    <TargetFrameworks Condition=" '$(EnableKniAndroid)' == 'true' ">$(TargetFrameworks);$(KniAndroidTfm)</TargetFrameworks>
+    <TargetFrameworks Condition=" '$(EnableKniAndroid)' == 'true' and '$(EnableKniWeb)' == 'true' ">$(KniAndroidTfm);net8.0-browser</TargetFrameworks>
+    <TargetFrameworks Condition=" '$(EnableKniAndroid)' == 'true' and '$(EnableKniWeb)' != 'true' ">$(KniAndroidTfm)</TargetFrameworks>
+    <TargetFrameworks Condition=" '$(EnableKniAndroid)' != 'true' and '$(EnableKniWeb)' == 'true' ">net8.0-browser</TargetFrameworks>
     <!-- Engine.Core's android build is pure managed code with no native payload; keep it
          RID-agnostic so app builds don't force per-RID inner builds (the Android SDK's
          default RuntimeIdentifiers would otherwise flip this to false and make the app
          demand netX.Y-android/<rid> asset targets the library restore doesn't emit). -->
     <IsRidAgnostic Condition=" '$(TargetFramework)' == '$(KniAndroidTfm)' ">true</IsRidAgnostic>
-    <TargetFrameworks Condition=" '$(EnableKniWeb)' == 'true' ">$(TargetFrameworks);net8.0-browser</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <!-- Code guards for KNI API deltas vs MonoGame 3.8 (e.g. ContentManager cache field). -->

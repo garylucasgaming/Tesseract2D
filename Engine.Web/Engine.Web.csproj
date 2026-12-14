@@ -59,6 +59,20 @@
     <ProjectReference Include="..\Engine.Gameplay\Engine.Gameplay.csproj" Condition=" '$(KniWebTfm)' == '' " />
   </ItemGroup>
 
+  <!-- Editor packaging (ProjectBuildService web target): -p:GameplayProject=<csproj>
+       pulls the USER project's gameplay assembly (Source/<Name>.Gameplay) into the
+       wasm app so TypeResolver sees the project's script types instead of only the
+       engine's Engine.Gameplay sample. The user project self-retargets to the
+       browser band through the KniWebTfm global (generator template +
+       SolutionGenerator.EnsureKniRetarget self-heal), exactly like
+       Engine.Gameplay above. Without the property the demo host builds as before. -->
+  <ItemGroup Condition=" '$(GameplayProject)' != '' and '$(KniWebTfm)' != '' ">
+    <ProjectReference Include="$(GameplayProject)" SetTargetFramework="TargetFramework=$(KniWebTfm)" />
+  </ItemGroup>
+  <ItemGroup Condition=" '$(GameplayProject)' != '' and '$(KniWebTfm)' == '' ">
+    <ProjectReference Include="$(GameplayProject)" />
+  </ItemGroup>
+
   <!-- Trimming stays OFF: TypeResolver reflects over Engine.Core + Engine.Gameplay
        types by YAML name; a trimmed wasm app would strip them. -->
   <PropertyGroup>

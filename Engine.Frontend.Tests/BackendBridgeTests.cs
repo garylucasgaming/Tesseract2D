@@ -6,6 +6,7 @@ using Editor.Backend.Session;
 using Editor.Backend.Tools;
 using Engine.Core.Utilities;
 using Engine.Frontend.Bridge;
+using Engine.Frontend.Shell;
 using Xunit;
 
 namespace Engine.Frontend.Tests;
@@ -130,6 +131,29 @@ public class BackendBridgeTests
         eventBus.Publish(new EditorEvent("ToolOpened", JsonSerializer.SerializeToElement(new { id = "inspector" }), "manual"));
 
         Assert.Empty(messages);
+    }
+
+    [Fact]
+    public async Task ResultDeliveryIsDroppedWhileTheShellWebviewGateIsClosed()
+    {
+        var eventBus = new EventBus();
+        var (dispatcher, sent) = CreateDispatcher(new CommandCatalog(), eventBus);
+        var gate = new ShellWebviewGate();
+        using var bridge = new BackendBridge(dispatcher, eventBus, sent.Add, shellGate: gate);
+
+        gate.Close();
+        await bridge.HandleAsync("{\"type\":\"command\",\"requestId\":\"req-gate\"}");
+        await bridge.WaitForIdleDeliveryAsync();
+
+        Assert.Empty(sent);
+
+        gate.Reopen();
+        await bridge.HandleAsync("{\"type\":\"command\",\"requestId\":\"req-gate-open\"}");
+        await bridge.WaitForIdleDeliveryAsync();
+
+        var envelope = Assert.Single(sent);
+        using var document = JsonDocument.Parse(envelope);
+        Assert.Equal("command-result", document.RootElement.GetProperty("type").GetString());
     }
 
     [Theory]

@@ -1,8 +1,45 @@
 const pendingCommands = new Map();
 const eventHandlers = new Set();
 const messageHandlers = new Set();
+// Host→web chunk reassembly (see Engine.Frontend/Shell/WebMessageFraming.cs):
+// oversized messages arrive as ordered "web-message-chunk" envelopes instead of
+// one huge post that can fault the native WebView2 bridge.
+const chunkBuckets = new Map();
+const MAX_CHUNK_BUCKETS = 8;
+const MAX_CHUNK_SLICES = 4096;
 let sequence = 0;
 let receiverRegistered = false;
+
+function collectChunk(envelope) {
+  const id = typeof envelope.id === 'string' ? envelope.id : '';
+  const count = envelope.n;
+  const index = envelope.i;
+  const part = envelope.part;
+  if (!id || !Number.isInteger(count) || count < 1 || count > MAX_CHUNK_SLICES
+      || !Number.isInteger(index) || index < 0 || index >= count
+      || typeof part !== 'string') {
+    return null;
+  }
+
+  let bucket = chunkBuckets.get(id);
+  if (!bucket || bucket.parts.length !== count) {
+    bucket = { parts: new Array(count), received: 0 };
+    chunkBuckets.set(id, bucket);
+    // Cap memory against a peer that never finishes a bucket.
+    while (chunkBuckets.size > MAX_CHUNK_BUCKETS) {
+      chunkBuckets.delete(chunkBuckets.keys().next().value);
+    }
+  }
+
+  if (!bucket.parts[index]) {
+    bucket.parts[index] = part;
+    bucket.received += 1;
+  }
+
+  if (bucket.received < count) return null;
+  chunkBuckets.delete(id);
+  return bucket.parts.join('');
+}
 
 function getExternal() {
   return typeof window === 'undefined' ? undefined : window.external;
@@ -23,6 +60,18 @@ function handleIncoming(raw) {
   try {
     envelope = typeof raw === 'string' ? JSON.parse(raw) : raw;
   } catch {
+    return;
+  }
+
+  // Chunked host message: buffer slices until the bucket is complete, then
+  // feed the reconstructed original JSON through the normal path below.
+  // Version-tolerant: chunks with an unknown framing version are ignored, and
+  // anything malformed falls out of collectChunk as a safe null.
+  if (envelope?.type === 'web-message-chunk') {
+    if (envelope.v === 1) {
+      const joined = collectChunk(envelope);
+      if (joined !== null) handleIncoming(joined);
+    }
     return;
   }
 

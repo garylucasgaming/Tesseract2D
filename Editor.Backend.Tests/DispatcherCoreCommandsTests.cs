@@ -19,6 +19,7 @@ internal static class DispatcherCoreCommands
         "undo.execute",
         "redo.execute",
         "project.dirty.get",
+        "editor.status",
         "command.batch",
     };
 
@@ -113,8 +114,34 @@ public sealed class DispatcherCoreCommandsTests
             "undo.execute",
             "redo.execute",
             "project.dirty.get",
+            "editor.status",
             "command.batch",
         });
+    }
+
+    /// <summary>
+    /// editor.status is the AI bridge's zero-side-effect ping (ISS-001 fix
+    /// support): it must answer without events, dirty marking, or undo pushes.
+    /// </summary>
+    [Fact]
+    public async Task EditorStatusReportsStateWithoutSideEffects()
+    {
+        var dispatcher = Build();
+
+        var result = await Dispatch(dispatcher, "editor.status", new { });
+
+        Assert.True(result.Success);
+        Assert.Empty(result.Events);
+        Assert.False(_dirtyState.IsDirty);
+        Assert.False(_undoStack.CanUndo);
+
+        var status = result.Output;
+        Assert.True(status.GetProperty("editorRunning").GetBoolean());
+        Assert.Equal(SimulationModes.Editor, status.GetProperty("simulationMode").GetString());
+        Assert.False(status.GetProperty("dirty").GetBoolean());
+        Assert.False(status.GetProperty("sceneSwapInProgress").GetBoolean());
+        Assert.True(status.GetProperty("projectOpen").ValueKind is JsonValueKind.True or JsonValueKind.False);
+        Assert.True(status.GetProperty("registeredCommands").GetInt32() > 0);
     }
 
     [Fact]

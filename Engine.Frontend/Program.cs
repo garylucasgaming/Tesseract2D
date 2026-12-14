@@ -187,7 +187,13 @@ internal static class Program
                 Console.Error.WriteLine($"[WARN] Viewport gizmo failed: {ex.Message}");
             }
         }
-        var windows = new WindowBroadcaster();
+        // Shared teardown gate for the shell webview: closed while the window
+        // is closing or its webview is reloading (editor activation, return
+        // to launcher) so message send sites drop instead of queueing into a
+        // webview whose native buffer would flush fatally inside the message
+        // loop (2026-12-14 crash).
+        var shellGate = new ShellWebviewGate();
+        var windows = new WindowBroadcaster(shellGate);
         Thread? viewportThread = null;
         LauncherWindow? launcher = null;
         ToolWindowManager? tools = null;
@@ -250,7 +256,7 @@ internal static class Program
             viewportThread.Start();
         }
 
-        using var bridge = new BackendBridge(host.Dispatcher, host.EventBus, windows.Broadcast);        var session = new EditorSessionLifetime(
+        using var bridge = new BackendBridge(host.Dispatcher, host.EventBus, windows.Broadcast, shellGate: shellGate);        var session = new EditorSessionLifetime(
             state.RequestShutdown,
             () =>
             {
@@ -319,7 +325,8 @@ internal static class Program
                         "frontend",
                         "lifecycle");
                 }
-            });
+            },
+            shellGate);
         windows.SetLauncher(launcher.SendMessage);
 
         var nativeToolClosePublisher = new NativeToolClosePublisher(host.Dispatcher);
@@ -347,7 +354,8 @@ internal static class Program
                     $"[WARN] Failed to persist tool window state for '{id}': {ex.Message}");
             }
         }, launcher.Invoke, null, () =>
-            coordinator.TryGetShellHandle(out var ownerHandle) ? ownerHandle : IntPtr.Zero);
+            coordinator.TryGetShellHandle(out var ownerHandle) ? ownerHandle : IntPtr.Zero,
+        shellGate);
         tools = manager;
         windows.SetTools(manager.Broadcast);
 
@@ -363,12 +371,49 @@ internal static class Program
         }
         catch (Exception exception)
         {
+            // Photino's message pump is already dead when this throws (a
+            // native fault flushing queued web messages inside WaitForClose,
+            // 2026-12-14). Rethrowing crashes the process before the
+            // exit-time teardown below can run — session notify, viewport
+            // thread join, tool shutdown, host dispose, child-process kill —
+            // so log the crash and fall through to that teardown instead.
+            // The exit code stays non-zero so failures remain visible.
             WriteCrashLog($"Main message pump thread {Environment.CurrentManagedThreadId}", exception);
-            throw;
+            Environment.ExitCode = 1;
+            Log.Error(
+                $"[Shell] Launcher message pump crashed: {exception.GetType().Name}: {exception.Message}",
+                "frontend",
+                "lifecycle");
         }
 
         session.OnHostRunReturned();
         viewportThread?.Join(TimeSpan.FromSeconds(2));
+
+        // Exit-time teardown, strictly ordered. The shell-close callback already
+        // ran CloseAllForShutdown on the pump thread; this pass is the safety
+        // net for exit paths that skipped it and does the post-pump direct
+        // destroy for windows the dead Photino loop can no longer close.
+        // Webviews must be gone before the process exits, spawned editor-owned
+        // child processes are killed last so nothing re-enters a torn-down host.
+        try
+        {
+            tools?.Shutdown(TimeSpan.FromSeconds(2));
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"[Shell] Tool window shutdown failed: {ex.Message}", "frontend", "lifecycle");
+        }
+
+        try
+        {
+            host.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"[Shell] Backend host dispose failed: {ex.Message}", "frontend", "lifecycle");
+        }
+
+        Editor.Backend.Processes.EditorProcessRegistry.KillAllOnExit();
     }
 
     /// <summary>

@@ -25,20 +25,13 @@ public static class BuildTargets
     public const string AndroidPlatform = "Android";
     public const string WebPlatform = "Web";
 
-    /// <summary>
-    /// Legacy manifest platform with no build target yet (the Engine.Ios stub is
-    /// retired in Phase 5). Accepted on the manifest surface so existing projects
-    /// and the settings toggle keep working; build.targets.list never offers it.
-    /// </summary>
-    public const string LegacyIosPlatform = "iOS";
-
     public static IReadOnlyList<BuildTargetDto> All { get; } = Array.AsReadOnly(new[]
     {
         new BuildTargetDto(
             DesktopGl,
             "DesktopGL",
             DesktopPlatform,
-            "Windows DesktopGL package: the generated Desktop project and gameplay assembly published under Build/desktopgl. The exe resolves the project's editor-built content and manifest by walking up to the project root, so it runs in place."),
+            "Windows DesktopGL package: the generated Desktop project and gameplay assembly published under Build/desktopgl together with the project manifest and built content, so the folder is a self-contained game build (portable to any machine)."),
         new BuildTargetDto(
             Android,
             AndroidPlatform,
@@ -55,11 +48,10 @@ public static class BuildTargets
     public static IReadOnlyList<string> ProjectPlatforms { get; } =
         All.Select(target => target.ProjectPlatform).ToArray();
 
-    /// <summary>Every platform spelling the manifest surface accepts (build-backed
-    /// platforms plus <see cref="LegacyIosPlatform"/>).</summary>
+    /// <summary>Every platform spelling the manifest surface accepts.</summary>
     public static IReadOnlyList<string> AcceptedPlatforms { get; } = new[]
     {
-        DesktopPlatform, AndroidPlatform, WebPlatform, LegacyIosPlatform,
+        DesktopPlatform, AndroidPlatform, WebPlatform,
     };
 
     public static BuildTargetDto? Find(string? id)
@@ -87,7 +79,6 @@ public static class BuildTargets
             "desktop" => DesktopPlatform,
             "android" => AndroidPlatform,
             "web" => WebPlatform,
-            "ios" => LegacyIosPlatform,
             _ => string.Empty,
         };
         return platform.Length > 0;

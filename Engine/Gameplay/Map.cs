@@ -26,6 +26,11 @@ namespace Engine.Core.GamePlay
         private Database _tileDatabase;
         private string _tileDatabaseName = string.Empty;
         private string _tileRulesetPath = string.Empty;
+        private string _sprSheetPath = string.Empty;
+        private int _sprCellWidth;
+        private int _sprCellHeight;
+        private int _sprSpacing;
+        private int _sprMargin;
         private GameScene _contextScene;
         private Vector2 _origin = Vector2.Zero;
         private Vector2 _scrollFactor = new Vector2(1f, 1f);
@@ -39,6 +44,12 @@ namespace Engine.Core.GamePlay
         private List<int> _gridFlattened = new List<int>();
 
         private Dictionary<int, int> _tileProperties = new Dictionary<int, int>();
+
+        // Render-system stamp: bumped on every TileProperties mutation (setter
+        // or mutator) so TileMapRenderSystem.MapSignature catches in-place
+        // changes that bypass the Map APIs. Not serialized — a reloaded map
+        // re-bakes from scratch anyway.
+        private int _tilePropertiesVersion;
 
         private Dictionary<int, DataComponent> _tileIndexDataDictionary = new Dictionary<int, DataComponent>();
 
@@ -156,6 +167,89 @@ namespace Engine.Core.GamePlay
             }
         }
 
+        /// <summary>
+        /// Optional spritesheet binding for the tileset: a project-relative
+        /// .sprsheet asset whose computed cell grid (cellWidth/height/spacing/
+        /// margin, serialized alongside) drives tile source rects instead of
+        /// blind uniform <see cref="TileSize"/> slicing. Empty = legacy uniform
+        /// slicing. The rendered texture itself still comes from
+        /// <see cref="TileSetPath"/>; the metrics only change how it is cut.
+        /// </summary>
+        public string SprSheetPath
+        {
+            get => _sprSheetPath ?? string.Empty;
+            set
+            {
+                var normalized = value ?? string.Empty;
+                var changed = !string.Equals(_sprSheetPath, normalized, StringComparison.Ordinal);
+                _sprSheetPath = normalized;
+                MarkAllChunksDirty();
+                if(changed)
+                    Version++;
+            }
+        }
+
+        /// <summary>Spritesheet cell width (pixels); 0 = no spritesheet binding.</summary>
+        public int SprCellWidth
+        {
+            get => _sprCellWidth;
+            set
+            {
+                var changed = _sprCellWidth != value;
+                _sprCellWidth = value;
+                MarkAllChunksDirty();
+                if(changed)
+                    Version++;
+            }
+        }
+
+        /// <summary>Spritesheet cell height (pixels); 0 = no spritesheet binding.</summary>
+        public int SprCellHeight
+        {
+            get => _sprCellHeight;
+            set
+            {
+                var changed = _sprCellHeight != value;
+                _sprCellHeight = value;
+                MarkAllChunksDirty();
+                if(changed)
+                    Version++;
+            }
+        }
+
+        /// <summary>Spritesheet spacing (pixels between cells); 0 = none.</summary>
+        public int SprSpacing
+        {
+            get => _sprSpacing;
+            set
+            {
+                var changed = _sprSpacing != value;
+                _sprSpacing = value;
+                MarkAllChunksDirty();
+                if(changed)
+                    Version++;
+            }
+        }
+
+        /// <summary>Spritesheet margin (border pixels around the grid); 0 = none.</summary>
+        public int SprMargin
+        {
+            get => _sprMargin;
+            set
+            {
+                var changed = _sprMargin != value;
+                _sprMargin = value;
+                MarkAllChunksDirty();
+                if(changed)
+                    Version++;
+            }
+        }
+
+        /// <summary>Composed spritesheet cell metrics; <see cref="TileSheetMetrics.None"/> when unbound.</summary>
+        [Browsable(false)]
+        [DatabaseIgnore]
+        public TileSheetMetrics SprSheetMetrics => new(_sprCellWidth, _sprCellHeight, _sprSpacing, _sprMargin);
+
         [Browsable(false)]
         [DatabaseIgnore]
         public Dictionary<int, int> TileProperties
@@ -164,8 +258,48 @@ namespace Engine.Core.GamePlay
             set
             {
                 _tileProperties = value;
-                MarkAllChunksDirty();
+                OnTilePropertiesChanged();
             }
+        }
+
+        /// <summary>
+        /// Render-chunk invalidation stamp for TileProperties; part of
+        /// TileMapRenderSystem.MapSignature. Read-only — mutations go through
+        /// <see cref="SetTileProperty"/>/<see cref="RemoveTileProperty"/> or the
+        /// property setter so chunks are marked dirty immediately.
+        /// </summary>
+        [Browsable(false)]
+        [DatabaseIgnore]
+        public int TilePropertiesVersion => _tilePropertiesVersion;
+
+        /// <summary>
+        /// Sets one TileProperties mapping (sheet tile index → custom int) with
+        /// render-chunk invalidation. The dictionary indexer mutates in place
+        /// and never reaches the property setter, so mapping changes made that
+        /// way would not re-bake the affected chunks.
+        /// </summary>
+        public void SetTileProperty(int key, int value)
+        {
+            _tileProperties[key] = value;
+            OnTilePropertiesChanged();
+        }
+
+        /// <summary>Removes one TileProperties mapping with render-chunk invalidation.</summary>
+        public bool RemoveTileProperty(int key)
+        {
+            var removed = _tileProperties.Remove(key);
+            if (removed)
+                OnTilePropertiesChanged();
+
+            return removed;
+        }
+
+        private void OnTilePropertiesChanged()
+        {
+            // No Version bump: TileProperties changes are render-local, not
+            // scene-content changes (mirrors the historical setter behavior).
+            MarkAllChunksDirty();
+            _tilePropertiesVersion++;
         }
         public bool IsEnabled
         {
@@ -610,7 +744,88 @@ namespace Engine.Core.GamePlay
             return TileDatabase.GetComponent(dataId);
         }
 
+        // ------------------------------------------------------------------
+        // Batch deferral: callers that mutate tile bindings in bursts (the
+        // editor's command.batch) open a deferral scope so repeated
+        // RebuildTileDataGrid calls coalesce into one flush when the scope
+        // closes. Outside a deferral scope behavior is unchanged: every call
+        // rebuilds immediately. Purely in-memory; never serialized.
+        // ------------------------------------------------------------------
+
+        private int _tileDataGridDeferDepth;
+        private bool _tileDataGridRebuildPending;
+
+        /// <summary>
+        /// Defers <see cref="RebuildTileDataGrid"/> until the returned scope is
+        /// disposed: while the scope is open, each rebuild request only marks
+        /// the grid dirty, and disposing the last nested scope flushes exactly
+        /// one rebuild when anything is pending. Dispose the scope (in a
+        /// finally) or readers inside it may observe a stale grid — data reads
+        /// can call <see cref="FlushPendingTileDataGridRebuild"/> to force the
+        /// coalesced rebuild without closing the scope.
+        /// </summary>
+        public IDisposable BeginTileDataGridRebuildDeferral()
+        {
+            _tileDataGridDeferDepth++;
+            return new TileDataGridRebuildDeferral(this);
+        }
+
+        /// <summary>
+        /// Forces one rebuild now when a deferral scope has pending work,
+        /// without closing the scope. No-op when nothing is pending.
+        /// </summary>
+        public void FlushPendingTileDataGridRebuild()
+        {
+            if(!_tileDataGridRebuildPending)
+                return;
+
+            _tileDataGridRebuildPending = false;
+            RebuildTileDataGridCore();
+        }
+
+        private void EndTileDataGridRebuildDeferral()
+        {
+            if(--_tileDataGridDeferDepth > 0)
+                return;
+
+            if(!_tileDataGridRebuildPending)
+                return;
+
+            _tileDataGridRebuildPending = false;
+            RebuildTileDataGridCore();
+        }
+
+        private sealed class TileDataGridRebuildDeferral : IDisposable
+        {
+            private Map? _map;
+
+            public TileDataGridRebuildDeferral(Map map)
+            {
+                _map = map;
+            }
+
+            public void Dispose()
+            {
+                var map = _map;
+                _map = null;
+                map?.EndTileDataGridRebuildDeferral();
+            }
+        }
+
         public void RebuildTileDataGrid()
+        {
+            // Inside a deferral scope only mark dirty; the scope flush applies
+            // the coalesced rebuild exactly once when it closes.
+            if(_tileDataGridDeferDepth > 0)
+            {
+                _tileDataGridRebuildPending = true;
+                return;
+            }
+
+            RebuildTileDataGridCore();
+        }
+
+        private void RebuildTileDataGridCore()
         {
             
 

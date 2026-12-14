@@ -92,7 +92,22 @@ public sealed record TilePickerDto(
     // Phase 3c selected row defaults (TileDataComponent fields of the row bound
     // to SelectedTileIndex); null when no row is selected or it is not a
     // TileDataComponent row.
-    TileRowDataDto? SelectedRowData = null);
+    TileRowDataDto? SelectedRowData = null,
+    // Tileset-slicing warnings: emitted when tileSize does not slice the
+    // tileset texture cleanly (trailing partial rows/columns are dropped by
+    // the renderer, and oversized sizes slice nothing), or when a bound
+    // spritesheet's metrics conflict with the map tile size. Null in legacy
+    // payloads or when the texture dimensions are unavailable.
+    IReadOnlyList<string>? Warnings = null,
+    // Optional spritesheet binding of the tileset: the project-relative
+    // .sprsheet path plus its effective cell metrics. Null/zero defaults are
+    // the legacy uniform TileSize slicing; legacy payloads without these
+    // fields stay uniform.
+    string? SprSheetPath = null,
+    int SprCellWidth = 0,
+    int SprCellHeight = 0,
+    int SprSpacing = 0,
+    int SprMargin = 0);
 
 /// <summary>Per-tile-type default data of the row bound to the selected tile index.</summary>
 public sealed record TileRowDataDto(
@@ -127,6 +142,11 @@ public sealed record MapTileValueDto(
     int X,
     int Y,
     int Value);
+
+/// <summary>Bulk tile write output: the map that was written and how many cells actually changed (unchanged cells are no-ops).</summary>
+public sealed record MapTileBulkWriteDto(
+    string MapName,
+    int Changed);
 
 /// <summary>
 /// Phase 3c: one painted cell's editable data plus the resolved tile index and

@@ -5,7 +5,7 @@
 // never leave this draft.
 
 // Build platforms the tool can toggle; mirrors ProjectManifestCommands.KnownPlatforms.
-export const PLATFORMS = ['Desktop', 'Android', 'iOS', 'Web'];
+export const PLATFORMS = ['Desktop', 'Android', 'Web'];
 
 // Read-only fields shown by the tool but never sent on save (backend-owned).
 export const READ_ONLY_FIELDS = ['lastUsedScene', 'registeredScenes'];
@@ -30,6 +30,7 @@ export function draftFromPayload(payload) {
     gizmoMode: stringField(editor.gizmoMode),
     audioMixer: stringField(source.audioMixer),
     audioSoftwareMixing: source.audioSoftwareMixing === true,
+    categoryNames: categoryNameList(source.physics?.categoryNames),
     contentRoot: stringField(content.contentRoot),
     assetsRoot: stringField(content.assetsRoot),
     scriptSourceRoot: stringField(content.scriptSourceRoot),
@@ -62,6 +63,11 @@ export function savePayloadFromDraft(draft) {
     },
     audioMixer: stringField(source.audioMixer),
     audioSoftwareMixing: source.audioSoftwareMixing === true,
+    physics: {
+      // All 31 bits are sent (empty string = unnamed → CatN fallback) so a
+      // cleared name removes the saved entry instead of keeping it.
+      categoryNames: categoryNamePayload(source.categoryNames),
+    },
     content: {
       contentRoot: stringField(source.contentRoot),
       assetsRoot: stringField(source.assetsRoot),
@@ -113,4 +119,30 @@ function optionalInt(value) {
   if (!text) return null;
   const parsed = Number(text);
   return Number.isInteger(parsed) ? parsed : null;
+}
+
+// Number of collision category bits the Aether.Physics2D Category enum exposes
+// (Cat1..Cat31). Mirrors PhysicsSettingsDto; extra entries are dropped on save.
+export const CATEGORY_BIT_COUNT = 31;
+
+// Draft-side category names: exactly 31 editable strings ('' = unnamed, the
+// inspector then shows the enum member name as fallback).
+export function categoryNameList(value) {
+  const source = Array.isArray(value) ? value : [];
+  const names = [];
+  for (let index = 0; index < CATEGORY_BIT_COUNT; index += 1) {
+    names.push(stringField(source[index]));
+  }
+  return names;
+}
+
+// Save-side payload: trimmed strings, blanks kept as '' so the backend clears
+// (Normalize maps empty entries to null → CatN fallback in the inspector).
+export function categoryNamePayload(value) {
+  const source = Array.isArray(value) ? value : [];
+  const names = [];
+  for (let index = 0; index < CATEGORY_BIT_COUNT; index += 1) {
+    names.push(stringField(source[index]).trim());
+  }
+  return names;
 }

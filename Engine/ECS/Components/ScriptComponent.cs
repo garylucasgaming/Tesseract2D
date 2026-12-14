@@ -14,6 +14,7 @@ namespace Engine.Core.ECS.Components
         private bool _isActive = false;
 
         [HideInInspector]
+        [Ignore]
         public bool hasStarted = false;
 
         public bool IsActive { 

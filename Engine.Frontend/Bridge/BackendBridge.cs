@@ -3,6 +3,7 @@ using System.Threading.Channels;
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
 using Engine.Core.Utilities;
+using Engine.Frontend.Shell;
 
 namespace Engine.Frontend.Bridge;
 
@@ -22,6 +23,7 @@ public sealed class BackendBridge : IDisposable
 
     private readonly CommandDispatcher _dispatcher;
     private readonly Action<string> _sendToWeb;
+    private readonly ShellWebviewGate? _shellGate;
     private readonly IDisposable _subscription;
     private readonly TimeProvider _timeProvider;
     private readonly object _logThrottleGate = new();
@@ -40,7 +42,8 @@ public sealed class BackendBridge : IDisposable
         CommandDispatcher dispatcher,
         EventBus eventBus,
         Action<string> sendToWeb,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ShellWebviewGate? shellGate = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(eventBus);
@@ -48,6 +51,7 @@ public sealed class BackendBridge : IDisposable
 
         _dispatcher = dispatcher;
         _sendToWeb = sendToWeb;
+        _shellGate = shellGate;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _subscription = eventBus.Subscribe(ForwardEvent);
         _deliveryWorker = Task.Run(() => DeliverAsync(_deliveryCts.Token));
@@ -68,14 +72,38 @@ public sealed class BackendBridge : IDisposable
 
         try
         {
+            if (DiagnosticSwitches.ToolDiag)
+            {
+                Engine.Core.Utilities.Log.Warning(
+                    $"[Diag] command received: requestId={requestId} command={commandId}",
+                    "frontend",
+                    "diag");
+            }
+
+            var stopwatch = DiagnosticSwitches.ToolDiag ? System.Diagnostics.Stopwatch.StartNew() : null;
             var result = await _dispatcher
                 .DispatchAsync(new CommandRequest(commandId, input, requestId), cancellationToken)
                 .ConfigureAwait(false);
             SendResult(result, requestId);
+            if (stopwatch is not null)
+            {
+                Engine.Core.Utilities.Log.Warning(
+                    $"[Diag] command completed in {stopwatch.ElapsedMilliseconds}ms success={result.Success} requestId={requestId} command={commandId}",
+                    "frontend",
+                    "diag");
+            }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             // The web message handler must never let a backend failure escape.
+            if (DiagnosticSwitches.ToolDiag)
+            {
+                Engine.Core.Utilities.Log.Warning(
+                    $"[Diag] dispatch THREW: requestId={requestId} command={commandId}: {exception.GetType().Name}: {exception.Message}",
+                    "frontend",
+                    "diag");
+            }
+
             SendResult(CommandResult.FromFailure(CommandErrors.CommandFailed, Array.Empty<EditorEvent>()), requestId);
         }
     }
@@ -299,6 +327,16 @@ public sealed class BackendBridge : IDisposable
     {
         if (_disposed)
             return;
+
+        // Teardown gate: a result or event queued to a webview being torn
+        // down is natively buffered by Photino and flushes inside its message
+        // loop where a fault is fatal (2026-12-14 crash). Drop instead of
+        // queueing — the caller gets no reply, which is moot during teardown.
+        if (_shellGate is { IsClosed: true })
+        {
+            _shellGate.LogDropped("bridge.Enqueue", item as string ?? item.GetType().Name);
+            return;
+        }
 
         if (item is string text
             && (text.Contains("\"name\":\"ToolClosed\"") || text.Contains("\"name\":\"ToolOpened\"")))

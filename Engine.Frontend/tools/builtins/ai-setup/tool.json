@@ -1,0 +1,16 @@
+{
+  "id": "ai-setup",
+  "category": "Utilities",
+  "title": "AI Setup",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "right",
+  "permissions": ["project:manage"],
+  "commands": ["ai.setup"],
+  "events": [],
+  "menu": "Window/AI Setup",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 560, "height": 420 },
+  "minWidth": 480,
+  "minHeight": 340
+}

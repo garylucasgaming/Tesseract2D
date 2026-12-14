@@ -72,7 +72,7 @@ public static class InputActionCommands
             "Add Input Action",
             "input:write",
             new[] { "name" },
-            new { name = new { type = "string" }, type = new { type = "string", enumValues = new[] { "Button", "Axis" } }, configPath = new { type = "string" } },
+            new { name = new { type = "string" }, type = new { type = "string", @enum = new[] { "Button", "Axis" } }, configPath = new { type = "string" } },
             input => service.AddAction(
                 Require(input, "name"),
                 ReadOptionalActionType(input),
@@ -102,7 +102,7 @@ public static class InputActionCommands
             "Set Input Action Type",
             "input:write",
             new[] { "name", "type" },
-            new { name = new { type = "string" }, type = new { type = "string", enumValues = new[] { "Button", "Axis" } }, configPath = new { type = "string" } },
+            new { name = new { type = "string" }, type = new { type = "string", @enum = new[] { "Button", "Axis" } }, configPath = new { type = "string" } },
             input => service.SetActionType(Require(input, "name"), ParseActionType(Require(input, "type")), ReadConfigPath(input)));
 
         RegisterCommand(
@@ -132,7 +132,12 @@ public static class InputActionCommands
             "Add Input Binding",
             "input:write",
             new[] { "actionName", "binding" },
-            new { actionName = new { type = "string" }, binding = new { type = "object" }, configPath = new { type = "string" } },
+            new
+            {
+                actionName = new { type = "string" },
+                binding = BindingSchemaShape,
+                configPath = new { type = "string" },
+            },
             input => service.AddBinding(
                 Require(input, "actionName"),
                 ReadBindingRequest(input),
@@ -144,7 +149,12 @@ public static class InputActionCommands
             "Remove Input Binding",
             "input:write",
             new[] { "actionName", "binding" },
-            new { actionName = new { type = "string" }, binding = new { type = "object" }, configPath = new { type = "string" } },
+            new
+            {
+                actionName = new { type = "string" },
+                binding = BindingSchemaShape,
+                configPath = new { type = "string" },
+            },
             input => service.RemoveBinding(
                 Require(input, "actionName"),
                 ReadBindingRequest(input),
@@ -177,6 +187,25 @@ public static class InputActionCommands
             new { },
             _ => service.Poll());
     }
+
+    /// <summary>
+    /// Inner shape of the <c>binding</c> input object shared by
+    /// <c>input.binding.add</c>/<c>input.binding.remove</c> (mirrors what
+    /// <see cref="ReadBindingRequest"/> accepts: device + code required, sign
+    /// and modifiers optional).
+    /// </summary>
+    private static readonly object BindingSchemaShape = new
+    {
+        type = "object",
+        required = new[] { "device", "code" },
+        properties = new
+        {
+            device = new { type = "string", @enum = new[] { "Keyboard", "Mouse", "Gamepad" } },
+            code = new { type = "string" },
+            sign = new { type = "number" },
+            modifiers = new { type = "array", items = new { type = "string" } },
+        },
+    };
 
     private static void RegisterCommand(
         CommandCatalog catalog,

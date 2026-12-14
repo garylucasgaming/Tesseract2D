@@ -1,6 +1,6 @@
 {
   "id": "dialogue-editor",
-  "category": "Content",
+  "category": "Graph",
   "title": "Dialogue",
   "apiVersion": 1,
   "surface": "react",

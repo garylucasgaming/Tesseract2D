@@ -1,4 +1,5 @@
 using System.Reflection;
+using Editor.Backend.Ai;
 using Editor.Backend.Builds;
 using Editor.Backend.Settings;
 using Engine.Core.Runtime;
@@ -15,12 +16,15 @@ public sealed class ProjectService
 {
     private readonly UserSettingsService _settings;
     private readonly IRecycleBinDeleter _recycleBin;
+    // Optional one-click AI setup; null keeps the legacy behavior unchanged.
+    private readonly AiSetupService? _aiSetup;
     private DateTimeOffset _lastRecentTimestamp = DateTimeOffset.MinValue;
 
-    public ProjectService(UserSettingsService settings, IRecycleBinDeleter recycleBin)
+    public ProjectService(UserSettingsService settings, IRecycleBinDeleter recycleBin, AiSetupService? aiSetup = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _recycleBin = recycleBin ?? throw new ArgumentNullException(nameof(recycleBin));
+        _aiSetup = aiSetup;
     }
 
     public async Task<ProjectInfoDto> OpenAsync(string projectRoot)
@@ -56,7 +60,8 @@ public sealed class ProjectService
     public async Task<ProjectInfoDto> CreateAsync(
         string parentDirectory,
         string projectName,
-        IReadOnlyList<string>? targetPlatforms = null)
+        IReadOnlyList<string>? targetPlatforms = null,
+        bool aiSetup = false)
     {
         ValidateProjectName(projectName);
         if (string.IsNullOrWhiteSpace(parentDirectory))
@@ -90,7 +95,38 @@ public sealed class ProjectService
             Log.Error($"[ProjectService] Solution generation failed for '{projectName}': {ex.GetType().Name}: {ex.Message}");
         }
 
-        return await OpenAsync(projectRoot).ConfigureAwait(false);
+        // One-click AI setup (aiSetup input): runs after the directory/manifest
+        // scaffolding with the doctor verification implied off. A setup failure
+        // is folded into the result DTO honestly and logged, but never fails
+        // the create itself.
+        AiSetupOutcomeDto? aiSetupOutcome = null;
+        if (aiSetup && _aiSetup is not null)
+        {
+            try
+            {
+                var setup = _aiSetup.RunSetup(projectRoot, skipDoctor: true);
+                aiSetupOutcome = new AiSetupOutcomeDto(
+                    setup.Success,
+                    setup.Success ? "AI tools are set up for this project." : setup.NextSteps,
+                    setup.FilesWritten);
+                Log.Info(
+                    $"[ProjectService] AI setup for '{projectName}': success={setup.Success} "
+                    + $"cliSource='{setup.CliSource}' cliInstalledPath='{setup.CliInstalledPath}' "
+                    + $"filesWritten={setup.FilesWritten.Count}",
+                    source: "ProjectService",
+                    category: "Ai");
+            }
+            catch (Exception ex)
+            {
+                aiSetupOutcome = new AiSetupOutcomeDto(false, ex.Message, Array.Empty<string>());
+                Log.Error(
+                    $"[ProjectService] AI setup failed for '{projectName}' (the project itself was created): "
+                    + $"{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        var info = await OpenAsync(projectRoot).ConfigureAwait(false);
+        return info with { AiSetup = aiSetupOutcome };
     }
 
     /// <summary>

@@ -1,7 +1,6 @@
 ﻿using Engine.Core.ECS.Attributes;
 using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,12 +31,6 @@ namespace Engine.Core.ECS.Components
         public int TileSize
         {
             get;set;
-        }
-
-        [AssetRef(typeof(Texture2D))]
-        public string SpritePath
-        {
-            get; set;
         }
 
         [EnumButtons]

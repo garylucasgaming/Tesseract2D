@@ -414,6 +414,23 @@ internal static class Win32Window
     }
 
     /// <summary>
+    /// Destroys a window directly, synchronously, with no message pump. Used at
+    /// editor exit for tool windows whose Photino loop is already gone and can
+    /// no longer deliver a posted WM_CLOSE; destroying the HWND tears down its
+    /// WebView2 child surface with it. Returns false for an unknown handle.
+    /// </summary>
+    public static bool DestroyWindow(IntPtr window)
+    {
+        if (!IsWindow(window))
+            return false;
+
+        return DestroyWindowImpl(window);
+    }
+
+    [DllImport("user32.dll", EntryPoint = "DestroyWindow", SetLastError = true)]
+    private static extern bool DestroyWindowImpl(IntPtr hWnd);
+
+    /// <summary>
     /// Reads the outer window rectangle (position + size) with a pure P/Invoke —
     /// no cross-thread Photino Invoke, safe during teardown.
     /// </summary>

@@ -133,6 +133,7 @@ public sealed class RulesetAnimationRequest
 internal sealed class TileRulesetToolService
 {
     private readonly EditorSceneSession _session;
+    private readonly MapSidecarAutoSave _sidecarSave;
     private TileRuleset? _working;
     private string? _workingPath; // project-relative, '/'-separated; null = no save target yet
     private string? _workingMap;  // map name the working state belongs to
@@ -140,6 +141,7 @@ internal sealed class TileRulesetToolService
     public TileRulesetToolService(EditorSceneSession session)
     {
         _session = session;
+        _sidecarSave = new MapSidecarAutoSave(session);
     }
 
     /// <summary>Reads the active map's ruleset state, binding the working state on demand.</summary>
@@ -172,6 +174,9 @@ internal sealed class TileRulesetToolService
         _workingMap = map.MapName;
         map.TileRulesetPath = relative;
         SaveToDisk();
+        // Save-on-mutation: the map's TileRulesetPath binding lives in its
+        // sidecar file, so persist the map alongside the ruleset asset.
+        _sidecarSave.Save(map);
         return State(map);
     }
 
@@ -232,6 +237,9 @@ internal sealed class TileRulesetToolService
         _working = loaded ?? new TileRuleset { RulesetName = Path.GetFileNameWithoutExtension(relative.Replace(".tilerules.yaml", string.Empty)) };
         _workingPath = relative;
         _workingMap = map.MapName;
+        // Save-on-mutation: the map's TileRulesetPath binding lives in its
+        // sidecar file (map.ruleset.set mutates the map, like map.tileset.set).
+        _sidecarSave.Save(map);
         return State(map);
     }
 

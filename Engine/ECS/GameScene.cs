@@ -162,6 +162,31 @@ namespace Engine.Core.ECS
         }
 
         /// <summary>
+        /// Resets per-run script lifecycle state: every ScriptComponent's
+        /// <c>hasStarted</c> goes back to false so the next run calls
+        /// <c>Start()</c> again (ScriptComponentSystem gates Start on the flag).
+        /// Call at a scene/host boundary — editor scene load, simulation stop —
+        /// so a lifecycle flag that leaked into a saved file (older serializer
+        /// builds wrote the field despite [HideInInspector]) or a live scene
+        /// cannot carry "already started" into the next run and silently skip
+        /// script startup. Mirrors the per-object reset in
+        /// <see cref="GameObject.OnDisable"/>/Destroy.
+        /// </summary>
+        public void ResetScriptLifecycle()
+        {
+            foreach(var entity in Entities.GetSerializableEntities())
+            {
+                foreach(var component in entity.Components.Values)
+                {
+                    if(component is ScriptComponent script && script.hasStarted)
+                    {
+                        script.hasStarted = false;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// BF35: adds every content key this scene's components, systems, and
         /// tilemap renderer currently expect to stay alive into
         /// <paramref name="keys"/>. The host's scene-boundary sweep marks these

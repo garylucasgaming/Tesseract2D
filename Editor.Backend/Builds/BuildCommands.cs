@@ -40,6 +40,10 @@ public static class BuildCommands
         // synchronous build.run below — one service owns the packaging flow.
         BuildJobCommands.Register(catalog, session, builds, eventBus);
 
+        // build.targets.list is the launcher's Create Project panel too: with no
+        // project open it still returns the full target catalog, availability
+        // decided by the toolchain probe alone. With a project open the manifest
+        // platform filter applies as before.
         catalog.Register(
             CreateMetadata(
                 "build.targets.list",
@@ -48,8 +52,12 @@ public static class BuildCommands
                 "project:read"),
             (_, _) =>
             {
-                var platforms = session.RequireProjectManifest().TargetPlatforms;
-                return Serialize(builds.ListTargets(platforms));
+                if (session.TryGetProjectManifest(out var manifest) && manifest is not null)
+                {
+                    return Serialize(builds.ListTargets(manifest.TargetPlatforms));
+                }
+
+                return Serialize(builds.ListTargets());
             });
 
         catalog.Register(

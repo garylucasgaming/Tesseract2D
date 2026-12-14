@@ -162,19 +162,45 @@ public sealed class LifecycleCommandsTests : IDisposable
         var coreRemove = await Dispatch("lifecycle.removeSystem", new { typeName = "TransformSystem" });
         Assert.False(coreRemove.Success);
 
-        // The four constructor-created non-UI core systems are equally protected;
-        // removing them would look saved but revert on reload (H1 regression).
-        var audioRemove = await Dispatch("lifecycle.removeSystem", new { typeName = "AudioSystem" });
-        Assert.False(audioRemove.Success);
+        // Every constructor-created core system is equally protected (H1
+        // regression: removing them would look saved but revert on reload).
+        // Mirrors EditorSceneSession.CoreSystemTypes; keep the two in sync.
+        string[] coreSystemNames =
+        [
+            "TransformSystem",
+            "SpriteRenderSystem",
+            "PhysicsSystem",
+            "ScriptComponentSystem",
+            "UIInputSystem",
+            "UILayoutSystem",
+            "UIRenderSystem",
+            "AudioSystem",
+            "CameraSystem",
+            "AnimationSystem",
+            "InputActionSystem",
+            "AnimTreeSystem",
+            "CharacterControllerSystem",
+            "GraphSystem",
+            "KinematicPathfindingSystem",
+            "LightingSystem",
+            "PhysicsPathfindingSystem",
+            "PlayerControllerSystem",
+            "TileMapColliderSystem",
+            "TimelineSystem",
+        ];
+        foreach (var coreName in coreSystemNames)
+        {
+            var removal = await Dispatch("lifecycle.removeSystem", new { typeName = coreName });
+            Assert.False(removal.Success, $"{coreName} must not be removable (core system).");
+        }
 
-        var cameraRemove = await Dispatch("lifecycle.removeSystem", new { typeName = "CameraSystem" });
-        Assert.False(cameraRemove.Success);
-
-        var animationRemove = await Dispatch("lifecycle.removeSystem", new { typeName = "AnimationSystem" });
-        Assert.False(animationRemove.Success);
-
-        var inputActionRemove = await Dispatch("lifecycle.removeSystem", new { typeName = "InputActionSystem" });
-        Assert.False(inputActionRemove.Success);
+        var listResult = await Dispatch("lifecycle.list", new { });
+        var snapshot = Deserialize<SceneLifecycleListDto>(listResult.Output);
+        Assert.Equal(
+            coreSystemNames.OrderBy(name => name, StringComparer.Ordinal),
+            snapshot.Systems.Where(system => !system.Removable)
+                .Select(system => system.Name)
+                .OrderBy(name => name, StringComparer.Ordinal));
     }
 
     [Fact]

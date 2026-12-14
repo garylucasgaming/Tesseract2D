@@ -370,6 +370,8 @@ namespace Engine.Core.ECS.Systems
                 }
 
                 EnsurePlayback(entry);
+                if(entry.Playback is null)
+                    continue; // Bank not ready yet (no ContentManager); retry next frame.
                 ApplySettings(entry);
 
                 // Previews must never be muted/panned by listener distance.
@@ -444,8 +446,10 @@ namespace Engine.Core.ECS.Systems
             // bypass spatialization.
             entry.PreviewActive = true;
             EnsurePlayback(entry);
+            if (entry.Playback is null)
+                return; // Bank not ready yet; the preview stays unarmed.
             ApplySettings(entry);
-            entry.Playback!.Stop();
+            entry.Playback.Stop();
             entry.Playback.Play();
         }
 
@@ -526,9 +530,11 @@ namespace Engine.Core.ECS.Systems
 
             var entry = GetOrAddEntry(component);
             EnsurePlayback(entry);
+            if (entry.Playback is null)
+                return; // Bank not ready yet; the request retries via PlayOnStart or the next event.
             ApplySettings(entry);
             entry.Started = true;
-            entry.Playback!.Stop();
+            entry.Playback.Stop();
             entry.Playback.Play();
         }
 
@@ -623,6 +629,15 @@ namespace Engine.Core.ECS.Systems
         {
             var component = entry.Component;
             if (entry.Playback is not null && entry.LoadedPath == component.SoundPath)
+                return;
+
+            // No ContentManager yet (freshly swapped host: the update can run
+            // before the first render pass wires the bank). Skip loading this
+            // frame and retry on the next Update — throwing here used to abort
+            // the whole scene update before SpriteRenderSystem could hook, and
+            // the sprite load pass then latched onto the empty hook list,
+            // silently leaving every sprite untextured after Stop.
+            if (!_bank.CanCreateInstance)
                 return;
 
             ReleasePlayback(entry);

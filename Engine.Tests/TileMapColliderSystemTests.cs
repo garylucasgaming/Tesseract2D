@@ -55,6 +55,80 @@ public class TileMapColliderSystemTests
     private static World World(GameScene scene) => scene.Physics.PhysicsSpace;
 
     [Fact]
+    public void KinematicCharacterLoopLandsOnTilemapFloor()
+    {
+        // Reproduces the aitest3 platformer setup end to end: an 18px-tile map
+        // with a painted floor row, and a CharacterController-driven player with
+        // a Dynamic physics body + box collider. The transform -> teleport ->
+        // Step -> push-out loop must hold the player on the tilemap floor
+        // instead of falling through it.
+        var context = new EngineContext { PlayState = true };
+        var scene = new GameScene(context);
+
+        var row = new TileDataComponent
+        {
+            AssetID = Guid.NewGuid(),
+            DisplayName = "Dirt",
+            TileSize = 18,
+            hasCollider = true,
+        };
+        var database = new Database
+        {
+            Name = "Tiles",
+            DatabaseType = nameof(TileDataComponent),
+        };
+        database.ComponentDatabase[row.AssetID] = row;
+
+        var map = new Map(8, 24) { MapName = "Level1", TileSize = 18 };
+        map.ContextScene = scene;
+        map.TileDatabase = database;
+        scene.SceneMaps = new BindingList<Map> { map };
+        for (var x = 0; x < 8; x++)
+            PaintSolid(map, row, x, 20); // floor row: top edge at 20 * 18 = 360px
+
+        var player = scene.Spawn("Player", 41f, 313f);
+        player.AddComponent(new PhysicsBodyComponent
+        {
+            bodyType = BodyType.Dynamic,
+            ignoreGravity = true,
+            fixedRotation = true,
+        });
+        player.AddComponent(new BoxColliderComponent
+        {
+            Size = new Microsoft.Xna.Framework.Vector2(12f, 20f),
+            Offset = new Microsoft.Xna.Framework.Vector2(6f, 4f),
+        });
+        player.AddComponent(new CharacterControllerComponent
+        {
+            UseGravity = true,
+            Gravity = 980f,
+            MaxFallSpeed = 1000f,
+        });
+
+        // FrontendGame's loop shape: a variable-delta frame Update (the
+        // CharacterController integrates velocity into the transform) plus
+        // fixed 1/60 ticks (TileMapColliderSystem attaches, PhysicsSystem
+        // teleports the body to the transform, steps, and syncs back).
+        var accumulator = 0f;
+        for (var frame = 0; frame < 240; frame++)
+        {
+            scene.Update(1f / 60f, playModeActive: true);
+            accumulator += 1f / 60f;
+            while (accumulator >= 1f / 60f)
+            {
+                scene.TickUpdate(1f / 60f, playModeActive: true);
+                accumulator -= 1f / 60f;
+            }
+        }
+
+        var transform = player.GetComponent<TransformComponent>();
+        // Collider bottom = transform.Y + Offset.Y + Height/2 = Y + 14; resting
+        // on the floor top means Y ~= 346. Falling through means Y keeps
+        // growing past the floor band (360-378px).
+        Assert.InRange(transform.WorldPosition.Y, 330f, 385f);
+    }
+
+    [Fact]
     public void DefaultGateIsEnabledAndLegacyDataFinallyCollides()
     {
         var (scene, map, row) = CreateScene();

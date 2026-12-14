@@ -63,7 +63,8 @@ public static class ProjectCommands
                 var info = Run(() => projects.CreateAsync(
                     request.ParentDirectory!,
                     request.ProjectName!,
-                    request.TargetPlatforms));
+                    request.TargetPlatforms,
+                    request.AiSetup));
                 return Serialize(info);
             });
 
@@ -183,6 +184,8 @@ public static class ProjectCommands
         public string? ProjectName { get; set; }
 
         public List<string>? TargetPlatforms { get; set; }
+
+        public bool AiSetup { get; set; }
     }
 
     private sealed class DeleteProjectRequest

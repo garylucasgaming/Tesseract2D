@@ -269,8 +269,12 @@ namespace Engine.Core.Runtime
             }
             catch(Exception ex)
             {
-                Log.Warning(
-                    $"{_options.LogPrefix} Gameplay assembly '{assemblyName}' could not be loaded; custom script types will not resolve. {ex.Message}");
+                // Error, not warning: the package boots and scenes load, but every
+                // user script component is skipped at import ("Skipped component"
+                // warnings) and the scene then saves without them — a silent data
+                // loss must be visible in the game log, not buried at warning level.
+                Log.Error(
+                    $"{_options.LogPrefix} Gameplay assembly '{assemblyName}' could not be loaded; custom script types will not resolve and script components will be dropped from scenes. {ex.Message}");
             }
         }
 

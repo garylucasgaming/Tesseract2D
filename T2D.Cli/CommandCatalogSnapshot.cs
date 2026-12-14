@@ -13,7 +13,8 @@ public sealed record CommandDescriptor(
     bool Undoable,
     bool RequiresEditorMode,
     bool Available,
-    string InputSchemaJson)
+    string InputSchemaJson,
+    bool MutatesFiles = false)
 {
     /// <summary>Whether a real handler backs this command (Tier-3 declarations are metadata-only in Alpha).</summary>
     public bool IsUsable => Available;
@@ -104,7 +105,8 @@ public sealed class CommandCatalogSnapshot
                 entry.TryGetProperty("undoable", out var undoable) && undoable.ValueKind == JsonValueKind.True,
                 entry.TryGetProperty("requiresEditorMode", out var editorMode) && editorMode.ValueKind == JsonValueKind.True,
                 entry.TryGetProperty("available", out var available) ? available.ValueKind != JsonValueKind.False : true,
-                entry.TryGetProperty("inputSchema", out var schema) && schema.ValueKind == JsonValueKind.String ? schema.GetString() ?? "{}" : "{}"));
+                entry.TryGetProperty("inputSchema", out var schema) && schema.ValueKind == JsonValueKind.String ? schema.GetString() ?? "{}" : "{}",
+                entry.TryGetProperty("mutatesFiles", out var mutatesFiles) && mutatesFiles.ValueKind == JsonValueKind.True));
         }
 
         return new CommandCatalogSnapshot(descriptors);

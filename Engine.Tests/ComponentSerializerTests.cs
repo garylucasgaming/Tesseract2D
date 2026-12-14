@@ -1,4 +1,5 @@
 using Engine.Core.ECS;
+using Engine.Core.ECS.Components;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
 using Microsoft.Xna.Framework;
@@ -134,5 +135,25 @@ public class ComponentSerializerTests
         // Null raw: matches the old ChangeType(null, T) -> null path.
         Assert.True(ComponentSerializer.ImportValue(typeof(Guid), null!, out var nullValue));
         Assert.Null(nullValue);
+    }
+
+    [Fact]
+    public void ScriptLifecycleFlagIsNotExportedAndStaleImportIsIgnored()
+    {
+        // Runtime-only lifecycle state must never reach disk: a pre-[Ignore]
+        // build persisted hasStarted:true into saved scenes, which made the
+        // next play session skip ScriptComponent.Start entirely ("already
+        // won" scenes). Export skips it...
+        var started = new ScriptComponent { hasStarted = true };
+        var exported = ComponentSerializer.ExportComponent(started);
+        Assert.False(exported.ContainsKey("hasStarted"));
+
+        // ...and a stale key left in an old file must not apply on import:
+        // the flag stays false so Start() runs again on the next play.
+        var fresh = new ScriptComponent();
+        ComponentSerializer.ImportComponent(
+            fresh,
+            new Dictionary<string, object> { ["hasStarted"] = true });
+        Assert.False(fresh.hasStarted);
     }
 }

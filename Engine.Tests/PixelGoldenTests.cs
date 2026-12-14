@@ -255,8 +255,9 @@ public sealed class PixelGoldenTests : IClassFixture<PixelGoldenTests.DeviceFixt
 
     /// <summary>
     /// Mirrors <see cref="Engine.Desktop.Host.MonoGameFrameRenderer.Render"/>:
-    /// black letterbox clear, CornflowerBlue game-area fill, then the scene's
-    /// own render passes with the same PointClamp sampler the desktop host uses.
+    /// black letterbox clear, opaque-black game-area fill (scenes here have no
+    /// authored camera), then the scene's own render passes with the same
+    /// PointClamp sampler the desktop host uses.
     /// </summary>
     private RenderTarget2D Render(GameScene scene, (int Width, int Height)? letterboxTarget)
     {
@@ -284,7 +285,7 @@ public sealed class PixelGoldenTests : IClassFixture<PixelGoldenTests.DeviceFixt
             // The fill texture must outlive this batch: SpriteBatch flushes at
             // End(), so a texture disposed here would be dead at flush time.
             var fill = _fixture.FillTexture;
-            spriteBatch.Draw(fill, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), Color.CornflowerBlue);
+            spriteBatch.Draw(fill, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), Color.Black);
 
             scene.Render(spriteBatch, content);
             var playBatchState = new SpriteBatchState { SamplerState = SamplerState.PointClamp };

@@ -32,7 +32,12 @@ public sealed record PropertyFieldDto(
     IReadOnlyList<PropertyVisibilityConditionDto>? ShowIf = null,
     PropertyReferencesDto? References = null,
     PropertyWidgetOptionsDto? WidgetOptions = null,
-    IReadOnlyList<long>? AllowedValueFlags = null);
+    IReadOnlyList<long>? AllowedValueFlags = null,
+    /// <summary>Value the member holds on a freshly constructed component,
+    /// expressed with the same token encoding as <c>property.get</c> (for
+    /// example "4,4" for a default scale). Null when no default instance could
+    /// be built or the member read failed, so agents never invent values.</summary>
+    string? DefaultValue = null);
 
 /// <summary>
 /// Numeric bounds and formatting rules mirrored from the ECS attribute set.

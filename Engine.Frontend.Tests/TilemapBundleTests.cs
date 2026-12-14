@@ -198,25 +198,30 @@ public sealed class TilemapBundleTests
     }
 
     [Fact]
-    public void TilemapSourceHasPhase3cCellDataAndTagEditors()
+    public void TilemapSourceHasPhase3cRowDataAndTagEditors()
     {
         var source = ReadTilemapSource();
         var selfSources = SliceBetween(source, "const SELF_SOURCES =", "const TEXTURE_DATA_URL_PREFIX");
 
-        // Phase 3c per-cell data editing flows through the backend journal.
-        Assert.Contains("map.tile.data.get", source, StringComparison.Ordinal);
-        Assert.Contains("map.tile.data.set", source, StringComparison.Ordinal);
+        // Phase 3c per-tile-type row defaults flow through the backend journal.
+        // The per-cell data editor was removed (painting + row defaults cover it);
+        // the backend map.tile.data.* commands remain for other callers.
         Assert.Contains("map.tile.row-data.set", source, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Cell data\"", source, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Cell tags\"", source, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Row tags\"", source, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Row has collider\"", source, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Cell has collider\"", source, StringComparison.Ordinal);
+        // Auto-push: selects/checkboxes commit on change; the tags input
+        // commits on blur/Enter — there is no Apply button.
+        Assert.Contains("onBlur={() => pushRowData({ tags: rowTags })}", source, StringComparison.Ordinal);
         // The tag palette rides the picker and feeds the datalist autocomplete.
         Assert.Contains("list=\"tile-tag-palette\"", source, StringComparison.Ordinal);
         Assert.Contains("picker?.tagPalette", source, StringComparison.Ordinal);
-        Assert.Contains("map.tile.data.set", selfSources, StringComparison.Ordinal);
         Assert.Contains("map.tile.row-data.set", selfSources, StringComparison.Ordinal);
+        // The removed per-cell editor must not resurface.
+        Assert.DoesNotContain("map.tile.data.get", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("map.tile.data.set", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("aria-label=\"Cell data\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("aria-label=\"Cell has collider\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Apply cell data", source, StringComparison.Ordinal);
         // The frozen per-cell surfaces stay absent; cells come from explicit
         // x/y inputs, not painted-grid column labels.
         Assert.DoesNotContain("<span>Cell X", source, StringComparison.Ordinal);
@@ -230,9 +235,6 @@ public sealed class TilemapBundleTests
 
         Assert.Contains("nextPicker.selectedRowData", source, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Row tile type\"", source, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Cell tile type\"", source, StringComparison.Ordinal);
-        Assert.Contains("Apply row data", source, StringComparison.Ordinal);
-        Assert.Contains("Apply cell data", source, StringComparison.Ordinal);
         // TileType is plain data (Water/Air/Grass/Stone); Phase 6 owns consumers.
         Assert.Contains("const TILE_TYPES = ['Water', 'Air', 'Grass', 'Stone']", source, StringComparison.Ordinal);
     }
@@ -494,6 +496,7 @@ public sealed class TilemapBundleTests
     private static string NormalizeQuotes(string value)
         => value.Replace('`', '"').Replace('\'', '"');
 
+    // Normalize line endings so newline-sensitive slices survive CRLF/LF churn in the JSX.
     private static string ReadTilemapSource()
         => File.ReadAllText(Path.Combine(
             RepositoryRoot,
@@ -501,7 +504,7 @@ public sealed class TilemapBundleTests
             "frontend",
             "src",
             "components",
-            "TilemapTool.jsx"));
+            "TilemapTool.jsx")).Replace("\r\n", "\n");
 
     private static string SliceBetween(string source, string start, string end)
     {

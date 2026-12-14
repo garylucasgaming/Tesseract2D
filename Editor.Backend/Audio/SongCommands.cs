@@ -45,7 +45,8 @@ public static class SongCommands
         Register(catalog, "song.save", "Save Song Asset",
             new[] { "song" }, new[] { "files:read", "files:write" },
             new[] { EditorEventTypes.ProjectFilesChanged }, false,
-            input => Serialize(new SongSavedDto(service.Save(Deserialize<SaveSongRequest>(input)))));
+            input => Serialize(new SongSavedDto(service.Save(Deserialize<SaveSongRequest>(input)))),
+            writesFiles: true);
 
         Register(catalog, "song.preview", "Preview Song",
             Array.Empty<string>(), new[] { "scene:read" }, Array.Empty<string>(), false,
@@ -60,7 +61,8 @@ public static class SongCommands
         Register(catalog, "song.export", "Export Song To Wav",
             Array.Empty<string>(), new[] { "files:read", "files:write" },
             new[] { EditorEventTypes.ProjectFilesChanged }, true,
-            input => Serialize(service.Export(Deserialize<ExportSongRequest>(input))));
+            input => Serialize(service.Export(Deserialize<ExportSongRequest>(input))),
+            writesFiles: true);
     }
 
     private static void Register(
@@ -71,7 +73,8 @@ public static class SongCommands
         string[] permissions,
         string[] emittedEvents,
         bool runsOnWorker,
-        Func<JsonElement, JsonElement> execute)
+        Func<JsonElement, JsonElement> execute,
+        bool writesFiles = false)
         => catalog.Register(
             new CommandMetadata(
                 Id: id,
@@ -82,6 +85,7 @@ public static class SongCommands
                 Permissions: permissions,
                 Undoable: false,
                 MutatesScene: false,
+                MutatesFiles: writesFiles,
                 RunsOnWorker: runsOnWorker),
             (input, _) => execute(input));
 

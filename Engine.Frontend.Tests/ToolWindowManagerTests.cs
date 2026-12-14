@@ -98,6 +98,79 @@ public class ToolWindowManagerTests
     }
 
     [Fact]
+    public void BroadcastDropsMessagesWhileTheShellWebviewGateIsClosed()
+    {
+        var posted = new List<Action>();
+        var factory = new FakeToolWindowFactory { WaitForCloseReturnsImmediately = true };
+        var gate = new ShellWebviewGate();
+        using var bridge = CreateBridge();
+        var manager = new ToolWindowManager(
+            new ShellOptions("Tesseract2D", new Point(0, 0), new Size(1, 1), @"D:\T2D\wwwroot\index.html"),
+            bridge,
+            (_, _, _) => { },
+            posted.Add,
+            factory,
+            shellGate: gate);
+
+        manager.Open(CreateWindow());
+        var start = Assert.Single(posted);
+        start();
+
+        var native = Assert.Single(factory.Created);
+        native.DeliverMessage("""
+        {"type":"command","requestId":"req-tool","id":"missing.command","input":{}}
+        """);
+
+        gate.Close();
+        manager.Broadcast("{\"type\":\"probe\"}");
+        Assert.Empty(native.Messages);
+
+        gate.Reopen();
+        manager.Broadcast("{\"type\":\"probe\"}");
+
+        Assert.Contains("{\"type\":\"probe\"}", native.Messages);
+    }
+
+    [Fact]
+    public void BroadcastLogsSkippedWindowsWhenToolDiagEnabled()
+    {
+        var posted = new List<Action>();
+        var factory = new FakeToolWindowFactory();
+        using var bridge = CreateBridge();
+        var manager = new ToolWindowManager(
+            new ShellOptions("Tesseract2D", new Point(0, 0), new Size(1, 1), @"D:\T2D\wwwroot\index.html"),
+            bridge,
+            (_, _, _) => { },
+            posted.Add,
+            factory);
+
+        // The posted start action never runs, so the pending open has no native
+        // window and the broadcast must skip it (and, with ToolDiag on, log it).
+        manager.Open(CreateWindow());
+        Assert.Single(posted);
+
+        var previous = Environment.GetEnvironmentVariable("TESSERACT2D_TOOL_DIAG");
+        var entries = new ConcurrentQueue<LogEntry>();
+        void Handler(LogEntry entry) => entries.Enqueue(entry);
+        Log.OnLogEntry += Handler;
+        try
+        {
+            Environment.SetEnvironmentVariable("TESSERACT2D_TOOL_DIAG", "1");
+            manager.Broadcast("{\"type\":\"probe\"}");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TESSERACT2D_TOOL_DIAG", previous);
+            Log.OnLogEntry -= Handler;
+        }
+
+        var entry = Assert.Single(entries, logged => logged.Message.StartsWith("[Diag] broadcast skipped", StringComparison.Ordinal));
+        Assert.Equal("frontend", entry.Source);
+        Assert.Equal("diag", entry.Category);
+        Assert.Contains("hierarchy", entry.Message);
+    }
+
+    [Fact]
     public async Task CompleteOnCloseCallbackRunsWhenNativeCloseDoesNotSignalClosingHandler()
     {
         var posted = new List<Action>();

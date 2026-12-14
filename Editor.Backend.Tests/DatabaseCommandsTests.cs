@@ -134,6 +134,27 @@ public sealed class DatabaseCommandsTests
     }
 
     [Fact]
+    public async Task DatabaseRowAddAutoSavesTheBoundDatabaseAsset()
+    {
+        using var fixture = new DatabaseFixture();
+        var (dispatcher, _, _) = CreateDispatcher(fixture);
+
+        var result = await Dispatch(dispatcher, "database.row.add", new { databaseName = DatabaseName });
+
+        Assert.True(result.Success, result.Error);
+        // Row mutations must reach the bound asset on disk without an explicit
+        // database.save, or a later scene.activate (which reloads from disk)
+        // would discard them.
+        var absolutePath = Path.Combine(fixture.DatabasesRoot, $"{DatabaseName}.database");
+        var reloaded = DatabaseSerializer.LoadDatabase(absolutePath, strict: true);
+        Assert.NotNull(reloaded);
+        Assert.Equal(2, reloaded!.ComponentDatabase.Count);
+        Assert.Contains(
+            reloaded.ComponentDatabase.Values,
+            row => row.DisplayName == $"New {nameof(DatabaseCommandsFixtureComponent)} Entry");
+    }
+
+    [Fact]
     public async Task DatabaseRowSetEditsOnlyExposedFieldsAndPreservesIdentity()
     {
         using var fixture = new DatabaseFixture();

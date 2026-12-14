@@ -151,10 +151,12 @@ export default function AssetsBrowserTool() {
         setPreview(null);
       }
       setError('');
+      return true;
     } catch (failure) {
       if (mountedRef.current && request === requestRef.current) {
         setError(failureMessage(failure, 'Failed to list project assets.'));
       }
+      return false;
     } finally {
       if (mountedRef.current && request === requestRef.current) setBusy(false);
     }
@@ -271,7 +273,12 @@ export default function AssetsBrowserTool() {
       refresh();
     });
 
-    refresh('');
+    // Open inside the project's Content folder by default (the content root in
+    // ProjectLayout defaults); projects whose manifest overrides the content
+    // root, or with no Content folder yet, fall back to the project root.
+    void refresh('Content').then((listed) => {
+      if (!listed && mountedRef.current) void refresh('');
+    });
 
     // The tool window may have been opened BY a navigation request; that event
     // was published before this webview mounted, so it was missed. Consume any

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
+import { buildTilesetOptions, tilesetBindingValue } from '../tilesetBinding.js';
 
 const REFRESH_EVENTS = new Set(['MapTileChanged', 'MapPaintModeChanged']);
 const SELF_SOURCES = new Set([
@@ -19,9 +20,8 @@ const SELF_SOURCES = new Set([
   'map.paint.mode.set',
   'map.tool.set',
   'map.tool.brush',
-  // Phase 3c per-cell/row data writes: their outputs are read directly, so
-  // their own MapTileChanged events must not re-trigger a refresh.
-  'map.tile.data.set',
+  // Phase 3c row data write: its output is read directly, so its own
+  // MapTileChanged event must not re-trigger a refresh.
   'map.tile.row-data.set',
   // Phase 4b ruleset lifecycle: outputs are read directly as well.
   'map.ruleset.create',
@@ -36,6 +36,9 @@ const SELF_SOURCES = new Set([
   // Phase 5 tile animations: outputs are read directly too.
   'map.ruleset.animation.set',
   'map.ruleset.animation.remove',
+  // Tileset binding: the returned list DTO is consumed by refresh() directly.
+  'map.tileset.set',
+  'map.tileset.clear',
 ]);
 const TEXTURE_DATA_URL_PREFIX = 'data:image/png;base64,';
 
@@ -184,27 +187,25 @@ export default function TilemapTool() {
   const [mapName, setMapName] = useState('');
   const [renameTarget, setRenameTarget] = useState(null);
   const [renameValue, setRenameValue] = useState('');
+  // Inline map-row resize editor: the row's WxH label opens width/height
+  // inputs (same pattern as rename) that commit through the backend's
+  // existing map.resize command.
+  const [resizeTarget, setResizeTarget] = useState(null);
+  const [resizeWidth, setResizeWidth] = useState(0);
+  const [resizeHeight, setResizeHeight] = useState(0);
   const [tileSize, setTileSize] = useState(32);
   const [scale, setScale] = useState(1);
   const [gridType, setGridType] = useState('Square');
   const [selectedTileIndex, setSelectedTileIndex] = useState(-1);
   const [selectedRowId, setSelectedRowId] = useState('');
   const [value, setValue] = useState(0);
-  // Phase 3c per-tile-type row defaults (the selected tile's database row) and
-  // per-cell data editing state.
+  // Auto-commit for the tile value input: the last host-round-tripped value
+  // is remembered so a re-sync echo never re-triggers the debounced push.
+  const lastPushedValueRef = useRef(0);
+  // Phase 3c per-tile-type row defaults (the selected tile's database row).
   const [rowTileType, setRowTileType] = useState('Stone');
   const [rowHasCollider, setRowHasCollider] = useState(false);
   const [rowTags, setRowTags] = useState('');
-  const [cellX, setCellX] = useState(0);
-  const [cellY, setCellY] = useState(0);
-  const [cellData, setCellData] = useState(null);
-  const [cellTileType, setCellTileType] = useState('Stone');
-  const [cellHasCollider, setCellHasCollider] = useState(false);
-  const [cellTags, setCellTags] = useState('');
-  // Phase 6b per-cell GameEvent (target id + component + method halves).
-  const [cellEventTargetId, setCellEventTargetId] = useState('');
-  const [cellEventComponent, setCellEventComponent] = useState('');
-  const [cellEventMethod, setCellEventMethod] = useState('');
   const [paintMode, setPaintMode] = useState(false);
   const [tool, setTool] = useState('brush');
   const [brushSize, setBrushSize] = useState(1);
@@ -247,14 +248,22 @@ export default function TilemapTool() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Presentation-only: collapsible section chevron headers. Maps + tile value
-  // start open; animation / cell data / smart tiling start collapsed and are
-  // revealed when their active context appears (effects below).
+  // start open; animation / smart tiling start collapsed and are revealed when
+  // their active context appears (effects below).
   const [openMaps, setOpenMaps] = useState(true);
   const [openTileValue, setOpenTileValue] = useState(true);
   const [openAnimation, setOpenAnimation] = useState(false);
-  const [openCellData, setOpenCellData] = useState(false);
   const [openSmartTiling, setOpenSmartTiling] = useState(false);
+  // Tileset binding editor: project-wide option lists (loaded once per tool
+  // mount). The displayed binding derives from the picker DTO (source of
+  // truth); there is no persistent local selection state.
+  const [sheetOptions, setSheetOptions] = useState([]);
+  const [textureOptions, setTextureOptions] = useState([]);
   const mountedRef = useRef(true);
+  // The tool's edit target: chooseMap writes it ahead of the backend round-trip
+  // so a concurrent refresh (tile-changed during paint) cannot snap the radio
+  // back to the stale active map while a switch is in flight.
+  const mapNameRef = useRef('');
   const tileSizeRef = useRef(tileSize);
   const scaleRef = useRef(scale);
 
@@ -283,7 +292,11 @@ export default function TilemapTool() {
         : numberValue(nextPicker.selectedTileIndex, -1);
       setSelectedTileIndex(nextTileIndex);
       setSelectedRowId(nextPicker.selectedRowId ?? '');
-      setValue(numberValue(nextPicker.values?.[nextTileIndex], nextTileIndex));
+      // Host round-trip: record the authoritative value first so the
+      // debounce effect treats the echo as a no-op instead of a fresh edit.
+      const nextValue = numberValue(nextPicker.values?.[nextTileIndex], nextTileIndex);
+      lastPushedValueRef.current = nextValue;
+      setValue(nextValue);
       // Phase 3c: prefill the per-tile-type editor from the selected row's
       // TileDataComponent defaults; absent payloads keep the current inputs.
       const rowData = nextPicker.selectedRowData ?? null;
@@ -311,12 +324,17 @@ export default function TilemapTool() {
     if (!mountedRef.current) return maps;
 
     setList(maps);
-    readPicker(maps);
-    const name = preferredMap || maps?.activeMapName || maps?.maps?.[0]?.name || '';
+    const name = preferredMap || mapNameRef.current || maps?.activeMapName || maps?.maps?.[0]?.name || '';
     setMapName(name);
-    if (name) {
+    mapNameRef.current = name;
+    readPicker(maps);
+    // map.list already carries the full picker DTO, so map.select is only
+    // needed when the backend's active map actually differs from the edit
+    // target shown here. Re-issuing it on every tile-changed refresh reset
+    // backend paint state mid-stroke and fought an in-flight map switch.
+    if (name && name !== maps?.activeMapName) {
       const selected = await sendCommand('map.select', { mapName: name });
-      readPicker(selected);
+      if (mountedRef.current) readPicker(selected);
     }
     return maps;
   }, [readPicker]);
@@ -363,6 +381,48 @@ export default function TilemapTool() {
     }
   }, []);
 
+  // Tileset binding options: spritesheet.list gives the project's .sprsheet
+  // assets (path/name/error), spritesheet.textures the texture asset keys.
+  // Both are project-wide and cheap enough to load once per tool mount; the
+  // tool component remounts on every tool switch, which re-loads them.
+  const loadTilesetOptions = useCallback(async () => {
+    const [sheets, textures] = await Promise.all([
+      sendCommand('spritesheet.list'),
+      sendCommand('spritesheet.textures').catch(() => null),
+    ]);
+    if (!mountedRef.current) return;
+    setSheetOptions(Array.isArray(sheets?.sheets) ? sheets.sheets : []);
+    setTextureOptions(Array.isArray(textures?.keys) ? textures.keys : []);
+  }, []);
+
+  useEffect(() => {
+    loadTilesetOptions().catch((failure) => {
+      if (mountedRef.current) setError(failureMessage(failure, 'Failed to load tileset options.'));
+    });
+  }, [loadTilesetOptions]);
+
+  // Tileset binding commits on change, like an inspector asset dropdown: the
+  // picker DTO is the source of truth for the displayed binding, the None
+  // option sends map.tileset.clear, and the select is disabled while a
+  // request is in flight so a rapid second change cannot race. On error
+  // nothing refreshes, so the select keeps showing the old binding.
+  const changeTileset = useCallback((nextValue) => {
+    if (!mapName || nextValue === tilesetBindingValue(picker)) return;
+    run(async () => {
+      if (nextValue) {
+        // The backend's sidecar save IS the serialization write.
+        await sendCommand('map.tileset.set', { mapName, tilesetPath: nextValue });
+      } else {
+        await sendCommand('map.tileset.clear', { mapName });
+      }
+      // refresh() re-reads the picker so the displayed binding follows the
+      // backend's source of truth (also picks up external changes).
+      await refresh(mapName);
+    }, nextValue
+      ? `Failed to bind tileset '${nextValue}'.`
+      : `Failed to unbind the tileset from map '${mapName}'.`);
+  }, [mapName, picker, refresh, run]);
+
   // Phase 5: seed the animation editor from the selected sheet tile's
   // committed ruleset animation whenever the selection or ruleset refreshes.
   // While the frames pick mode is armed the pending list is user-authored
@@ -399,18 +459,17 @@ export default function TilemapTool() {
     if (pickMode === 'frames') setOpenAnimation(true);
   }, [pickMode]);
   useEffect(() => {
-    if (cellData) setOpenCellData(true);
-  }, [cellData]);
-  useEffect(() => {
     if (pickMode === 'region' || pickMode === 'variant' || (ruleset && familyValue >= 0)) {
       setOpenSmartTiling(true);
     }
   }, [familyValue, pickMode, ruleset]);
 
   const chooseMap = useCallback((name) => {
+    mapNameRef.current = name;
     setMapName(name);
     run(async () => {
       const selected = await sendCommand('map.setActive', { mapName: name });
+      mapNameRef.current = name;
       readPicker(selected);
     }, `Failed to select map '${name}'.`);
   }, [readPicker, run]);
@@ -465,6 +524,7 @@ export default function TilemapTool() {
   }, [refresh, run]);
 
   const startRename = useCallback((map) => {
+    setResizeTarget(null);
     setRenameTarget(map.name);
     setRenameValue(map.name);
   }, []);
@@ -482,6 +542,35 @@ export default function TilemapTool() {
   const cancelRename = useCallback(() => {
     setRenameTarget(null);
     setRenameValue('');
+  }, []);
+
+  const startResize = useCallback((map) => {
+    setRenameTarget(null);
+    setResizeTarget(map.name);
+    setResizeWidth(map.width);
+    setResizeHeight(map.height);
+  }, []);
+
+  // map.resize validates width/height > 0 on the backend (MapToolService.Resize);
+  // failures surface through run's error state.
+  const commitResize = useCallback(() => {
+    const target = resizeTarget;
+    if (!target) return;
+    run(async () => {
+      await sendCommand('map.resize', {
+        mapName: target,
+        width: Math.round(numberValue(resizeWidth, 0)),
+        height: Math.round(numberValue(resizeHeight, 0)),
+      });
+      setResizeTarget(null);
+      await refresh();
+    }, `Failed to resize map '${target}'.`);
+  }, [refresh, resizeHeight, resizeTarget, resizeWidth, run]);
+
+  const cancelResize = useCallback(() => {
+    setResizeTarget(null);
+    setResizeWidth(0);
+    setResizeHeight(0);
   }, []);
 
   const applySize = useCallback(() => {
@@ -524,67 +613,51 @@ export default function TilemapTool() {
     }, 'Failed to set the tile custom value.');
   }, [readPicker, run, selectedTileIndex, value]);
 
+  // Auto-commit: the tile value input has no button; each edit schedules a
+  // debounced push (~300ms after the last keystroke). A host re-sync records
+  // its value in lastPushedValueRef first, so the round-trip echo of our own
+  // commit skips this effect instead of scheduling a redundant push.
+  useEffect(() => {
+    const next = numberValue(value, 0);
+    if (lastPushedValueRef.current === next) {
+      return undefined;
+    }
+    const timer = setTimeout(() => commitTileValue(), 300);
+    return () => clearTimeout(timer);
+  }, [commitTileValue, value]);
+
   // Phase 3c: writes the selected tile-type's database row defaults (tile
   // type, hasCollider, default tags). Painted cells of the type re-stamp.
-  const commitRowData = useCallback(() => {
-    if (selectedTileIndex < 0) {
-      setError('Select a tile before editing its data defaults.');
+  // Auto-push: selects/checkboxes commit on change; the tags text input
+  // commits on blur/Enter so keystrokes don't spam the database.
+  const lastRowDataRef = useRef(null);
+  const pushRowData = useCallback((patch) => {
+    if (selectedTileIndex < 0 || !selectedRowId) {
       return;
     }
+    const next = {
+      tileType: patch.tileType ?? rowTileType,
+      hasCollider: patch.hasCollider ?? rowHasCollider,
+      tags: patch.tags ?? rowTags,
+    };
+    const last = lastRowDataRef.current;
+    if (last
+      && last.tileType === next.tileType
+      && last.hasCollider === next.hasCollider
+      && last.tags === next.tags) {
+      return;
+    }
+    lastRowDataRef.current = next;
     run(async () => {
       const dto = await sendCommand('map.tile.row-data.set', {
         tileIndex: selectedTileIndex,
-        tileType: rowTileType,
-        hasCollider: rowHasCollider,
-        tags: splitTags(rowTags),
+        tileType: next.tileType,
+        hasCollider: next.hasCollider,
+        tags: splitTags(next.tags),
       });
       readPicker(dto);
     }, 'Failed to set the tile data defaults.');
-  }, [readPicker, rowHasCollider, rowTags, rowTileType, run, selectedTileIndex]);
-
-  // Phase 3c: reads one painted cell's data into the per-cell editor.
-  const loadCellData = useCallback(() => {
-    run(async () => {
-      const dto = await sendCommand('map.tile.data.get', {
-        x: numberValue(cellX, 0),
-        y: numberValue(cellY, 0),
-      });
-      setCellData(dto);
-      setCellTileType(typeof dto.tileType === 'string' && dto.tileType ? dto.tileType : 'Stone');
-      setCellHasCollider(dto.hasCollider === true);
-      setCellTags(Array.isArray(dto.tags) ? dto.tags.join(', ') : '');
-      setCellEventTargetId(typeof dto.tileEventTargetId === 'string' ? dto.tileEventTargetId : '');
-      setCellEventComponent(typeof dto.tileEventComponentType === 'string' ? dto.tileEventComponentType : '');
-      setCellEventMethod(typeof dto.tileEventMethod === 'string' ? dto.tileEventMethod : '');
-      if (dto.hasData !== true) {
-        setError(`Cell (${dto.x}, ${dto.y}) is empty. Paint a tile there first.`);
-      }
-    }, 'Failed to read the cell data.');
-  }, [cellX, cellY, run]);
-
-  // Phase 3c: writes the per-cell editor back through the backend journal
-  // (undo restores the previous tags/hasCollider/type). Unknown tags register
-  // in the tile database palette. Phase 6b: the GameEvent triple travels with
-  // the same journal entry.
-  const applyCellData = useCallback(() => {
-    if (!cellData) {
-      setError('Load a painted cell before editing its data.');
-      return;
-    }
-    run(async () => {
-      const dto = await sendCommand('map.tile.data.set', {
-        x: cellData.x,
-        y: cellData.y,
-        tileType: cellTileType,
-        hasCollider: cellHasCollider,
-        tags: splitTags(cellTags),
-        tileEventTargetId: cellEventTargetId,
-        tileEventComponentType: cellEventComponent,
-        tileEventMethod: cellEventMethod,
-      });
-      setCellData(dto);
-    }, 'Failed to apply the cell data.');
-  }, [cellData, cellEventComponent, cellEventMethod, cellEventTargetId, cellHasCollider, cellTags, cellTileType, run]);
+  }, [readPicker, rowHasCollider, rowTags, rowTileType, run, selectedRowId, selectedTileIndex]);
 
   const togglePaintMode = useCallback(() => {
     run(async () => {
@@ -730,11 +803,67 @@ export default function TilemapTool() {
   // Derived sheet geometry: needed by beginSheetPick below (its dependency
   // array evaluates during render, before the tool body's later consts).
   const tileSizePixels = Math.max(1, numberValue(tileSize, 32));
+  // Tileset dropdown: grouped options plus the current binding read straight
+  // from the picker DTO.
+  const tilesetOptions = buildTilesetOptions(sheetOptions, textureOptions);
+  const tilesetBoundValue = tilesetBindingValue(picker);
   const cellPixels = Math.max(1, numberValue(picker?.cellPixels, tileSizePixels * numberValue(scale, 1)));
   const textureWidth = numberValue(picker?.textureWidth, 0);
   const textureHeight = numberValue(picker?.textureHeight, 0);
-  const sheetColumns = textureWidth > 0 ? Math.max(1, Math.floor(textureWidth / tileSizePixels)) : 8;
-  const sheetRows = textureHeight > 0 ? Math.max(1, Math.floor(textureHeight / tileSizePixels)) : 4;
+  // Optional spritesheet binding (picker spr* metrics): slice previews by the
+  // sheet's cell grid (pitch = cell + spacing, honoring margin) instead of
+  // uniform tileSize squares — same math as Engine's TileDisplayResolver.
+  // Legacy payloads without these fields keep the uniform slicing.
+  const sprCellWidth = numberValue(picker?.sprCellWidth, 0);
+  const sprCellHeight = numberValue(picker?.sprCellHeight, 0);
+  const sprSpacing = numberValue(picker?.sprSpacing, 0);
+  const sprMargin = numberValue(picker?.sprMargin, 0);
+  const sprBound = sprCellWidth > 0 && sprCellHeight > 0 && textureWidth > 0 && textureHeight > 0;
+  const sprPitchX = sprCellWidth + sprSpacing;
+  const sprPitchY = sprCellHeight + sprSpacing;
+  const sprColumns = sprBound
+    ? Math.max(0, Math.floor((textureWidth - 2 * sprMargin + sprSpacing) / sprPitchX))
+    : 0;
+  const sprRows = sprBound
+    ? Math.max(0, Math.floor((textureHeight - 2 * sprMargin + sprSpacing) / sprPitchY))
+    : 0;
+  const sheetColumns = sprBound && sprColumns > 0
+    ? sprColumns
+    : (textureWidth > 0 ? Math.max(1, Math.floor(textureWidth / tileSizePixels)) : 8);
+  const sheetRows = sprBound && sprRows > 0
+    ? sprRows
+    : (textureHeight > 0 ? Math.max(1, Math.floor(textureHeight / tileSizePixels)) : 4);
+
+  // Display box of one sheet cell at a given per-tile pixel size: uniform
+  // tileSize squares without a binding, the sheet's cell dimensions (scaled by
+  // the same zoom) when a spritesheet binding is present.
+  const sheetCellBox = (perTilePixels) => {
+    if (!sprBound) {
+      return { width: perTilePixels, height: perTilePixels };
+    }
+
+    const zoom = perTilePixels / tileSizePixels;
+    return { width: sprCellWidth * zoom, height: sprCellHeight * zoom };
+  };
+
+  // Background geometry that shows one sheet cell at a given per-tile pixel
+  // size. Legacy payloads slice uniformly (sheetColumns × perTile squares,
+  // unchanged); a bound spritesheet scales the whole texture and offsets by
+  // margin + column/row pitch so gutters never bleed into the preview.
+  const sheetCellSlice = (index, perTilePixels) => {
+    if (!sprBound) {
+      return {
+        backgroundSize: `${sheetColumns * perTilePixels}px ${sheetRows * perTilePixels}px`,
+        backgroundPosition: `-${(index % sheetColumns) * perTilePixels}px -${Math.floor(index / sheetColumns) * perTilePixels}px`,
+      };
+    }
+
+    const zoom = perTilePixels / tileSizePixels;
+    return {
+      backgroundSize: `${textureWidth * zoom}px ${textureHeight * zoom}px`,
+      backgroundPosition: `-${(sprMargin + (index % sprColumns) * sprPitchX) * zoom}px -${(sprMargin + Math.floor(index / sprColumns) * sprPitchY) * zoom}px`,
+    };
+  };
 
   // Sheet click routing while a pick mode is armed: region corners for the
   // template region, or a plain tile index for a random variant. Uses
@@ -1052,13 +1181,61 @@ export default function TilemapTool() {
                       {map.name}
                     </span>
                   )}
-                  <span className="tilemap-map-size">{map.width}x{map.height}</span>
+                  {resizeTarget === map.name ? (
+                    <>
+                      <input
+                        type="number"
+                        min="1"
+                        className="tilemap-map-resize-input"
+                        aria-label={`Map width ${map.name}`}
+                        value={resizeWidth}
+                        onChange={(event) => setResizeWidth(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') commitResize();
+                          if (event.key === 'Escape') cancelResize();
+                        }}
+                      />
+                      <span className="tilemap-map-size">×</span>
+                      <input
+                        type="number"
+                        min="1"
+                        className="tilemap-map-resize-input"
+                        aria-label={`Map height ${map.name}`}
+                        value={resizeHeight}
+                        onChange={(event) => setResizeHeight(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') commitResize();
+                          if (event.key === 'Escape') cancelResize();
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="tilemap-map-size"
+                      aria-label={`Resize map ${map.name}`}
+                      title={`Map size ${map.width}x${map.height} — click to resize`}
+                      onClick={() => startResize(map)}
+                      disabled={busy}
+                    >
+                      {map.width}x{map.height}
+                    </button>
+                  )}
                   {renameTarget === map.name ? (
                     <>
                       <button type="button" aria-label={`Save map name ${map.name}`} onClick={commitRename} disabled={busy}>
                         Save
                       </button>
                       <button type="button" aria-label={`Cancel map rename ${map.name}`} onClick={cancelRename}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : resizeTarget === map.name ? (
+                    <>
+                      <button type="button" aria-label={`Apply map size ${map.name}`} onClick={commitResize} disabled={busy}>
+                        Apply
+                      </button>
+                      <button type="button" aria-label={`Cancel map resize ${map.name}`} onClick={cancelResize}>
                         Cancel
                       </button>
                     </>
@@ -1164,17 +1341,41 @@ export default function TilemapTool() {
           </button>
           {openTileValue && (
             <div className="tilemap-section-body" id="tilemap-section-tile-value">
+              {/* Tile value commits automatically (debounced on change, no
+                  button): the picker DTO drives the shown value. */}
+              <div className="tile-value-editor" aria-label="Tile value">
+                <label className="tilemap-field">
+                  <span>Tile value</span>
+                  <input
+                    type="number"
+                    aria-label="Tile value"
+                    value={value}
+                    onChange={(event) => setValue(event.target.value)}
+                    disabled={busy || selectedTileIndex < 0}
+                  />
+                </label>
+              </div>
+
+              {/* Tileset binding commits on change (asset-dropdown behavior):
+                  the picker DTO drives the shown value, None clears. */}
               <label className="tilemap-field">
-                <span>Tile Type</span>
+                <span>Tileset</span>
                 <select
                   className="tile-database-select"
-                  aria-label="Tile Type"
-                  value={selectedRowId}
-                  onChange={(event) => bindTile(Math.max(0, selectedTileIndex), event.target.value)}
+                  aria-label="Tileset binding"
+                  value={tilesetBoundValue}
+                  onChange={(event) => changeTileset(event.target.value)}
+                  disabled={busy || !mapName || (sheetOptions.length === 0 && textureOptions.length === 0)}
                 >
-                  <option value="">No row selected</option>
-                  {rowIds.map((rowId, index) => (
-                    <option key={rowId} value={rowId}>{rowNames[index] || rowId}</option>
+                  <option value="">None</option>
+                  {tilesetOptions.map(({ group, items }) => (
+                    items.length > 0 && (
+                      <optgroup key={group} label={group}>
+                        {items.map((item) => (
+                          <option key={item.value} value={item.value}>{item.label}</option>
+                        ))}
+                      </optgroup>
+                    )
                   ))}
                 </select>
               </label>
@@ -1190,11 +1391,9 @@ export default function TilemapTool() {
                     key={index}
                     className={index === selectedTileIndex ? 'tile-cell selected' : 'tile-cell'}
                     style={{
-                      width: cellPixels,
-                      height: cellPixels,
+                      ...sheetCellBox(cellPixels),
                       backgroundImage: textureImage,
-                      backgroundSize: `${sheetColumns * cellPixels}px ${sheetRows * cellPixels}px`,
-                      backgroundPosition: `-${(index % sheetColumns) * cellPixels}px -${Math.floor(index / sheetColumns) * cellPixels}px`,
+                      ...sheetCellSlice(index, cellPixels),
                     }}
                     aria-label={`Select tile ${index}`}
                     onMouseDown={(event) => beginSheetPick(index, event)}
@@ -1207,19 +1406,75 @@ export default function TilemapTool() {
                 ))}
               </div>
 
-              <div className="tile-value-editor" aria-label="Tile value">
+              {/* Phase 3c: the selected tile's database row — binding and the
+                  row's data defaults (tile type, hasCollider, default tags)
+                  live in this one section; new tags register in the tile
+                  database palette on write. */}
+              <div className="tile-data-editor" aria-label="Tile data">
+                <span className="tilemap-status">Tile data (selected row)</span>
                 <label className="tilemap-field">
-                  <span>Tile value</span>
+                  <span>Tile Type</span>
+                  <select
+                    className="tile-database-select"
+                    aria-label="Tile Type"
+                    value={selectedRowId}
+                    onChange={(event) => bindTile(Math.max(0, selectedTileIndex), event.target.value)}
+                  >
+                    <option value="">No row selected</option>
+                    {rowIds.map((rowId, index) => (
+                      <option key={rowId} value={rowId}>{rowNames[index] || rowId}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="tilemap-row">
+                  <label className="tilemap-field">
+                    <span>Tile kind</span>
+                    <select
+                      className="tile-database-select"
+                      aria-label="Row tile type"
+                      value={rowTileType}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setRowTileType(next);
+                        pushRowData({ tileType: next });
+                      }}
+                      disabled={busy || !selectedRowId}
+                    >
+                      {TILE_TYPES.map((tileType) => (
+                        <option key={tileType} value={tileType}>{tileType}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="tilemap-field tilemap-field-inline">
+                    <input
+                      type="checkbox"
+                      aria-label="Row has collider"
+                      checked={rowHasCollider}
+                      onChange={(event) => {
+                        const next = event.target.checked;
+                        setRowHasCollider(next);
+                        pushRowData({ hasCollider: next });
+                      }}
+                      disabled={busy || !selectedRowId}
+                    />
+                    <span>Has collider</span>
+                  </label>
+                </div>
+                <label className="tilemap-field">
+                  <span>Tags (comma separated)</span>
                   <input
-                    type="number"
-                    aria-label="Tile value"
-                    value={value}
-                    onChange={(event) => setValue(event.target.value)}
+                    type="text"
+                    aria-label="Row tags"
+                    list="tile-tag-palette"
+                    value={rowTags}
+                    onChange={(event) => setRowTags(event.target.value)}
+                    onBlur={() => pushRowData({ tags: rowTags })}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                    }}
+                    disabled={busy || !selectedRowId}
                   />
                 </label>
-                <button type="button" aria-label="Set tile value" onClick={commitTileValue} disabled={busy}>
-                  Set tile value
-                </button>
               </div>
 
         {/* Phase 5: animated tiles — a per-sheet-tile frame sequence stored in
@@ -1309,12 +1564,9 @@ export default function TilemapTool() {
                         title={`Tile ${selectedTileIndex} animation preview`}
                         className="tilemap-anim-preview"
                         style={{
+                          ...(sprBound ? sheetCellBox(24) : null),
                           backgroundImage: textureImage,
-                          backgroundSize: `${sheetColumns * 24}px ${sheetRows * 24}px`,
-                          backgroundPosition: (() => {
-                            const frameIndex = animFrames[previewFrame % animFrames.length] ?? 0;
-                            return `-${(frameIndex % sheetColumns) * 24}px -${Math.floor(frameIndex / sheetColumns) * 24}px`;
-                          })(),
+                          ...sheetCellSlice(animFrames[previewFrame % animFrames.length] ?? 0, 24),
                         }}
                       />
                       {animFrames.map((frameIndex, position) => (
@@ -1354,181 +1606,6 @@ export default function TilemapTool() {
             )}
           </div>
         )}
-
-              {/* Phase 3c: per-tile-type data defaults of the selected database row;
-                  new tags register in the tile database palette on write. */}
-              <div className="tile-data-editor" aria-label="Tile data">
-                <span className="tilemap-status">Tile data (selected type)</span>
-                <div className="tilemap-row">
-                  <label className="tilemap-field">
-                    <span>Tile kind</span>
-                    <select
-                      className="tile-database-select"
-                      aria-label="Row tile type"
-                      value={rowTileType}
-                      onChange={(event) => setRowTileType(event.target.value)}
-                      disabled={busy || !selectedRowId}
-                    >
-                      {TILE_TYPES.map((tileType) => (
-                        <option key={tileType} value={tileType}>{tileType}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="tilemap-field tilemap-field-inline">
-                    <input
-                      type="checkbox"
-                      aria-label="Row has collider"
-                      checked={rowHasCollider}
-                      onChange={(event) => setRowHasCollider(event.target.checked)}
-                      disabled={busy || !selectedRowId}
-                    />
-                    <span>Has collider</span>
-                  </label>
-                </div>
-                <label className="tilemap-field">
-                  <span>Tags (comma separated)</span>
-                  <input
-                    type="text"
-                    aria-label="Row tags"
-                    list="tile-tag-palette"
-                    value={rowTags}
-                    onChange={(event) => setRowTags(event.target.value)}
-                    disabled={busy || !selectedRowId}
-                  />
-                </label>
-                <button type="button" aria-label="Apply row data" onClick={commitRowData} disabled={busy || !selectedRowId}>
-                  Apply row data
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Phase 3c: per-cell data editor — load a painted cell, edit its data
-            fields, apply through the backend journal (undoable). */}
-        <div className="tilemap-section">
-          <button
-            type="button"
-            className="tilemap-section-header"
-            aria-expanded={openCellData}
-            aria-controls="tilemap-section-cell-data"
-            onClick={() => setOpenCellData((open) => !open)}
-          >
-            <span className="tilemap-section-chevron" aria-hidden="true">{openCellData ? '▾' : '▸'}</span>
-            <span className="micro-label">CELL DATA</span>
-          </button>
-          {openCellData && (
-            <div className="tilemap-section-body" id="tilemap-section-cell-data">
-              <div className="tile-cell-data-editor" aria-label="Cell data">
-                <span className="tilemap-status">Cell data</span>
-                <div className="tilemap-row">
-                  <label className="tilemap-field">
-                    <span>Cell data X</span>
-                    <input
-                      type="number"
-                      min="0"
-                      aria-label="Cell data X"
-                      value={cellX}
-                      onChange={(event) => setCellX(event.target.value)}
-                      disabled={busy}
-                    />
-                  </label>
-                  <label className="tilemap-field">
-                    <span>Cell data Y</span>
-                    <input
-                      type="number"
-                      min="0"
-                      aria-label="Cell data Y"
-                      value={cellY}
-                      onChange={(event) => setCellY(event.target.value)}
-                      disabled={busy}
-                    />
-                  </label>
-                  <button type="button" aria-label="Load cell data" onClick={loadCellData} disabled={busy}>
-                    Load cell
-                  </button>
-                </div>
-                {cellData && (
-                  <span aria-label="Cell data status" className="tilemap-status">
-                    {cellData.hasData ? `Cell ${cellData.x},${cellData.y}: ${cellData.displayName || 'painted'}` : `Cell ${cellData.x},${cellData.y}: empty`}
-                  </span>
-                )}
-                {cellData && cellData.hasData === true && (
-                  <div className="tilemap-row">
-                    <label className="tilemap-field">
-                      <span>Tile kind</span>
-                      <select
-                        className="tile-database-select"
-                        aria-label="Cell tile type"
-                        value={cellTileType}
-                        onChange={(event) => setCellTileType(event.target.value)}
-                        disabled={busy}
-                      >
-                        {TILE_TYPES.map((tileType) => (
-                          <option key={tileType} value={tileType}>{tileType}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="tilemap-field tilemap-field-inline">
-                      <input
-                        type="checkbox"
-                        aria-label="Cell has collider"
-                        checked={cellHasCollider}
-                        onChange={(event) => setCellHasCollider(event.target.checked)}
-                        disabled={busy}
-                      />
-                      <span>Has collider</span>
-                    </label>
-                    <label className="tilemap-field">
-                      <span>Tags (comma separated)</span>
-                      <input
-                        type="text"
-                        aria-label="Cell tags"
-                        list="tile-tag-palette"
-                        value={cellTags}
-                        onChange={(event) => setCellTags(event.target.value)}
-                        disabled={busy}
-                      />
-                    </label>
-                    <label className="tilemap-field">
-                      <span>Event target id</span>
-                      <input
-                        type="text"
-                        aria-label="Cell event target id"
-                        placeholder="GameObject GUID (optional)"
-                        value={cellEventTargetId}
-                        onChange={(event) => setCellEventTargetId(event.target.value)}
-                        disabled={busy}
-                      />
-                    </label>
-                    <label className="tilemap-field">
-                      <span>Event component</span>
-                      <input
-                        type="text"
-                        aria-label="Cell event component type"
-                        placeholder="Component type name"
-                        value={cellEventComponent}
-                        onChange={(event) => setCellEventComponent(event.target.value)}
-                        disabled={busy}
-                      />
-                    </label>
-                    <label className="tilemap-field">
-                      <span>Event method</span>
-                      <input
-                        type="text"
-                        aria-label="Cell event method"
-                        placeholder="Parameterless method"
-                        value={cellEventMethod}
-                        onChange={(event) => setCellEventMethod(event.target.value)}
-                        disabled={busy}
-                      />
-                    </label>
-                    <button type="button" aria-label="Apply cell data" onClick={applyCellData} disabled={busy}>
-                      Apply cell data
-                    </button>
-                  </div>
-                )}
-              </div>
             </div>
           )}
         </div>
@@ -1910,9 +1987,9 @@ export default function TilemapTool() {
                               title={`slot ${slot}: ${slotLabel(selectedFamily.matchMode, slot)}${drawsNothing ? ' (draws nothing)' : ''}`}
                               className="tilemap-slot-cell"
                               style={{
+                                ...(sprBound ? sheetCellBox(22) : null),
                                 backgroundImage: textureImage,
-                                backgroundSize: `${sheetColumns * 22}px ${sheetRows * 22}px`,
-                                backgroundPosition: `-${(index % sheetColumns) * 22}px -${Math.floor(index / sheetColumns) * 22}px`,
+                                ...sheetCellSlice(index, 22),
                                 opacity: valid && !drawsNothing ? 1 : 0.25,
                               }}
                             />

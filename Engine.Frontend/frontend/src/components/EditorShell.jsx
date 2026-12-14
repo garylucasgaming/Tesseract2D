@@ -14,9 +14,6 @@ function simulationAvailability(mode) {
   };
 }
 
-// Tools that open from the EDITOR actions strip instead of the TOOLS strip.
-const TOOLS_STRIP_EXCLUDED = new Set(['preferences', 'build']);
-
 const VIEWPORT_MODES = [
   { mode: 'Translate', label: 'Translate' },
   { mode: 'Scale', label: 'Scale' },
@@ -54,6 +51,10 @@ export default function EditorShell() {
   // the backend's single dirty signal (scene/project writes and saves).
   const [dirty, setDirty] = useState(false);
   const [exitPrompt, setExitPrompt] = useState(false);
+  // One-click AI setup: the shell has no dedicated button; the `ai-setup` tool
+  // window opens from the ALL TOOLS palette / pinned strip via the same
+  // openTool path, and the tool body dispatches `ai.setup` itself and renders
+  // the result, so the viewport is never covered by a modal.
   const tilemapOpen = tools.some((tool) => tool.id === 'tilemap' && tool.isOpen);
   const { canPlay, canPause, canStop } = simulationAvailability(simulationMode);
 
@@ -215,6 +216,13 @@ export default function EditorShell() {
 
   async function openTool(id) {
     setError('');
+    // Idempotent open: dispatching tools.open for a tool that is already open
+    // bumps its backend generation, which retires and recreates the live native
+    // window (re-running its auto-start flows) while its old webview races the
+    // teardown — a native SendWebMessage fault path. A second click on an
+    // action button (e.g. Set Up AI Tools) while the window is up must be a
+    // no-op, so the existing window is left alone.
+    if (tools.some((tool) => tool.id === id && tool.isOpen)) return;
     try {
       await sendCommand('tools.open', { id });
       await refreshTools();
@@ -260,16 +268,13 @@ export default function EditorShell() {
 
   // Strip contents: the saved pin order wins when non-empty; otherwise the
   // manifest pinOrder defaults (empty saved list keeps defaults evolvable).
-  // Preferences and Build stay strip-excluded; they live in the palette only.
   const pinnedTools = useMemo(() => {
     const byId = new Map(tools.map((tool) => [tool.id, tool]));
     if (pinnedIds.length > 0) {
-      return pinnedIds
-        .map((id) => byId.get(id))
-        .filter((tool) => tool && !TOOLS_STRIP_EXCLUDED.has(tool.id));
+      return pinnedIds.map((id) => byId.get(id)).filter(Boolean);
     }
     return tools
-      .filter((tool) => Number.isInteger(tool.pinOrder) && !TOOLS_STRIP_EXCLUDED.has(tool.id))
+      .filter((tool) => Number.isInteger(tool.pinOrder))
       .sort((a, b) => a.pinOrder - b.pinOrder);
   }, [tools, pinnedIds]);
 
@@ -495,22 +500,6 @@ export default function EditorShell() {
               onClick={saveProject}
             >
               Save Project
-            </button>
-            <button
-              type="button"
-              className="simulation-button preferences-button"
-              data-testid="preferences-open"
-              onClick={() => openTool('preferences')}
-            >
-              Preferences
-            </button>
-            <button
-              type="button"
-              className="simulation-button build-button"
-              data-testid="build-open"
-              onClick={() => openTool('build')}
-            >
-              Build
             </button>
             <button
               type="button"

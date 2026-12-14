@@ -501,6 +501,35 @@ public sealed class InputActionCommandsTests : IDisposable
             .Select(element => element.GetString()));
     }
 
+    [Fact]
+    public async Task BindingCommandsDeclareInnerBindingObjectShape()
+    {
+        var catalog = new CommandCatalog();
+        InputActionCommands.Register(catalog, _session);
+        var descriptions = (await catalog.DescribeAsync()).ToDictionary(description => description.Id);
+
+        foreach (var id in new[] { "input.binding.add", "input.binding.remove" })
+        {
+            var binding = descriptions[id].InputSchema.GetProperty("properties").GetProperty("binding");
+            Assert.Equal("object", binding.GetProperty("type").GetString());
+
+            var inner = binding.GetProperty("properties");
+            Assert.Equal(
+                new[] { "Keyboard", "Mouse", "Gamepad" },
+                inner.GetProperty("device").GetProperty("enum").EnumerateArray()
+                    .Select(element => element.GetString()).ToArray());
+            Assert.Equal("string", inner.GetProperty("code").GetProperty("type").GetString());
+            Assert.Equal("number", inner.GetProperty("sign").GetProperty("type").GetString());
+            var modifiers = inner.GetProperty("modifiers");
+            Assert.Equal("array", modifiers.GetProperty("type").GetString());
+            Assert.Equal("string", modifiers.GetProperty("items").GetProperty("type").GetString());
+
+            Assert.Equal(
+                new[] { "device", "code" },
+                binding.GetProperty("required").EnumerateArray().Select(element => element.GetString()).ToArray());
+        }
+    }
+
     private Task<CommandResult> Dispatch(string id, object input)
         => _dispatcher.DispatchAsync(new CommandRequest(id, JsonSerializer.SerializeToElement(input)));
 

@@ -110,7 +110,13 @@ public sealed class EditorBackendHost : IDisposable
 
         Tools = new ToolRegistry(builtInManifests, new[] { toolsDirectory });
         var recycleBin = new RecycleBinDeleter();
-        Projects = new ProjectService(Settings, recycleBin);
+        // One-click AI setup (ai.setup): needs the command catalog for the
+        // project-root command-manifest stamp, so the catalog is created first
+        // and the same service instance backs both the command and project.create.
+        Catalog = new CommandCatalog();
+        var aiSetup = new AiSetupService(
+            catalogSnapshot: () => Catalog.DescribeAsync().GetAwaiter().GetResult());
+        Projects = new ProjectService(Settings, recycleBin, aiSetup);
         SceneSession = new EditorSceneSession(Settings, inputSourceFactory, Dirty);
         ViewportModes = new ViewportToolModeService();
         ViewportFrames = new EditorViewportFrameSource(SceneSession);
@@ -119,8 +125,10 @@ public sealed class EditorBackendHost : IDisposable
             SceneSession.TryGetEntity(entityId, out var entity) ? entity : null;
         Properties = new PropertySchemaService(resolveEntity);
 
-        Catalog = new CommandCatalog();
         ProjectCommands.Register(Catalog, Projects, CurrentProjectRoot, CloseProject, () => FolderPicker?.Invoke());
+        // One-click AI setup: mutating project-level command (writes into the
+        // project root only, never the scene).
+        AiSetupCommands.Register(Catalog, aiSetup, CurrentProjectRoot);
         SettingsCommands.Register(Catalog, Settings);
         ThemeCssCommands.Register(Catalog, Settings);
         // Theme ColorPicker EyeDropper fallback: one-shot GDI screen snapshot
@@ -356,14 +364,18 @@ public sealed class EditorBackendHost : IDisposable
             // deletion below) returns the registry to built-ins-only.
             Tools.SetProjectDirectories(new[] { Path.Combine(project.RootPath, "Tools") });
 
-            // Load an already-built gameplay assembly before scene reconstruction
-            // so user script types (managers/systems/components in the scene file)
-            // resolve from the collectible context (A29). A corrupt or in-flight
-            // DLL must not block opening the project — degrade to a warning and
-            // open without script types.
+            // Load (and, when stale, first REBUILD) the gameplay assembly before
+            // scene reconstruction so user script types (managers/systems/
+            // components in the scene file) resolve during the first import
+            // (A29 + open-order fix). Previously the rebuild was kicked in the
+            // background after the scenes had loaded; the first import skipped
+            // the unknown script components and a save inside the recovery
+            // window permanently stripped them from the scene file. A corrupt or
+            // in-flight DLL must not block opening the project — degrade to a
+            // warning and open without script types.
             try
             {
-                if (_gameplayScripts.EnsureAssemblyLoaded(project.RootPath, project.Name))
+                if (_gameplayScripts.EnsureFreshAssembly(project.RootPath, project.Name))
                 {
                     Log.Info(
                         "[EditorBackendHost] Gameplay script assembly loaded for type discovery.",
@@ -409,10 +421,12 @@ public sealed class EditorBackendHost : IDisposable
             _scriptWatcher.OnProjectOpened(project.RootPath, project.Name);
             _shaderWatcher.OnProjectOpened(project.RootPath);
 
-            // A34: scripts added while the editor was closed leave a missing or
-            // stale gameplay assembly; the watcher only sees live changes. Kick
-            // the same reload command the watcher uses so the types appear
-            // (and the scene re-loads with them) a few seconds after open.
+            // A34 backstop: only reached when the pre-open rebuild in
+            // EnsureFreshAssembly FAILED (e.g. a compile error); a successful
+            // pre-open rebuild leaves NeedsRebuild false so this no-ops. Kick
+            // the same reload command the watcher uses so a build that succeeds
+            // once the user fixes the error still re-loads the scene with the
+            // types (a few seconds after open).
             try
             {
                 if (_gameplayScripts.NeedsRebuild(project.RootPath, project.Name))

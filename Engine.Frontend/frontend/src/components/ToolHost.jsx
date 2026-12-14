@@ -5,6 +5,7 @@ import { beginWindowDrag, raiseWindow } from '../windowControls.js';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
 import AssetsBrowserTool from './AssetsBrowserTool.jsx';
+import AiSetupTool from './AiSetupTool.jsx';
 import AnimationTreeTool from './AnimationTreeTool.jsx';
 import BuildTool from './BuildTool.jsx';
 import ChiptuneTool from './ChiptuneTool.jsx';
@@ -33,6 +34,7 @@ import ToolPlaceholder from './ToolPlaceholder.jsx';
 
 const REAL_TOOL_BODIES = {
   assets: AssetsBrowserTool,
+  'ai-setup': AiSetupTool,
   'animation-tree': AnimationTreeTool,
   build: BuildTool,
   chiptune: ChiptuneTool,

@@ -51,6 +51,33 @@ public class TileDisplayResolverTests
     }
 
     [Fact]
+    public void BaseResolutionUsesIdentityWhenTilePropertiesIsEmpty()
+    {
+        var map = new Map(4, 4); // no ruleset, no TileProperties entries
+
+        // The grid value IS the sheet tile index.
+        Assert.True(TileDisplayResolver.TryResolveBaseTile(map, null, 5, 1, 1, TextureColumns, out var baseTile));
+        Assert.Equal(5, baseTile);
+        Assert.True(TileDisplayResolver.TryResolveBaseTile(map, null, 157, 2, 2, TextureColumns, out baseTile));
+        Assert.Equal(157, baseTile);
+
+        // Empty-cell convention: grid value 0 (and negatives) draw nothing —
+        // otherwise every empty cell would paint sheet tile 0.
+        Assert.False(TileDisplayResolver.TryResolveBaseTile(map, null, 0, 0, 0, TextureColumns, out _));
+        Assert.False(TileDisplayResolver.TryResolveBaseTile(map, null, -1, 0, 0, TextureColumns, out _));
+    }
+
+    [Fact]
+    public void BaseResolutionSkipsIdentityWhenTilePropertiesIsNonEmpty()
+    {
+        var map = new Map(4, 4);
+        map.TileProperties[3] = 7; // non-empty mapping is authoritative
+
+        // A value absent from the mapping draws nothing (no identity fallback).
+        Assert.False(TileDisplayResolver.TryResolveBaseTile(map, null, 5, 1, 1, TextureColumns, out _));
+    }
+
+    [Fact]
     public void FamilyResolutionIsPreAnimation()
     {
         var map = new Map(4, 4);
@@ -114,5 +141,27 @@ public class TileDisplayResolverTests
         Assert.False(TileDisplayResolver.TryResolveBaseDualTile(map, ruleset, tl, tr, bl, br, 0, 0, TextureColumns, out _)); // no dual family → legacy
         Assert.True(TileDisplayResolver.IsAnimatedTile(ruleset, 1));
         Assert.False(TileDisplayResolver.IsAnimatedTile(ruleset, 0)); // slot 0 never draws
+    }
+
+    [Fact]
+    public void SourceRectWithSpritesheetMetricsSlicesByCellPitch()
+    {
+        // Guttered atlas: 2×2 cells with 1px spacing (18px art + 1px gutters
+        // is the real-world case) over a texture with known bounds.
+        var sheet = new TileSheetMetrics(CellWidth: 2, CellHeight: 2, Spacing: 1, Margin: 0);
+
+        // Tile 1 sits one pitch right: x = 0 + 1 * (2+1) = 3, y = 0.
+        Assert.Equal(new Rectangle(3, 0, 2, 2), TileDisplayResolver.SourceRect(1, 32, 8, 12, 5, sheet));
+        // Tile 2 wraps to the second row: columns = (12 + 1) / 3 = 4 → row 1, y = 3.
+        Assert.Equal(new Rectangle(0, 3, 2, 2), TileDisplayResolver.SourceRect(4, 32, 8, 12, 5, sheet));
+        // A margin offsets the whole grid.
+        var margined = new TileSheetMetrics(CellWidth: 2, CellHeight: 2, Spacing: 0, Margin: 1);
+        Assert.Equal(new Rectangle(1, 1, 2, 2), TileDisplayResolver.SourceRect(0, 32, 8, 12, 5, margined));
+        // An index past the last cell clamps to an empty rect (draws nothing).
+        Assert.Equal(Rectangle.Empty, TileDisplayResolver.SourceRect(9, 32, 8, 12, 5, sheet));
+        // Unbound metrics keep the legacy uniform slicing.
+        Assert.Equal(
+            TileDisplayResolver.SourceRect(1, 32, 8, 12, 5),
+            TileDisplayResolver.SourceRect(1, 32, 8, 12, 5, TileSheetMetrics.None));
     }
 }

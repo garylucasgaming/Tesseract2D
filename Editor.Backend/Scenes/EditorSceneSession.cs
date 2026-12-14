@@ -7,6 +7,7 @@ using Editor.Backend.Viewport;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Systems;
+using Engine.Core.GamePlay;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
 using Engine.Core.Utilities;
@@ -606,6 +607,91 @@ public sealed class EditorSceneSession
     }
 
     /// <summary>
+    /// Persists one live map to its sibling sidecar file — the same canonical
+    /// <c>&lt;Scene&gt;_&lt;Map&gt;.yaml</c> path <see cref="SceneSerializer.SaveScene"/>
+    /// writes — without touching the scene file, dirty state, or the undo
+    /// journal. Map mutations call this save-on-mutation (mirroring how database
+    /// commands auto-save their asset), so a mid-session crash loses at most the
+    /// last edit instead of everything since the last scene.save.
+    ///
+    /// Crash-safe: the YAML is written to a <c>.autosave.tmp</c> file first and
+    /// only then atomically replaces the sidecar, so a failed or interrupted
+    /// write never truncates the previous file; <c>TileMapSerializer.SaveMap</c>
+    /// swallows serialization failures, so the temp write is verified before the
+    /// swap. A sidecar with a pending lenient-load recovery record is backed up
+    /// as <c>&lt;file&gt;.bak</c> first, exactly like an explicit scene.save.
+    /// A pending tile-data-grid rebuild (a command.batch deferral) is flushed
+    /// before serializing so the persisted grid is current.
+    ///
+    /// A map no longer in the scene (map.delete) writes nothing: its last
+    /// sidecar stays on disk because the stale scene file still references it,
+    /// keeping a crash-reload loadable until the next scene.save drops it.
+    /// </summary>
+    public void SaveMapSidecar(Map map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        EnsureProjectOpen();
+        var scene = _host?.Scene;
+        if (scene is null || string.IsNullOrWhiteSpace(_activeScenePath))
+        {
+            throw new InvalidOperationException("[SceneSession] No active scene to persist a map sidecar for.");
+        }
+
+        if (!scene.SceneMaps.Contains(map))
+        {
+            return;
+        }
+
+        var sceneFullPath = ResolveFullPath(_rootPath!, _activeScenePath!);
+        var sceneDir = Path.GetDirectoryName(sceneFullPath)!;
+        var mapPath = Path.Combine(sceneDir, SceneSerializer.GetMapFileName(scene.SceneName, map.MapName));
+        _recoveredLoads.PrepareSave(mapPath);
+
+        map.FlushPendingTileDataGridRebuild();
+
+        var tempPath = mapPath + ".autosave.tmp";
+        TileMapSerializer.SaveMap(map, tempPath);
+        var tempInfo = new FileInfo(tempPath);
+        if (!tempInfo.Exists || tempInfo.Length == 0)
+        {
+            TryDelete(tempPath);
+            throw new InvalidOperationException(
+                $"[SceneSession] Map sidecar save for '{map.MapName}' did not produce a file; the existing sidecar was left untouched.");
+        }
+
+        try
+        {
+            if (File.Exists(mapPath))
+            {
+                // Atomic swap on the same volume: the live sidecar is only
+                // replaced by a fully written temp file.
+                File.Replace(tempPath, mapPath, destinationBackupFileName: null);
+            }
+            else
+            {
+                File.Move(tempPath, mapPath);
+            }
+        }
+        catch
+        {
+            TryDelete(tempPath);
+            throw;
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch
+        {
+            // Best effort; a leftover .autosave.tmp never affects loads.
+        }
+    }
+
+    /// <summary>
     /// The open project's name, resolved from the open <see cref="ProjectInfoDto"/>.
     /// Used by gameplay-script consumers that compose manifest-aware paths
     /// (<see cref="ProjectPaths.GetGameplayProjectPath"/>).
@@ -643,6 +729,46 @@ public sealed class EditorSceneSession
             throw new InvalidOperationException("[SceneSession] No active scene to reload.");
         }
 
+        // Playing must not auto-save: the live scene is mid-simulation, and
+        // serializing it would bake runtime state (hasStarted, gameplay
+        // mutations) over the pre-play baseline that Stop restores. While
+        // playing, the swap reloads the last-saved file instead.
+        if (_simulationMode != SimulationModes.Playing)
+        {
+            SaveScene(source);
+        }
+
+        ReloadActiveSceneHost();
+    }
+
+    /// <summary>
+    /// Loads the canonical active scene file fresh into a new host WITHOUT saving
+    /// the live scene first — the variant used when the live scene was
+    /// reconstructed with skipped components (<see
+    /// cref="HasUnresolvedComponentRecoveries"/>). Saving such a scene would
+    /// permanently strip the unresolved script components from disk; the intact
+    /// file re-resolves against the freshly loaded gameplay assembly instead.
+    /// </summary>
+    public void ReloadSceneWithoutSave()
+    {
+        EnsureProjectOpen();
+        if (_host!.Scene is null || string.IsNullOrWhiteSpace(_activeScenePath))
+        {
+            throw new InvalidOperationException("[SceneSession] No active scene to reload.");
+        }
+
+        ReloadActiveSceneHost();
+    }
+
+    /// <summary>
+    /// Shared body of <see cref="SaveAndReloadScene"/> and <see
+    /// cref="ReloadSceneWithoutSave"/>: swaps the scene host for a fresh load of
+    /// <c>_activeScenePath</c>, preserving selection across the round trip. The
+    /// caller decides whether the live scene was saved first; neither the swap
+    /// gate nor the reload semantics depend on that choice.
+    /// </summary>
+    private void ReloadActiveSceneHost()
+    {
         lock (_swapGate)
         {
             _sceneSwapInProgress = true;
@@ -650,7 +776,6 @@ public sealed class EditorSceneSession
 
         try
         {
-            SaveScene(source);
             var host = LoadHost(_rootPath!, _activeScenePath!, _project!.Name);
             var preserveSelection = _selectedId;
             Commit(_rootPath!, _project!, _catalog!, host, _activeScenePath!);
@@ -662,6 +787,32 @@ public sealed class EditorSceneSession
             {
                 _sceneSwapInProgress = false;
             }
+        }
+    }
+
+    /// <summary>
+    /// True when the ACTIVE scene was loaded leniently and its pending recovery
+    /// report contains skipped components — the signature of a degraded
+    /// reconstruction (e.g. the project reopened before its gameplay assembly
+    /// was available, so every user script component was dropped at import,
+    /// <c>GameObjectSerializer</c>). A scene in this
+    /// state must never be saved: the save would remove the unresolved
+    /// components from disk permanently. The marker matches the loader's note
+    /// verbatim ("Skipped component: …") — "Skipped property" notes are ordinary
+    /// recoveries and do not degrade the component set.
+    /// </summary>
+    public bool HasUnresolvedComponentRecoveries
+    {
+        get
+        {
+            if (_host?.Scene is null || string.IsNullOrWhiteSpace(_activeScenePath) || _rootPath is null)
+            {
+                return false;
+            }
+
+            var report = _recoveredLoads.Peek(ResolveFullPath(_rootPath, _activeScenePath));
+            return report is not null && report.Notes.Any(note =>
+                note.Contains("Skipped component:", StringComparison.Ordinal));
         }
     }
 
@@ -876,17 +1027,36 @@ public sealed class EditorSceneSession
     }
 
     /// <summary>
+    /// Non-throwing variant of <see cref="RequireProjectManifest"/> for commands
+    /// that must also work with no project open (the launcher's build target
+    /// catalog). Resolves the manifest for the open project from the host-owned
+    /// context, falling back to the canonical on-disk manifest when the headless
+    /// host was loaded through a direct scene path. The manifest instance stays
+    /// in the backend; callers use it only for ProjectLayout path resolution.
+    /// </summary>
+    public bool TryGetProjectManifest(out ProjectManifest? manifest)
+    {
+        if (string.IsNullOrWhiteSpace(_rootPath))
+        {
+            manifest = null;
+            return false;
+        }
+
+        manifest = _host?.Context.CurrentProjectManifest
+                   ?? ProjectManifestSerializer.Load(ProjectLayout.GetManifestPath(_rootPath));
+        return true;
+    }
+
+    /// <summary>
     /// Resolves the manifest for the open project from the host-owned context,
     /// falling back to the canonical on-disk manifest when the headless host was
     /// loaded through a direct scene path. The manifest instance stays in the
     /// backend; callers use it only for ProjectLayout path resolution.
     /// </summary>
     public ProjectManifest RequireProjectManifest()
-    {
-        var rootPath = RequireProjectRootPath();
-        return _host?.Context.CurrentProjectManifest
-               ?? ProjectManifestSerializer.Load(ProjectLayout.GetManifestPath(rootPath));
-    }
+        => TryGetProjectManifest(out var manifest)
+            ? manifest!
+            : throw new InvalidOperationException("No project is open.");
 
     /// <summary>
     /// Persists the open project's manifest (rendering settings, registered
@@ -1157,6 +1327,10 @@ public sealed class EditorSceneSession
         return type!;
     }
 
+    // Every system auto-created by SystemsManager's constructor is core: the
+    // scene always owns exactly these instances, so none may be added or
+    // removed from the Managers & Systems tool. Keep in sync with the
+    // SystemsManager ctor registration order (SystemsManager.cs).
     private static readonly Type[] CoreSystemTypes =
     {
         typeof(TransformSystem),
@@ -1170,6 +1344,15 @@ public sealed class EditorSceneSession
         typeof(CameraSystem),
         typeof(AnimationSystem),
         typeof(InputActionSystem),
+        typeof(AnimTreeSystem),
+        typeof(CharacterControllerSystem),
+        typeof(GraphSystem),
+        typeof(KinematicPathfindingSystem),
+        typeof(LightingSystem),
+        typeof(PhysicsPathfindingSystem),
+        typeof(PlayerControllerSystem),
+        typeof(global::Engine.Core.Gameplay.TileMapColliderSystem),
+        typeof(TimelineSystem),
     };
 
     private static bool IsCoreSystemType(Type type)
@@ -1382,6 +1565,11 @@ public sealed class EditorSceneSession
         {
             var scene = host.LoadScene(fullPath, database: null, out var recoveries);
             RetainSceneRecoveries(fullPath, recoveries);
+            // Editor hosts always start un-run: clear any hasStarted flag that a
+            // pre-[Ignore] serializer build persisted into the scene file (the
+            // flag gates ScriptComponent.Start, so a persisted "true" made the
+            // next play session skip script startup entirely).
+            scene.ResetScriptLifecycle();
             return host;
         }
         catch

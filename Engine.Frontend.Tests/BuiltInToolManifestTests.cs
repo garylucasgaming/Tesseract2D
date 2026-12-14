@@ -14,7 +14,8 @@ public class BuiltInToolManifestTests
     private static readonly string[] BuiltInIds =
     {
         "hierarchy", "database", "tilemap", "inspector", "console", "input-actions", "assets",
-        "preferences", "sprite-editor", "scripts", "managers-systems", "build", "curve-editor",
+        "preferences", "sprite-editor", "scripts", "managers-systems", "build", "ai-setup",
+        "curve-editor",
         "timeline-editor", "noise-editor", "dialogue-editor", "animation-tree",
         "juicefx", "tool-wizard", "scene-graph", "profiler", "test-runner",
         "chiptune", "mixer", "project-settings",
@@ -55,6 +56,7 @@ public class BuiltInToolManifestTests
     [InlineData("scripts")]
     [InlineData("managers-systems")]
     [InlineData("build")]
+    [InlineData("ai-setup")]
     [InlineData("curve-editor")]
     [InlineData("timeline-editor")]
     [InlineData("tool-wizard")]
@@ -363,13 +365,13 @@ public class BuiltInToolManifestTests
             ["assets"] = "Content",
             ["sprite-editor"] = "Content",
             ["tilemap"] = "Content",
-            ["dialogue-editor"] = "Content",
             ["database"] = "Content",
             ["input-actions"] = "Content",
             ["curve-editor"] = "Graph",
             ["noise-editor"] = "Graph",
             ["timeline-editor"] = "Graph",
             ["animation-tree"] = "Graph",
+            ["dialogue-editor"] = "Graph",
             ["hierarchy"] = "Systems",
             ["inspector"] = "Systems",
             ["managers-systems"] = "Systems",
@@ -379,6 +381,7 @@ public class BuiltInToolManifestTests
             ["test-runner"] = "Debugging",
             ["preferences"] = "Utilities",
             ["build"] = "Utilities",
+            ["ai-setup"] = "Utilities",
             ["project-settings"] = "Utilities",
             ["tool-wizard"] = "Utilities",
             ["juicefx"] = "Graph",

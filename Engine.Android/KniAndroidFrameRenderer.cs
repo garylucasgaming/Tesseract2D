@@ -84,7 +84,10 @@ namespace Engine.Android
                 // effect for shader sprites.
                 var playBatchState = new SpriteBatchState { SamplerState = SamplerState.PointClamp };
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-                spriteBatch.Draw(_pixel, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), Color.CornflowerBlue);
+                var background = scene.HasActiveCamera
+                    ? new Color(scene.ActiveCamera.BackgroundColor)
+                    : Color.Black;
+                spriteBatch.Draw(_pixel, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), background);
                 scene.Render(spriteBatch, _content);
                 scene.Systems.Render(spriteBatch, _content, playBatchState);
                 scene.Systems.RenderUI(spriteBatch, _content, UISpace.World);

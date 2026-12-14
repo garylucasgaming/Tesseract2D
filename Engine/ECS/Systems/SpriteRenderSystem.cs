@@ -135,6 +135,7 @@ namespace Engine.Core.ECS.Systems
 
             _transformCache.Remove(sprite);
             _hookedComponents.Remove(sprite);
+            _warnedLoadFailures.Remove(sprite);
             sprite.onSpriteChanged -= HandleSpriteModified;
             _needsSorting = true;
         }
@@ -169,8 +170,6 @@ namespace Engine.Core.ECS.Systems
         {
             DrawSprites(spriteBatch, batchState);
         }
-
-
 
         public void ReSortSprites()
         {
@@ -210,6 +209,13 @@ namespace Engine.Core.ECS.Systems
                     _unhookBuffer.Add(sc);
                     continue;
                 }
+
+                // Deactivated entities keep their hook (PruneUnhooked treats
+                // them as still reachable) but draw nothing; the hook survives
+                // so re-activating the entity restores the sprite with no
+                // re-hook churn.
+                if(!sc.gameObject.isActive)
+                    continue;
 
                 var transform = GetCachedTransform(sc);
                 if(transform != null)
@@ -448,7 +454,18 @@ namespace Engine.Core.ECS.Systems
 
         // Load-pass gating: the version this system last swept at. Starts
         // below the counter's initial 0 so the very first pass always runs.
+        // Two extra conditions re-arm the pass besides a version bump:
+        // sprites hooking after a committed sweep (e.g. the first scene update
+        // aborted by another system's exception, leaving the first sweep to
+        // run on an empty hook list), and the retry flag below.
         private int _lastSweptLoadVersion = -1;
+        private int _lastSweptHookedCount = -1;
+        private bool _needsLoadRetry;
+
+        // Scratch for the per-sweep failed-load report; warned-set keeps the
+        // retry loop from logging the same sprite every frame.
+        private readonly List<SpriteComponent> _failedLoadBuffer = new();
+        private readonly HashSet<SpriteComponent> _warnedLoadFailures = new();
 
         public void LoadSprites(ContentManager cm)
         {
@@ -463,18 +480,36 @@ namespace Engine.Core.ECS.Systems
                 return;
 
             int versionAtStart = _lastSweptLoadVersion;
-            if(systems.ContentLoadVersion == versionAtStart)
+            int hookedCount = _hookedComponents.Count;
+            bool hooksChanged = hookedCount != _lastSweptHookedCount;
+            if(systems.ContentLoadVersion == versionAtStart && !hooksChanged && !_needsLoadRetry)
                 return;
             _lastSweptLoadVersion = systems.ContentLoadVersion;
+            _lastSweptHookedCount = hookedCount;
+            _needsLoadRetry = false;
 
             try
             {
+                _failedLoadBuffer.Clear();
                 foreach(var sc in _hookedComponents)
                 {
                     if(!sc.isSpriteLoaded)
                     {
                         sc.LoadSprite(cm);
-                        sc.isSpriteLoaded = true;
+
+                        // LoadSprite owns the loaded flag. A sprite that
+                        // authored an asset (sheet or flat texture) but still
+                        // has no texture re-arms the sweep: a transient failure
+                        // (content root not ready during a host swap, asset
+                        // appearing later) self-heals instead of leaving the
+                        // sprite invisible forever. A sprite with nothing
+                        // authored keeps the old "loaded, draws nothing" state.
+                        bool authored = !string.IsNullOrWhiteSpace(sc.SpriteSheetPath)
+                                        || sc.TexturePath != null;
+                        if(authored && sc.Texture == null)
+                            _failedLoadBuffer.Add(sc);
+                        else
+                            _warnedLoadFailures.Remove(sc);
                     }
 
                     var shader = sc.gameObject?.GetComponent<ShaderComponent>();
@@ -483,14 +518,28 @@ namespace Engine.Core.ECS.Systems
                         shader.LoadEffect(cm);
                     }
                 }
+
+                if(_failedLoadBuffer.Count > 0)
+                {
+                    _needsLoadRetry = true;
+
+                    foreach(var sc in _failedLoadBuffer)
+                    {
+                        if(!_warnedLoadFailures.Add(sc))
+                            continue;
+
+                        Log.Warning(
+                            $"[SpriteRenderSystem] Sprite on '{sc.gameObject?.Name ?? "?"}' loaded no texture " +
+                            $"(sheet '{sc.SpriteSheetPath}', texture '{sc.TexturePath ?? "<none>"}'); retrying next frame.");
+                    }
+                }
             }
             catch
             {
                 // A failed load (e.g. content not built yet) must not pin the
-                // version: roll back so the next frame retries the pass
-                // instead of skipping it forever. Per-sprite successes stay
-                // (isSpriteLoaded guards them).
-                _lastSweptLoadVersion = versionAtStart;
+                // pass: retry next frame instead of skipping it forever.
+                // Per-sprite successes stay (isSpriteLoaded guards them).
+                _needsLoadRetry = true;
                 throw;
             }
         }

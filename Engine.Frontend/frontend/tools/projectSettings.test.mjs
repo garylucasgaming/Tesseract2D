@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CATEGORY_BIT_COUNT,
   PLATFORMS,
+  categoryNameList,
+  categoryNamePayload,
   draftFromPayload,
   platformList,
   platformSet,
@@ -38,8 +41,7 @@ test('draftFromPayload maps the projection onto editable draft fields', () => {
   assert.deepEqual([...draft.targetPlatforms].sort(), ['Android', 'Desktop']);
 });
 
-test('draftFromPayload tolerates missing or malformed payloads', () => {
-  for (const payload of [undefined, null, 'nope', {}]) {
+test('draftFromPayload tolerates missing or malformed payloads', () => {  for (const payload of [undefined, null, 'nope', {}]) {
     const draft = draftFromPayload(payload);
     assert.equal(draft.projectName, '');
     assert.equal(draft.targetWidth, '');
@@ -105,3 +107,45 @@ test('platformSet is case-insensitive and defaults to nothing', () => {
 test('PLATFORMS stays in sync with the backend-known set', () => {
   assert.deepEqual(PLATFORMS, ['Desktop', 'Android', 'iOS', 'Web']);
 });
+
+test('categoryNameList pads missing physics names to 31 empty entries', () => {
+  const draft = draftFromPayload({
+    physics: { categoryNames: ['Player', '', 'Enemy'] },
+  });
+
+  assert.equal(CATEGORY_BIT_COUNT, 31);
+  assert.equal(draft.categoryNames.length, 31);
+  assert.equal(draft.categoryNames[0], 'Player');
+  assert.equal(draft.categoryNames[1], '');
+  assert.equal(draft.categoryNames[2], 'Enemy');
+  for (let index = 3; index < 31; index += 1) {
+    assert.equal(draft.categoryNames[index], '');
+  }
+});
+
+test('categoryNameList tolerates missing or malformed payloads', () => {
+  for (const payload of [undefined, null, 'nope', {}, { physics: {} }]) {
+    const draft = draftFromPayload(payload);
+    assert.equal(draft.categoryNames.length, 31);
+    assert.equal(draft.categoryNames.every((name) => name === ''), true);
+  }
+});
+
+test('savePayloadFromDraft sends exactly 31 trimmed category names', () => {
+  const draft = draftFromPayload({
+    physics: { categoryNames: [' Player ', 'Enemy'] },
+  });
+  draft.categoryNames[4] = '  ';
+
+  const payload = savePayloadFromDraft(draft);
+
+  assert.deepEqual(payload.physics, {
+    categoryNames: [
+      'Player',
+      'Enemy',
+      '', '', '',
+      ...Array.from({ length: 26 }, () => ''),
+    ],
+  });
+});
+

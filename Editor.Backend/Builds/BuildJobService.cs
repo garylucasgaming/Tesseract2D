@@ -1,8 +1,15 @@
+using System.Text;
 using System.Text.Json;
 using Editor.Backend.Commands;
+using Editor.Backend.Content;
 using Editor.Backend.Events;
 using Editor.Backend.Scenes;
 using Editor.Backend.Scripts;
+using Engine.Content.Builder;
+using Engine.Core.Runtime;
+using Engine.Core.Serialization;
+using Engine.Core.Utilities;
+using Microsoft.Xna.Framework.Content.Pipeline;
 
 namespace Editor.Backend.Builds;
 
@@ -39,7 +46,11 @@ public sealed record BuildJobStatusDto(
 /// Kinds: <c>package</c> reuses <see cref="IProjectBuildService.BuildAsync"/>
 /// (the exact invocation <c>build.run</c> uses — content build + dotnet
 /// publish, kept working unchanged); <c>scripts</c> compiles the gameplay
-/// project only. A full script hot-reload stays on the synchronous
+/// project only; <c>content</c> runs the content-pipeline discovery + build
+/// pass alone (same <see cref="EditorContentBuildService.BuildArguments"/>
+/// invocation the packaging flow uses) without dotnet publish or packaging,
+/// reporting per-asset progress lines in the job log and the log bridge. A
+/// full script hot-reload stays on the synchronous
 /// <c>scripts.reloadTypes</c> path because it swaps the collectible ALC and
 /// auto-saves/reloads the active scene — session state that must not be touched
 /// from a fire-and-forget task.
@@ -48,6 +59,7 @@ public sealed class BuildJobService
 {
     public const string KindPackage = "package";
     public const string KindScripts = "scripts";
+    public const string KindContent = "content";
 
     public const string StateQueued = "queued";
     public const string StateRunning = "running";
@@ -57,6 +69,7 @@ public sealed class BuildJobService
 
     public const string StageQueued = "queued";
     public const string StageDone = "done";
+    public const string StageContent = "content";
 
     private const int OutputLogLimit = 12000;
 
@@ -91,10 +104,10 @@ public sealed class BuildJobService
     public BuildJobStartedDto Start(string? kind, string? target)
     {
         var kindValue = kind?.Trim().ToLowerInvariant();
-        if (kindValue is not (KindPackage or KindScripts))
+        if (kindValue is not (KindPackage or KindScripts or KindContent))
         {
             throw new ArgumentException(
-                $"'kind' must be '{KindPackage}' or '{KindScripts}'.", nameof(kind));
+                $"'kind' must be '{KindPackage}', '{KindScripts}' or '{KindContent}'.", nameof(kind));
         }
 
         string? targetValue = null;
@@ -230,6 +243,46 @@ public sealed class BuildJobService
                     AssemblyPath: null,
                     result.OutputLog);
             }
+            else if (kind == KindContent)
+            {
+                // Content-only pass: the same discovery + DynamicBuilder
+                // invocation the packaging flow's "content" stage runs, without
+                // the dotnet publish. Per-asset progress is captured by the job
+                // logger (the canonical service only logs start/complete), and
+                // mirrored onto the engine log so the LogBridge surfaces it.
+                Publish(EditorEventTypes.BuildJobUpdated, WithStage(jobId, kind, target, StageContent));
+
+                var log = new JobLog();
+                log.Add("starting asset pipeline…");
+
+                var manifest = ProjectManifestSerializer.Load(ProjectLayout.GetManifestPath(projectRoot));
+                var builder = new DynamicBuilder { Logger = new ContentJobLogger(log.Add) };
+
+                await Task.Run(
+                    () => builder.Run(EditorContentBuildService.BuildArguments(projectRoot, manifest)),
+                    cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var failedCount = builder.FailedToBuild;
+                log.Add(failedCount > 0
+                    ? $"asset pipeline finished with {failedCount} failed content item(s)."
+                    : "asset pipeline finished.");
+
+                status = new BuildJobStatusDto(
+                    jobId,
+                    kind,
+                    failedCount > 0 ? StateFailed : StateCompleted,
+                    StageDone,
+                    target,
+                    failedCount == 0,
+                    failedCount > 0
+                        ? $"Asset pipeline failed: {failedCount} content item(s) could not be built."
+                        : "Asset pipeline finished.",
+                    ExecutablePath: null,
+                    OutputDirectory: null,
+                    AssemblyPath: null,
+                    Tail(log.ToString()));
+            }
             else
             {
                 Publish(EditorEventTypes.BuildJobUpdated, WithStage(jobId, kind, target, "compile"));
@@ -325,4 +378,78 @@ public sealed class BuildJobService
 
     private static string Tail(string value)
         => value.Length <= OutputLogLimit ? value : value[^OutputLogLimit..];
+
+    /// <summary>
+    /// Thread-safe line sink for the content job's <see cref="BuildJobStatusDto.OutputLog"/>.
+    /// Every line is also mirrored onto the engine log (source <c>build.jobs</c>,
+    /// category <c>Content</c>) so the <c>LogBridge</c> surfaces live progress in
+    /// the editor while the job runs.
+    /// </summary>
+    private sealed class JobLog
+    {
+        private readonly StringBuilder _builder = new();
+        private readonly object _gate = new();
+
+        public void Add(string line)
+        {
+            Log.Info($"[Build Jobs] {line}", source: "build.jobs", category: "Content");
+            lock (_gate)
+            {
+                if (_builder.Length > 0)
+                {
+                    _builder.AppendLine();
+                }
+
+                _builder.Append(line);
+            }
+        }
+
+        public override string ToString()
+        {
+            lock (_gate)
+            {
+                return _builder.ToString();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Content-build logger for the <c>content</c> job kind. The canonical
+    /// <c>EngineContentLogger</c> only forwards pipeline messages verbatim; this
+    /// one adds the per-asset lines ("asset 'x' converted to .xnb") the job log
+    /// needs, captured from <see cref="ContentBuildLogger.PushFile"/>/
+    /// <see cref="ContentBuildLogger.PopFile"/>, and still forwards raw pipeline
+    /// messages ("Skipping …", errors) as-is.
+    /// </summary>
+    private sealed class ContentJobLogger : ContentBuildLogger
+    {
+        private readonly Action<string> _sink;
+        private string? _currentFile;
+
+        public ContentJobLogger(Action<string> sink)
+        {
+            _sink = sink;
+        }
+
+        public override void Log(LogLevel level, string message)
+            => _sink(message);
+
+        public override void PushFile(string filename)
+        {
+            _currentFile = filename;
+            _sink($"asset '{filename}' building…");
+            base.PushFile(filename);
+        }
+
+        public override void PopFile()
+        {
+            if (_currentFile is not null)
+            {
+                _sink($"asset '{_currentFile}' converted to .xnb");
+                _currentFile = null;
+            }
+
+            base.PopFile();
+        }
+    }
 }

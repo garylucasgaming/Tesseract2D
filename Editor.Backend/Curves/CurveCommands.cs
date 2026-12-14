@@ -54,7 +54,8 @@ public static class CurveCommands
                 "curve.save",
                 "Save Curve",
                 new[] { "name", "defaultMode", "keys" },
-                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged }),
+                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged },
+                writesFiles: true),
             (input, _) =>
             {
                 var request = Deserialize<SaveCurveRequest>(input);
@@ -67,7 +68,8 @@ public static class CurveCommands
         string id,
         string title,
         string[] required,
-        string[] emittedEvents)
+        string[] emittedEvents,
+        bool writesFiles = false)
         => new(
             Id: id,
             Title: title,
@@ -76,7 +78,8 @@ public static class CurveCommands
             EmittedEvents: emittedEvents,
             Permissions: new[] { "files:read", "files:write" },
             Undoable: false,
-            MutatesScene: false);
+            MutatesScene: false,
+            MutatesFiles: writesFiles);
 
     private static T Deserialize<T>(JsonElement input)
         where T : class

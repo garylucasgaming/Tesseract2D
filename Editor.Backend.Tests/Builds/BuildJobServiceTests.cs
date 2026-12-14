@@ -246,10 +246,10 @@ public sealed class BuildJobServiceTests : IDisposable
     [Fact]
     public async Task StartValidatesKindAndTarget()
     {
-        var unknownKind = await Dispatch("build.jobs.start", new { kind = "content" });
+        var unknownKind = await Dispatch("build.jobs.start", new { kind = "bogus" });
         Assert.False(unknownKind.Success);
         Assert.Equal(CommandErrors.CommandFailed, unknownKind.Error);
-        Assert.Contains("'kind' must be 'package' or 'scripts'", unknownKind.Message, StringComparison.Ordinal);
+        Assert.Contains("'kind' must be 'package', 'scripts' or 'content'", unknownKind.Message, StringComparison.Ordinal);
 
         var scripts = await Dispatch("build.jobs.start", new { kind = "scripts", target = "desktopgl" });
         Assert.False(scripts.Success);
@@ -425,6 +425,9 @@ public sealed class BuildJobServiceTests : IDisposable
         public Func<CancellationToken, Task<ProjectBuildResultDto>>? OnBuild { get; set; }
 
         public BuildTargetListDto ListTargets(IReadOnlyList<string> projectPlatforms)
+            => new(Array.Empty<BuildTargetStatusDto>());
+
+        public BuildTargetListDto ListTargets()
             => new(Array.Empty<BuildTargetStatusDto>());
 
         public async Task<ProjectBuildResultDto> BuildAsync(

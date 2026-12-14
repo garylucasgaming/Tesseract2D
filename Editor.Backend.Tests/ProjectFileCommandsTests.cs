@@ -407,6 +407,26 @@ public sealed class ProjectFileCommandsTests
     }
 
     [Fact]
+    public async Task CreateScriptRejectsPathsOutsideTheScriptSourceRoot()
+    {
+        using var fixture = new FileFixture();
+
+        // The generated gameplay project compiles only Content/Assets/**/*.cs;
+        // a script template written anywhere else would be silently absent from
+        // every desktop and web package, so creation must fail immediately.
+        var result = await fixture.DispatchAsync("files.createScript", new
+        {
+            relativePath = "Scripts",
+            kind = "Script",
+            className = "OutsideRoot",
+        });
+
+        Assert.False(result.Success, FailureMessage(result));
+        Assert.Contains("Content/Assets", FailureMessage(result), StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(fixture.Root, "Scripts", "OutsideRoot.cs")));
+    }
+
+    [Fact]
     public async Task CreateScriptRejectsBadKindsInvalidNamesAndDuplicates()
     {
         using var fixture = new FileFixture();

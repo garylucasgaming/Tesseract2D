@@ -185,6 +185,12 @@ public static class ProjectManifestCommands
                 manifest.Content.TargetPlatform = targetPlatform;
         }
 
+        if (draft.Physics is { } physics && physics.CategoryNames is { } categoryNames)
+        {
+            manifest.Physics ??= new PhysicsSettingsDto();
+            manifest.Physics.CategoryNames = new List<string?>(categoryNames);
+        }
+
         session.ApplyProjectManifest(manifest);
         session.SaveProjectManifest();
         return ProjectManifestDto.From(manifest);
@@ -196,6 +202,7 @@ public static class ProjectManifestCommands
         manifest.Rendering ??= new RenderingSettingsDto();
         manifest.Editor ??= new EditorPreferencesDto();
         manifest.Content ??= new ContentSettingsDto();
+        manifest.Physics ??= new PhysicsSettingsDto();
         return manifest;
     }
 
@@ -252,7 +259,8 @@ public sealed record ProjectManifestDto(
     ProjectManifestEditorDto? Editor,
     string? AudioMixer,
     bool? AudioSoftwareMixing,
-    ProjectManifestContentDto? Content)
+    ProjectManifestContentDto? Content,
+    ProjectManifestPhysicsDto? Physics)
 {
     public static ProjectManifestDto From(ProjectManifest manifest)
         => new(
@@ -265,7 +273,8 @@ public sealed record ProjectManifestDto(
             ProjectManifestEditorDto.From(manifest.Editor),
             manifest.AudioMixer,
             manifest.AudioSoftwareMixing,
-            ProjectManifestContentDto.From(manifest.Content));
+            ProjectManifestContentDto.From(manifest.Content),
+            ProjectManifestPhysicsDto.From(manifest.Physics));
 }
 
 /// <summary>Manifest rendering block the tool exposes (backend, target resolution).</summary>
@@ -308,4 +317,13 @@ public sealed record ProjectManifestContentDto(
             content.ScenesRoot,
             content.DatabasesRoot,
             content.TargetPlatform);
+}
+
+/// <summary>Editor-side collision category display names (see
+/// <see cref="PhysicsSettingsDto"/>; the physics runtime stays name-agnostic).</summary>
+public sealed record ProjectManifestPhysicsDto(
+    IReadOnlyList<string?>? CategoryNames)
+{
+    public static ProjectManifestPhysicsDto From(PhysicsSettingsDto physics)
+        => new(physics.CategoryNames);
 }

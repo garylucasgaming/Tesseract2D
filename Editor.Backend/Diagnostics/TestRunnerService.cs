@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Editor.Backend.Processes;
 
 namespace Editor.Backend.Diagnostics;
 
@@ -195,6 +196,8 @@ public static class TestRunnerService
                 },
             };
 
+            process.StartInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+            EditorProcessRegistry.Register(process, $"test run: {arguments}");
             process.Start();
 
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
@@ -206,6 +209,7 @@ public static class TestRunnerService
             var output = string.IsNullOrWhiteSpace(stderr) ? stdout : $"{stdout}\nERRORS:\n{stderr}";
             var exitCode = process.ExitCode;
 
+            EditorProcessRegistry.Unregister(process);
             CompleteRun(project, startedAt, exitCode, output, trxWriteTimeBefore, resultsDirectory);
         }
         catch (Exception ex)

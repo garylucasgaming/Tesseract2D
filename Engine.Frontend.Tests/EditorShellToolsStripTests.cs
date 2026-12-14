@@ -3,25 +3,19 @@ using Xunit;
 namespace Engine.Frontend.Tests;
 
 /// <summary>
-/// Guards the pinned tools strip: Preferences and Build open from the EDITOR
-/// actions strip only, and the strip renders only pinned tools (saved pins or
-/// manifest pinOrder defaults) plus the ALL TOOLS palette chip.
+/// Guards the pinned tools strip: Preferences, Build and AI Setup open from the
+/// ALL TOOLS palette / pinned strip (not from dedicated EDITOR actions buttons),
+/// and the strip renders only pinned tools (saved pins or manifest pinOrder
+/// defaults) plus the ALL TOOLS palette chip.
 /// </summary>
 public class EditorShellToolsStripTests
 {
     [Fact]
-    public void ToolsStripSkipsPreferencesChip()
+    public void AllToolsArePinnable()
     {
         var source = ReadEditorShell();
 
-        Assert.Contains(
-            "const TOOLS_STRIP_EXCLUDED = new Set(['preferences', 'build']);",
-            source,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "!TOOLS_STRIP_EXCLUDED.has(tool.id)",
-            source,
-            StringComparison.Ordinal);
+        Assert.DoesNotContain("TOOLS_STRIP_EXCLUDED", source, StringComparison.Ordinal);
         Assert.Contains(
             "import ToolsStrip from './ToolsStrip.jsx';",
             source,
@@ -59,23 +53,24 @@ public class EditorShellToolsStripTests
     }
 
     [Fact]
-    public void EditorActionsStripStillOpensPreferences()
+    public void EditorActionsStripHasNoDedicatedToolButtons()
     {
         var source = ReadEditorShell();
 
-        Assert.Matches(
-            @"data-testid=""preferences-open""[\s\S]*?onClick=\{\(\) => openTool\('preferences'\)\}",
-            source);
+        Assert.DoesNotContain("preferences-open", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("build-open", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ai-setup-open", source, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void EditorActionsStripOpensBuildTool()
+    public void ToolHostStillMapsTheToolWindowBodies()
     {
-        var source = ReadEditorShell();
+        var host = File.ReadAllText(Path.Combine(
+            RepositoryRoot, "Engine.Frontend", "frontend", "src", "components", "ToolHost.jsx"));
 
-        Assert.Matches(
-            @"data-testid=""build-open""[\s\S]*?onClick=\{\(\) => openTool\('build'\)\}",
-            source);
+        Assert.Contains("preferences: PreferencesTool", host, StringComparison.Ordinal);
+        Assert.Contains("build: BuildTool", host, StringComparison.Ordinal);
+        Assert.Contains("'ai-setup': AiSetupTool", host, StringComparison.Ordinal);
     }
 
     private static string ReadEditorShell()

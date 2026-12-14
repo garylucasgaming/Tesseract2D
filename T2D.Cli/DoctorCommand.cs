@@ -15,6 +15,7 @@ internal static class DoctorCommand
         }
 
         Console.WriteLine("[doctor] checking the Tesseract2D editor AI bridge…");
+        Console.WriteLine("[doctor] cli      : dispatch --file <path> / --stdin supported (long and quote-heavy payloads)");
         using var client = new PipeClient();
 
         PipeResponse describeResponse;

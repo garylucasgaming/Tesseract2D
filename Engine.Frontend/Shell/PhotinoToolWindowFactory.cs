@@ -199,7 +199,16 @@ internal sealed class PhotinoToolWindowFactory : IToolWindowFactory
 
         public void Close() => window.Close();
 
-        public void SendWebMessage(string message) => window.SendWebMessage(message);
+        // Oversized payloads are chunked (see WebMessageFraming): a single huge
+        // Photino_SendWebMessage call faults in the native bridge. Chunks are
+        // enqueued in order, so the webview reassembles them deterministically.
+        public void SendWebMessage(string message)
+        {
+            foreach (var frame in WebMessageFraming.Frame(message))
+            {
+                window.SendWebMessage(frame);
+            }
+        }
 
         public bool HandleWindowControl(string message)
         {

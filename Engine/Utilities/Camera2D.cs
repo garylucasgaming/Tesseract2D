@@ -15,6 +15,12 @@ namespace Engine.Core.Utilities
         public float Zoom { get; set; } = 1.0f;
         public float Rotation { get; set; } = 0.0f;
 
+        /// <summary>
+        /// Game-area background fill used by frame renderers while this camera is
+        /// active (RGBA 0–1). Alpha composites over the black-cleared back buffer.
+        /// </summary>
+        public Vector4 BackgroundColor { get; set; } = new Vector4(0f, 0f, 0f, 1f);
+
         public float MinZoom { get; set; } = 0.1f;
         public float MaxZoom { get; set; } = 10.0f;
 

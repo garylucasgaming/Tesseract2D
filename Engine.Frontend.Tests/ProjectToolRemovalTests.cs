@@ -31,7 +31,7 @@ public class ProjectToolRemovalTests : IDisposable
     [Fact]
     public void BuiltInToolIdsHaveTwelveIdsAndNoProjectId()
     {
-        Assert.Equal(12, BuiltInToolIds.All.Count);
+        Assert.Equal(13, BuiltInToolIds.All.Count);
         Assert.DoesNotContain("project", BuiltInToolIds.All, StringComparer.Ordinal);
         Assert.Null(typeof(BuiltInToolIds).GetField("Project", BindingFlags.Public | BindingFlags.Static));
     }

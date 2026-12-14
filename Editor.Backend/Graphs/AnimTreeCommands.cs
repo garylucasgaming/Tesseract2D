@@ -65,7 +65,8 @@ public static class AnimTreeCommands
                 "animtree.save",
                 "Save Animation Tree",
                 new[] { "name", "entryStateId", "states", "transitions" },
-                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged }),
+                emittedEvents: new[] { EditorEventTypes.ProjectFilesChanged },
+                writesFiles: true),
             (input, _) =>
             {
                 var request = Deserialize<SaveAnimTreeRequest>(input);
@@ -90,7 +91,8 @@ public static class AnimTreeCommands
         string id,
         string title,
         string[] required,
-        string[] emittedEvents)
+        string[] emittedEvents,
+        bool writesFiles = false)
         => new(
             Id: id,
             Title: title,
@@ -99,7 +101,8 @@ public static class AnimTreeCommands
             EmittedEvents: emittedEvents,
             Permissions: new[] { "files:read", "files:write" },
             Undoable: false,
-            MutatesScene: false);
+            MutatesScene: false,
+            MutatesFiles: writesFiles);
 
     private static T Deserialize<T>(JsonElement input)
         where T : class

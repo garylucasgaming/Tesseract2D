@@ -124,6 +124,9 @@ public sealed class AiCommandHostTests : IDisposable
 
         Assert.False(response.GetProperty("ok").GetBoolean());
         Assert.Equal("CommandNotFound", response.GetProperty("error").GetString());
+        Assert.Equal(
+            "Unknown command id 'no.such.command'.",
+            response.GetProperty("message").GetString());
     }
 
     [Fact]

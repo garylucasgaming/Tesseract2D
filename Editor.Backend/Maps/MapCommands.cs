@@ -76,7 +76,8 @@ public static class MapCommands
                 OutputOptions),
             // The picker payload carries the map's grid geometry; native listeners
             // (the tile paint router) need it whenever the active map changes.
-            emittedEvents: new[] { EditorEventTypes.MapTileChanged });
+            emittedEvents: new[] { EditorEventTypes.MapTileChanged },
+            properties: new { mapName = new { type = "string" } });
 
         RegisterRead(
             catalog,
@@ -86,7 +87,8 @@ public static class MapCommands
             input => JsonSerializer.SerializeToElement(
                 service.SetActive(Require(input, "mapName")),
                 OutputOptions),
-            emittedEvents: new[] { EditorEventTypes.MapTileChanged });
+            emittedEvents: new[] { EditorEventTypes.MapTileChanged },
+            properties: new { mapName = new { type = "string" } });
 
         RegisterWrite(
             catalog,
@@ -95,7 +97,13 @@ public static class MapCommands
             new[] { "width", "height" },
             input => JsonSerializer.SerializeToElement(
                 service.Create(input.Deserialize<MapCreateRequest>(InputOptions) ?? new MapCreateRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                width = new { type = "integer" },
+                height = new { type = "integer" },
+            });
 
         RegisterWrite(
             catalog,
@@ -104,7 +112,8 @@ public static class MapCommands
             new[] { "mapName" },
             input => JsonSerializer.SerializeToElement(
                 service.Delete(Require(input, "mapName")),
-                OutputOptions));
+                OutputOptions),
+            properties: new { mapName = new { type = "string" } });
 
         RegisterWrite(
             catalog,
@@ -113,7 +122,12 @@ public static class MapCommands
             new[] { "mapName" },
             input => JsonSerializer.SerializeToElement(
                 service.Duplicate(input.Deserialize<MapDuplicateRequest>(InputOptions) ?? new MapDuplicateRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                newName = new { type = "string" },
+            });
 
         RegisterWrite(
             catalog,
@@ -122,7 +136,12 @@ public static class MapCommands
             new[] { "mapName", "newName" },
             input => JsonSerializer.SerializeToElement(
                 service.Rename(input.Deserialize<MapRenameRequest>(InputOptions) ?? new MapRenameRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                newName = new { type = "string" },
+            });
 
         RegisterWrite(
             catalog,
@@ -131,7 +150,13 @@ public static class MapCommands
             new[] { "mapName", "width", "height" },
             input => JsonSerializer.SerializeToElement(
                 service.Resize(input.Deserialize<MapResizeRequest>(InputOptions) ?? new MapResizeRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                width = new { type = "integer" },
+                height = new { type = "integer" },
+            });
 
         RegisterWrite(
             catalog,
@@ -140,7 +165,12 @@ public static class MapCommands
             new[] { "mapName", "order" },
             input => JsonSerializer.SerializeToElement(
                 service.Reorder(input.Deserialize<MapReorderRequest>(InputOptions) ?? new MapReorderRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                order = new { type = "integer" },
+            });
 
         RegisterWrite(
             catalog,
@@ -149,7 +179,12 @@ public static class MapCommands
             new[] { "mapName", "enabled" },
             input => JsonSerializer.SerializeToElement(
                 service.SetEnabled(input.Deserialize<MapSetEnabledRequest>(InputOptions) ?? new MapSetEnabledRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                enabled = new { type = "boolean" },
+            });
 
         RegisterWrite(
             catalog,
@@ -158,7 +193,77 @@ public static class MapCommands
             new[] { "mapName", "gridType" },
             input => JsonSerializer.SerializeToElement(
                 service.SetGridType(input.Deserialize<MapGridTypeRequest>(InputOptions) ?? new MapGridTypeRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                gridType = new { type = "string", @enum = new[] { "Square", "DualGrid", "Isometric" } },
+            });
+
+        // M2: write the map's tileset binding — a texture reference (bare asset
+        // key or path; both render since the runtime strips folder and
+        // extension via TileMapRenderSystem.GetOrLoadTexture →
+        // AssetManager.GetContentRelativePath) OR a spritesheet reference (a
+        // bare .sprsheet asset key or a file path to one). When a spritesheet
+        // is bound, its computed cell metrics (cellWidth/height/spacing/
+        // margin) drive tile source rects instead of blind uniform slicing,
+        // so guttered atlases render correctly.
+        RegisterWrite(
+            catalog,
+            "map.tileset.set",
+            "Set Map Tileset",
+            new[] { "mapName", "tilesetPath" },
+            input => JsonSerializer.SerializeToElement(
+                service.SetTilesetPath(input.Deserialize<MapTilesetPathRequest>(InputOptions) ?? new MapTilesetPathRequest()),
+                OutputOptions),
+            schemaDescription:
+            "Sets the map's tileset binding. Pass a texture reference (a full " +
+            "project-relative asset key e.g. \"kenney_pixel-platformer/Tilemap/" +
+            "tilemap_packed\", or a bare filename — the runtime resolves the " +
+            "full key first and falls back to the stripped filename) or a " +
+            "spritesheet reference (a bare .sprsheet asset key or a path to a " +
+            ".sprsheet file, e.g. \"Dungeon\" or \"Assets/Spritesheets/" +
+            "Dungeon.sprsheet\"): binding a spritesheet slices tiles by its " +
+            "computed cell metrics (cellWidth/cellHeight/spacing/margin) " +
+            "instead of blind uniform TileSize slicing.",
+            properties: new
+            {
+                mapName = new { type = "string" },
+                tilesetPath = new { type = "string" },
+            });
+
+        // Clears the tileset binding entirely (texture or spritesheet).
+        // Idempotent: an unbound map is a no-op returning the refreshed list.
+        RegisterWrite(
+            catalog,
+            "map.tileset.clear",
+            "Clear Map Tileset",
+            new[] { "mapName" },
+            input => JsonSerializer.SerializeToElement(
+                service.ClearTilesetPath(input.Deserialize<MapTilesetClearRequest>(InputOptions) ?? new MapTilesetClearRequest()),
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+            });
+
+        RegisterWrite(
+            catalog,
+            "map.database.set",
+            "Set Map Tile Database",
+            new[] { "mapName", "databaseName" },
+            input => JsonSerializer.SerializeToElement(
+                service.SetTileDatabaseName(input.Deserialize<MapTileDatabaseRequest>(InputOptions) ?? new MapTileDatabaseRequest()),
+                OutputOptions),
+            schemaDescription:
+            "Sets the map's tile-database reference. Use the bare database name " +
+            "(e.g. \"Tiles\"): resolution strips folder/extension before matching " +
+            "against the scene's databases, and the per-cell data grid is rebuilt.",
+            properties: new
+            {
+                mapName = new { type = "string" },
+                databaseName = new { type = "string" },
+            });
 
         // Phase 6b map-level collision gate: toggles whether the runtime
         // tilemap collider system builds static fixtures from this map's
@@ -171,7 +276,12 @@ public static class MapCommands
             input => JsonSerializer.SerializeToElement(
                 service.SetCollisionEnabled(
                     input.Deserialize<MapSetCollisionEnabledRequest>(InputOptions) ?? new MapSetCollisionEnabledRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                enabled = new { type = "boolean" },
+            });
 
         RegisterWrite(
             catalog,
@@ -183,7 +293,8 @@ public static class MapCommands
                     (input.Deserialize<TileIndexRequest>(InputOptions) ?? new TileIndexRequest()).TileIndex),
                 OutputOptions),
             mutatesScene: false,
-            emittedEvents: new[] { EditorEventTypes.MapTileChanged });
+            emittedEvents: new[] { EditorEventTypes.MapTileChanged },
+            properties: new { tileIndex = new { type = "integer" } });
 
         RegisterWrite(
             catalog,
@@ -192,7 +303,12 @@ public static class MapCommands
             new[] { "tileSize" },
             input => JsonSerializer.SerializeToElement(
                 service.SetTileSize(input.Deserialize<TileSizeRequest>(InputOptions) ?? new TileSizeRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                tileSize = new { type = "integer" },
+                scale = new { type = "number" },
+            });
 
         RegisterWrite(
             catalog,
@@ -203,7 +319,12 @@ public static class MapCommands
                 service.BindTile(
                     (input.Deserialize<TileIndexRequest>(InputOptions) ?? new TileIndexRequest()).TileIndex,
                     ReadNullableString(input, "rowId")),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                tileIndex = new { type = "integer" },
+                rowId = new { type = "string" },
+            });
 
         RegisterWrite(
             catalog,
@@ -213,7 +334,12 @@ public static class MapCommands
             input => JsonSerializer.SerializeToElement(
                 service.SetCustomValue(
                     input.Deserialize<TileIndexValueRequest>(InputOptions) ?? new TileIndexValueRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                tileIndex = new { type = "integer" },
+                value = new { type = "integer" },
+            });
 
         RegisterWrite(
             catalog,
@@ -226,7 +352,8 @@ public static class MapCommands
                 OutputOptions),
             mutatesScene: false,
             emittedEvents: new[] { EditorEventTypes.MapPaintModeChanged },
-            requiresEditorMode: true);
+            requiresEditorMode: true,
+            properties: new { enabled = new { type = "boolean" } });
 
         RegisterWrite(
             catalog,
@@ -235,7 +362,78 @@ public static class MapCommands
             new[] { "x", "y", "value" },
             input => JsonSerializer.SerializeToElement(
                 service.SetValue(input.Deserialize<CellValueRequest>(InputOptions) ?? new CellValueRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                x = new { type = "integer" },
+                y = new { type = "integer" },
+                value = new { type = "integer" },
+            });
+
+        // Bulk tile painting: a 2D array of raw grid values (0 = empty, the
+        // same semantics as map.tile.value.set) written from the grid origin
+        // (x0, y0) — bounds are validated before any write and the whole batch
+        // is one undo entry (the per-cell journal, coalesced).
+        RegisterWrite(
+            catalog,
+            "map.tile.values.set",
+            "Set Tile Values",
+            new[] { "rows" },
+            input => JsonSerializer.SerializeToElement(
+                service.SetTileValues(input.Deserialize<MapTileValuesRequest>(InputOptions) ?? new MapTileValuesRequest()),
+                OutputOptions),
+            properties: new
+            {
+                rows = new
+                {
+                    type = "array",
+                    items = new { type = "array", items = new { type = "integer" } },
+                },
+                x0 = new { type = "integer" },
+                y0 = new { type = "integer" },
+            });
+
+        // Bulk tile painting for the most common case: one raw grid value
+        // (0 = empty) filled over a rectangle. Same undo/event semantics as
+        // map.tile.values.set.
+        RegisterWrite(
+            catalog,
+            "map.tile.rect.fill",
+            "Fill Tile Rectangle",
+            new[] { "x", "y", "width", "height", "value" },
+            input => JsonSerializer.SerializeToElement(
+                service.SetTileRectFill(input.Deserialize<MapTileRectFillRequest>(InputOptions) ?? new MapTileRectFillRequest()),
+                OutputOptions),
+            properties: new
+            {
+                x = new { type = "integer" },
+                y = new { type = "integer" },
+                width = new { type = "integer" },
+                height = new { type = "integer" },
+                value = new { type = "integer" },
+            });
+
+        // One-shot satisfaction of the whole paint gate (Tile Paint viewport
+        // mode + open Tilemap tool + paint mode enabled), so the AI/test
+        // workflow does not need the undocumented viewport.mode.set →
+        // map.paint.mode.set ordering. The simulation-state gate term is still
+        // evaluated and reported; map.paint.mode.set / viewport.mode.set keep
+        // working unchanged.
+        RegisterWrite(
+            catalog,
+            "tilemap.enablepaintmode",
+            "Enable Tile Paint Mode",
+            Array.Empty<string>(),
+            _ => JsonSerializer.SerializeToElement(service.EnablePaintMode(), OutputOptions),
+            mutatesScene: false,
+            emittedEvents: new[]
+            {
+                EditorEventTypes.ViewportModeChanged,
+                EditorEventTypes.ToolOpened,
+                EditorEventTypes.MapPaintModeChanged,
+                EditorEventTypes.MapTileChanged,
+            },
+            requiresEditorMode: true);
 
         // Phase 3c per-cell data editing: read one painted cell's TileDataComponent
         // fields (tile type, hasCollider, tags) and write them back through the
@@ -248,7 +446,12 @@ public static class MapCommands
             new[] { "x", "y" },
             input => JsonSerializer.SerializeToElement(
                 service.GetCellData(input.Deserialize<CellRequest>(InputOptions) ?? new CellRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                x = new { type = "integer" },
+                y = new { type = "integer" },
+            });
 
         RegisterWrite(
             catalog,
@@ -257,7 +460,18 @@ public static class MapCommands
             new[] { "x", "y" },
             input => JsonSerializer.SerializeToElement(
                 service.SetCellData(input.Deserialize<CellDataRequest>(InputOptions) ?? new CellDataRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                x = new { type = "integer" },
+                y = new { type = "integer" },
+                tileType = new { type = "string" },
+                hasCollider = new { type = "boolean" },
+                tags = new { type = "array", items = new { type = "string" } },
+                tileEventTargetId = new { type = "string" },
+                tileEventComponentType = new { type = "string" },
+                tileEventMethod = new { type = "string" },
+            });
 
         // Phase 3c per-tile-type defaults: edits the tile-database row bound to
         // a spritesheet tile index (tile type, hasCollider, default tags) and
@@ -269,7 +483,14 @@ public static class MapCommands
             new[] { "tileIndex" },
             input => JsonSerializer.SerializeToElement(
                 service.SetRowData(input.Deserialize<RowDataRequest>(InputOptions) ?? new RowDataRequest()),
-                OutputOptions));
+                OutputOptions),
+            properties: new
+            {
+                tileIndex = new { type = "integer" },
+                tileType = new { type = "string" },
+                hasCollider = new { type = "boolean" },
+                tags = new { type = "array", items = new { type = "string" } },
+            });
 
         // Phase 3b painting UX: viewport tool state, brush size, stamp
         // clipboard and undo/redo. Tool-state commands return the refreshed
@@ -284,7 +505,8 @@ public static class MapCommands
                 service.SetTool(Require(input, "tool")),
                 OutputOptions),
             mutatesScene: false,
-            emittedEvents: new[] { EditorEventTypes.MapTileChanged });
+            emittedEvents: new[] { EditorEventTypes.MapTileChanged },
+            properties: new { tool = new { type = "string" } });
 
         RegisterWrite(
             catalog,
@@ -295,7 +517,8 @@ public static class MapCommands
                 service.SetBrushSize(RequireInt(input, "size")),
                 OutputOptions),
             mutatesScene: false,
-            emittedEvents: new[] { EditorEventTypes.MapTileChanged });
+            emittedEvents: new[] { EditorEventTypes.MapTileChanged },
+            properties: new { size = new { type = "integer" } });
 
         // Undo/redo run the shared editor undo stack (tilemap strokes push
         // coalesced journal entries). The output carries the refreshed picker
@@ -325,9 +548,10 @@ public static class MapCommands
         string title,
         string[] required,
         Func<JsonElement, JsonElement> execute,
-        string[]? emittedEvents = null)
+        string[]? emittedEvents = null,
+        object? properties = null)
         => catalog.Register(
-            CreateMetadata(id, title, required, "map:read", mutatesScene: false, emittedEvents),
+            CreateMetadata(id, title, required, "map:read", mutatesScene: false, emittedEvents, properties: properties),
             (input, _) => execute(input));
 
     private static void RegisterWrite(
@@ -338,9 +562,11 @@ public static class MapCommands
         Func<JsonElement, JsonElement> execute,
         bool mutatesScene = true,
         string[]? emittedEvents = null,
-        bool requiresEditorMode = false)
+        bool requiresEditorMode = false,
+        string? schemaDescription = null,
+        object? properties = null)
         => catalog.Register(
-            CreateMetadata(id, title, required, "map:write", mutatesScene, emittedEvents, requiresEditorMode),
+            CreateMetadata(id, title, required, "map:write", mutatesScene, emittedEvents, requiresEditorMode, schemaDescription, properties),
             (input, _) => execute(input));
 
     private static CommandMetadata CreateMetadata(
@@ -350,11 +576,24 @@ public static class MapCommands
         string permission,
         bool mutatesScene,
         string[]? emittedEvents = null,
-        bool requiresEditorMode = false)
-        => new(
+        bool requiresEditorMode = false,
+        string? schemaDescription = null,
+        object? properties = null)
+    {
+        // Full input shapes carry an optional description plus the per-property
+        // shapes, mirroring the input.* command schemas (InputActionCommands).
+        var schema = properties is null
+            ? (schemaDescription is null
+                ? JsonSerializer.SerializeToElement(new { type = "object", required })
+                : JsonSerializer.SerializeToElement(new { type = "object", required, description = schemaDescription }))
+            : (schemaDescription is null
+                ? JsonSerializer.SerializeToElement(new { type = "object", required, properties })
+                : JsonSerializer.SerializeToElement(new { type = "object", required, description = schemaDescription, properties }));
+
+        return new(
             Id: id,
             Title: title,
-            InputSchema: JsonSerializer.SerializeToElement(new { type = "object", required }),
+            InputSchema: schema,
             OutputShape: JsonSerializer.SerializeToElement(new { type = "object" }),
             EmittedEvents: emittedEvents ??
                 (mutatesScene ? new[] { EditorEventTypes.MapTileChanged } : Array.Empty<string>()),
@@ -362,6 +601,7 @@ public static class MapCommands
             Undoable: false,
             MutatesScene: mutatesScene,
             RequiresEditorMode: requiresEditorMode);
+    }
 
     private static string Require(JsonElement input, string propertyName)
     {

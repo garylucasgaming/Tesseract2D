@@ -54,6 +54,24 @@ namespace Engine.Core.Serialization
         public string TargetPlatform { get; set; } = "Desktop";
     }
 
+    /// <summary>
+    /// Editor-only physics settings. Collision category bits come from the
+    /// Aether.Physics2D <c>Category</c> flags enum (None, Cat1..Cat31, All),
+    /// whose member names are fixed in the external package, so projects name
+    /// them here and the editor maps bit → display name. The physics runtime
+    /// keeps consuming the raw bitmask; these names never reach it.
+    /// </summary>
+    public sealed class PhysicsSettingsDto
+    {
+        /// <summary>
+        /// Display names for category bits 1..31. Index 0 names Cat1 (bit 1),
+        /// index 30 names Cat31 (bit 30); null/empty/extra entries fall back to
+        /// the enum member name. Editor display only — saved collider values
+        /// stay numeric bitmasks.
+        /// </summary>
+        public List<string?> CategoryNames { get; set; } = new();
+    }
+
     public class ProjectManifest
     {
         /// <summary>Pinned manifest schema version; the DTO default references this instead of SerializationVersion.Current.</summary>
@@ -65,7 +83,7 @@ namespace Engine.Core.Serialization
         public string LastUsedScene { get; set; } = "";
 
         /// <summary>
-        /// List of target platform build targets enabled for this project (e.g., "Desktop", "Android", "iOS", "Web").
+        /// List of target platform build targets enabled for this project (e.g., "Desktop", "Android", "Web").
         /// </summary>
         public List<string> TargetPlatforms { get; set; } = new List<string> { "Desktop" };
 
@@ -97,6 +115,8 @@ namespace Engine.Core.Serialization
         public bool AudioSoftwareMixing { get; set; }
 
         public ContentSettingsDto Content { get; set; } = new();
+
+        public PhysicsSettingsDto Physics { get; set; } = new();
 
         internal void Normalize()
         {
@@ -138,6 +158,20 @@ namespace Engine.Core.Serialization
             Content.TargetPlatform = string.IsNullOrWhiteSpace(Content.TargetPlatform)
                 ? "Desktop"
                 : Content.TargetPlatform;
+            Physics ??= new PhysicsSettingsDto();
+            Physics.CategoryNames ??= new List<string?>();
+            // Whitespace-only names mean "unnamed" and fall back to CatN; extra
+            // entries beyond bit 31 are ignored by readers, so trim them here.
+            for (var index = 0; index < Physics.CategoryNames.Count; index++)
+            {
+                Physics.CategoryNames[index] =
+                    string.IsNullOrWhiteSpace(Physics.CategoryNames[index])
+                        ? null
+                        : Physics.CategoryNames[index]!.Trim();
+            }
+
+            if (Physics.CategoryNames.Count > 31)
+                Physics.CategoryNames.RemoveRange(31, Physics.CategoryNames.Count - 31);
         }
 
         public static void CreateInitialManifest(string projectRootPath, string projectName, List<string> selectedPlatforms)

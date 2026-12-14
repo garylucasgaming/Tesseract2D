@@ -149,6 +149,51 @@ public sealed class GameplayScriptServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ReloadWithUnresolvedComponentRecoveriesReloadsWithoutSaving()
+    {
+        // Degrade the scene file on disk: append a component type that no loaded
+        // assembly defines, so the lenient project open skips it and retains a
+        // "Skipped component" recovery — the degraded-reopen signature.
+        var fullPath = Path.Combine(_root, ScenePath.Replace('/', Path.DirectorySeparatorChar));
+        var yaml = File.ReadAllLines(fullPath);
+        var componentsIndex = Array.FindIndex(yaml, line => line == "  Components:");
+        Assert.True(componentsIndex >= 0, "fixture scene has no Components block");
+        var degraded = new List<string>(yaml);
+        degraded.InsertRange(componentsIndex + 1, new[] { "    GhostBehavior:", "      SomeValue: 1" });
+        File.WriteAllLines(fullPath, degraded);
+
+        // Re-open so the lenient load actually observes the skipped component.
+        _session.Clear();
+        _session.OpenProject(ProjectInfo());
+        Assert.True(_session.HasUnresolvedComponentRecoveries);
+
+        // Same fake build the happy-path test uses: the reload must still swap
+        // the host, but WITHOUT saving the degraded live scene over the file.
+        var before = File.ReadAllText(fullPath);
+        var testAssemblyPath = typeof(LifecycleTestManager).Assembly.Location;
+        var service = new GameplayScriptService(_session, _eventBus, (_, _) =>
+            new ScriptBuildResult(true, "Build succeeded.", testAssemblyPath));
+
+        try
+        {
+            var result = service.Reload("test.reload");
+
+            Assert.True(result.Built);
+            Assert.True(result.SceneReloaded);
+
+            var after = File.ReadAllText(fullPath);
+            // The save would have rewritten the file without GhostBehavior, so
+            // byte equality proves ReloadSceneWithoutSave ran instead.
+            Assert.Equal(before, after);
+            Assert.Contains("GhostBehavior", after, StringComparison.Ordinal);
+        }
+        finally
+        {
+            service.UnloadCurrentAssembly();
+        }
+    }
+
+    [Fact]
     public void DefaultBuildRunnerFailsGracefullyWithoutGameplayProject()
     {
         // No Source/<name>.Gameplay csproj exists in the fixture; the default

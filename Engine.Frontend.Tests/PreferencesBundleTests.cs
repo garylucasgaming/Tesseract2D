@@ -9,11 +9,11 @@ namespace Engine.Frontend.Tests;
 public class PreferencesBundleTests
 {
     [Fact]
-    public void ShellOpensPreferencesAsNativeTool()
+    public void ShellHasNoDedicatedPreferencesButton()
     {
         var shell = ReadFrontendSource("components/EditorShell.jsx");
 
-        Assert.Contains("openTool('preferences')", shell, StringComparison.Ordinal);
+        Assert.DoesNotContain("preferences-open", shell, StringComparison.Ordinal);
         Assert.DoesNotContain("PreferencesModal", shell, StringComparison.Ordinal);
         Assert.DoesNotContain("preferencesOpen", shell, StringComparison.Ordinal);
     }
@@ -43,7 +43,6 @@ public class PreferencesBundleTests
         var bundle = ReadGeneratedBundle();
 
         Assert.Contains("preferences-tool", bundle, StringComparison.Ordinal);
-        Assert.Contains("preferences-open", bundle, StringComparison.Ordinal);
         Assert.Contains("Primitives", bundle, StringComparison.Ordinal);
         Assert.Contains("Semantic aliases", bundle, StringComparison.Ordinal);
         Assert.Contains("Viewport", bundle, StringComparison.Ordinal);

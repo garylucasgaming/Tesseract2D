@@ -452,7 +452,107 @@ function TagChipEditor({
   );
 }
 
-function InspectorField({ typeName, field, value, entities, disabled, onCommit, assetKeys, stateChoices, siblingValues }) {
+// Collapsed-summary flags-mask picker for [Flags] enum fields (collision
+// category/mask): a summary button opening a compact searchable popup instead
+// of a wall of inline checkboxes. `categoryNames` are optional project-manifest
+// display names (index 0 names Cat1); unnamed bits fall back to the enum name.
+function FlagsMaskPicker({ label, mask, options, readOnly, onCommit }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const rootRef = useRef(null);
+
+  // Close on outside click or Escape. Committing stays open so several bits
+  // can be toggled in one pass; the summary updates live.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (event) => {
+      if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const allBits = options.reduce((accumulator, option) => accumulator | option.bit, 0);
+  const selected = options.filter((option) => (mask & option.bit) === option.bit);
+  const query = search.trim().toLowerCase();
+  const visible = query
+    ? options.filter((option) => option.name.toLowerCase().includes(query))
+    : options;
+  const summary = mask === 0
+    ? 'None'
+    : mask === allBits
+      ? 'All'
+      : selected.length <= 2
+        ? selected.map((option) => option.name).join(', ') || 'None'
+        : `${selected.length} selected`;
+
+  return (
+    <div className="inspector-field inspector-flags" role="group" aria-label={label}>
+      <span className="inspector-label">{label}</span>
+      <div className="inspector-flags-picker" ref={rootRef}>
+        <button
+          type="button"
+          className="inspector-flags-summary"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-label={label}
+          disabled={readOnly}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="inspector-flags-summary-text">{summary}</span>
+          <span aria-hidden="true">{open ? '▲' : '▼'}</span>
+        </button>
+        {open && (
+          <div className="inspector-flags-popup" role="listbox" aria-label={`${label} bits`}>
+            <div className="inspector-flags-toolbar">
+              <input
+                type="search"
+                className="inspector-flags-search"
+                placeholder="Filter…"
+                aria-label={`Filter ${label} bits`}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <button type="button" aria-label={`${label} set all`} disabled={readOnly} onClick={() => onCommit(String(allBits))}>All</button>
+              <button type="button" aria-label={`${label} clear`} disabled={readOnly} onClick={() => onCommit('0')}>None</button>
+              <button type="button" aria-label={`${label} invert`} disabled={readOnly} onClick={() => onCommit(String(allBits & ~mask))}>Invert</button>
+            </div>
+            <div className="inspector-flags-list">
+              {visible.map((option) => {
+                const checked = (mask & option.bit) === option.bit;
+                return (
+                  <label key={option.bit} className="inspector-flag-option" title={option.sourceName !== option.name ? option.sourceName : undefined}>
+                    <input
+                      type="checkbox"
+                      aria-label={`${label} ${option.name}`}
+                      checked={checked}
+                      disabled={readOnly}
+                      onChange={() => {
+                        const next = checked ? mask & ~option.bit : mask | option.bit;
+                        onCommit(String(next));
+                      }}
+                    />
+                    <span>{option.name}</span>
+                  </label>
+                );
+              })}
+              {visible.length === 0 && <span className="inspector-flags-empty">No matching bits</span>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InspectorField({ typeName, field, value, entities, disabled, onCommit, assetKeys, stateChoices, siblingValues, categoryNames }) {
   const current = value || {};
   const label = current.displayName || field.displayName || field.name;
   const rawValue = String(current.value ?? '');
@@ -712,40 +812,34 @@ function InspectorField({ typeName, field, value, entities, disabled, onCommit, 
   if (field.kind === 'enum' && field.widget === 'flagsMask' && allowedValues.length > 0) {
     const flagBits = Array.isArray(field.allowedValueFlags) ? field.allowedValueFlags : null;
     const mask = Number.parseInt(rawValue, 10) || 0;
+    const names = Array.isArray(categoryNames) ? categoryNames : [];
     const options = allowedValues
       .map((name, index) => ({
-        name,
+        sourceName: name,
         bit: flagBits && flagBits.length > index ? Number(flagBits[index]) : (index === 0 ? 0 : (1 << (index - 1))),
       }))
       // Composite named combinations (for example "All") are not individual bits.
-      .filter((option) => option.bit === 0 || (option.bit & (option.bit - 1)) === 0);
+      .filter((option) => option.bit === 0 || (option.bit & (option.bit - 1)) === 0)
+      .filter((option) => option.bit !== 0)
+      .map((option) => {
+        // Project-manifest display names apply to the CatN bits; anything else
+        // (custom enum members) keeps its declared name.
+        const match = /^Cat(\d+)$/.exec(option.sourceName);
+        const named = match ? names[Number(match[1]) - 1] : '';
+        return {
+          ...option,
+          name: typeof named === 'string' && named.trim() ? named.trim() : option.sourceName,
+        };
+      });
 
     return (
-      <div className="inspector-field inspector-flags" role="group" aria-label={label}>
-        <span className="inspector-label">{label}</span>
-        <div className="inspector-flags-row">
-          {options.map((option) => {
-            const checked = option.bit === 0 ? mask === 0 : (mask & option.bit) === option.bit;
-            return (
-              <label key={option.name} className="inspector-flag-option">
-                <input
-                  type="checkbox"
-                  aria-label={`${label} ${option.name}`}
-                  checked={checked}
-                  disabled={readOnly}
-                  onChange={() => {
-                    const next = option.bit === 0
-                      ? (checked ? mask : 0)
-                      : (checked ? mask & ~option.bit : mask | option.bit);
-                    commit(String(next));
-                  }}
-                />
-                <span>{option.name}</span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
+      <FlagsMaskPicker
+        label={label}
+        mask={mask}
+        options={options}
+        readOnly={readOnly}
+        onCommit={commit}
+      />
     );
   }
 
@@ -1558,6 +1652,17 @@ export default function InspectorTool() {
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [assetKeys, setAssetKeys] = useState(null);
+  // Bumped by ProjectFilesChanged so a mixer-tool save (mixer.save emits it)
+  // re-fetches audio.buses and the AudioComponent.Bus suggestions pick up new
+  // buses without a scene reload; the main asset-keys effect only re-runs per
+  // scene (see below).
+  const [busRevision, setBusRevision] = useState(0);
+  // Optional collision category display names from the project manifest
+  // (physics.categoryNames): bit index 0 names Cat1 ... 30 names Cat31.
+  const [categoryNames, setCategoryNames] = useState(null);
+  // Bumped when ProjectSettingsChanged lands so the next render re-reads the
+  // manifest instead of showing stale names after a settings save.
+  const [categoryNamesReload, setCategoryNamesReload] = useState(0);
   const mountedRef = useRef(true);
   const transformRefreshTimerRef = useRef(null);
   const lastTransformPatchAtRef = useRef(0);
@@ -1638,6 +1743,44 @@ export default function InspectorTool() {
     });
     return () => { active = false; };
   }, [hierarchy?.scenePath]);
+
+  // Mixer bus names stay fresh across saves: ProjectFilesChanged (emitted by
+  // mixer.save, and by tools that write audio files) bumps busRevision, which
+  // re-runs only the cheap audio.buses fetch — not the full asset-keys batch,
+  // which is reserved for scene refreshes. Merges into the existing assetKeys
+  // so the other pickers never reset; failures leave the previous list (the
+  // Bus field stays free-text). Revision 0 skips: the scene effect above
+  // already fetched on mount.
+  useEffect(() => subscribe((envelope) => {
+    if (envelope?.name !== 'ProjectFilesChanged') return;
+    setBusRevision((revision) => revision + 1);
+  }), []);
+
+  useEffect(() => {
+    if (busRevision === 0) return undefined;
+    let active = true;
+    sendCommand('audio.buses', {}).then((buses) => {
+      if (!active) return;
+      if (!Array.isArray(buses?.buses)) return;
+      setAssetKeys((current) => (current ? { ...current, buses: buses.buses } : current));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [busRevision]);
+
+  // Optional collision category display names (physics.categoryNames in the
+  // project manifest): one fetch per scene refresh, null when the manifest
+  // carries no names so every bit falls back to its CatN enum name.
+  useEffect(() => {
+    let active = true;
+    sendCommand('project.manifest.get').then((payload) => {
+      if (!active) return;
+      const names = payload?.physics?.categoryNames;
+      setCategoryNames(Array.isArray(names) ? names : null);
+    }).catch(() => {
+      if (active) setCategoryNames(null);
+    });
+    return () => { active = false; };
+  }, [hierarchy?.scenePath, categoryNamesReload]);
 
   // The entity card is schema-driven from GameObject itself; property commands
   // resolve the entity as the target when componentTypeName is GameObject.
@@ -1821,6 +1964,12 @@ export default function InspectorTool() {
           }, TRANSFORM_PATCH_INTERVAL_MS - sinceLastPatch);
         }
         return;
+      }
+
+      if (envelope?.name === 'ProjectSettingsChanged') {
+        // Category display names live in the project manifest; bump the
+        // reload counter so the physics.categoryNames fetch re-runs.
+        setCategoryNamesReload((value) => value + 1);
       }
 
       if (!REFRESH_EVENTS.has(envelope?.name)) return;
@@ -2026,6 +2175,7 @@ export default function InspectorTool() {
         assetKeys={assetKeys}
         stateChoices={stateChoices}
         siblingValues={values}
+        categoryNames={categoryNames}
       />
     </div>
   );

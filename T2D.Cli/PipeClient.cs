@@ -212,15 +212,43 @@ public sealed class PipeClient : IDisposable
         throw new BridgeProtocolException($"response line exceeded the {MaxLineBytes} byte cap.");
     }
 
-    /// <summary>Drops any held connection so the next request reconnects.</summary>
+    /// <summary>
+    /// Drops any held connection so the next request reconnects. Dispose-time
+    /// flush errors on an already-broken pipe are swallowed: the caller has
+    /// already decided this connection is dead, and letting StreamWriter's
+    /// flush IOException escape would mask the real failure (it turned
+    /// "editor not running" into an opaque IO error and, when the editor died
+    /// mid-dispose, an unhandled <c>System.IO.IOException: Pipe is broken.</c>
+    /// that crashed the whole <c>t2d serve-mcp</c> process).
+    /// </summary>
     private void DiscardConnection()
     {
-        _reader?.Dispose();
+        TryDispose(_reader);
         _reader = null;
-        _writer?.Dispose();
+        TryDispose(_writer);
         _writer = null;
-        _pipe?.Dispose();
+        TryDispose(_pipe);
         _pipe = null;
+    }
+
+    private static void TryDispose(IDisposable? disposable)
+    {
+        if (disposable is null)
+        {
+            return;
+        }
+
+        try
+        {
+            disposable.Dispose();
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            // The connection is being dropped on purpose (broken pipe, editor
+            // gone, shutdown): disposal failures here must never escape — the
+            // caller reports the real failure (EditorNotRunningException) and
+            // the next request lazily reconnects.
+        }
     }
 
     public void Dispose()

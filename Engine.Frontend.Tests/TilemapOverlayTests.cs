@@ -416,6 +416,44 @@ public sealed class TilemapOverlayRouterTests
         Assert.False(router.Controller.HasHover);
     }
 
+    [Fact]
+    public void RouterPublishesSprSheetMetricsFromPickerPayload()
+    {
+        var sent = new List<ViewportTilePaintRequest>();
+        var bus = new EventBus();
+        using var router = CreateRouter(bus, sent);
+
+        // 18px art + 1px spacing at 19px pitch, 2px margin: the binding the
+        // ghost overlay must slice by instead of uniform tileSize squares.
+        var bound = JsonSerializer.SerializeToElement(new
+        {
+            tileSize = 32,
+            sprSheetPath = "tiles/dungeon.sprsheet",
+            sprCellWidth = 18,
+            sprCellHeight = 18,
+            sprSpacing = 1,
+            sprMargin = 2,
+        });
+        bus.Publish(new EditorEvent(EditorEventTypes.MapTileChanged, bound, "map.tile.select"));
+        var snapshot = router.OverlayState.Snapshot;
+        Assert.Equal(new TileSheetMetrics(18, 18, 1, 2), snapshot.SprSheet);
+
+        // A legacy payload without spr* fields keeps the previous binding.
+        bus.Publish(new EditorEvent(
+            EditorEventTypes.MapTileChanged,
+            JsonSerializer.SerializeToElement(new { tileSize = 32 }),
+            "map.tile.select"));
+        Assert.Equal(new TileSheetMetrics(18, 18, 1, 2), router.OverlayState.Snapshot.SprSheet);
+
+        // A payload carrying zero dims (the DTO always serializes them) resets
+        // to unbound — the legacy uniform slicing.
+        bus.Publish(new EditorEvent(
+            EditorEventTypes.MapTileChanged,
+            JsonSerializer.SerializeToElement(new { tileSize = 32, sprCellWidth = 0, sprCellHeight = 0 }),
+            "map.tile.select"));
+        Assert.Equal(TileSheetMetrics.None, router.OverlayState.Snapshot.SprSheet);
+    }
+
     private static ViewportTilePaintRouter CreateRouter(EventBus bus, List<ViewportTilePaintRequest> sent)
         => new(bus, request =>
         {

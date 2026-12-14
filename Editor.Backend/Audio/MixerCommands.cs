@@ -51,7 +51,8 @@ public static class MixerCommands
                 EmittedEvents: new[] { EditorEventTypes.ProjectFilesChanged },
                 Permissions: new[] { "files:read", "files:write" },
                 Undoable: false,
-                MutatesScene: false),
+                MutatesScene: false,
+                MutatesFiles: true),
             (input, _) =>
             {
                 var request = Deserialize<SaveMixerRequest>(input);

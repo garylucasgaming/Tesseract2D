@@ -179,7 +179,16 @@ public sealed class ProjectFileCommands
                 "Create Project Script",
                 new[] { "relativePath", "kind", "className" },
                 new[] { EditorEventTypes.ProjectFilesChanged },
-                "files:write"),
+                "files:write",
+                properties: new
+                {
+                    kind = new
+                    {
+                        type = "string",
+                        description = "Template kind; one of the ScriptTemplateKinds keys (case-insensitive).",
+                        @enum = ScriptTemplateKinds.Keys.ToArray(),
+                    },
+                }),
             (input, _) =>
             {
                 var request = Deserialize(input);
@@ -745,6 +754,21 @@ public sealed class ProjectFileCommands
                 + $"{string.Join(", ", ScriptTemplateKinds.Keys)}.", nameof(kind));
         }
 
+        // The generated gameplay project compiles ONLY Content/Assets/**/*.cs
+        // (the Compile glob in Source/<Name>.Gameplay). A script template
+        // written anywhere else would be silently absent from the gameplay
+        // assembly — and therefore from every desktop and web package — so
+        // reject it here and make the failure immediate and self-explanatory.
+        if (template.Extension == ".cs")
+        {
+            var scriptSourceRoot = ProjectPaths.GetScriptSourceRoot(directory.Root);
+            if (!IsWithin(scriptSourceRoot, directory.FullPath))
+            {
+                throw new InvalidOperationException(
+                    $"Script templates must be created under Content/Assets (the gameplay project compiles only Content/Assets/**/*.cs); '{directory.RelativePath}' is outside it.");
+            }
+        }
+
         var name = (className ?? string.Empty).Trim();
         if (name.Length == 0)
         {
@@ -1201,16 +1225,23 @@ public sealed class ProjectFileCommands
         string title,
         string[] required,
         string[] emittedEvents,
-        string permission)
+        string permission,
+        object? properties = null)
         => new(
             Id: id,
             Title: title,
-            InputSchema: JsonSerializer.SerializeToElement(new { type = "object", required }),
+            InputSchema: JsonSerializer.SerializeToElement(
+                properties is null
+                    ? (object)new { type = "object", required }
+                    : new { type = "object", required, properties }),
             OutputShape: JsonSerializer.SerializeToElement(new { type = "object" }),
             EmittedEvents: emittedEvents,
             Permissions: new[] { permission },
             Undoable: false,
-            MutatesScene: false);
+            MutatesScene: false,
+            // Every files:write command in this tool creates/modifies project
+            // files; surface that so agents do not classify them as reads.
+            MutatesFiles: string.Equals(permission, "files:write", StringComparison.Ordinal));
 
     private static PathRequest Deserialize(JsonElement input)
         => input.Deserialize<PathRequest>(InputOptions)

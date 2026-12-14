@@ -19,6 +19,7 @@ public sealed class LauncherWindow : IDisposable
     private readonly ViewportWindowCoordinator _coordinator;
     private readonly EditorShellController _controller;
     private readonly PhotinoWindow _window;
+    private readonly ShellWebviewGate _shellGate;
     /// <summary>Launcher-mode window geometry; restored when the editor returns.</summary>
     private static readonly Size LauncherSize = new(1100, 760);
     private IntPtr _handle;
@@ -31,7 +32,8 @@ public sealed class LauncherWindow : IDisposable
         ViewportWindowCoordinator coordinator,
         Action startViewport,
         Action onEditorClosing,
-        Action? onReturnToLauncher = null)
+        Action? onReturnToLauncher = null,
+        ShellWebviewGate? shellGate = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(bridge);
@@ -42,6 +44,7 @@ public sealed class LauncherWindow : IDisposable
         _options = options;
         _bridge = bridge;
         _coordinator = coordinator;
+        _shellGate = shellGate ?? new ShellWebviewGate();
 
         PhotinoWindow window = null!;
         _controller = new EditorShellController(
@@ -94,6 +97,15 @@ public sealed class LauncherWindow : IDisposable
 
     public void SendMessage(string message)
     {
+        // Teardown gate: a message handed to Photino while the webview is
+        // closing or reloading is natively buffered and flushes inside the
+        // message loop where a fault is fatal (2026-12-14 crash) — drop it.
+        if (_shellGate.IsClosed)
+        {
+            _shellGate.LogDropped("launcher.SendMessage", message);
+            return;
+        }
+
         try
         {
             if (DiagnosticSwitches.ToolDiag
@@ -104,7 +116,12 @@ public sealed class LauncherWindow : IDisposable
                     "frontend",
                     "diag");
             }
-            _window.SendWebMessage(message);
+            // Oversized payloads are chunked (see WebMessageFraming): a single
+            // huge Photino_SendWebMessage call faults in the native bridge.
+            foreach (var frame in WebMessageFraming.Frame(message))
+            {
+                _window.SendWebMessage(frame);
+            }
             if (DiagnosticSwitches.ToolDiag
                 && (message.Contains("\"name\":\"ToolClosed\"") || message.Contains("\"name\":\"ToolOpened\"")))
             {
@@ -148,7 +165,16 @@ public sealed class LauncherWindow : IDisposable
             _window.MinSize = new Point(ShellOptions.EditorMinSize.Width, ShellOptions.EditorMinSize.Height);
             _window.Location = _options.Location;
             _window.Size = _options.Size;
+            // The reload tears the current document down; Photino buffers
+            // messages sent during that window and flushes them inside its
+            // message loop where a fault is fatal (2026-12-14 crash). Close
+            // the gate before Load and reopen after it returns; OnWebMessage
+            // reopens again on the next handler activity. Photino.NET 4.0.16
+            // exposes no load-complete handler (residual race documented in
+            // ShellWebviewGate).
+            _shellGate.Close();
             _window.Load(_options.EditorHtmlUri);
+            _shellGate.Reopen();
         });
     }
 
@@ -173,7 +199,11 @@ public sealed class LauncherWindow : IDisposable
             Win32Window.ClearFrameState(ResolveHandle());
             _window.Title = "Tesseract2D — Launcher";
             _window.Size = LauncherSize;
+            // See ActivateEditor: gate the webview reload so queued sends
+            // cannot fault natively during the document swap.
+            _shellGate.Close();
             _window.Load(_options.LauncherHtmlUri);
+            _shellGate.Reopen();
             Interlocked.Exchange(ref _activated, 0);
         });
     }
@@ -186,6 +216,7 @@ public sealed class LauncherWindow : IDisposable
             return;
 
         _disposed = true;
+        _shellGate.Close();
         try
         {
             _window.Close();
@@ -198,6 +229,12 @@ public sealed class LauncherWindow : IDisposable
 
     private void OnWebMessage(object? sender, string message)
     {
+        // A message from the webview proves the pump is alive and a page is
+        // running: reopen the gate if a reload is still holding it. This is
+        // the closest available load-complete signal; Photino.NET 4.0.16 has
+        // no navigation-finished handler (see ShellWebviewGate).
+        _shellGate.Reopen();
+
         if (WindowControl.TryHandle(
                 message,
                 ResolveHandle(),
@@ -261,6 +298,12 @@ public sealed class LauncherWindow : IDisposable
 
     private bool OnWindowClosing(object? sender, EventArgs e)
     {
+        // The webview is being torn down: drop every outgoing message from
+        // now on. A message queued here flushes inside Photino's message
+        // loop during close, where a native fault kills the process
+        // (2026-12-14 crash).
+        _shellGate.Close();
+
         if (_controller.IsActive)
         {
             _controller.HandleClosing();
@@ -273,14 +316,9 @@ public sealed class LauncherWindow : IDisposable
     private void OnSizeChanged()
     {
         _controller.RefreshPlacement();
-        try
-        {
-            _window.SendWebMessage("{\"type\":\"request-viewport-slot\"}");
-        }
-        catch (ApplicationException)
-        {
-            // The page or native window is not ready yet.
-        }
+        // Route through SendMessage so the teardown gate applies: a slot
+        // request queued into a closing/reloading webview faults natively.
+        SendMessage("{\"type\":\"request-viewport-slot\"}");
     }
 
     private static Point GetClientOrigin(PhotinoWindow window)

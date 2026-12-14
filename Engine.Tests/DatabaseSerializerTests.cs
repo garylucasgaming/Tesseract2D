@@ -23,7 +23,6 @@ public class DatabaseSerializerTests
             DisplayName = "Round Trip Tile",
             AssetID = assetId,
             TileSize = 32,
-            SpritePath = "Assets/Textures/tile.png",
             TileType = TileType.Stone,
             hasCollider = true
         };
@@ -45,7 +44,6 @@ public class DatabaseSerializerTests
             var loadedTile = Assert.IsType<TileDataComponent>(loaded.GetComponent(assetId));
             Assert.Equal("Round Trip Tile", loadedTile.DisplayName);
             Assert.Equal(32, loadedTile.TileSize);
-            Assert.Equal("Assets/Textures/tile.png", loadedTile.SpritePath);
             Assert.Equal(TileType.Stone, loadedTile.TileType);
             Assert.True(loadedTile.hasCollider);
         }

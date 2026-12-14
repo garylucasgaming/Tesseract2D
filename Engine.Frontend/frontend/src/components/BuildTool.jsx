@@ -14,34 +14,69 @@ const STAGE_LABELS = {
 
 export default function BuildTool() {
   const [targets, setTargets] = useState([]);
+  const [loadingTargets, setLoadingTargets] = useState(true);
   const [selectedId, setSelectedId] = useState('');
   const [job, setJob] = useState(null); // { jobId, state, stage } while running
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const jobRef = useRef(null);
+  const cancelTargetsRef = useRef(null);
 
   useEffect(() => {
     jobRef.current = job;
   }, [job]);
 
-  useEffect(() => {
+  // A tool window's request/response round trip can get lost (the editor busy
+  // while the window opens), which used to leave "Loading build targets…" on
+  // screen forever. The target list load therefore runs under a watchdog: if
+  // nothing settles within 10 seconds the body surfaces a recoverable error
+  // with a retry instead of a pending label.
+  const loadTargets = useCallback(() => {
+    cancelTargetsRef.current?.();
     let active = true;
+    let timer = 0;
+    const settle = () => {
+      active = false;
+      clearTimeout(timer);
+    };
+    timer = setTimeout(() => {
+      if (active) {
+        active = false;
+        setLoadingTargets(false);
+        setError('The build target list did not load. The editor may be busy — retry.');
+      }
+    }, 10000);
+    cancelTargetsRef.current = settle;
+    setLoadingTargets(true);
+    setError('');
     sendCommand('build.targets.list')
       .then((dto) => {
-        if (!active) return;
+        const wasActive = active;
+        settle();
+        if (!wasActive) return;
         const list = Array.isArray(dto?.targets) ? dto.targets : [];
         setTargets(list);
+        setLoadingTargets(false);
         setSelectedId((current) => (
           current || list.find((target) => target.available)?.id || list[0]?.id || ''
         ));
       })
       .catch((failure) => {
-        if (active) setError(failureMessage(failure, 'Could not list build targets.'));
+        const wasActive = active;
+        settle();
+        if (!wasActive) return;
+        setLoadingTargets(false);
+        setError(failureMessage(failure, 'Could not list build targets.'));
       });
+  }, []);
+
+  useEffect(() => {
+    loadTargets();
     // A tool reload mid-job resyncs from the backend instead of assuming idle.
+    let statusActive = true;
     sendCommand('build.jobs.status')
       .then((dto) => {
-        if (!active) return;
+        if (!statusActive) return;
         const status = dto?.job;
         if (status?.state === 'queued' || status?.state === 'running') {
           setJob({ jobId: status.jobId, state: status.state, stage: status.stage });
@@ -49,9 +84,10 @@ export default function BuildTool() {
       })
       .catch(() => {});
     return () => {
-      active = false;
+      statusActive = false;
+      cancelTargetsRef.current?.();
     };
-  }, []);
+  }, [loadTargets]);
 
   // Build jobs report progress and completion from the backend's job thread,
   // so the body listens on the event bridge instead of polling status.
@@ -136,7 +172,31 @@ export default function BuildTool() {
             </span>
           </label>
         ))}
-        {!targets.length && !error && <span className="muted">Loading build targets…</span>}
+        {!targets.length && loadingTargets && <span className="muted">Loading build targets…</span>}
+        {!targets.length && !loadingTargets && !error && (
+          <span className="muted">No build targets are available for this project.</span>
+        )}
+        {!targets.length && !loadingTargets && error && (
+          <button
+            type="button"
+            aria-label="Retry loading build targets"
+            style={{
+              minHeight: 24,
+              padding: '2px 8px',
+              border: '1px solid var(--t2d-border-active)',
+              borderRadius: 6,
+              color: 'var(--t2d-text-primary)',
+              background: 'color-mix(in srgb, var(--t2d-cyan) 10%, transparent)',
+              font: 'inherit',
+              fontSize: 10,
+              cursor: 'pointer',
+              alignSelf: 'flex-start',
+            }}
+            onClick={() => loadTargets()}
+          >
+            Retry
+          </button>
+        )}
       </div>
 
       <button

@@ -1,4 +1,5 @@
 using Engine.Core.GamePlay;
+using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
 using System;
 
@@ -35,7 +36,13 @@ public static class TileDisplayResolver
         int tileSize,
         int textureColumns,
         float animationTime,
-        out Rectangle sourceRect)
+        out Rectangle sourceRect,
+        // Texture bounds for source-rect clamping (0 = unclamped, legacy).
+        int textureWidth = 0,
+        int textureHeight = 0,
+        // Optional spritesheet binding: cell-pitch slicing instead of uniform
+        // TileSize squares. Default = legacy uniform behavior.
+        TileSheetMetrics sheet = default)
     {
         sourceRect = default;
         if (!TryResolveBaseTile(map, ruleset, gridVal, x, y, textureColumns, out var baseTile))
@@ -44,7 +51,10 @@ public static class TileDisplayResolver
         sourceRect = SourceRect(
             AnimatedIndex(ruleset, baseTile, animationTime),
             tileSize,
-            textureColumns);
+            textureColumns,
+            textureWidth,
+            textureHeight,
+            sheet);
         return true;
     }
 
@@ -77,6 +87,24 @@ public static class TileDisplayResolver
         }
 
         // Legacy fallback: the TileProperties mapping stands as resolved.
+        // Identity fallback: a map with NO TileProperties mapping at all
+        // (painted straight from a sheet palette without custom ints) treats
+        // the grid value as the sheet tile index. Non-empty mappings stay
+        // authoritative — a value missing from them still draws nothing (the
+        // mapping defines the custom-int vocabulary). Grid value 0 is the
+        // empty-cell convention and must stay skipped.
+        if (map.TileProperties == null || map.TileProperties.Count == 0)
+        {
+            if (gridVal <= 0)
+            {
+                baseTileIndex = -1;
+                return false;
+            }
+
+            baseTileIndex = gridVal;
+            return true;
+        }
+
         return TryResolveSheetTileIndexFor(map, gridVal, out baseTileIndex);
     }
 
@@ -98,7 +126,13 @@ public static class TileDisplayResolver
         int tileSize,
         int textureColumns,
         float animationTime,
-        out Rectangle sourceRect)
+        out Rectangle sourceRect,
+        // Texture bounds for source-rect clamping (0 = unclamped, legacy).
+        int textureWidth = 0,
+        int textureHeight = 0,
+        // Optional spritesheet binding: cell-pitch slicing instead of uniform
+        // TileSize squares. Default = legacy uniform behavior.
+        TileSheetMetrics sheet = default)
     {
         sourceRect = default;
         if (!TryResolveBaseDualTile(map, ruleset, topLeft, topRight, bottomLeft, bottomRight, displayX, displayY, textureColumns, out var baseTile))
@@ -107,7 +141,10 @@ public static class TileDisplayResolver
         sourceRect = SourceRect(
             AnimatedIndex(ruleset, baseTile, animationTime),
             tileSize,
-            textureColumns);
+            textureColumns,
+            textureWidth,
+            textureHeight,
+            sheet);
         return true;
     }
 
@@ -168,12 +205,77 @@ public static class TileDisplayResolver
     public static int AnimatedIndex(TileRuleset? ruleset, int baseTileIndex, float animationTime)
         => TileAnimationClock.DisplayTileIndex(ruleset, baseTileIndex, animationTime);
 
-    /// <summary>Source rect of a sheet tile index (columns derived from the sheet width at the caller).</summary>
+    /// <summary>
+    /// Source rect of a sheet tile index (columns derived from the sheet width
+    /// at the caller). Unclamped — legacy API for callers without the texture
+    /// bounds; prefer the clamping overload.
+    /// </summary>
     public static Rectangle SourceRect(int tileIndex, int tileSize, int textureColumns)
+        => SourceRect(tileIndex, tileSize, textureColumns, 0, 0);
+
+    /// <summary>
+    /// Source rect of a sheet tile index, clamped to the actual texture bounds
+    /// when they are supplied. Tilesets whose dimensions are not a multiple of
+    /// <paramref name="tileSize"/> (or sheet indexes past the last full tile)
+    /// otherwise produce rects extending past the texture edge — sampling
+    /// beyond the texture is a latent native crash, so the rect is clipped to
+    /// the overlapping region (a fully out-of-bounds index yields an empty
+    /// rect and draws nothing). Pass 0 width/height to skip clamping.
+    /// </summary>
+    public static Rectangle SourceRect(int tileIndex, int tileSize, int textureColumns, int textureWidth, int textureHeight)
     {
         var tileX = (tileIndex % textureColumns) * tileSize;
         var tileY = (tileIndex / textureColumns) * tileSize;
-        return new Rectangle(tileX, tileY, tileSize, tileSize);
+        var rect = new Rectangle(tileX, tileY, tileSize, tileSize);
+        if (textureWidth > 0 && textureHeight > 0)
+        {
+            rect = Rectangle.Intersect(rect, new Rectangle(0, 0, textureWidth, textureHeight));
+        }
+
+        return rect;
+    }
+
+    /// <summary>
+    /// Source rect of a sheet tile index through an optional spritesheet
+    /// binding. Without cell metrics this is exactly the clamping overload
+    /// above (legacy uniform slicing). With a bound sheet, the rect derives
+    /// from the sheet's computed cell grid (cellWidth/cellHeight/spacing/
+    /// margin over the texture, the same math as Spritesheet.ComputeGrid) and
+    /// is clamped to the texture bounds like the uniform overload — a tile
+    /// index past the sheet's last cell yields an empty rect and draws
+    /// nothing.
+    /// </summary>
+    public static Rectangle SourceRect(
+        int tileIndex,
+        int tileSize,
+        int textureColumns,
+        int textureWidth,
+        int textureHeight,
+        TileSheetMetrics sheet)
+    {
+        if (!sheet.IsSpritesheet)
+            return SourceRect(tileIndex, tileSize, textureColumns, textureWidth, textureHeight);
+
+        if (textureWidth <= 0 || textureHeight <= 0)
+            return SourceRect(tileIndex, tileSize, textureColumns, textureWidth, textureHeight);
+
+        var (columns, rows) = Spritesheet.ComputeGrid(
+            sheet.CellWidth,
+            sheet.CellHeight,
+            sheet.Spacing,
+            sheet.Margin,
+            textureWidth,
+            textureHeight);
+        if (columns <= 0 || rows <= 0)
+            return Rectangle.Empty;
+
+        var index = Math.Max(0, tileIndex);
+        var rect = new Rectangle(
+            Math.Max(0, sheet.Margin) + (index % columns) * (sheet.CellWidth + Math.Max(0, sheet.Spacing)),
+            Math.Max(0, sheet.Margin) + (index / columns) * (sheet.CellHeight + Math.Max(0, sheet.Spacing)),
+            sheet.CellWidth,
+            sheet.CellHeight);
+        return Rectangle.Intersect(rect, new Rectangle(0, 0, textureWidth, textureHeight));
     }
 
     /// <summary>

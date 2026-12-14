@@ -10,8 +10,14 @@ namespace Engine.Frontend.Shell;
 public sealed class WindowBroadcaster
 {
     private readonly object _gate = new();
+    private readonly ShellWebviewGate? _shellGate;
     private Action<string>? _launcher;
     private Action<string>? _tools;
+
+    public WindowBroadcaster(ShellWebviewGate? shellGate = null)
+    {
+        _shellGate = shellGate;
+    }
 
     public void SetLauncher(Action<string>? send) => Set(ref _launcher, send);
 
@@ -26,6 +32,15 @@ public sealed class WindowBroadcaster
         {
             launcher = _launcher;
             tools = _tools;
+        }
+
+        // Teardown gate: while the shell webview is closing or reloading, a
+        // message handed to Photino is natively buffered and flushes inside
+        // the message loop where a fault is fatal (2026-12-14 crash).
+        if (_shellGate is { IsClosed: true })
+        {
+            _shellGate.LogDropped("broadcaster fan-out", message);
+            return;
         }
 
         if (DiagnosticSwitches.ToolDiag

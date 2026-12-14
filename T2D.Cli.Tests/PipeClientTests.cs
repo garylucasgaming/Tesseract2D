@@ -115,6 +115,77 @@ public sealed class PipeClientTests
         Assert.Contains("Start Tesseract2D", exception.Message);
     }
 
+    /// <summary>
+    /// Editor-restart recovery (ISS-008): within one client session, a broken
+    /// (stale) pipe must surface as "editor not running", the failed attempt
+    /// must NOT be cached, and the next request must lazily reconnect to the
+    /// restarted editor and work again.
+    /// </summary>
+    [Fact]
+    public async Task ReconnectsAfterTheEditorDiedAndRestarted()
+    {
+        var pipeName = UniquePipeName();
+        using var client = new PipeClient(pipeName, connectTimeoutMs: 2000);
+
+        using (var editor = FakeBridgeServer.Start(pipeName, RequestEcho))
+        {
+            var first = await client.RequestAsync("scene.list", "{}");
+            Assert.True(first.Ok);
+        }
+
+        // The editor "died": the held pipe is stale. The same session must get
+        // a clear EditorNotRunningException (not a hang or opaque IO error).
+        await Assert.ThrowsAsync<EditorNotRunningException>(() => client.RequestAsync("scene.list", "{}"));
+
+        // The editor "restarts" on the same pipe name: the next request
+        // reconnects lazily and succeeds again.
+        using var restarted = FakeBridgeServer.Start(pipeName, RequestEcho);
+        var second = await client.RequestAsync("entity.add", """{"name":"Goblin"}""");
+        Assert.True(second.Ok);
+        Assert.Equal("entity.add", second.Output!.Value.GetProperty("echoedCommand").GetString());
+    }
+
+    /// <summary>
+    /// Editor dies mid-request (ISS-008 crash class: the editor process exits
+    /// while a request is in flight): the pending read must fail with a clean
+    /// <see cref="EditorNotRunningException"/> — never an opaque IO error or an
+    /// unhandled "Pipe is broken." — and the next request must lazily
+    /// reconnect once the editor is back.
+    /// </summary>
+    [Fact]
+    public async Task ServerDiesMidRequest_CleanErrorAndReconnect()
+    {
+        var pipeName = UniquePipeName();
+        using var client = new PipeClient(pipeName, connectTimeoutMs: 2000);
+        var killNextConnection = false;
+
+        var server = FakeBridgeServer.Start(pipeName, requestLine =>
+        {
+            if (killNextConnection)
+            {
+                return null; // editor dies instead of answering.
+            }
+
+            return RequestEcho(requestLine);
+        });
+
+        var first = await client.RequestAsync("scene.list", "{}");
+        Assert.True(first.Ok);
+
+        killNextConnection = true;
+        var midRequest = await Assert.ThrowsAnyAsync<BridgeException>(() => client.RequestAsync("entity.add", """{"name":"Goblin"}"""));
+        Assert.IsType<EditorNotRunningException>(midRequest);
+        Assert.Contains("Start Tesseract2D", midRequest.Message);
+
+        // The editor "restarts": the next request reconnects and works, so no
+        // half-disposed reader/writer state survived the failed request.
+        server.Dispose();
+        using var restarted = FakeBridgeServer.Start(pipeName, RequestEcho);
+        var second = await client.RequestAsync("entity.add", """{"name":"Goblin"}""");
+        Assert.True(second.Ok);
+        Assert.Equal("entity.add", second.Output!.Value.GetProperty("echoedCommand").GetString());
+    }
+
     [Fact]
     public void DisabledBridgeEnvironment_IsDetectedAndExplained()
     {

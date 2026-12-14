@@ -27,7 +27,7 @@ function NumberField({ value, min, max, step, onCommit, className }) {
   return (
     <input
       type="number"
-      className={className || 'chip-number'}
+      className={className || 'mixer-number'}
       min={min}
       max={max}
       step={step ?? 'any'}
@@ -323,27 +323,28 @@ export default function MixerTool() {
   if (!mixer) {
     return (
       <div className="mixer-tool">
-        {error && <div className="chip-message chip-error" role="alert">{error}</div>}
-        <p className="chip-empty">Open a project to load its mixer.</p>
+        {error && <p className="preferences-error" role="alert">{error}</p>}
+        <p className="mixer-empty">Open a project to load its mixer.</p>
       </div>
     );
   }
 
   return (
     <div className="mixer-tool">
-      <div className="chip-toolbar">
-        <button type="button" onClick={load}>Reload</button>
-        <button type="button" onClick={save}>Save{mixer.path ? '' : ' As'}</button>
-        <span className="chip-song-path" title={mixer.path ?? ''}>
+      <div className="mixer-toolbar">
+        <span className="mixer-path" title={mixer.path ?? ''}>
           {mixer.path ?? 'not saved (implicit Master-only mixer)'}
           {dirty ? ' *' : ''}
         </span>
-        <span className="chip-toolbar-gap" />
-        <button type="button" onClick={addBus}>Add Bus</button>
+        <button type="button" className="mixer-button" onClick={load}>Reload</button>
+        <button type="button" className="mixer-button mixer-save" onClick={save}>
+          Save{mixer.path ? '' : ' As'}
+        </button>
+        <button type="button" className="mixer-button" onClick={addBus}>Add Bus</button>
       </div>
 
-      {error && <div className="chip-message chip-error" role="alert">{error}</div>}
-      {status && <div className="chip-message chip-status">{status}</div>}
+      {error && <p className="preferences-error" role="alert">{error}</p>}
+      {status && <div className="mixer-status" role="status">{status}</div>}
 
       <div className="mixer-buses">
         {mixer.buses.map((bus, index) => (

@@ -97,7 +97,13 @@ public sealed class FrontendViewportRenderer : IDisposable
             _spriteBatch.Begin();
             try
             {
-                DrawGameAreaChrome(gameViewport, frame.PlayModeActive);
+            // Play mode paints the authored camera's background color; editor
+            // mode keeps the theme canvas chrome. Alpha composites over the
+            // black-cleared back buffer, matching the desktop host's fill.
+            var playBackground = frame.PlayModeActive && scene.HasActiveCamera
+                ? scene.ActiveCamera.BackgroundColor
+                : (Vector4?)null;
+            DrawGameAreaChrome(gameViewport, frame.PlayModeActive, playBackground);
             }
             finally
             {
@@ -166,17 +172,21 @@ public sealed class FrontendViewportRenderer : IDisposable
     /// <summary>
     /// Paints the game-area background and, in editor mode only, a 1 px
     /// game-area outline in device coordinates (which are fit-rect-relative).
-    /// The outline is editor chrome: play mode and final game builds must
-    /// present the authored frame without it. Deliberately does not touch
+    /// Play mode fills with the authored camera's background color (alpha
+    /// composites over the black-cleared back buffer); editor mode keeps the
+    /// theme canvas fill — it is editor chrome, like the outline. The outline
+    /// is editor chrome: play mode and final game builds must present the
+    /// authored frame without it. Deliberately does not touch
     /// <see cref="OverlayDrawsLastFrame"/>, which counts selection/gizmo draws only.
     /// </summary>
-    private void DrawGameAreaChrome(XnaViewport gameViewport, bool playModeActive)
+    private void DrawGameAreaChrome(XnaViewport gameViewport, bool playModeActive, Vector4? playBackground)
     {
         var gameRect = new Rectangle(0, 0, gameViewport.Width, gameViewport.Height);
         if (gameRect.Width <= 0 || gameRect.Height <= 0)
             return;
 
-        _spriteBatch.Draw(_pixel, gameRect, _theme.Current.Colors["canvas"]);
+        var fill = playBackground.HasValue ? new Color(playBackground.Value) : _theme.Current.Colors["canvas"];
+        _spriteBatch.Draw(_pixel, gameRect, fill);
         if (!playModeActive)
             DrawOutline(gameRect, _theme.Current.Colors["borderActive"], 1);
     }
