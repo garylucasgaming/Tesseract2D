@@ -23,6 +23,7 @@ A custom 2D game engine built on **MonoGame 3.8.x**, with **Aether Physics2D** f
 | [14 — Alpha TODO (archived)](docs/archive/14-alpha-todo.md) | Archived task list for Alpha v1 — realized 2026-12-04 |
 | [15 — Beta TODO (archived)](docs/archive/15-beta-todo.md) | Beta v1 planning queue — closed 2026-12-13; all BF1–BF42 and the post-Beta residue landed |
 | [21 — Engine Technical Design](docs/21-engine-technical-design.md) | Presentation-oriented narrative of the engine's technical design |
+| [24 — Release Workflow](docs/24-release-workflow.md) | How editor builds are verified, installed, and released to GitHub |
 
 [AGENTS.md](AGENTS.md) contains concise rules for AI agents working in this repository.
 
