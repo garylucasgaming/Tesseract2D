@@ -7,6 +7,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Engine.Frontend</RootNamespace>
     <AssemblyName>Engine.Frontend</AssemblyName>
+    <!-- Release packaging (GitHub release installer): Engine.Content is an Exe
+         project referenced as a library, so publish sees its apphost/runtimeconfig
+         twice (RID and non-RID paths). Keep first-wins instead of failing publish. -->
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -54,6 +58,20 @@
     </ItemGroup>
     <Copy SourceFiles="@(_T2DCliFiles)"
           DestinationFiles="@(_T2DCliFiles->'$(OutDir)T2D.Cli\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- Release packaging: dotnet publish -r win-x64 redirects $(OutDir), so the
+       Build-time copy above misses the publish output. Mirror it into PublishDir. -->
+  <Target Name="ShipT2DCliPublish" AfterTargets="Publish" Condition="'$(PublishDir)' != ''">
+    <PropertyGroup>
+      <T2DCliPublishSource>$(MSBuildThisFileDirectory)..\T2D.Cli\bin\$(Configuration)\net8.0\</T2DCliPublishSource>
+    </PropertyGroup>
+    <ItemGroup>
+      <_T2DCliPublishFiles Include="$(T2DCliPublishSource)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_T2DCliPublishFiles)"
+          DestinationFiles="@(_T2DCliPublishFiles->'$(PublishDir)T2D.Cli\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
   </Target>
 
