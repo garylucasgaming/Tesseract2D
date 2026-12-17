@@ -13,12 +13,16 @@ namespace Engine.Core.ECS.Systems
     /// <see cref="PhysicsPathfindingSystem"/> — one component, two systems,
     /// planning decision 2). Per-frame flow:
     ///
-    /// 1. Grid upkeep — the <see cref="NavigationGrid"/> walkability snapshot of
-    ///    the ActiveMap is cached across frames and rebuilt ONLY when
-    ///    <see cref="Map.Version"/> changes. <c>SceneMaps.Count</c> is checked
-    ///    before touching <c>ActiveMap</c>: its getter falls back to a freshly
-    ///    allocated throwaway Map when the scene has no maps, and that instance
-    ///    must never be trusted as a cache key.
+    /// 1. Grid upkeep — <see cref="NavigationGrid"/> walkability snapshots are
+    ///    cached per <see cref="Map"/> and rebuilt ONLY when THAT map's
+    ///    <see cref="Map.Version"/> changes. Each agent resolves its target map
+    ///    from <see cref="PathfinderComponent.NavMapName"/> (empty/whitespace
+    ///    = the scene's ActiveMap; otherwise the scene map whose
+    ///    <see cref="Map.MapName"/> matches) and uses that map's grid for all
+    ///    cell math, so agents can path on non-active maps. <c>SceneMaps.Count</c>
+    ///    is checked before touching <c>ActiveMap</c>: its getter falls back to
+    ///    a freshly allocated throwaway Map when the scene has no maps, and
+    ///    that instance must never be trusted as a cache key.
     /// 2. Path building — one pending request per agent (request id vs. the
     ///    consumed cursor): the target is clamped onto the grid, a blocked goal
     ///    is resolved via <see cref="AStarPathfinder.FindNearestWalkableCell"/>
@@ -33,17 +37,40 @@ namespace Engine.Core.ECS.Systems
     /// </summary>
     public abstract class PathfindingSystemBase : GameSystem
     {
-        private NavigationGrid? _grid;
-        private Map? _gridMap;
-        private int _gridVersion = -1;
+        private readonly Dictionary<Map, (NavigationGrid Grid, int Version)> _gridCache = new();
+        private NavigationGrid? _activeGrid;
+        private readonly Queue<QueuedPathRequest> _pendingQueue = new();
+        private readonly HashSet<PathfinderComponent> _queuedAgents = new();
+
+        private struct QueuedPathRequest
+        {
+            public GameObject Entity;
+            public PathfinderComponent Agent;
+            public int RequestId;
+        }
 
         public override IComponentQuery RequiredComponents { get; set; } = null!;
 
         /// <summary>
-        /// The cached walkability snapshot, valid after a successful grid-upkeep
-        /// pass (movement systems read it for e.g. local occupancy checks).
+        /// Maximum A* path builds processed per frame (FIFO remainder carries to
+        /// the next frame). Defaults to 8 so a large group repathing after a
+        /// grid rebuild cannot spike one frame. Values &le; 0 mean unlimited.
         /// </summary>
-        protected NavigationGrid Grid => _grid!;
+        public int MaxPathRequestsPerFrame { get; set; } = 8;
+
+        /// <summary>
+        /// Per-map navigation grid cache: each entry stores the walkability
+        /// snapshot and the <see cref="Map.Version"/> it was built from.
+        /// Internal test/diagnostic seam (Engine.Tests has InternalsVisibleTo).
+        /// </summary>
+        internal IReadOnlyDictionary<Map, (NavigationGrid Grid, int Version)> GridCache => _gridCache;
+
+        /// <summary>
+        /// The ActiveMap walkability snapshot, valid after a successful
+        /// grid-upkeep pass (movement systems read it for e.g. local occupancy
+        /// checks).
+        /// </summary>
+        protected NavigationGrid Grid => _activeGrid!;
 
         /// <summary>
         /// Movement step of the concrete system. Called every frame after path
@@ -73,9 +100,7 @@ namespace Engine.Core.ECS.Systems
             var maps = scene?.SceneMaps;
             if(maps == null || maps.Count == 0)
             {
-                _grid = null;
-                _gridMap = null;
-                _gridVersion = -1;
+                _activeGrid = null;
                 return false;
             }
 
@@ -84,23 +109,69 @@ namespace Engine.Core.ECS.Systems
             // it blindly as a cache key.
             var map = scene!.ActiveMap;
             if(map == null)
+            {
+                _activeGrid = null;
                 return false;
-
-            if(!ReferenceEquals(_gridMap, map))
-            {
-                _gridMap = map;
-                _grid = new NavigationGrid(map);
-                _gridVersion = map.Version;
-                return true;
             }
 
-            if(_grid != null && map.Version != _gridVersion)
+            _activeGrid = EnsureGrid(map);
+
+            // Refresh already-cached maps only when THEIR OWN Version moved;
+            // a tile edit on one map never rebuilds another map's snapshot.
+            foreach(var sceneMap in maps)
             {
-                _gridVersion = map.Version;
-                _grid.Rebuild();
+                if(sceneMap == null || ReferenceEquals(sceneMap, map))
+                    continue;
+                if(_gridCache.ContainsKey(sceneMap))
+                    EnsureGrid(sceneMap);
             }
 
-            return _grid != null;
+            return _activeGrid != null;
+        }
+
+        /// <summary>
+        /// Returns the cached walkability snapshot for <paramref name="map"/>,
+        /// creating it on first use and rebuilding it only when THAT map's
+        /// <see cref="Map.Version"/> changed since the snapshot was built.
+        /// </summary>
+        private NavigationGrid EnsureGrid(Map map)
+        {
+            if(_gridCache.TryGetValue(map, out var entry))
+            {
+                if(entry.Version != map.Version)
+                {
+                    entry.Grid.Rebuild();
+                    _gridCache[map] = (entry.Grid, map.Version);
+                }
+                return entry.Grid;
+            }
+
+            var grid = new NavigationGrid(map);
+            _gridCache[map] = (grid, map.Version);
+            return grid;
+        }
+
+        /// <summary>
+        /// Resolves an agent's target navigation map: empty/whitespace
+        /// <see cref="PathfinderComponent.NavMapName"/> selects the scene's
+        /// ActiveMap (backward-compatible default); otherwise the scene map
+        /// with that <see cref="Map.MapName"/> (case-insensitive, matching
+        /// <see cref="GameScene.GetMapByName"/>). Returns null when the named
+        /// map does not exist so callers can fail the request gracefully.
+        /// </summary>
+        private static Map? ResolveTargetMap(GameScene? scene, PathfinderComponent pathfinder)
+        {
+            if(scene == null)
+                return null;
+
+            var maps = scene.SceneMaps;
+            if(maps == null || maps.Count == 0)
+                return null;
+
+            if(string.IsNullOrWhiteSpace(pathfinder.NavMapName))
+                return scene.ActiveMap;
+
+            return scene.GetMapByName(pathfinder.NavMapName.Trim());
         }
 
         // ------------------------------------------------------------------
@@ -109,15 +180,17 @@ namespace Engine.Core.ECS.Systems
 
         private void BuildPendingPaths(HashSet<GameObject> gameObjects)
         {
-            var grid = _grid!;
+            var scene = ContextScene;
 
             // Agent-overlap overlay (decision 8): only materialized when at
             // least one agent runs with AllowAgentOverlap == false. Honest
             // caveats (kept as promises, not reservations): simultaneous movers
             // can still touch for a frame, and an agent standing ON the goal
             // leaves it reachable — goal resolution runs on the base grid and
-            // the standing agent itself is filtered out of the overlay.
-            List<(PathfinderComponent Agent, Point Cell)>? occupants = null;
+            // the standing agent itself is filtered out of the overlay. Cells
+            // are bucketed per target map so agents on different maps never
+            // block each other.
+            Dictionary<Map, List<(PathfinderComponent Agent, Point Cell)>>? occupantsByMap = null;
 
             foreach(var go in gameObjects)
             {
@@ -132,11 +205,26 @@ namespace Engine.Core.ECS.Systems
                 if(transform == null)
                     continue;
 
-                var cell = grid.WorldToCell(transform.WorldPosition);
-                if(cell.HasValue)
-                    (occupants ??= new List<(PathfinderComponent, Point)>()).Add((pathfinder, cell.Value));
+                var targetMap = ResolveTargetMap(scene, pathfinder);
+                if(targetMap == null)
+                    continue; // unresolved map fails in BuildPath if this agent has a pending request
+
+                var cell = EnsureGrid(targetMap).WorldToCell(transform.WorldPosition);
+                if(!cell.HasValue)
+                    continue;
+
+                if(occupantsByMap == null)
+                    occupantsByMap = new Dictionary<Map, List<(PathfinderComponent Agent, Point Cell)>>();
+                if(!occupantsByMap.TryGetValue(targetMap, out var occupants))
+                {
+                    occupants = new List<(PathfinderComponent Agent, Point Cell)>();
+                    occupantsByMap[targetMap] = occupants;
+                }
+                occupants.Add((pathfinder, cell.Value));
             }
 
+            // Enqueue newly pending requests (FIFO across frames). Agents
+            // already waiting stay in the queue without duplicating.
             foreach(var go in gameObjects)
             {
                 var pathfinder = go.GetComponent<PathfinderComponent>();
@@ -146,15 +234,49 @@ namespace Engine.Core.ECS.Systems
                 if(pathfinder.RequestId <= pathfinder.LastProcessedRequestId)
                     continue; // nothing pending for this agent
 
-                BuildPath(go, pathfinder, occupants);
-                pathfinder.LastProcessedRequestId = pathfinder.RequestId;
+                if(_queuedAgents.Add(pathfinder))
+                {
+                    _pendingQueue.Enqueue(new QueuedPathRequest
+                    {
+                        Entity = go,
+                        Agent = pathfinder,
+                        RequestId = pathfinder.RequestId,
+                    });
+                }
+            }
+
+            // Drain up to the per-frame budget; accepted requests beyond the
+            // budget keep their FIFO order for the next frame.
+            var budget = MaxPathRequestsPerFrame <= 0 ? int.MaxValue : MaxPathRequestsPerFrame;
+            var processed = 0;
+            while(_pendingQueue.Count > 0 && processed < budget)
+            {
+                var request = _pendingQueue.Dequeue();
+                _queuedAgents.Remove(request.Agent);
+
+                if(request.Entity._isDestroyed)
+                    continue;
+
+                // Component may have been detached/replaced since enqueueing.
+                var current = request.Entity.GetComponent<PathfinderComponent>();
+                if(!ReferenceEquals(current, request.Agent) || current == null || !current.isEnabled)
+                    continue;
+
+                if(current.RequestId <= current.LastProcessedRequestId)
+                    continue; // completed or cleared while waiting
+
+                BuildPath(request.Entity, current, scene, occupantsByMap);
+                current.LastProcessedRequestId = current.RequestId;
+                processed++;
             }
         }
 
-        private void BuildPath(GameObject go, PathfinderComponent pathfinder, List<(PathfinderComponent Agent, Point Cell)>? occupants)
+        private void BuildPath(
+            GameObject go,
+            PathfinderComponent pathfinder,
+            GameScene? scene,
+            Dictionary<Map, List<(PathfinderComponent Agent, Point Cell)>>? occupantsByMap)
         {
-            var grid = _grid!;
-
             var transform = go.GetComponent<TransformComponent>();
             if(transform == null)
             {
@@ -162,12 +284,24 @@ namespace Engine.Core.ECS.Systems
                 return;
             }
 
+            var targetMap = ResolveTargetMap(scene, pathfinder);
+            if(targetMap == null)
+            {
+                var requestedName = pathfinder.NavMapName;
+                Fail(pathfinder, string.IsNullOrWhiteSpace(requestedName)
+                    ? "scene has no navigation map"
+                    : $"navigation map '{requestedName}' was not found in the scene");
+                return;
+            }
+
+            var grid = EnsureGrid(targetMap);
+
             // The path always starts from the agent's CURRENT cell: retargeting
             // mid-path re-paths from here, no teleport reset.
             var startCell = grid.WorldToCell(transform.WorldPosition);
             if(startCell == null)
             {
-                Fail(pathfinder, "agent is off the ActiveMap grid");
+                Fail(pathfinder, $"agent is off the '{targetMap.MapName}' navigation grid");
                 return;
             }
 
@@ -208,6 +342,10 @@ namespace Engine.Core.ECS.Systems
                 AllowDiagonals = pathfinder.AllowDiagonals,
                 SmoothPath = pathfinder.PathSmoothing,
             };
+
+            List<(PathfinderComponent Agent, Point Cell)>? occupants = null;
+            if(occupantsByMap != null && occupantsByMap.TryGetValue(targetMap, out var mapOccupants))
+                occupants = mapOccupants;
 
             if(!pathfinder.AllowAgentOverlap && occupants != null)
                 options.ExtraBlockedCells = CollectOverlay(occupants, pathfinder);

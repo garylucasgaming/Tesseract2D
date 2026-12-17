@@ -1,0 +1,82 @@
+Version: 1
+ID: 70000000-0000-4000-8000-000000000007
+DataType: SurvivalEnemyDataComponent
+Name: Enemies
+DataEntries:
+  CaveCrawler:
+    DisplayName: CaveCrawler
+    MaxHp: 16
+    Damage: 4
+    MoveSpeed: 55
+    AggroRadius: 180
+    AttackRange: 22
+    AttackCooldown: 1
+    XpReward: 12
+    LootItems: [Mushroom]
+    LootCounts: [1]
+    HomeZ: 1
+    NightRaid: false
+    IconSheet: units
+    IconSlice: 1
+    TintR: 1
+    TintG: 0.9
+    TintB: 0.85
+    AssetID: 70000000-0000-4000-8000-000000007001
+  DeepStalker:
+    DisplayName: DeepStalker
+    MaxHp: 40
+    Damage: 10
+    MoveSpeed: 70
+    AggroRadius: 220
+    AttackRange: 24
+    AttackCooldown: 1.2
+    XpReward: 30
+    LootItems: [IronOre]
+    LootCounts: [1]
+    HomeZ: 2
+    NightRaid: false
+    IconSheet: units
+    IconSlice: 2
+    TintR: 0.75
+    TintG: 0.65
+    TintB: 1
+    AssetID: 70000000-0000-4000-8000-000000007002
+  Raider:
+    DisplayName: Raider
+    MaxHp: 24
+    Damage: 6
+    MoveSpeed: 60
+    AggroRadius: 400
+    AttackRange: 22
+    AttackCooldown: 1
+    XpReward: 15
+    LootItems: [Wood, Fiber]
+    LootCounts: [1, 1]
+    HomeZ: 0
+    NightRaid: true
+    IconSheet: units
+    IconSlice: 3
+    TintR: 1
+    TintG: 0.75
+    TintB: 0.65
+    AssetID: 70000000-0000-4000-8000-000000007003
+  RaiderBrute:
+    DisplayName: RaiderBrute
+    MaxHp: 40
+    Damage: 9
+    MoveSpeed: 50
+    AggroRadius: 400
+    AttackRange: 24
+    AttackCooldown: 1.25
+    XpReward: 25
+    LootItems: [Stone, Berry]
+    LootCounts: [2, 1]
+    HomeZ: 0
+    NightRaid: true
+    IconSheet: units
+    IconSlice: 7
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.5
+    AssetID: 70000000-0000-4000-8000-000000007004
+Tags: []

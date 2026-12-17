@@ -1,0 +1,53 @@
+Version: 2
+Actions:
+- Name: Confirm
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Enter
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Space
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Start
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: EndTurn
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: E
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Escape
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: B
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Restart
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: R
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Y
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+

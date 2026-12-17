@@ -41,6 +41,14 @@ namespace Engine.Core.ECS.Components
         public bool hasCollider { get; set; }
 
         /// <summary>
+        /// Worldgen/runtime flag marking a walkable cell as a slope or stairs
+        /// connecting adjacent z levels at the same (x, y). Engine.Core stores
+        /// the flag only; consumers (layered pathfinding, rendering, movement)
+        /// interpret it.
+        /// </summary>
+        public bool IsSlope { get; set; }
+
+        /// <summary>
         /// Plain data tag names on this tile (per-tile-type defaults in the tile
         /// database, per-cell overrides in the painted grid). Nothing in
         /// Engine.Core interprets tag semantics; consumers (scripts, GameEvents,

@@ -1,0 +1,146 @@
+Version: 1
+Name: elder_mirelle
+DatabaseName: Dialogue
+Nodes:
+- Id: elder_intro
+  Type: dialogue.line
+  X: 0
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 8963dd25-7705-d4dd-4a7d-39736238b737
+- Id: elder_choices
+  Type: dialogue.line
+  X: 260
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  - Id: choice0
+    Name: I will recover the Sun Sigil.
+    Type: flow
+    Required: false
+  - Id: choice1
+    Name: Tell me more about it.
+    Type: flow
+    Required: false
+  - Id: choice2
+    Name: Not now.
+    Type: flow
+    Required: false
+  Properties:
+    dataId: 4f555ba0-a37e-2119-a6b7-1c1d3c026a21
+- Id: elder_accept
+  Type: dialogue.line
+  X: 520
+  Y: -160
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 138e2090-5a34-920f-41bf-a2d7e519ac44
+    onEnter:
+      targetGameObjectId: a1000000-0000-4000-8000-000000000001
+      targetComponentTypeName: QuestTracker
+      methodName: AcceptQuest
+- Id: elder_more
+  Type: dialogue.line
+  X: 520
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 45026365-ddfa-4c79-27d5-0273bebc6758
+- Id: elder_decline
+  Type: dialogue.line
+  X: 520
+  Y: 160
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: fd6151ac-286d-ca71-8ad8-4418dd5f077d
+- Id: elder_end
+  Type: dialogue.end
+  X: 800
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs: []
+  Properties: {}
+Edges:
+- From: elder_intro.exec
+  To: elder_choices.exec
+- From: elder_choices.choice0
+  To: elder_accept.exec
+- From: elder_choices.choice1
+  To: elder_more.exec
+- From: elder_choices.choice2
+  To: elder_decline.exec
+- From: elder_more.exec
+  To: elder_choices.exec
+- From: elder_accept.exec
+  To: elder_end.exec
+- From: elder_decline.exec
+  To: elder_end.exec

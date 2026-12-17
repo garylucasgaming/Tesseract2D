@@ -1,0 +1,75 @@
+﻿Version: 1
+Name: player
+EntryStateId: idle
+Animations:
+- Id: idle
+  SheetPath: player
+  Frames:
+  - 0
+  - 1
+  Fps: 3
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 0
+  Y: 0
+  ExposeCellPorts: false
+- Id: run
+  SheetPath: player
+  Frames:
+  - 2
+  - 3
+  - 4
+  - 5
+  Fps: 12
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 240
+  Y: 0
+  ExposeCellPorts: false
+- Id: jump
+  SheetPath: player
+  Frames:
+  - 6
+  Fps: 1
+  Loop: false
+  Speed: 1
+  CellEvents: []
+  X: 480
+  Y: 0
+  ExposeCellPorts: false
+- Id: fall
+  SheetPath: player
+  Frames:
+  - 7
+  Fps: 1
+  Loop: false
+  Speed: 1
+  CellEvents: []
+  X: 720
+  Y: 0
+  ExposeCellPorts: false
+States:
+- Id: idle
+  DisplayName: idle
+  AnimationId: idle
+  X: 0
+  Y: 200
+- Id: run
+  DisplayName: run
+  AnimationId: run
+  X: 240
+  Y: 200
+- Id: jump
+  DisplayName: jump
+  AnimationId: jump
+  X: 480
+  Y: 200
+- Id: fall
+  DisplayName: fall
+  AnimationId: fall
+  X: 720
+  Y: 200
+Transitions: []
+

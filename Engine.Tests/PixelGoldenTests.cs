@@ -15,6 +15,19 @@ using Color = Microsoft.Xna.Framework.Color;
 namespace Engine.Tests;
 
 /// <summary>
+/// Shared device collection: every class joining it runs sequentially against
+/// ONE <see cref="PixelGoldenTests.DeviceFixture"/>, so SDL boots exactly once
+/// per test run (a second SDL boot corrupts MonoGame's static GL state — see
+/// the fixture summary). Collection members also cannot run in parallel
+/// against the single device.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class DeviceCollection : ICollectionFixture<PixelGoldenTests.DeviceFixture>
+{
+    public const string Name = "pixel-golden-device";
+}
+
+/// <summary>
 /// Pixel acceptance for the viewport render path (Alpha A14–A17 follow-up):
 /// boots a real MonoGame DesktopGL <see cref="GraphicsDevice"/> (hidden
 /// window, no frame loop), renders a deterministic scene into a fixed-size
@@ -32,7 +45,8 @@ namespace Engine.Tests;
 /// Failure output: actual + red-highlighted diff PNGs are written to
 /// T2D_PIXEL_GOLDEN_FAILURE_DIR (default: %TEMP%/T2D-PixelGoldenFailures).
 /// </summary>
-public sealed class PixelGoldenTests : IClassFixture<PixelGoldenTests.DeviceFixture>
+[Collection(DeviceCollection.Name)]
+public sealed class PixelGoldenTests
 {
     /// <summary>Set to "1" to rewrite the golden PNGs from the current render.</summary>
     private const string UpdateGoldensEnv = "T2D_UPDATE_PIXEL_GOLDENS";
@@ -55,13 +69,13 @@ public sealed class PixelGoldenTests : IClassFixture<PixelGoldenTests.DeviceFixt
     /// window) without running the frame loop; its internal CreateWindow
     /// rebuild is invoked so the hidden window can host a GL context.
     ///
-    /// The fixture is disposed once after the last pixel-golden test so SDL
-    /// is cleanly quit before the rest of the suite runs. Two related traps
-    /// shaped this lifecycle: booting/rebooting SDL per test corrupts
-    /// MonoGame's static GL state (AccessViolationException on the second
-    /// boot), and a device kept alive for the whole process interferes with
-    /// later tests unless every GPU resource it created is explicitly
-    /// disposed (see the LightingSystem note in Render).
+    /// The fixture is a SHARED COLLECTION fixture (see
+    /// <see cref="DeviceCollection"/>) — every class that needs the device
+    /// joins that collection, because booting/rebooting SDL per class/fixture
+    /// corrupts MonoGame's static GL state (AccessViolationException on the
+    /// second boot), and a device kept alive for the whole process
+    /// interferes with later tests unless every GPU resource it created is
+    /// explicitly disposed (see the LightingSystem note in Render).
     /// </summary>
     public sealed class DeviceFixture : IDisposable
     {

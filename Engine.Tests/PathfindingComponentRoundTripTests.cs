@@ -29,6 +29,7 @@ public class PathfindingComponentRoundTripTests
             StoppingDistance = 9f,
             PathSmoothing = false,
             AllowAgentOverlap = false,
+            NavMapName = "Caverns",
         });
         var pathfinder = source.GetComponent<PathfinderComponent>()!;
 
@@ -52,6 +53,8 @@ public class PathfindingComponentRoundTripTests
         Assert.Equal(9f, restored.StoppingDistance);
         Assert.False(restored.PathSmoothing);
         Assert.False(restored.AllowAgentOverlap);
+        Assert.Equal("Caverns", restored.NavMapName);
+        Assert.Equal(string.Empty, new PathfinderComponent().NavMapName);
 
         // Runtime state resets to fresh defaults on load.
         Assert.Equal(PathState.Idle, restored.State);

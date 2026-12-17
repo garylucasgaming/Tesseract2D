@@ -59,6 +59,13 @@ namespace Engine.Core.Serialization
         public float ScrollFactorX { get; set; } = 1f;
         public float ScrollFactorY { get; set; } = 1f;
 
+        // Per-map draw-time tint/opacity. Defaults keep legacy YAML (white,
+        // fully opaque) loading unchanged.
+        public float TintR { get; set; } = 1f;
+        public float TintG { get; set; } = 1f;
+        public float TintB { get; set; } = 1f;
+        public float Opacity { get; set; } = 1f;
+
         // Projection/picking model. Default Square keeps legacy YAML (which has
         // no GridType field) loading unchanged.
         public MapGridType GridType { get; set; } = MapGridType.Square;
@@ -127,6 +134,10 @@ namespace Engine.Core.Serialization
                     OriginY = map.Origin.Y,
                     ScrollFactorX = map.ScrollFactor.X,
                     ScrollFactorY = map.ScrollFactor.Y,
+                    TintR = map.Tint.R / 255f,
+                    TintG = map.Tint.G / 255f,
+                    TintB = map.Tint.B / 255f,
+                    Opacity = map.Opacity,
                     GridType = map.GridType,
                     CollisionEnabled = map.CollisionEnabled,
                     TileProperties = map.TileProperties,
@@ -250,6 +261,11 @@ namespace Engine.Core.Serialization
                 map.SprMargin = dto.SprMargin;
                 map.Origin = new Microsoft.Xna.Framework.Vector2(dto.OriginX, dto.OriginY);
                 map.ScrollFactor = new Microsoft.Xna.Framework.Vector2(dto.ScrollFactorX, dto.ScrollFactorY);
+                map.Tint = new Microsoft.Xna.Framework.Color(
+                    (byte)MathF.Round(Math.Clamp(dto.TintR, 0f, 1f) * 255f),
+                    (byte)MathF.Round(Math.Clamp(dto.TintG, 0f, 1f) * 255f),
+                    (byte)MathF.Round(Math.Clamp(dto.TintB, 0f, 1f) * 255f));
+                map.Opacity = Math.Clamp(dto.Opacity, 0f, 1f);
                 map.GridType = dto.GridType;
                 map.CollisionEnabled = dto.CollisionEnabled;
                 map.TileProperties = dto.TileProperties ?? new Dictionary<int, int>();

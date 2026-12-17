@@ -1,0 +1,33 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Source", "Source", "{B42F035C-FDCC-41EA-BCBE-27EC50044A97}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Doomlike.Gameplay", "Source\Doomlike.Gameplay\Doomlike.Gameplay.csproj", "{02105A28-36DD-46AD-AA2B-239EAA9AAE28}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Doomlike.Desktop", "Source\Doomlike.Desktop\Doomlike.Desktop.csproj", "{13ADF97C-238C-4265-ADB6-889981283A07}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{02105A28-36DD-46AD-AA2B-239EAA9AAE28}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{02105A28-36DD-46AD-AA2B-239EAA9AAE28}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{02105A28-36DD-46AD-AA2B-239EAA9AAE28}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{02105A28-36DD-46AD-AA2B-239EAA9AAE28}.Release|Any CPU.Build.0 = Release|Any CPU
+		{13ADF97C-238C-4265-ADB6-889981283A07}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{13ADF97C-238C-4265-ADB6-889981283A07}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{13ADF97C-238C-4265-ADB6-889981283A07}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{13ADF97C-238C-4265-ADB6-889981283A07}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{02105A28-36DD-46AD-AA2B-239EAA9AAE28} = {B42F035C-FDCC-41EA-BCBE-27EC50044A97}
+		{13ADF97C-238C-4265-ADB6-889981283A07} = {B42F035C-FDCC-41EA-BCBE-27EC50044A97}
+	EndGlobalSection
+EndGlobal

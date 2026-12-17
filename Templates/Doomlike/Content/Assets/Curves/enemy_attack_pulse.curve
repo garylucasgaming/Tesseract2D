@@ -1,0 +1,13 @@
+Version: 1
+Name: enemy_attack_pulse
+DefaultMode: Smooth
+Keyframes:
+- Time: 0
+  Value: 0
+  Interpolation: Smooth
+- Time: 0.5
+  Value: 1
+  Interpolation: Smooth
+- Time: 1
+  Value: 0
+  Interpolation: Smooth

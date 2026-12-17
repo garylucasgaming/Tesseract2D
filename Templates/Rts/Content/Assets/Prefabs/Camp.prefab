@@ -1,0 +1,73 @@
+Version: 1
+PrefabId: 67d5bad0-bb02-50c6-9eac-3289e01e98ba
+Name: Camp
+RootId: 788b3955-da89-5462-830c-f45091a9397f
+Entities:
+- Name: Camp
+  Version: 1
+  Id: 788b3955-da89-5462-830c-f45091a9397f
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 64
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 64
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: buildings
+      SliceIndex: 2
+      Colour:
+        X: 255
+        Y: 204
+        Z: 194
+      SortingLayer: Default
+      LayerDepth: 0.0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Buildings
+      RowName: Camp
+      RowId: 00000000-0000-0000-0000-000000000000
+    AudioComponent:
+      SoundPath: sfx_buildcomplete
+      Volume: 0.4
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    Producer:
+      DatabaseName: Buildings
+      FallbackRowName: Camp
+      IsConstructionSite: false
+      PlacementCellX: -1
+      PlacementCellY: -1
+      IsActive: true

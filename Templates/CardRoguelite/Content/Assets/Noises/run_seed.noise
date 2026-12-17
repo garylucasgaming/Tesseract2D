@@ -1,0 +1,33 @@
+Version: 1
+Name: run_seed
+DatabaseName: ''
+Nodes:
+- Id: base_noise
+  Type: noise.perlin
+  X: 0
+  Y: 0
+  Inputs:
+  - Id: x
+    Name: x
+    Type: data:number
+    Required: false
+  - Id: y
+    Name: y
+    Type: data:number
+    Required: false
+  - Id: z
+    Name: z
+    Type: data:number
+    Required: false
+  Outputs:
+  - Id: value
+    Name: value
+    Type: data:number
+    Required: false
+  Properties:
+    seed: 1337
+    frequency: 0.35
+    normalized: true
+    amplitude: 1
+    fractal: none
+Edges: []

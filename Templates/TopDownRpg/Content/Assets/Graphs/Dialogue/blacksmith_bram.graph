@@ -1,0 +1,170 @@
+Version: 1
+Name: blacksmith_bram
+DatabaseName: Dialogue
+Nodes:
+- Id: bram_intro
+  Type: dialogue.line
+  X: 0
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 0c455ef3-b9c9-685d-fc2f-b6af0035362d
+- Id: bram_choices
+  Type: dialogue.line
+  X: 260
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  - Id: choice0
+    Name: Tell me about swords.
+    Type: flow
+    Required: false
+  - Id: choice1
+    Name: What about armor?
+    Type: flow
+    Required: false
+  - Id: choice2
+    Name: Any spells?
+    Type: flow
+    Required: false
+  - Id: choice3
+    Name: Goodbye.
+    Type: flow
+    Required: false
+  Properties:
+    dataId: 138df896-388b-da65-394f-ea7a9ee8b151
+- Id: bram_swords
+  Type: dialogue.line
+  X: 540
+  Y: -160
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 42260fd6-571b-5871-cf39-4b02696c4006
+- Id: bram_armor
+  Type: dialogue.line
+  X: 540
+  Y: -40
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 363b15ed-cdae-1ff3-0d99-f6207a4d7c04
+- Id: bram_spells
+  Type: dialogue.line
+  X: 540
+  Y: 80
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: a82536db-9297-e664-d9a4-c1c2d4247ec8
+- Id: bram_bye
+  Type: dialogue.line
+  X: 540
+  Y: 200
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 6f9e31ce-0e6f-b2a0-9a15-5eb4669922bf
+- Id: bram_end
+  Type: dialogue.end
+  X: 820
+  Y: 80
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs: []
+  Properties: {}
+Edges:
+- From: bram_intro.exec
+  To: bram_choices.exec
+- From: bram_choices.choice0
+  To: bram_swords.exec
+- From: bram_choices.choice1
+  To: bram_armor.exec
+- From: bram_choices.choice2
+  To: bram_spells.exec
+- From: bram_choices.choice3
+  To: bram_bye.exec
+- From: bram_swords.exec
+  To: bram_choices.exec
+- From: bram_armor.exec
+  To: bram_choices.exec
+- From: bram_spells.exec
+  To: bram_choices.exec
+- From: bram_bye.exec
+  To: bram_end.exec

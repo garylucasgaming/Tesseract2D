@@ -1,0 +1,40 @@
+CardRoguelite template generated assets
+
+The files listed below are original works created for the Tesseract2D
+CardRoguelite template and are dedicated to the public domain under the
+Creative Commons Zero (CC0 1.0 Universal) Public Domain Dedication.
+
+Files:
+- Content/Assets/Textures/actors.png (128x64, 16x16-cell actor strip
+  cropped from Kenney Micro Roguelike CC0 tiles plus original frames:
+  hero slash arc, hit flash, cast sparkles, lich glow eyes)
+- Content/Assets/Textures/cards_art.png (64x64, 16-cell 16x16 card art
+  strip cropped from Kenney Micro Roguelike CC0 tiles)
+- Content/Assets/Textures/card_frame.png (original 164x224 dark/tintable
+  card frame)
+- Content/Assets/Textures/ui_panel_title.png (600x430 original panel)
+- Content/Assets/Textures/ui_panel_map.png (1200x660 original panel)
+- Content/Assets/Textures/ui_panel_reward.png (880x520 original panel)
+- Content/Assets/Textures/ui_panel_result.png (620x460 original panel)
+- Content/Assets/Textures/ui_button.png (260x62 original button)
+- Content/Assets/Textures/ui_button_hover.png (260x62 original button)
+- Content/Assets/Textures/ui_button_small.png (168x56 original button)
+- Content/Assets/Textures/ui_node.png (240x72 original map node plaque)
+- Content/Assets/Textures/ui_dropzone.png (720x292 original drop-zone frame)
+- Content/Assets/Textures/ui_hp_bar_bg.png (220x26 original HP bar frame)
+- Content/Assets/Textures/ui_hp_fill.png (210x16 original tintable HP fill)
+- Content/Assets/Textures/ui_shield_icon.png (40x44 original armor shield)
+- Content/Assets/Textures/ui_energy_orb.png (84x84 original energy gem)
+- Content/Assets/Textures/boss_aura.png (original 64x64 radial ring glow)
+- Content/Assets/Textures/battle_bg.png (original 320x180 night dungeon
+  spire arena backdrop)
+- Content/Assets/Spritesheets/actors.sprsheet
+- Content/Assets/Spritesheets/cards_art.sprsheet
+
+CC0 1.0 Universal summary:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these works. You can copy, modify, distribute
+and perform the works, even for commercial purposes, all without asking
+permission.

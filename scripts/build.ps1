@@ -27,6 +27,13 @@ $projects = @(
     'Editor.Backend.Tests/Editor.Backend.Tests.csproj',
     'Engine.Desktop.Host/Engine.Desktop.Host.csproj',
     'Engine.Desktop/Engine.Desktop.csproj',
+    'Templates/Platformer/Source/Platformer.Gameplay/Platformer.Gameplay.csproj',
+    'Templates/TopDownRpg/Source/TopDownRpg.Gameplay/TopDownRpg.Gameplay.csproj',
+    'Templates/IsoTactics/Source/IsoTactics.Gameplay/IsoTactics.Gameplay.csproj',
+    'Templates/Doomlike/Source/Doomlike.Gameplay/Doomlike.Gameplay.csproj',
+    'Templates/CardRoguelite/Source/CardRoguelite.Gameplay/CardRoguelite.Gameplay.csproj',
+    'Templates/Rts/Source/Rts.Gameplay/Rts.Gameplay.csproj',
+    'Templates/Survival/Source/Survival.Gameplay/Survival.Gameplay.csproj',
     'Engine.Frontend/Engine.Frontend.csproj',
     'Engine.Frontend.Tests/Engine.Frontend.Tests.csproj'
 )

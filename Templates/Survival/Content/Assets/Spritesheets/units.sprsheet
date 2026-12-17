@@ -1,0 +1,24 @@
+Version: 1
+Name: units
+TexturePath: units
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: player
+  Index: 0
+- Name: cave_crawler
+  Index: 1
+- Name: deep_stalker
+  Index: 2
+- Name: raider
+  Index: 3
+- Name: player_alt
+  Index: 4
+- Name: cave_crawler_alt
+  Index: 5
+- Name: deep_stalker_alt
+  Index: 6
+- Name: raider_alt
+  Index: 7

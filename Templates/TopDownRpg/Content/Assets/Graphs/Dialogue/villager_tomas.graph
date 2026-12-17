@@ -1,0 +1,114 @@
+Version: 1
+Name: villager_tomas
+DatabaseName: Dialogue
+Nodes:
+- Id: tomas_intro
+  Type: dialogue.line
+  X: 0
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: fd7872b5-26bd-6b18-bdf3-0e6debf601bc
+- Id: tomas_choices
+  Type: dialogue.line
+  X: 260
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  - Id: choice0
+    Name: What's in the dungeon?
+    Type: flow
+    Required: false
+  - Id: choice1
+    Name: Stay safe.
+    Type: flow
+    Required: false
+  Properties:
+    dataId: 5a6e07ef-f83f-e47e-d443-f4e813a0b559
+- Id: tomas_dungeon
+  Type: dialogue.line
+  X: 520
+  Y: -100
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 366333b9-6887-337a-da20-264fb33b4c1b
+- Id: tomas_bye
+  Type: dialogue.line
+  X: 520
+  Y: 100
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  - Id: row
+    Name: row
+    Type: data:string
+    Required: false
+  Properties:
+    dataId: 514c5b3c-4a13-8546-32f8-7403a40d79b5
+- Id: tomas_end
+  Type: dialogue.end
+  X: 800
+  Y: 0
+  Inputs:
+  - Id: exec
+    Name: exec
+    Type: flow
+    Required: false
+  Outputs: []
+  Properties: {}
+Edges:
+- From: tomas_intro.exec
+  To: tomas_choices.exec
+- From: tomas_choices.choice0
+  To: tomas_dungeon.exec
+- From: tomas_choices.choice1
+  To: tomas_bye.exec
+- From: tomas_dungeon.exec
+  To: tomas_end.exec
+- From: tomas_bye.exec
+  To: tomas_end.exec

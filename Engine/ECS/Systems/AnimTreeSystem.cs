@@ -503,7 +503,10 @@ namespace Engine.Core.ECS.Systems
             var sheet = EnsureSheet(sheetPath, track);
             if (sheet is null)
             {
-                if (!track.WarnedNoSheet && !string.IsNullOrWhiteSpace(sheetPath))
+                // Deferred content wiring (pre-render Update on a fresh host) is
+                // not a bad path; wait for the ContentManager instead of warning.
+                var canLoadSheet = SheetResolver is not null || _content is not null;
+                if (canLoadSheet && !track.WarnedNoSheet && !string.IsNullOrWhiteSpace(sheetPath))
                 {
                     track.WarnedNoSheet = true;
                     Utilities.Log.Warning($"[AnimTree] No .sprsheet loaded for key '{sheetPath}'; exit-time fractions fall back to hard completion.");
@@ -522,6 +525,9 @@ namespace Engine.Core.ECS.Systems
             if (track.Sheet is not null && track.SheetPath == path)
                 return track.Sheet;
 
+            if (SheetResolver is null && _content is null)
+                return null;
+
             var sheet = SheetResolver?.Invoke(path) ?? LoadFromContent(path);
             if (sheet is null)
                 return null;
@@ -533,9 +539,24 @@ namespace Engine.Core.ECS.Systems
 
         private Spritesheet? LoadFromContent(string path)
         {
+            if (_content is null)
+                return null;
+
             // The live scene context is authoritative, mirroring AnimationSystem.
             var sheet = Spritesheet.TryLoad(_content, path, ContextScene?.Context);
-            sheet?.LoadTexture(_content);
+            if (sheet is null)
+                return null;
+
+            try
+            {
+                sheet.LoadTexture(_content);
+            }
+            catch (Exception exception)
+            {
+                Utilities.Log.Error($"[AnimTree] Sheet '{path}' texture failed to load: {exception.Message}");
+                return null;
+            }
+
             return sheet;
         }
 

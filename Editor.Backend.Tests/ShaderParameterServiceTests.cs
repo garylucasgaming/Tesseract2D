@@ -409,6 +409,97 @@ public sealed class ShaderParameterServiceTests : IDisposable
         Assert.Equal(1.25f, component.Parameters.Single(entry => entry.Name == "Glow").Number);
         Assert.Equal("masks/hot", component.Parameters.Single(entry => entry.Name == "Mask").TexturePath);
     }
+
+    // ---------- JsonElement transport payloads (D4 audit bug) ----------
+
+    /// <summary>
+    /// The MCP/frontend transport deserializes <see cref="ShaderParamValueDto.Value"/>
+    /// (an <c>object?</c>) into a <see cref="JsonElement"/>; the service must
+    /// unwrap it instead of coercing every scalar/vector to zero.
+    /// </summary>
+    private static object? AsTransport(object? value) => JsonSerializer.SerializeToElement(value);
+
+    [Fact]
+    public void SetUnwrapsJsonElementNumberIntoFloat()
+    {
+        _service.Set(_entityId.ToString(), "ShaderComponent", new List<ShaderParamValueDto>
+        {
+            new("Glow", "float", AsTransport(0.5)),
+        });
+
+        Assert.True(_session.TryGetComponent(_entityId.ToString(), "ShaderComponent", out var component));
+        var shader = (ShaderComponent)component!;
+        Assert.Equal(0.5f, shader.Parameters.Single(entry => entry.Name == "Glow").Number);
+    }
+
+    [Fact]
+    public void SetUnwrapsJsonElementStringIntoFloat()
+    {
+        _service.Set(_entityId.ToString(), "ShaderComponent", new List<ShaderParamValueDto>
+        {
+            new("Glow", "float", AsTransport("0.5")),
+        });
+
+        Assert.True(_session.TryGetComponent(_entityId.ToString(), "ShaderComponent", out var component));
+        var shader = (ShaderComponent)component!;
+        Assert.Equal(0.5f, shader.Parameters.Single(entry => entry.Name == "Glow").Number);
+    }
+
+    [Fact]
+    public void SetUnwrapsJsonElementNumberIntoInt()
+    {
+        _service.Set(_entityId.ToString(), "ShaderComponent", new List<ShaderParamValueDto>
+        {
+            new("Steps", "int", AsTransport(3)),
+        });
+
+        Assert.True(_session.TryGetComponent(_entityId.ToString(), "ShaderComponent", out var component));
+        var shader = (ShaderComponent)component!;
+        Assert.Equal(3f, shader.Parameters.Single(entry => entry.Name == "Steps").Number);
+    }
+
+    [Fact]
+    public void SetUnwrapsJsonElementBool()
+    {
+        _service.Set(_entityId.ToString(), "ShaderComponent", new List<ShaderParamValueDto>
+        {
+            new("Wave", "bool", AsTransport(true)),
+        });
+
+        Assert.True(_session.TryGetComponent(_entityId.ToString(), "ShaderComponent", out var component));
+        var shader = (ShaderComponent)component!;
+        Assert.Equal(1f, shader.Parameters.Single(entry => entry.Name == "Wave").Number);
+    }
+
+    [Fact]
+    public void SetUnwrapsJsonElementArrayIntoVector()
+    {
+        _service.Set(_entityId.ToString(), "ShaderComponent", new List<ShaderParamValueDto>
+        {
+            new("Tint", "color", AsTransport(new[] { 1, 0.5, 0, 0.25 })),
+        });
+
+        Assert.True(_session.TryGetComponent(_entityId.ToString(), "ShaderComponent", out var component));
+        var shader = (ShaderComponent)component!;
+        Assert.Equal(
+            new Microsoft.Xna.Framework.Vector4(1f, 0.5f, 0f, 0.25f),
+            shader.Parameters.Single(entry => entry.Name == "Tint").Vector);
+    }
+
+    [Fact]
+    public void SetUnwrapsJsonElementHexStringIntoColor()
+    {
+        _service.Set(_entityId.ToString(), "ShaderComponent", new List<ShaderParamValueDto>
+        {
+            new("Tint", "color", AsTransport("#ff8800")),
+        });
+
+        Assert.True(_session.TryGetComponent(_entityId.ToString(), "ShaderComponent", out var component));
+        var shader = (ShaderComponent)component!;
+        Assert.Equal(
+            new Microsoft.Xna.Framework.Vector4(1f, 0x88 / 255f, 0f, 1f),
+            shader.Parameters.Single(entry => entry.Name == "Tint").Vector);
+    }
 }
 
 /// <summary>

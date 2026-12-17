@@ -1,0 +1,47 @@
+Version: 1
+Name: battle_flow
+Chains:
+- Name: CardPlay
+  Actions:
+  - Type: wait
+    Seconds: 0.08
+    TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+    TargetComponentTypeName: ''
+    MethodName: ''
+  - Type: event
+    Seconds: 0.0
+    TargetGameObjectId: c1000000-0000-4000-8000-000000000001
+    TargetComponentTypeName: CardRogueliteGame
+    MethodName: OnTimelineCardImpact
+  - Type: wait
+    Seconds: 0.16
+    TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+    TargetComponentTypeName: ''
+    MethodName: ''
+  - Type: event
+    Seconds: 0.0
+    TargetGameObjectId: c1000000-0000-4000-8000-000000000001
+    TargetComponentTypeName: CardRogueliteGame
+    MethodName: OnTimelineCardFinish
+- Name: EnemyStrike
+  Actions:
+  - Type: wait
+    Seconds: 0.18
+    TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+    TargetComponentTypeName: ''
+    MethodName: ''
+  - Type: event
+    Seconds: 0.0
+    TargetGameObjectId: c1000000-0000-4000-8000-000000000001
+    TargetComponentTypeName: CardRogueliteGame
+    MethodName: OnTimelineEnemyImpact
+  - Type: wait
+    Seconds: 0.18
+    TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+    TargetComponentTypeName: ''
+    MethodName: ''
+  - Type: event
+    Seconds: 0.0
+    TargetGameObjectId: c1000000-0000-4000-8000-000000000001
+    TargetComponentTypeName: CardRogueliteGame
+    MethodName: OnTimelineEnemyFinish

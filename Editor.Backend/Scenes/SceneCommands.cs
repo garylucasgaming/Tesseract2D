@@ -11,6 +11,8 @@ namespace Editor.Backend.Scenes;
 /// creation command. <c>scene.list</c>/<c>scene.activate</c> are read-only
 /// navigation operations and <c>scene.save</c>/<c>scene.create</c> persist
 /// scene files; none of them mark the scene dirty or create undo entries.
+/// <c>scene.reload</c> is a thin alias re-dispatching the activate path on the
+/// already-active scene file (a hard reload that discards unsaved editor state).
 /// </summary>
 public static class SceneCommands
 {
@@ -81,6 +83,36 @@ public static class SceneCommands
                 }
 
                 return Serialize(session.Activate(request.ScenePath!));
+            });
+
+        // Hard reload of the active scene: re-dispatches the exact activate path
+        // (session.Activate) on the already-active scene file. Deliberately the
+        // same semantics as scene.activate — unsaved editor state is discarded,
+        // so agents that edit scene YAML through the files.* commands can
+        // re-open the file cleanly. Takes no input; fails when no scene is
+        // active (dispatch scene.activate first).
+        catalog.Register(
+            CreateMetadata(
+                "scene.reload",
+                "Reload Scene",
+                Array.Empty<string>(),
+                new[]
+                {
+                    EditorEventTypes.ActiveSceneChanged,
+                    EditorEventTypes.SceneHierarchyChanged,
+                    EditorEventTypes.SelectionChanged,
+                },
+                "scene:write"),
+            (_, _) =>
+            {
+                var scenePath = session.GetSimulationState().ActiveScenePath;
+                if (string.IsNullOrWhiteSpace(scenePath))
+                {
+                    throw new InvalidOperationException(
+                        "[scene.reload] No active scene to reload; dispatch scene.activate first.");
+                }
+
+                return Serialize(session.Activate(scenePath!));
             });
 
         // Creates a new empty scene file on disk; the active scene is NOT

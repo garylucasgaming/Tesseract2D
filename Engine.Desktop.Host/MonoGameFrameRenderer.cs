@@ -72,18 +72,33 @@ namespace Engine.Desktop.Host
             {
                 scene.Systems.GetSystem<UIInputSystem>()?.SetViewport(gameViewport);
 
-                // Snapshot for system-owned sub-batches: SpriteRenderSystem
-                // re-opens this batch with the same PointClamp sampler plus an
-                // effect for shader sprites.
-                var playBatchState = new SpriteBatchState { SamplerState = SamplerState.PointClamp };
-                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
                 // The authored camera paints its own background color; scenes
                 // without a camera fall back to opaque black. Alpha composites
                 // over the black bar clear, so lower alpha reads darker.
                 var background = scene.HasActiveCamera
                     ? new Color(scene.ActiveCamera.BackgroundColor)
                     : Color.Black;
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
                 spriteBatch.Draw(_pixel, new Rectangle(0, 0, gameViewport.Width, gameViewport.Height), background);
+                spriteBatch.End();
+
+                // World pass uses the active play camera exactly like the editor
+                // viewport does; scenes without a camera keep an identity view.
+                // Raycast-override frames draw directly in viewport pixel space,
+                // so they always use an identity world matrix.
+                var raycastOverride = scene.Systems.RaycastRenderOverrideActive;
+                var viewMatrix = !raycastOverride && scene.HasActiveCamera
+                    ? scene.ActiveCamera.GetViewMatrix(gameViewport)
+                    : Matrix.Identity;
+                // Snapshot for system-owned sub-batches: SpriteRenderSystem
+                // re-opens this batch with the same PointClamp sampler plus an
+                // effect for shader sprites.
+                var playBatchState = new SpriteBatchState
+                {
+                    SamplerState = SamplerState.PointClamp,
+                    TransformMatrix = viewMatrix,
+                };
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: viewMatrix);
                 scene.Render(spriteBatch, _content);
                 scene.Systems.Render(spriteBatch, _content, playBatchState);
                 scene.Systems.RenderUI(spriteBatch, _content, UISpace.World);

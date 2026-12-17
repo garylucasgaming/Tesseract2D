@@ -1,0 +1,2256 @@
+Version: 1
+SceneName: 'Level3'
+Id: 'dd79678c-7cbe-4713-8682-e0a1c63b6403'
+TileMapFiles:
+- 'Level3_MapL3.yaml'
+ActiveMapIndex: 0
+VisibleMaps:
+- 'MapL3'
+Managers: []
+Systems: []
+Entities:
+- Name: 'HUDCanvas'
+  Version: 1
+  Id: '21720a33-2d0b-4415-813e-f061584b7d0a'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 320
+      SizeY: 180
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 320
+        Y: 180
+      Scale:
+        X: 1
+        Y: 1
+    UICanvasComponent:
+      isInitialized: false
+      ChildElements: []
+      Space: 'Screen'
+      CanvasDrawLayer: 'UI'
+      IsActive: true
+- Name: 'TitleCard'
+  Version: 1
+  Id: '5175d3c9-5fdd-4664-8405-207827be7977'
+  ParentId: '21720a33-2d0b-4415-813e-f061584b7d0a'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Name: 'TitleCardPanel'
+  Version: 1
+  Id: 'c7986af9-b25d-4a2f-a9c9-57771662356d'
+  ParentId: '5175d3c9-5fdd-4664-8405-207827be7977'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 340
+      Y: 190
+      XOffset: 340
+      YOffset: 190
+      SizeX: 600
+      SizeY: 340
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 340
+        Y: 190
+      LocalPosition:
+        X: 340
+        Y: 190
+      Size:
+        X: 600
+        Y: 340
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: 'ui_panel_title'
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: ''
+      SliceIndex: 0
+    PanelComponent:
+      ChildElements: []
+      IsActive: true
+- Name: 'TitleCardLine0'
+  Version: 1
+  Id: 'c8ab2e13-fcb0-4c64-9f81-bf33397be81a'
+  ParentId: '5175d3c9-5fdd-4664-8405-207827be7977'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 450
+      Y: 225
+      XOffset: 450
+      YOffset: 225
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 450
+        Y: 225
+      LocalPosition:
+        X: 450
+        Y: 225
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'SKYBOUND'
+      TextSize: 192
+      TextColor:
+        X: 1
+        Y: 0.86
+        Z: 0.35
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'TitleCardLine1'
+  Version: 1
+  Id: '97dab0f4-3de1-4812-8303-532ed59b08f2'
+  ParentId: '5175d3c9-5fdd-4664-8405-207827be7977'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 456
+      Y: 300
+      XOffset: 456
+      YOffset: 300
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 456
+        Y: 300
+      LocalPosition:
+        X: 456
+        Y: 300
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Level 3 - Deep Caverns'
+      TextSize: 72
+      TextColor:
+        X: 0.85
+        Y: 0.92
+        Z: 1
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'TitleCardLine2'
+  Version: 1
+  Id: '4b10fa59-c524-49ce-9d5f-b2f71bc0b686'
+  ParentId: '5175d3c9-5fdd-4664-8405-207827be7977'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 350
+      Y: 365
+      XOffset: 350
+      YOffset: 365
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 350
+        Y: 365
+      LocalPosition:
+        X: 350
+        Y: 365
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'A/D or Arrows: Move   Space/A: Jump'
+      TextSize: 56
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'TitleCardLine3'
+  Version: 1
+  Id: '633d4dc3-ea8c-4fe3-90a2-36ae1e7b5806'
+  ParentId: '5175d3c9-5fdd-4664-8405-207827be7977'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 390
+      Y: 420
+      XOffset: 390
+      YOffset: 420
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 390
+        Y: 420
+      LocalPosition:
+        X: 390
+        Y: 420
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Enter or Gamepad Start: Begin'
+      TextSize: 64
+      TextColor:
+        X: 0.7
+        Y: 1
+        Z: 0.75
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'WinCard'
+  Version: 1
+  Id: '8192a6eb-ac61-4cf5-b4dc-4e334b13731c'
+  ParentId: '21720a33-2d0b-4415-813e-f061584b7d0a'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Name: 'WinCardPanel'
+  Version: 1
+  Id: 'e63355cf-24c4-4c62-8802-f6479bfaa5ed'
+  ParentId: '8192a6eb-ac61-4cf5-b4dc-4e334b13731c'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 340
+      Y: 190
+      XOffset: 340
+      YOffset: 190
+      SizeX: 600
+      SizeY: 340
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 340
+        Y: 190
+      LocalPosition:
+        X: 340
+        Y: 190
+      Size:
+        X: 600
+        Y: 340
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: 'ui_panel_win'
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: ''
+      SliceIndex: 0
+    PanelComponent:
+      ChildElements: []
+      IsActive: true
+- Name: 'WinCardLine0'
+  Version: 1
+  Id: 'b942e10b-a974-41d9-a0c2-443a85798ff1'
+  ParentId: '8192a6eb-ac61-4cf5-b4dc-4e334b13731c'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 388
+      Y: 255
+      XOffset: 388
+      YOffset: 255
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 388
+        Y: 255
+      LocalPosition:
+        X: 388
+        Y: 255
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'LEVEL CLEAR!'
+      TextSize: 176
+      TextColor:
+        X: 0.55
+        Y: 1
+        Z: 0.6
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'WinCardLine1'
+  Version: 1
+  Id: 'a18b2237-cf0e-4a16-8b38-a379d4035e93'
+  ParentId: '8192a6eb-ac61-4cf5-b4dc-4e334b13731c'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 390
+      Y: 345
+      XOffset: 390
+      YOffset: 345
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 390
+        Y: 345
+      LocalPosition:
+        X: 390
+        Y: 345
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'The cavern is lit!'
+      TextSize: 72
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'WinCardLine2'
+  Version: 1
+  Id: 'f2a6305d-db3c-4abd-90c8-67fa9f27f930'
+  ParentId: '8192a6eb-ac61-4cf5-b4dc-4e334b13731c'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 360
+      Y: 420
+      XOffset: 360
+      YOffset: 420
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 360
+        Y: 420
+      LocalPosition:
+        X: 360
+        Y: 420
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'All levels cleared! -> Level 1'
+      TextSize: 56
+      TextColor:
+        X: 0.85
+        Y: 0.95
+        Z: 1
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'LoseCard'
+  Version: 1
+  Id: '9e28c3c6-91d3-4427-97b0-f28c65e35cee'
+  ParentId: '21720a33-2d0b-4415-813e-f061584b7d0a'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Name: 'LoseCardPanel'
+  Version: 1
+  Id: '94dd9d5a-69b8-42ab-9907-6a53bfbb339f'
+  ParentId: '9e28c3c6-91d3-4427-97b0-f28c65e35cee'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 340
+      Y: 190
+      XOffset: 340
+      YOffset: 190
+      SizeX: 600
+      SizeY: 340
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 340
+        Y: 190
+      LocalPosition:
+        X: 340
+        Y: 190
+      Size:
+        X: 600
+        Y: 340
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: 'ui_panel_lose'
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: ''
+      SliceIndex: 0
+    PanelComponent:
+      ChildElements: []
+      IsActive: true
+- Name: 'LoseCardLine0'
+  Version: 1
+  Id: 'cb0dd9cc-2374-4631-b49a-c50207f44e19'
+  ParentId: '9e28c3c6-91d3-4427-97b0-f28c65e35cee'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 420
+      Y: 255
+      XOffset: 420
+      YOffset: 255
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 420
+        Y: 255
+      LocalPosition:
+        X: 420
+        Y: 255
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'TRY AGAIN'
+      TextSize: 176
+      TextColor:
+        X: 1
+        Y: 0.45
+        Z: 0.42
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'LoseCardLine1'
+  Version: 1
+  Id: '3d965e8a-46b7-4e93-977f-5d9fb318d7a2'
+  ParentId: '9e28c3c6-91d3-4427-97b0-f28c65e35cee'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 384
+      Y: 345
+      XOffset: 384
+      YOffset: 345
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 384
+        Y: 345
+      LocalPosition:
+        X: 384
+        Y: 345
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Watch out for hazards!'
+      TextSize: 72
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'LoseCardLine2'
+  Version: 1
+  Id: '0a43dfc8-e24b-4986-9670-c95b09760391'
+  ParentId: '9e28c3c6-91d3-4427-97b0-f28c65e35cee'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 420
+      Y: 420
+      XOffset: 420
+      YOffset: 420
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 420
+        Y: 420
+      LocalPosition:
+        X: 420
+        Y: 420
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Press Start to restart'
+      TextSize: 64
+      TextColor:
+        X: 0.95
+        Y: 0.9
+        Z: 0.85
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'CoinLabel'
+  Version: 1
+  Id: '1b4acd4c-3451-4597-a260-211fec522e1c'
+  ParentId: '21720a33-2d0b-4415-813e-f061584b7d0a'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 24
+      Y: 16
+      XOffset: 24
+      YOffset: 16
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 24
+        Y: 16
+      LocalPosition:
+        X: 24
+        Y: 16
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Coins: 0 / 4'
+      TextSize: 64
+      TextColor:
+        X: 1
+        Y: 0.92
+        Z: 0.55
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'LevelLabel'
+  Version: 1
+  Id: '7540555e-67ae-49f6-a6a1-0dc158dcb2c0'
+  ParentId: '21720a33-2d0b-4415-813e-f061584b7d0a'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'TopLeft'
+      X: 968
+      Y: 16
+      XOffset: 968
+      YOffset: 16
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 968
+        Y: 16
+      LocalPosition:
+        X: 968
+        Y: 16
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Level 3 - Deep Caverns'
+      TextSize: 56
+      TextColor:
+        X: 0.9
+        Y: 0.95
+        Z: 1
+      FontAssetPath: 'Kenney Pixel'
+      IsActive: true
+- Name: 'Music'
+  Version: 1
+  Id: 'b5c58ffa-33b7-4696-8b46-aaba76eba4da'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Audio'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: 'music_loop'
+      Volume: 0.22
+      Pitch: 0
+      IsLooping: true
+      PlayOnStart: true
+- Name: 'SfxStart'
+  Version: 1
+  Id: '711c0ab7-8039-417c-8fd2-e0c89b2d93d2'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Audio'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: 'sfx_start'
+      Volume: 0.75
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+- Name: 'SfxJump'
+  Version: 1
+  Id: 'd74e5fa3-ca7d-42f4-a2dd-db8b694f2cd2'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Audio'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: 'sfx_jump'
+      Volume: 0.55
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+- Name: 'SfxCoin'
+  Version: 1
+  Id: 'a9ed97d5-576c-416a-b054-d8a34bee931f'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Audio'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: 'sfx_coin'
+      Volume: 0.7
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+- Name: 'SfxWin'
+  Version: 1
+  Id: 'e64da894-7ab3-452c-9aae-3a4a1bdbf991'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Audio'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: 'sfx_win'
+      Volume: 0.8
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+- Name: 'SfxLose'
+  Version: 1
+  Id: 'f61cccf7-7aa3-4d33-b1fd-d15c741efd35'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Audio'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: 'sfx_lose'
+      Volume: 0.7
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+- Name: 'Player'
+  Version: 1
+  Id: '51335596-0e0c-4dd1-99e9-4ccaabf1a7de'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Player'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 81
+      Y: 258
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 81
+        Y: 258
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'player'
+      SliceIndex: 0
+    ShaderComponent:
+      EffectPath: 'hero_aura'
+      Color:
+        X: 0.75
+        Y: 1
+        Z: 0.85
+        W: 1
+      Strength: 0.55
+    AnimationComponent:
+      SpriteSheetPath: 'player'
+      Frames:
+      - 0
+      - 1
+      Fps: 3
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    StateComponent:
+      States:
+      - 'idle'
+      - 'run'
+      - 'jump'
+      - 'fall'
+      DefaultState: 'idle'
+    AnimTreeComponent:
+      AnimTreePath: 'player'
+      DefaultTrigger: ''
+      AutoPlay: true
+      DriveFromState: true
+    PlatformerPlayer:
+      IsActive: true
+      MoveSpeed: 112
+      JumpSpeed: 255
+      JumpCutMultiplier: 0.5
+      CoyoteTime: 0.1
+      JumpBuffer: 0.1
+      MovementEnabled: false
+      JumpSfx:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'd74e5fa3-ca7d-42f4-a2dd-db8b694f2cd2'
+    PhysicsBodyComponent:
+      bodyType: 'Dynamic'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 2
+      isTrigger: false
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 14
+        Y: 20
+    CharacterControllerComponent:
+      VelocityX: 0
+      VelocityY: 0
+      UseGravity: true
+      Gravity: 700
+      MaxFallSpeed: 520
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.86
+        Z: 0.62
+      Intensity: 1.1
+      Radius: 105
+      FalloffPower: 1.5
+      Static: false
+      BlendMode: 'Additive'
+      CastShadows: false
+      ModulationCurve: ''
+      ModulationMode: 'Intensity'
+- Name: 'Camera'
+  Version: 1
+  Id: '8c36064e-3ffa-4613-ba89-c10a7f7c7e11'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 81
+      Y: 180
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 81
+        Y: 180
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    GameCameraComponent:
+      IsPrimary: true
+      Zoom: 2
+      Rotation: 0
+      IgnoreRotation: true
+      FollowTarget:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: '51335596-0e0c-4dd1-99e9-4ccaabf1a7de'
+      FollowOffset:
+        X: 0
+        Y: -18
+      FollowSmoothing: 0
+      LimitEnabled: true
+      LimitLeft: 320
+      LimitTop: 180
+      LimitRight: 688
+      LimitBottom: 180
+      LimitSmoothed: false
+      DeadZone: 0
+      Offset:
+        X: 0
+        Y: 0
+      SnapToPixels: true
+      BackgroundColor:
+        X: 0.02
+        Y: 0.025
+        Z: 0.05
+        W: 1
+- Name: 'Coin1'
+  Version: 1
+  Id: '45da63e4-4e9a-4d6f-ace8-fec70b64c2df'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Collectible'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 423
+      Y: 208
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 423
+        Y: 208
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'characters'
+      SliceIndex: 13
+    ShaderComponent:
+      EffectPath: 'shimmer'
+      Color:
+        X: 1
+        Y: 0.84
+        Z: 0.28
+        W: 1
+      Strength: 0.55
+    AnimationComponent:
+      SpriteSheetPath: 'characters'
+      Frames:
+      - 13
+      - 14
+      Fps: 6
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 16
+        Y: 16
+    CoinPickup:
+      IsActive: true
+      FlowEntity:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+      Value: 1
+      CoinSfx:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ed97d5-576c-416a-b054-d8a34bee931f'
+- Name: 'Coin2'
+  Version: 1
+  Id: '06e0ef2a-1db7-40ce-9c49-0a0b1eca395d'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Collectible'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 459
+      Y: 208
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 459
+        Y: 208
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'characters'
+      SliceIndex: 13
+    ShaderComponent:
+      EffectPath: 'shimmer'
+      Color:
+        X: 1
+        Y: 0.84
+        Z: 0.28
+        W: 1
+      Strength: 0.55
+    AnimationComponent:
+      SpriteSheetPath: 'characters'
+      Frames:
+      - 13
+      - 14
+      Fps: 6
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 16
+        Y: 16
+    CoinPickup:
+      IsActive: true
+      FlowEntity:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+      Value: 1
+      CoinSfx:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ed97d5-576c-416a-b054-d8a34bee931f'
+- Name: 'Coin3'
+  Version: 1
+  Id: '001dba66-9ed6-4485-b9e0-8fa52789d1f5'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Collectible'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 495
+      Y: 220
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 495
+        Y: 220
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'characters'
+      SliceIndex: 13
+    ShaderComponent:
+      EffectPath: 'shimmer'
+      Color:
+        X: 1
+        Y: 0.84
+        Z: 0.28
+        W: 1
+      Strength: 0.55
+    AnimationComponent:
+      SpriteSheetPath: 'characters'
+      Frames:
+      - 13
+      - 14
+      Fps: 6
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 16
+        Y: 16
+    CoinPickup:
+      IsActive: true
+      FlowEntity:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+      Value: 1
+      CoinSfx:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ed97d5-576c-416a-b054-d8a34bee931f'
+- Name: 'Coin4'
+  Version: 1
+  Id: '1f73c4d4-66f0-4903-9b78-38e9e2a031a2'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Collectible'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 855
+      Y: 248
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 855
+        Y: 248
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'characters'
+      SliceIndex: 13
+    ShaderComponent:
+      EffectPath: 'shimmer'
+      Color:
+        X: 1
+        Y: 0.84
+        Z: 0.28
+        W: 1
+      Strength: 0.55
+    AnimationComponent:
+      SpriteSheetPath: 'characters'
+      Frames:
+      - 13
+      - 14
+      Fps: 6
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 16
+        Y: 16
+    CoinPickup:
+      IsActive: true
+      FlowEntity:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+      Value: 1
+      CoinSfx:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ed97d5-576c-416a-b054-d8a34bee931f'
+- Name: 'OneWay1'
+  Version: 1
+  Id: 'bdac0b78-eb22-4c0e-ac05-d11f25187908'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Platform'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 432
+      Y: 236.5
+      XOffset: 0
+      YOffset: 0
+      SizeX: 72
+      SizeY: 5
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 432
+        Y: 236.5
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 72
+        Y: 5
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: 'platform_4'
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: ''
+      SliceIndex: 0
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: false
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 72
+        Y: 5
+    OneWayPlatformComponent:
+      PlatformNormal:
+        X: 0
+        Y: -1
+- Name: 'Lift'
+  Version: 1
+  Id: '59101961-dc24-4d84-acfa-ab421d9387c3'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Platform'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 495
+      Y: 254.5
+      XOffset: 0
+      YOffset: 0
+      SizeX: 54
+      SizeY: 5
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 495
+        Y: 254.5
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 54
+        Y: 5
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: 'platform_3'
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: ''
+      SliceIndex: 0
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: false
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 54
+        Y: 5
+    PathFollowerComponent:
+      Waypoints:
+      - X: -27
+        Y: 0
+      - X: 27
+        Y: 0
+      AbsolutePath: false
+      LoopMode: 'PingPong'
+      MoveSpeed: 26
+      PauseAtWaypoint: 0.2
+      ArrivalEpsilon: 1
+- Name: 'Slime'
+  Version: 1
+  Id: '41a04508-2f1e-4f96-b69e-9aedda71d6e9'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Enemy'
+  - 'Hazard'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 621
+      Y: 258
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 621
+        Y: 258
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'characters'
+      SliceIndex: 11
+    AnimationComponent:
+      SpriteSheetPath: 'characters'
+      Frames:
+      - 11
+      - 12
+      Fps: 5
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 6
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 16
+        Y: 12
+    PathFollowerComponent:
+      Waypoints:
+      - X: 0
+        Y: 0
+      - X: 54
+        Y: 0
+      AbsolutePath: false
+      LoopMode: 'PingPong'
+      MoveSpeed: 24
+      PauseAtWaypoint: 0
+      ArrivalEpsilon: 1
+    DangerZone:
+      IsActive: true
+      FlowEntity:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+- Name: 'SpikeZone1'
+  Version: 1
+  Id: '3701e6f3-88c0-4ca5-9ea5-9b25e14c47ae'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Hazard'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 315
+      Y: 261
+      XOffset: 0
+      YOffset: 0
+      SizeX: 14
+      SizeY: 14
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 315
+        Y: 261
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 14
+        Y: 14
+      Scale:
+        X: 1
+        Y: 1
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 14
+        Y: 14
+    DangerZone:
+      IsActive: true
+      FlowEntity:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+- Name: 'SpikeZone2'
+  Version: 1
+  Id: 'ca4a86c0-2797-472c-9b1a-a80d449ca1f5'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Hazard'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 693
+      Y: 261
+      XOffset: 0
+      YOffset: 0
+      SizeX: 14
+      SizeY: 14
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 693
+        Y: 261
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 14
+        Y: 14
+      Scale:
+        X: 1
+        Y: 1
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 14
+        Y: 14
+    DangerZone:
+      IsActive: true
+      FlowEntity:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+- Name: 'AmbientLight'
+  Version: 1
+  Id: 'c5d2c557-4448-4a2e-99b5-890178134207'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    AmbientLight2D:
+      Color:
+        X: 0.16
+        Y: 0.2
+        Z: 0.34
+      Intensity: 0.85
+      Radius: 145
+      FalloffPower: 2
+      Static: true
+      BlendMode: 'Multiplicative'
+      CastShadows: false
+      ModulationCurve: ''
+      ModulationMode: 'Intensity'
+- Name: 'Torch1'
+  Version: 1
+  Id: '496f9255-c4f1-4e94-a9ee-69835d254005'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 117
+      Y: 198
+      XOffset: 0
+      YOffset: 0
+      SizeX: 18
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 117
+        Y: 198
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 18
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'tiles'
+      SliceIndex: 9
+    ShaderComponent:
+      EffectPath: 'torch_flicker'
+      Color:
+        X: 1
+        Y: 0.66
+        Z: 0.28
+        W: 1
+      Strength: 0.6
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.36
+      Intensity: 1.5
+      Radius: 120
+      FalloffPower: 1.7
+      Static: true
+      BlendMode: 'Additive'
+      CastShadows: false
+      ModulationCurve: ''
+      ModulationMode: 'Intensity'
+- Name: 'Torch2'
+  Version: 1
+  Id: 'e98afebd-496b-407b-a686-3f75019da916'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 387
+      Y: 198
+      XOffset: 0
+      YOffset: 0
+      SizeX: 18
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 387
+        Y: 198
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 18
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'tiles'
+      SliceIndex: 9
+    ShaderComponent:
+      EffectPath: 'torch_flicker'
+      Color:
+        X: 1
+        Y: 0.66
+        Z: 0.28
+        W: 1
+      Strength: 0.6
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.36
+      Intensity: 1.5
+      Radius: 120
+      FalloffPower: 1.7
+      Static: true
+      BlendMode: 'Additive'
+      CastShadows: false
+      ModulationCurve: ''
+      ModulationMode: 'Intensity'
+- Name: 'Torch3'
+  Version: 1
+  Id: '931d1d22-2899-4074-8386-e9d4ad60f074'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 639
+      Y: 198
+      XOffset: 0
+      YOffset: 0
+      SizeX: 18
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 639
+        Y: 198
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 18
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'tiles'
+      SliceIndex: 9
+    ShaderComponent:
+      EffectPath: 'torch_flicker'
+      Color:
+        X: 1
+        Y: 0.66
+        Z: 0.28
+        W: 1
+      Strength: 0.6
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.36
+      Intensity: 1.5
+      Radius: 120
+      FalloffPower: 1.7
+      Static: true
+      BlendMode: 'Additive'
+      CastShadows: false
+      ModulationCurve: ''
+      ModulationMode: 'Intensity'
+- Name: 'Torch4'
+  Version: 1
+  Id: '057eaf62-6f38-4e15-9594-bdaf17896419'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 891
+      Y: 198
+      XOffset: 0
+      YOffset: 0
+      SizeX: 18
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 891
+        Y: 198
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 18
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'tiles'
+      SliceIndex: 9
+    ShaderComponent:
+      EffectPath: 'torch_flicker'
+      Color:
+        X: 1
+        Y: 0.66
+        Z: 0.28
+        W: 1
+      Strength: 0.6
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.36
+      Intensity: 1.5
+      Radius: 120
+      FalloffPower: 1.7
+      Static: true
+      BlendMode: 'Additive'
+      CastShadows: false
+      ModulationCurve: ''
+      ModulationMode: 'Intensity'
+- Name: 'Goal'
+  Version: 1
+  Id: 'fcafa9f2-65c9-4e1f-a146-77f157b44d20'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags:
+  - 'Goal'
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 945
+      Y: 252
+      XOffset: 0
+      YOffset: 0
+      SizeX: 18
+      SizeY: 36
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 945
+        Y: 252
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 18
+        Y: 36
+      Scale:
+        X: 1
+        Y: 1
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 0
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 14
+        Y: 32
+    GoalDoor:
+      IsActive: true
+      FlowEntity:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+- Name: 'Flow'
+  Version: 1
+  Id: 'a9ad2cee-f649-47ee-adde-169cf74a8973'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LevelFlow:
+      IsActive: true
+      Player:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: '51335596-0e0c-4dd1-99e9-4ccaabf1a7de'
+      Goal:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'fcafa9f2-65c9-4e1f-a146-77f157b44d20'
+      TitleCard:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: '5175d3c9-5fdd-4664-8405-207827be7977'
+      WinCard:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: '8192a6eb-ac61-4cf5-b4dc-4e334b13731c'
+      LoseCard:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: '9e28c3c6-91d3-4427-97b0-f28c65e35cee'
+      CoinLabel:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: '1b4acd4c-3451-4597-a260-211fec522e1c'
+      TotalCoins: 4
+      KillY: 420
+      StartSfx:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: '711c0ab7-8039-417c-8fd2-e0c89b2d93d2'
+      WinSfx:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'e64da894-7ab3-452c-9aae-3a4a1bdbf991'
+      LoseSfx:
+        $ref: 'Engine.Core.ECS.GameObject'
+        Id: 'f61cccf7-7aa3-4d33-b1fd-d15c741efd35'
+      NextScene: 'Level1'
+      AutoAdvanceDelay: 0.85

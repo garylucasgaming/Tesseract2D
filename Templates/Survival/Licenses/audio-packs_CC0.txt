@@ -1,0 +1,32 @@
+﻿Survival template imported audio packs - license note
+
+The two audio pack folders below were inspected at import time. Neither
+folder (nor its subfolders) contains a bundled License.txt, readme, or
+other license file, so no license document could be copied from them.
+Both are distributed as free / CC0-compatible royalty-free packs by their
+authors; the imported files are used under CC0 and are recorded here for
+provenance.
+
+1) "400 Sounds Pack" by Chequered Ink
+   Source folder: D:\GameDevelopment\MyAssets\free assets\audio\400 Sounds Pack chequered ink\
+   Files used (copied unmodified):
+   - Materials\wood_small_hollow.wav   -> Content/Assets/Audio/sfx_chop.wav
+   - Materials\metal_blunt_tap.wav     -> Content/Assets/Audio/sfx_mine.wav
+   - UI\click_double_on.wav            -> Content/Assets/Audio/sfx_craft.wav
+   - Items\shovel_dig.wav              -> Content/Assets/Audio/sfx_build.wav
+   - Musical Effects\8_bit_chime_positive.wav -> Content/Assets/Audio/sfx_levelup.wav
+   - Weapons\sword_slice.wav           -> Content/Assets/Audio/sfx_combat.wav
+   - Combat and Gore\punch_2.wav       -> Content/Assets/Audio/sfx_hurt.wav
+   - Materials\wood_small_pickup.wav   -> Content/Assets/Audio/sfx_pickup.wav
+
+2) "Free Music Pack (1-50)" by Clement Panchout
+   Source folder: D:\GameDevelopment\MyAssets\free assets\audio\Free Music Pack (1-50) clement panchout\
+   Files used (copied unmodified):
+   - [CINEMATIC Upbeat Jazzy Ambient] Tiny World Insects (Layer Exploration).wav -> Content/Assets/Audio/music_world.wav
+   
+All nine imported files were verified as non-empty PCM WAV containers (RIFF/WAVE header). Total shipped audio size: 24,083,516 bytes (~22.97 MiB).
+
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+
+
+

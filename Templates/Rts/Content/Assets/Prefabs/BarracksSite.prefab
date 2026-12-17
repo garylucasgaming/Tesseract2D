@@ -1,0 +1,73 @@
+Version: 1
+PrefabId: a5cdcf5d-1ba4-54f2-a854-9074f7e597a4
+Name: BarracksSite
+RootId: 0cb8d785-6e4a-5b84-9581-51ee422333e8
+Entities:
+- Name: BarracksSite
+  Version: 1
+  Id: 0cb8d785-6e4a-5b84-9581-51ee422333e8
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 48
+      SizeY: 48
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 48
+        Y: 48
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: buildings
+      SliceIndex: 3
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Buildings
+      RowName: Barracks
+      RowId: 00000000-0000-0000-0000-000000000000
+    AudioComponent:
+      SoundPath: sfx_buildcomplete
+      Volume: 0.4
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    Producer:
+      DatabaseName: Buildings
+      FallbackRowName: Barracks
+      IsConstructionSite: true
+      PlacementCellX: -1
+      PlacementCellY: -1
+      IsActive: true

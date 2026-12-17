@@ -277,7 +277,12 @@ namespace Engine.Core.ECS.Components
             }
         }
 
-        public Vector2 GetOriginOffset()
+        /// <summary>
+        /// Origin offset in unscaled transform-size units (Center = half Size).
+        /// Callers that draw in source-texture pixels convert this fraction
+        /// against the sampled source rect; world-space math multiplies by Scale.
+        /// </summary>
+        public Vector2 GetOriginOffsetUnscaled()
         {
             float x = 0f;
             float y = 0f;
@@ -312,7 +317,26 @@ namespace Engine.Core.ECS.Components
                     y = _sizeY;
                     break;
             }
-            return new Vector2(x, y) * Scale;
+            return new Vector2(x, y);
+        }
+
+        public Vector2 GetOriginOffset() => GetOriginOffsetUnscaled() * Scale;
+
+        /// <summary>
+        /// Origin in the pixel space of a sampled source rectangle (or full
+        /// texture). SpriteBatch scales the supplied origin by the draw scale,
+        /// so converting the transform's Size-relative pivot into source pixels
+        /// keeps the rendered box aligned when Size differs from the source
+        /// dimensions or Scale is not 1.
+        /// </summary>
+        public Vector2 GetOriginInSourcePixels(Vector2 rawDimension)
+        {
+            if(_sizeX <= 0f || _sizeY <= 0f)
+                return Vector2.Zero;
+            var origin = GetOriginOffsetUnscaled();
+            return new Vector2(
+                origin.X / _sizeX * rawDimension.X,
+                origin.Y / _sizeY * rawDimension.Y);
         }
 
         // IGNORE READ-ONLY VALUE PROPERTIES
@@ -327,7 +351,7 @@ namespace Engine.Core.ECS.Components
       
         public Vector2 RenderTopLeft
         {
-            get => WorldPosition - (GetOriginOffset() * Scale);
+            get => WorldPosition - GetOriginOffset();
         }
     }
 }

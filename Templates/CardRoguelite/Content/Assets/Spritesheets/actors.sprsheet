@@ -1,0 +1,34 @@
+Version: 1
+Name: actors
+TexturePath: actors
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: hero_idle_a
+  Index: 0
+- Name: hero_idle_b
+  Index: 1
+- Name: hero_attack
+  Index: 2
+- Name: hero_hit
+  Index: 3
+- Name: hero_cast
+  Index: 4
+- Name: goblin_a
+  Index: 5
+- Name: goblin_b
+  Index: 6
+- Name: slime_a
+  Index: 7
+- Name: slime_b
+  Index: 8
+- Name: golem_a
+  Index: 9
+- Name: golem_b
+  Index: 10
+- Name: lich_a
+  Index: 11
+- Name: lich_b
+  Index: 12

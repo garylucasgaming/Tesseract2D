@@ -24,7 +24,7 @@ internal static class DoctorCommand
             // Connecting succeeds even against a stale listener instance, so
             // the first real round-trip is the "bridge is serving" check.
             await client.RequestAsync("scene.list", "{}", cancellation).ConfigureAwait(false);
-            Console.WriteLine($"[doctor] pipe     : CONNECTED ({PipeClient.DefaultPipeName})");
+            Console.WriteLine($"[doctor] pipe     : CONNECTED ({client.PipeName})");
             describeResponse = await client.RequestAsync("command.describe", "{}", cancellation).ConfigureAwait(false);
         }
         catch (BridgeException exception)

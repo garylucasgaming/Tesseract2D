@@ -1,0 +1,40 @@
+CC0 1.0 Universal Public Domain Dedication
+==========================================
+
+The original Tesseract2D IsoTactics template art assets listed below are
+dedicated to the public domain under the Creative Commons CC0 1.0 Universal
+Public Domain Dedication:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Original generated assets (Tesseract2D template art):
+  - Textures/iso_tiles.png (isometric tile atlas; 768x288)
+  - Textures/units.png (character spritesheet; 768x176)
+  - Textures/portraits.png (portrait badges; 576x96)
+  - Textures/fx_white.png
+  - Textures/fx_ring.png
+  - Textures/water_glint.png
+  - All Textures/ui_*.png interface textures
+  - Spritesheets/iso_tiles.sprsheet
+  - Spritesheets/units.sprsheet
+  - Spritesheets/portraits.sprsheet
+
+Props derived from Kenney Sketch Town (CC0):
+  - Textures/prop_tree.png    (cropped from tree_single_N.png)
+  - Textures/prop_trees.png   (cropped from tree_multiple_N.png)
+  - Textures/prop_rocks.png   (cropped from rocks_grass_N.png)
+  - Textures/prop_arch.png    (cropped from structure_arch_N.png)
+  - Textures/prop_wall.png    (cropped from castle_wall_N.png)
+  - Textures/prop_tower.png   (cropped from castle_tower_N.png)
+
+  These prop crops preserve the original colors and outlines of Kenney's
+  Sketch Town 1.0 pack (Created/distributed by Kenney, www.kenney.nl), which
+  is released under Creative Commons Zero (CC0). See
+  Licenses/kenney_sketch-town_License.txt for the original license text.
+  Cropping to the alpha bounding box and saving under the prop_*.png names
+  were performed for this template.
+
+No warranty is provided; the assets are provided "as is".
+
+Kenney assets remain the work of their original author (Kenney) and are
+included under their respective CC0 licenses (see the adjacent license
+files).

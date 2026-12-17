@@ -1,0 +1,71 @@
+Version: 1
+Name: hero
+EntryStateId: idle
+Animations:
+- Id: idle
+  SheetPath: actors
+  Frames:
+  - 0
+  - 1
+  Fps: 3
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 0
+  Y: 0
+  ExposeCellPorts: false
+- Id: attack
+  SheetPath: actors
+  Frames:
+  - 2
+  Fps: 6
+  Loop: false
+  Speed: 1
+  CellEvents: []
+  X: 220
+  Y: 0
+  ExposeCellPorts: false
+- Id: hit
+  SheetPath: actors
+  Frames:
+  - 3
+  Fps: 5
+  Loop: false
+  Speed: 1
+  CellEvents: []
+  X: 440
+  Y: 0
+  ExposeCellPorts: false
+- Id: cast
+  SheetPath: actors
+  Frames:
+  - 4
+  Fps: 5
+  Loop: false
+  Speed: 1
+  CellEvents: []
+  X: 660
+  Y: 0
+  ExposeCellPorts: false
+States:
+- Id: idle
+  DisplayName: idle
+  AnimationId: idle
+  X: 0
+  Y: 0
+- Id: attack
+  DisplayName: attack
+  AnimationId: attack
+  X: 0
+  Y: 200
+- Id: hit
+  DisplayName: hit
+  AnimationId: hit
+  X: 240
+  Y: 200
+- Id: cast
+  DisplayName: cast
+  AnimationId: cast
+  X: 480
+  Y: 200
+Transitions: []

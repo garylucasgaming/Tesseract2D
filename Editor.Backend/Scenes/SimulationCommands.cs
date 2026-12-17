@@ -24,6 +24,21 @@ public static class SimulationCommands
         RegisterCommand(catalog, "simulation.play", "Play Simulation", session.Play);
         RegisterCommand(catalog, "simulation.pause", "Pause Simulation", session.Pause);
         RegisterCommand(catalog, "simulation.stop", "Stop Simulation", session.Stop);
+
+        // Read-only state probe (no emitted events): lets a (re)connected shell
+        // resync its play/pause/stop button state when the live
+        // SimulationStateChanged event was missed (shell reload mid-play).
+        catalog.Register(
+            new CommandMetadata(
+                Id: "simulation.state",
+                Title: "Simulation State",
+                InputSchema: JsonSerializer.SerializeToElement(new { type = "object", required = Array.Empty<string>() }),
+                OutputShape: JsonSerializer.SerializeToElement(new { type = "object" }),
+                EmittedEvents: Array.Empty<string>(),
+                Permissions: Array.Empty<string>(),
+                Undoable: false,
+                MutatesScene: false),
+            (_, _) => JsonSerializer.SerializeToElement(session.GetSimulationState(), OutputOptions));
     }
 
     private static void RegisterCommand(

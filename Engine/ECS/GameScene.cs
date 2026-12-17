@@ -22,8 +22,30 @@ namespace Engine.Core.ECS
     {
         private int _loadOrder;
         private int _activeMapIndex = 0;
+        private string? _pendingSceneChange;
 
         private readonly TileMapRenderSystem _tileMapRenderer = new TileMapRenderSystem();
+
+        /// <summary>
+        /// Requests a host-owned scene switch by manifest/registered scene name.
+        /// The request is consumed by <see cref="GameHost"/> at the end of the
+        /// update pass; <see cref="SceneManager"/> itself remains disk-free.
+        /// </summary>
+        public bool RequestSceneChange(string? sceneName)
+        {
+            if(string.IsNullOrWhiteSpace(sceneName))
+                return false;
+
+            _pendingSceneChange = sceneName.Trim();
+            return true;
+        }
+
+        internal string? ConsumeSceneChangeRequest()
+        {
+            var requested = _pendingSceneChange;
+            _pendingSceneChange = null;
+            return requested;
+        }
 
         // Identification properties for the Editor UI to read
         public string SceneName { get; set; } = "Untitled Scene";
@@ -391,8 +413,31 @@ namespace Engine.Core.ECS
 
         public void Render(SpriteBatch sb, ContentManager cm)
         {
+            // Raycast override (doc 29 §3): while the simulation plays and a
+            // RaycastRenderSystem with an active RaycastViewComponent resolves
+            // a textured square map, the flat tile pass is skipped — the
+            // raycast wall strips drawn in SystemsManager.Render replace it.
+            // The override is false in edit mode, so authoring keeps the
+            // standard 2D grid view of the same map.
+            if(Systems.RaycastRenderOverrideActive)
+                return;
+
+            // Iso entity-vs-tile depth merge (doc 27 §4): the tile pass queues
+            // iso cells for the sprite pass only when that pass will actually
+            // run and drain (same gates SystemsManager.Render uses); otherwise
+            // iso maps draw directly and nothing changes.
+            _tileMapRenderer.SetIsoMergeDrain(Systems.spriteRenderSystem is { IsEnabled: true, shouldUpdate: true });
             _tileMapRenderer.Render(sb, cm, _sceneMaps);
         }
+
+        /// <summary>
+        /// Iso entity-vs-tile depth merge handoff (doc 27 §4): the sprite pass
+        /// takes the iso cells queued by this frame's tile pass and interleaves
+        /// them with world sprites by the shared painter key. Empty list when
+        /// no merge ran (no iso maps, or the sprite pass was not expected).
+        /// </summary>
+        internal List<Engine.Core.Gameplay.TileMapRenderSystem.IsoTileDraw> DrainIsoTileMerge()
+            => _tileMapRenderer.DrainIsoMergeQueue();
 
         #endregion
 

@@ -88,7 +88,7 @@ public sealed class ToolBridge
         string? lastError = null;
         for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            var probe = new PipeClient(PipeClient.DefaultPipeName, probeConnectTimeoutMs);
+            var probe = new PipeClient(PipeClient.ResolvePipeName(), probeConnectTimeoutMs);
             try
             {
                 var catalog = BridgeConnect.DescribeAsync(probe).GetAwaiter().GetResult();
@@ -109,7 +109,7 @@ public sealed class ToolBridge
 
         Diagnostics.WriteLine($"[t2d] editor bridge not reachable after {maxAttempts} probe attempts: {lastError}");
         Diagnostics.WriteLine("[t2d] Serving only t2d_dispatch / t2d_batch / editor_status until the editor is started (editor_status reports the live state; curated tools reappear after restarting the MCP server).");
-        return new ToolBridge(new PipeClient(PipeClient.DefaultPipeName, PipeClient.DefaultConnectTimeoutMs), catalog: null);
+        return new ToolBridge(new PipeClient(PipeClient.ResolvePipeName(), PipeClient.DefaultConnectTimeoutMs), catalog: null);
     }
 
     // ---------------------------------------------------------------------
@@ -375,6 +375,11 @@ public sealed class ToolBridge
     [Description("Save the currently active scene to disk. Call after a series of entity/component/property edits to persist them.")]
     public async Task<CallToolResult> SceneSave(CancellationToken cancellation)
         => await Run("scene.save", cancellation).ConfigureAwait(false);
+
+    /// <summary>Hard-reloads the active scene from disk.</summary>
+    [Description("Hard-reload the currently active scene from disk (re-activates the active scene path). Discards unsaved editor state — call scene_save first if unsaved edits must be kept.")]
+    public async Task<CallToolResult> SceneReload(CancellationToken cancellation)
+        => await Run("scene.reload", cancellation).ConfigureAwait(false);
 
     /// <summary>Reads the active scene's entity hierarchy.</summary>
     [Description("Read the active scene's entity hierarchy (entity ids, names, parents, enabled state). Read-only; use entity ids with property_get / gameevent_set.")]
@@ -720,6 +725,105 @@ public sealed class ToolBridge
         }
 
         return await Run("timeline.save", input, cancellation).ConfigureAwait(false);
+    }
+
+    // ---------------------------------------------------------------------
+    // Curated tools — graphs (Editor.Backend/Graphs/GraphCommands.cs). All
+    // graph.* commands mutate .graph asset files, never the scene; only
+    // graph.save writes (and emits ProjectFilesChanged).
+    // ---------------------------------------------------------------------
+
+    /// <summary>Lists the project's .graph assets.</summary>
+    [Description("List the node graph (.graph) assets of the open project (relative paths, names, node/edge counts, parse issues). Includes dialogue and other graphs. Read-only.")]
+    public async Task<CallToolResult> GraphList(CancellationToken cancellation)
+        => await Run("graph.list", cancellation).ConfigureAwait(false);
+
+    /// <summary>Reads one graph document.</summary>
+    [Description("Read one node graph by project-relative path (from graph_list): name, databaseName, nodes with id/type/position/properties plus the ports stamped from their node-type descriptor, and edges as 'nodeId.portId' endpoint keys. Use this output as the shape template for graph_save. Read-only.")]
+    public async Task<CallToolResult> GraphGet(
+        [Description("Project-relative .graph path from graph_list")] string path,
+        CancellationToken cancellation)
+        => await Run("graph.get", new { path }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Lists the registered node types.</summary>
+    [Description("List every registered node type (id, display name, category, description, input/output ports, properties with types and defaults) — the palette graph_save's node types come from, including 'dialogue.line' and 'dialogue.end'. Use a type's properties array as the template for its properties object in graph_save. Read-only.")]
+    public async Task<CallToolResult> GraphNodeTypes(CancellationToken cancellation)
+        => await Run("graph.nodeTypes", cancellation).ConfigureAwait(false);
+
+    /// <summary>Validates one .graph.</summary>
+    [Description("Validate one .graph by project-relative path and return its issues (unknown node types, duplicate node ids, dangling edges/ports, port type mismatches) with severity/code/message/nodeId. Run after graph_save. Read-only.")]
+    public async Task<CallToolResult> GraphValidate(
+        [Description("Project-relative .graph path from graph_list")] string path,
+        CancellationToken cancellation)
+        => await Run("graph.validate", new { path }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Saves (creates or replaces) a node graph.</summary>
+    [Description("Save (create or replace) a node graph. nodes is an array of { \"id\", \"type\", \"x\", \"y\", \"properties\": { ... } } — ports are stamped automatically from the node-type descriptor (graph_node_types), so never send inputs/outputs; edges is an array of { \"from\": \"nodeId.portId\", \"to\": \"nodeId.portId\" }. Optional databaseName binds the graph to a database asset (dialogue graphs need this; line nodes read rows by their 'dataId' property). Omit relativePath to create '<name>.graph' under the project's Graphs folder, or pass a path from graph_list to overwrite it. Dialogue authoring: use 'dialogue.line' (properties dataId = a row id in the bound database, onEnter) and 'dialogue.end' nodes; a line's per-choice flow outputs (choice0, choice1, …) derive from the Choices list on its bound row, so author choices as database rows, not nodes — the legacy 'dialogue.choice' node type is migrated away on open. Follow with graph_validate.")]
+    public async Task<CallToolResult> GraphSave(
+        [Description("Graph name (saved as '<name>.graph' unless relativePath is given)")] string name,
+        [Description("Array of node objects (see description); the editor requires the field, so pass an empty array to create a shell graph with no nodes")] JsonElement? nodes = null,
+        [Description("Array of edge objects (see description); the editor requires the field, so pass an empty array when there are no edges yet")] JsonElement? edges = null,
+        [Description("Optional database asset name the graph binds to (required for dialogue graphs)")] string? databaseName = null,
+        [Description("Optional project-relative .graph path; omit to let the editor place it by name")] string? relativePath = null,
+        CancellationToken cancellation = default)
+    {
+        var input = new JsonObject
+        {
+            ["name"] = name,
+        };
+        JsonNode? nodesNode = nodes is { ValueKind: JsonValueKind.Array } ? JsonNode.Parse(nodes.Value.GetRawText()) : new JsonArray();
+        input["nodes"] = nodesNode;
+        JsonNode? edgesNode = edges is { ValueKind: JsonValueKind.Array } ? JsonNode.Parse(edges.Value.GetRawText()) : new JsonArray();
+        input["edges"] = edgesNode;
+        if (!string.IsNullOrWhiteSpace(databaseName))
+        {
+            input["databaseName"] = databaseName;
+        }
+        if (relativePath is not null)
+        {
+            input["relativePath"] = relativePath;
+        }
+
+        return await Run("graph.save", input, cancellation).ConfigureAwait(false);
+    }
+
+    // ---------------------------------------------------------------------
+    // Curated tools — dialogue graphs (Editor.Backend/Dialogue/DialogueCommands.cs).
+    // The dialogue family is the hooked graph surface: its save derives a line
+    // node's per-choice flow outputs from the bound database rows and bakes
+    // them into the .graph file, which plain graph.save cannot do.
+    // ---------------------------------------------------------------------
+
+    /// <summary>Lists the project's dialogue graphs.</summary>
+    [Description("List the dialogue graphs (.graph files whose nodes use dialogue.* node types) of the open project (relative paths, names, node/edge counts, bound database name, parse issues). Read-only.")]
+    public async Task<CallToolResult> DialogueList(CancellationToken cancellation)
+        => await Run("dialogue.list", cancellation).ConfigureAwait(false);
+
+    /// <summary>Saves (creates or replaces) a dialogue graph with baked choice ports.</summary>
+    [Description("Save (create or replace) a dialogue graph through the dialogue tool: this is the graph_save variant whose save derives each 'dialogue.line' node's per-choice flow outputs (choice0, choice1, …) from the Choices list on the row its 'dataId' property binds to, and bakes them into the .graph file — required for authoring choice-branching flows (plain graph_save would leave the choice edges dangling). nodes is an array of { \"id\", \"type\", \"x\", \"y\", \"properties } with 'dialogue.line'/'dialogue.end' types; dataId must be a row AssetID (GUID) that exists in databaseName (stale ids silently render no choice ports); edges is an array of { \"from\": \"nodeId.portId\", \"to\": \"nodeId.portId\" }; a line row with N Choices offers choice0..choiceN-1. databaseName is required (ports derive from its rows; author rows first with database_create + database_row_add + database_row_set). Omit relativePath to create '<name>.graph' under the project's Graphs folder, or pass a path to overwrite it. Follow with graph_validate (ports are baked, so choice edges validate) and graph_get for read-back.")]
+    public async Task<CallToolResult> DialogueSave(
+        [Description("Graph name (saved as '<name>.graph' unless relativePath is given)")] string name,
+        [Description("Bound database asset name; its rows supply the line texts and Choices (required — choice ports derive from its rows)")] string databaseName,
+        [Description("Array of node objects (see description)")] JsonElement? nodes = null,
+        [Description("Array of edge objects (see description)")] JsonElement? edges = null,
+        [Description("Optional project-relative .graph path; omit to let the editor place it by name")] string? relativePath = null,
+        CancellationToken cancellation = default)
+    {
+        var input = new JsonObject
+        {
+            ["name"] = name,
+            ["databaseName"] = databaseName,
+        };
+        JsonNode? nodesNode = nodes is { ValueKind: JsonValueKind.Array } ? JsonNode.Parse(nodes.Value.GetRawText()) : new JsonArray();
+        input["nodes"] = nodesNode;
+        JsonNode? edgesNode = edges is { ValueKind: JsonValueKind.Array } ? JsonNode.Parse(edges.Value.GetRawText()) : new JsonArray();
+        input["edges"] = edgesNode;
+        if (relativePath is not null)
+        {
+            input["relativePath"] = relativePath;
+        }
+
+        return await Run("dialogue.save", input, cancellation).ConfigureAwait(false);
     }
 
     // ---------------------------------------------------------------------
@@ -1323,6 +1427,58 @@ public sealed class ToolBridge
         [Description("Animated sheet tile index to remove")] int sheetTileIndex,
         CancellationToken cancellation)
         => await Run("map.ruleset.animation.remove", new { sheetTileIndex }, cancellation).ConfigureAwait(false);
+
+    // ---------------------------------------------------------------------
+    // Curated tools — databases (Editor.Backend/Databases/DatabaseCommands.cs).
+    // create + row add/set/remove auto-save the bound .database asset (same
+    // verified save the editor commands always ran), so there is deliberately
+    // no database_save tool.
+    // ---------------------------------------------------------------------
+
+    /// <summary>Lists the project's databases.</summary>
+    [Description("List the databases of the open project (name, id, row data-component type, row count, asset path) plus the discoverable DataComponent row types. Read-only.")]
+    public async Task<CallToolResult> DatabaseList(CancellationToken cancellation)
+        => await Run("database.list", cancellation).ConfigureAwait(false);
+
+    /// <summary>Reads one database with all rows.</summary>
+    [Description("Read one database by name (from database_list): the fields exposed by its row data-component type (name, kind, allowed values) plus every row's AssetID, display name, and field values. Field names and allowed values here are the template for database_row_set. Read-only.")]
+    public async Task<CallToolResult> DatabaseGet(
+        [Description("Database name from database_list, e.g. 'EnemyTypes'")] string databaseName,
+        CancellationToken cancellation)
+        => await Run("database.describe", new { databaseName }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Creates an empty database.</summary>
+    [Description("Create a new (empty) database: name becomes '<name>.database' under the project's database root; typeName is a DataComponent type name from database_list's discoverable types (every row field must exist on that type). Auto-saves the new asset. Follow with database_row_add + database_row_set to fill it.")]
+    public async Task<CallToolResult> DatabaseCreate(
+        [Description("Database name, e.g. 'EnemyTypes'")] string name,
+        [Description("DataComponent row type name, e.g. 'TileDataComponent'")] string typeName,
+        CancellationToken cancellation = default)
+        => await Run("database.create", new { name, typeName }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Appends a defaulted row and auto-saves.</summary>
+    [Description("Append a new row of the database's row data-component type (fields get their defaults; display name starts as 'New <type> Entry'). Returns the full database with rows sorted by display name, so find the new row's assetId by its 'New <type> Entry' display name (or by diffing database_get from before the call when several rows share it), then set its fields with database_row_set. Auto-saves the bound .database asset.")]
+    public async Task<CallToolResult> DatabaseRowAdd(
+        [Description("Database name from database_list")] string databaseName,
+        CancellationToken cancellation = default)
+        => await Run("database.row.add", new { databaseName }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Sets one row field and auto-saves.</summary>
+    [Description("Set one field of one database row (assetId from database_get) to a raw serialized value as text (e.g. '3' for an int, 'true' for a bool, a bare filename asset key like 'hero' — the runtime rebuilds Textures/<name>). Field names and allowed values come from database_get's fields array. Auto-saves the bound .database asset.")]
+    public async Task<CallToolResult> DatabaseRowSet(
+        [Description("Database name from database_list")] string databaseName,
+        [Description("Row AssetID (GUID) from database_get")] string assetId,
+        [Description("Field name from database_get's fields array")] string fieldName,
+        [Description("Raw serialized value as text")] string rawValue,
+        CancellationToken cancellation = default)
+        => await Run("database.row.set", new { databaseName, assetId, fieldName, rawValue }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Removes a row and auto-saves.</summary>
+    [Description("Remove one database row by its AssetID (from database_get). Auto-saves the bound .database asset.")]
+    public async Task<CallToolResult> DatabaseRowRemove(
+        [Description("Database name from database_list")] string databaseName,
+        [Description("Row AssetID (GUID) from database_get")] string assetId,
+        CancellationToken cancellation = default)
+        => await Run("database.row.remove", new { databaseName, assetId }, cancellation).ConfigureAwait(false);
 
     // ---------------------------------------------------------------------
     // Curated tools — project lifecycle + manifest

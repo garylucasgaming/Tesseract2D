@@ -1,0 +1,23 @@
+Platformer template generated assets and shader sources
+
+The files listed below are original works created for the Tesseract2D
+Platformer template and are dedicated to the public domain under the
+Creative Commons Zero (CC0 1.0 Universal) Public Domain Dedication.
+
+Files:
+- Content/Assets/Textures/player.png (8-frame animation strip derived from
+  the Kenney Pixel Platformer CC0 character cell 0)
+- Content/Assets/Spritesheets/player.sprsheet
+- Content/Assets/Textures/water_shimmer.png (solid white ripple mask)
+- Content/Assets/Effects/hero_aura.fx
+- Content/Assets/Effects/shimmer.fx
+- Content/Assets/Effects/water_wave.fx
+- Content/Assets/Effects/torch_flicker.fx
+
+CC0 1.0 Universal summary:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these works. You can copy, modify, distribute
+and perform the works, even for commercial purposes, all without asking
+permission.

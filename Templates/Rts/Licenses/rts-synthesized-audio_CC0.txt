@@ -1,0 +1,9 @@
+Rts template synthesized audio (sfx_select.wav, sfx_denied.wav, sfx_harvest.wav,
+sfx_deposit.wav, sfx_build.wav, sfx_buildcomplete.wav, sfx_train.wav,
+sfx_place.wav, sfx_hit.wav, sfx_death.wav, sfx_wavehorn.wav, music_loop.wav)
+
+Dedicated to the public domain under Creative Commons Zero (CC0 1.0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+These clips were generated procedurally for the Tesseract2D Rts template
+and may be used, modified, and redistributed without restrictions.

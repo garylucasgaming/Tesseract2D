@@ -1,0 +1,11 @@
+Doomlike template synthesized audio (sfx_shot.wav, sfx_hit.wav,
+sfx_enemy_die.wav, sfx_player_hurt.wav, sfx_pickup.wav, sfx_exit.wav,
+sfx_denied.wav, sfx_win.wav, sfx_lose.wav, sfx_enemy_alert.wav,
+sfx_fireball.wav, music_engine_loop.wav)
+
+Dedicated to the public domain under Creative Commons Zero (CC0 1.0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+These clips were generated procedurally for the Tesseract2D Doomlike
+template (16-bit mono 44.1 kHz WAV) and may be used, modified, and
+redistributed without restrictions.

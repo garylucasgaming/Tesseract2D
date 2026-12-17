@@ -67,7 +67,11 @@ in the sections below; nothing there is repeated by the setup.
 - The editor host runs `AiCommandHost` (`Editor.Backend/Ai/AiCommandHost.cs`), a
   JSON-lines listener on the local named pipe `t2d-editor-ai-bridge`. `T2D_DISABLE_AI_BRIDGE=1`
   in the editor disables it. The pipe is local-machine only and unauthenticated — treat
-  it as a trusted local tool.
+  it as a trusted local tool. For multiple editor instances (one per project), set
+  `T2D_AI_PIPE=<name>` per editor process — the CLI verbs and `t2d doctor` honor the
+  same variable and talk to that pipe; unset, every editor keeps `t2d-editor-ai-bridge`.
+  Set it **before** launching `t2d serve-mcp`: the MCP server resolves the pipe name
+  once at startup and keeps using it, so a variable set afterwards has no effect.
 - Every request is dispatched through the editor's real `CommandDispatcher`, so undo
   transactions, dirty marking, permission, and editor-mode guards apply exactly as for
   interactive edits — including the guard that blocks scene mutation while the
@@ -121,6 +125,7 @@ One line per tool; full descriptions and parameter shapes live in `ToolCatalog.c
 | `scene_list` *(r)* | List project scenes. |
 | `scene_activate` | Open a scene for editing by project-relative path. |
 | `scene_save` | Save the active scene to disk. |
+| `scene_reload` | Hard-reload the active scene from disk (re-activates its path). Discards unsaved editor state — `scene_save` first if edits must be kept. |
 | `scene_create` | Create a new empty `.scene` file (does not open it — follow with `scene_activate`). |
 
 ### Entities
@@ -178,7 +183,7 @@ One line per tool; full descriptions and parameter shapes live in `ToolCatalog.c
 
 | Tool | Purpose |
 |---|---|
-| `build_jobs_start` | Start an async build job (`package` or `scripts`); returns a job id. |
+| `build_jobs_start` | Start an async build job (`package`, `content`, or `scripts`); returns a job id. The `content` kind runs the asset pipeline and writes XNBs to the project's content bin (`<contentRoot>/Bin/Content`, default layout — `manifest.Content.ContentRoot` overrides); once it completes, the editor viewport picks up newly built assets on the following frames — no project re-open or scene re-activate needed. Pickup is verified for previously-missing/failed assets; re-import pickup for already-loaded textures is the open remainder tracked in [23-mcp-tooling-backlog.md](23-mcp-tooling-backlog.md) (N1b). |
 | `build_jobs_status` *(r)* | Report the running or last build job (state, stage, errors). |
 
 ### Animation — spritesheets
@@ -189,6 +194,16 @@ One line per tool; full descriptions and parameter shapes live in `ToolCatalog.c
 | `spritesheet_get` *(r)* | Read one spritesheet (name, texture, cell grid, slices). |
 | `spritesheet_textures` *(r)* | List texture assets that can be sliced. |
 | `spritesheet_save` | Create/update a spritesheet: uniform cell grid sliced from one texture. |
+
+Spritesheet authoring notes (verified live 2026-12-14, see doc 23 N4): sheet keys are
+**bare names** — bind `SpriteComponent.SpriteSheetPath` to `cells`, not
+`Assets/Spritesheets/cells.sprsheet` (`Runtime.Spritesheet.ResolvePath` prepends the
+project Spritesheets folder itself, so folder-prefixed keys double-join and never
+resolve). A texture must exist as built content before a sheet can use it: after
+`files_import`, run `build_jobs_start` with `kind=content` once. `component_add`
+ignores a `properties` payload (`Editor.Backend/Scenes/EditorSceneSession.cs:388-411`,
+tracked as N5 in doc 23) — assign `SpriteSheetPath`/`SliceIndex` with one
+`property_set` each; with the load-gating fix these render immediately in edit mode.
 
 ### Animation — animation trees
 
@@ -255,15 +270,16 @@ How the pieces fit (asset format: [04-databases.md](04-databases.md)):
   (Engine/ECS/Components/TileDataComponent.cs:19); its `SpritePath` uses the bare
   asset-key convention — bare filename, the runtime rebuilds `Textures/<name>`
   (no folder/extension in the stored value).
-- Recommended agent order: create the database and add its rows (discover the
-  `database.*` commands with `command_describe`, run them via `t2d_dispatch`;
-  `database.row.add`/`set`/`remove` now auto-save the bound database asset, so an
-  explicit `database.save` is optional) → wire the map via `t2d_dispatch` with
-  `map.tileset.set` (mapName, tilesetPath) and `map.database.set` (mapName,
-  databaseName) — both take bare filenames (documented in their input schemas;
-  `map.database.set` rebuilds the per-cell data grid) → `map_tile_type_set` to
-  bind sheet tile indices to row ids → paint with `map_tile_value_set` (empty
-  cells get the bound row's data clone stamped in).
+- Recommended agent order: create the database and add its rows with the
+  curated tools `database_create` + `database_row_add` + `database_row_set`
+  (create and row mutations auto-save the bound database asset, so there is no
+  `database_save` tool; verify with `database_get`) → wire the map via
+  `t2d_dispatch` with `map.tileset.set` (mapName, tilesetPath) and
+  `map.database.set` (mapName, databaseName) — both take bare filenames
+  (documented in their input schemas; `map.database.set` rebuilds the per-cell
+  data grid) → `map_tile_type_set` to bind sheet tile indices to row ids →
+  paint with `map_tile_value_set` (empty cells get the bound row's data clone
+  stamped in).
 - Verify painted cells with `map_tile_data_get` (one cell per call).
 
 ### Map rulesets (smart tiling + animated tiles)
@@ -283,6 +299,84 @@ How the pieces fit (asset format: [04-databases.md](04-databases.md)):
 | `map_ruleset_variant_remove` | Remove one variant row by tile index. |
 | `map_ruleset_animation_set` | Animate one sheet tile index (frame sequence, fps, loop). |
 | `map_ruleset_animation_remove` | Remove a tile animation (tile renders statically again). |
+
+### Databases
+
+| Tool | Purpose |
+|---|---|
+| `database_list` *(r)* | List databases (row data-component type, row count, asset path) plus the discoverable row types. |
+| `database_get` *(r)* | Read one database: its row-type fields (names, kinds, allowed values) and every row (AssetID, display name, values). |
+| `database_create` | Create an empty database asset (name, row DataComponent type); auto-saves. |
+| `database_row_add` | Append a defaulted row (rows are sorted by display name — find the new row by its 'New \<type\> Entry' name); auto-saves. |
+| `database_row_set` | Set one row field to a raw serialized value as text; auto-saves. |
+| `database_row_remove` | Remove a row by AssetID; auto-saves. |
+
+`database_create` and every `database_row_*` mutation auto-save the bound
+`.database` asset (the verified M6 save), so there is deliberately **no
+`database_save` tool**. New in this build: an MCP server started before the
+editor exposed `database.*` must be restarted to register them (§4 startup
+snapshot).
+
+### Graphs (node graphs & dialogue)
+
+| Tool | Purpose |
+|---|---|
+| `graph_list` *(r)* | List the project's `.graph` assets (paths, names, node/edge counts, parse issues). |
+| `graph_get` *(r)* | Read one graph: name, databaseName, nodes (id/type/position/properties + descriptor-stamped ports), edges as `nodeId.portId` keys. The shape template for `graph_save`. |
+| `graph_node_types` *(r)* | List every registered node type (ports, properties with types/defaults) — the palette `graph_save` nodes come from. |
+| `graph_validate` *(r)* | Validate one `.graph`: unknown node types, duplicate ids, dangling edges/ports, port type mismatches. |
+| `graph_save` | Create or replace a `.graph`: `nodes` (`id`, `type`, `x`, `y`, `properties`) + `edges` (`from`/`to` as `nodeId.portId`); optional `databaseName` and `relativePath`. |
+| `dialogue_list` *(r)* | List the project's dialogue graphs (`.graph` assets whose nodes use `dialogue.*` node types) with their bound database name. |
+| `dialogue_save` | Save a dialogue graph **through the dialogue tool**, baking each line node's per-choice flow outputs (`choice0..N`, derived from the `Choices` list on its `dataId` row in `databaseName`) into the file — the only save path that can author choice-branching flows (`databaseName` required at the tool level — choice ports derive from its rows; the editor schema itself only requires name/nodes/edges). |
+
+Dialogue authoring recipe (verified live against a scratch project,
+2026-12-14): create the row database with `database_create` +
+`DialogueLineDataComponent`, add rows with `database_row_add`, fill `Text` with
+`database_row_set`, then `graph_save` with `databaseName` bound and
+`dialogue.line` nodes whose `dataId` property is the row's **AssetID GUID**
+(not a display name) and `dialogue.end` terminals; edges are `line1.exec →
+line2.exec`. Follow with `graph_validate` — expect zero issues.
+
+Choice-branching recipe (verified live end-to-end with curated tools only,
+2026-12-14): same database prep, but give the branching line's row a `Choices`
+list (`database_row_set` rawValue `Take the sword, Leave it`), then save the
+graph with **`dialogue_save`** instead of `graph_save` — its save derives each
+line node's per-choice flow outputs from the row and bakes them into the
+`.graph` file. Then curated `graph_validate` passes with zero issues and
+`graph_get` shows the baked ports (`choice0(Take the sword)`,
+`choice1(Leave it)`) round-tripped. Plain `graph_save` with `choice*` edges
+still validates `danglingPort` — the derivation hook
+(`DynamicOutputProvider`, `DialogueToolService.cs:46-52,315-344`) is wired
+only into the dialogue family's service (`EditorBackendHost.cs:199` vs the
+bare graph service at `:190`); `dialogue.save` is therefore the write path for
+any dialogue graph whose line nodes carry choices. Remaining dialogue-family
+commands (`dialogue.open`'s legacy-choice migration, `dialogue.rowSchema`,
+`dialogue.sampleDatabase`) stay dispatch-only until a need is shown.
+
+Sharp edges recorded by those verifications:
+
+- **Choice branching needs `dialogue_save`** (see the recipe above): the
+  per-choice ports are consumer-derived, so plain `graph_save` with `choice*`
+  edges reports `danglingPort`; `dialogue_save` bakes the ports into the file
+  and curated `graph_validate`/`graph_get` then pass. Proven live both ways.
+- **`dialogue.choice` is legacy**: removed from the palette; choices live on
+  the line's row (`DialogueLineDataComponent.Choices`) and migrate on open
+  (`DialogueToolService.cs:95-113`). Author choices as database rows, never as
+  nodes.
+- **Stale `dataId` GUIDs degrade silently**: a line node pointing at a row id
+  that no longer exists in the bound database renders no choice ports and
+  validation does not flag the node itself (the hook just returns null) —
+  only its `choice*` edges show as `danglingPort`.
+- **Collections display as counts in `database_get`**: a row's `Choices` list
+  shows as `"choices": "2"`; read the actual strings via the row schema or the
+  saved `.database` asset. Setting them works with comma-separated text
+  (`database_row_set` rawValue `Take the sword, Leave it`
+  → `PropertySchemaService.cs:770-809`).
+- `graph_save` writes under the project's Graphs root (`Content/Assets/Graphs/`);
+  name collisions get numeric suffixes — always take `relativePath` from the
+  save result instead of predicting it. Like the databases group, an MCP
+  server started before this build must be restarted to register the
+  `graph.*`/`dialogue_*` tools (§4 startup snapshot).
 
 ### Simulation, test runner & lifecycle
 
@@ -304,7 +398,7 @@ How the pieces fit (asset format: [04-databases.md](04-databases.md)):
 |---|---|
 | `undo_execute` | Undo the last editor operation (newer editor builds only). |
 | `redo_execute` | Redo the last undone operation (newer editor builds only). |
-| `viewport_screenshot` *(r)* | Capture the editor viewport as an image (newer editor builds only). |
+| `viewport_screenshot` *(r)* | Capture the editor viewport as an image (newer editor builds only). Optional `scale`, `includeThumbnail`, and `waitForFirstFrame` — the last holds the capture until the first frame drawn while the simulation is playing (call right after `simulation_play`; a paused simulation does not count as a playing frame, so the flag requested while paused times out with `first-frame-timeout`). |
 | `project_dirty_get` *(r)* | Report whether the active scene has unsaved changes (newer editor builds only). |
 
 ### Audio
@@ -324,10 +418,47 @@ Verify state with the read-only tools rather than assuming a mutation landed:
 `property_describe` / `property_get` (component schema and single value),
 `scene_list`, `scenegraph_list` (event wiring), `hierarchy_get` — the MCP tool
 backing editor `hierarchy.refresh`, reading the active scene's entity hierarchy
-(ids, names, parents, enabled state) — and `map_tile_data_get` for painted map
-cells. Naming note: MCP tool names are their editor command ids with dots
+(ids, names, parents, enabled state) — `map_tile_data_get` for painted map
+cells, and `database_list` / `database_get` for database rows. Naming note: MCP
+tool names are their editor command ids with dots
 replaced by underscores (`hierarchy_get` = `hierarchy.refresh`); `t2d_batch`
 stays the MCP name for the editor's `command.batch`.
+
+### Dialogue state read-back (backlog D3)
+
+The `DialogueRunnerComponent` runtime accessors are **not** readable by the
+property tools: `property_describe DialogueRunnerComponent` lists only `GraphPath`
+and `OnNodeEntered`, and `property_get CurrentLine` / `IsWaitingForChoice` fail
+with `Property 'X' is not exposed on 'DialogueRunnerComponent'` — including while
+`simulation_play` is running (verified live 2026-12-15 against a scratch project
+with an authored dialogue graph; a plain property such as `GraphPath` read fine in
+the same session). Cause: the schema/read path only reaches writable non-hidden
+members — `GetMembers` requires a public setter (`Editor.Backend/Properties/PropertySchemaService.cs:340`)
+and lifts `[HideInInspector]` only for the condition-picker path
+(`PropertySchemaService.cs:399`), so the get-only accessors
+(`Engine/ECS/Components/DialogueRunnerComponent.cs:31-60`) are invisible; `property.get`
+throws when the member is absent (`Editor.Backend/Properties/PropertyCommands.cs:68-70`).
+
+Assert dialogue state through the test runner instead (option (b) of backlog D3 —
+no new tool surface):
+
+1. Write an xunit test in `Engine.Tests` following the existing
+   `Engine.Tests/DialogueSessionTests.cs` pattern: load the authored `.graph` with
+   `GraphSerializer.Load(absolutePath)` (`Engine/Serialization/GraphSerializer.cs:136`),
+   supply a row resolver (a `Dictionary<Guid, DataComponent>` like the tests do),
+   then `Start` / `Advance` / `Choose` and assert on `session.CurrentRow`,
+   `session.IsWaitingForChoice`, `session.CurrentNode` — the same session state the
+   component's hidden accessors delegate to.
+2. Run it through the editor: `testrunner_run { "project": "Engine.Tests" }`
+   (spawn-and-poll; it never blocks the bridge) → poll `testrunner_status` until
+   `phase` leaves `running`; the snapshot carries pass/fail/skip counts and
+   `failedTests` parsed from the TRX.
+3. Gating: `testrunner_run` is rejected while the Test Runner debug tool is off —
+   enable it first with `testrunner.setEnabled { "enabled": true }` (dispatch-only)
+   or seed `TESSERACT2D_TOOL_TEST_RUNNER=1` in the editor's environment.
+
+Verified live 2026-12-15: `testrunner_run Engine.Tests` through the editor pipe
+completed in ~20 s with 942 passed / 0 failed, `DialogueSessionTests` included.
 
 ### Not curated — use `command_describe` + `t2d_dispatch`
 
@@ -386,10 +517,24 @@ parameterless `void` method (invoked via reflection at runtime).
 
 - `simulation_play` / `simulation_pause` / `simulation_stop` — run the scene in the
   editor; stop returns to edit mode.
-- `viewport_screenshot` — visual check of the running or edited scene.
+- `viewport_screenshot` — visual check of the running or edited scene. Pass
+  `waitForFirstFrame` right after `simulation_play` so the capture deterministically
+  shows a playing frame instead of possibly the last editor frame (editor overlays —
+  gizmos, grid — remain part of the capture either way). A paused simulation is not a
+  playing frame: the flag requested while paused times out with `first-frame-timeout`,
+  so resume before retrying.
 - `testrunner_list` / `testrunner_run` / `testrunner_status` — project test runs.
 - `input_monitor_poll` — confirm a key/button press reaches the editor end-to-end.
 - `project_dirty_get` + `scene_save` — confirm edits are persisted.
+- Edit-mode sprite expectations (verified 2026-12-14): the editor viewport renders through
+  the same `SpriteRenderSystem` as play mode (editor-enabled,
+  `Engine/ECS/Systems/SpriteRenderSystem.cs:63`), so a `SpriteComponent` with a bound
+  spritesheet draws its assigned `SliceIndex` cell (row-major, 0-based; `0..N-1` draws
+  that cell, while `-1` and any out-of-range index fall back to the whole sheet
+  texture) right in the editor viewport — `viewport_screenshot` without play shows the
+  sliced cell plus the selection gizmo. If a newly assigned sheet/texture does not appear,
+  suspect authoring data first: unbuilt texture (run a content build), folder-prefixed
+  sheet key, or `component_add`'s ignored `properties` payload (N5).
 
 ## 10. Sharp Edges for Agents
 

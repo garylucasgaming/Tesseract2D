@@ -1,0 +1,39 @@
+Version: 1
+ID: d671c996-c151-437e-c9d2-b81c313e6172
+DataType: RelicDataComponent
+Name: Relics
+DataEntries:
+  SunSigil:
+    DisplayName: SunSigil
+    Kind: Quest
+    PowerBonus: 0
+    IconSheet: dungeon_tiles
+    IconSlice: 93
+    TintR: 1
+    TintG: 0.9
+    TintB: 0.45
+    Description: A warm golden sigil that glows like a small sun.
+    AssetID: 6b4cb60d-5682-e59a-187d-ce2738aa4777
+  DungeonKey:
+    DisplayName: DungeonKey
+    Kind: Key
+    PowerBonus: 0
+    IconSheet: dungeon_tiles
+    IconSlice: 129
+    TintR: 0.95
+    TintG: 0.85
+    TintB: 0.55
+    Description: An old iron key that opens the Sigil chamber.
+    AssetID: 05408f5a-a33a-cb07-075b-69eba79cf0f3
+  HeartContainer:
+    DisplayName: HeartContainer
+    Kind: Upgrade
+    PowerBonus: 20
+    IconSheet: dungeon_tiles
+    IconSlice: 114
+    TintR: 1
+    TintG: 0.5
+    TintB: 0.55
+    Description: A crystallized heart that strengthens its bearer.
+    AssetID: e59329ff-7e19-c687-cb15-3e47ccf178df
+Tags: []

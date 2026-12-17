@@ -1,0 +1,366 @@
+Version: 1
+ID: bb2d4500-7fde-0c87-4e83-9eaec2cad7e4
+DataType: SpellDataComponent
+Name: Spells
+DataEntries:
+  FireBolt:
+    DisplayName: FireBolt
+    Damage: 16
+    ManaCost: 12
+    Cooldown: 0.8
+    ProjectileSpeed: 190
+    Range: 170
+    Element: Fire
+    IconSheet: dungeon_tiles
+    IconSlice: 127
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.2
+    Description: A modest bolt of flame. Slimes hate it.
+    AssetID: 0b6e93ba-3bda-2d2d-f394-d20b8489706a
+  FrostShard:
+    DisplayName: FrostShard
+    Damage: 20
+    ManaCost: 14
+    Cooldown: 1
+    ProjectileSpeed: 210
+    Range: 190
+    Element: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 128
+    TintR: 0.55
+    TintG: 0.8
+    TintB: 1
+    Description: A splinter of ice that flies fast and strikes cold.
+    AssetID: 9bb455aa-e1ab-d830-95a5-5d83764c2e63
+  Spark:
+    DisplayName: Spark
+    Damage: 22
+    ManaCost: 16
+    Cooldown: 1.1
+    ProjectileSpeed: 230
+    Range: 200
+    Element: Lightning
+    IconSheet: dungeon_tiles
+    IconSlice: 126
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.4
+    Description: A crackling bolt of lightning.
+    AssetID: 28ce8301-c36f-24fc-8fed-bb24a0e9eed6
+  EmberArc:
+    DisplayName: EmberArc
+    Damage: 12
+    ManaCost: 8
+    Cooldown: 0.6
+    ProjectileSpeed: 180
+    Range: 150
+    Element: Fire
+    IconSheet: dungeon_tiles
+    IconSlice: 125
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 05afcd37-63d0-a878-93f9-eb329cfefca2
+  IcicleLance:
+    DisplayName: IcicleLance
+    Damage: 15
+    ManaCost: 10
+    Cooldown: 0.75
+    ProjectileSpeed: 195
+    Range: 162
+    Element: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 126
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 689f4f97-b7eb-da60-2be5-e5f246a409c4
+  ThunderJolt:
+    DisplayName: ThunderJolt
+    Damage: 18
+    ManaCost: 12
+    Cooldown: 0.9
+    ProjectileSpeed: 210
+    Range: 174
+    Element: Lightning
+    IconSheet: dungeon_tiles
+    IconSlice: 127
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: fb656037-9613-d0d2-b063-de7340f55409
+  DawnRay:
+    DisplayName: DawnRay
+    Damage: 21
+    ManaCost: 14
+    Cooldown: 1.05
+    ProjectileSpeed: 225
+    Range: 186
+    Element: Light
+    IconSheet: dungeon_tiles
+    IconSlice: 128
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: bc8e7884-cea3-e451-90f1-bcab753ef508
+  UmbralOrb:
+    DisplayName: UmbralOrb
+    Damage: 24
+    ManaCost: 16
+    Cooldown: 1.2
+    ProjectileSpeed: 240
+    Range: 198
+    Element: Shadow
+    IconSheet: dungeon_tiles
+    IconSlice: 125
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: b7d082bb-2238-02ea-170a-5da9d8cd0992
+  StoneSpike:
+    DisplayName: StoneSpike
+    Damage: 27
+    ManaCost: 18
+    Cooldown: 1.35
+    ProjectileSpeed: 180
+    Range: 210
+    Element: None
+    IconSheet: dungeon_tiles
+    IconSlice: 126
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 78acaf32-8bed-6b79-5c61-3ef4dc5b00af
+  GaleCutter:
+    DisplayName: GaleCutter
+    Damage: 30
+    ManaCost: 20
+    Cooldown: 0.6
+    ProjectileSpeed: 195
+    Range: 150
+    Element: Fire
+    IconSheet: dungeon_tiles
+    IconSlice: 127
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: ac72806a-c9bb-8d09-734a-814c420b7a0b
+  FlameWave:
+    DisplayName: FlameWave
+    Damage: 13
+    ManaCost: 8
+    Cooldown: 0.75
+    ProjectileSpeed: 210
+    Range: 162
+    Element: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 128
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: c7eb0f99-1e58-b4b3-b1ab-b1667a192bbe
+  GlacierSpear:
+    DisplayName: GlacierSpear
+    Damage: 16
+    ManaCost: 10
+    Cooldown: 0.9
+    ProjectileSpeed: 225
+    Range: 174
+    Element: Lightning
+    IconSheet: dungeon_tiles
+    IconSlice: 125
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 067b8109-cdea-22cd-80b6-41ba52a70e30
+  StormChain:
+    DisplayName: StormChain
+    Damage: 19
+    ManaCost: 12
+    Cooldown: 1.05
+    ProjectileSpeed: 240
+    Range: 186
+    Element: Light
+    IconSheet: dungeon_tiles
+    IconSlice: 126
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 72f29e94-8244-f643-6793-a0c910d02584
+  Sunflare:
+    DisplayName: Sunflare
+    Damage: 22
+    ManaCost: 14
+    Cooldown: 1.2
+    ProjectileSpeed: 180
+    Range: 198
+    Element: Shadow
+    IconSheet: dungeon_tiles
+    IconSlice: 127
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 9c18f49f-7090-6560-d673-6c391f40d6d6
+  NightBolt:
+    DisplayName: NightBolt
+    Damage: 25
+    ManaCost: 16
+    Cooldown: 1.35
+    ProjectileSpeed: 195
+    Range: 210
+    Element: None
+    IconSheet: dungeon_tiles
+    IconSlice: 128
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 6d3c090c-8b1e-608e-7878-46b6f6921522
+  MeteorSeed:
+    DisplayName: MeteorSeed
+    Damage: 28
+    ManaCost: 18
+    Cooldown: 0.6
+    ProjectileSpeed: 210
+    Range: 150
+    Element: Fire
+    IconSheet: dungeon_tiles
+    IconSlice: 125
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: a85b505c-ac31-19f1-97d5-5023908f83aa
+  FrostNova:
+    DisplayName: FrostNova
+    Damage: 31
+    ManaCost: 20
+    Cooldown: 0.75
+    ProjectileSpeed: 225
+    Range: 162
+    Element: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 126
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: c0725db3-af4c-3c44-89e4-a8828bf74a97
+  VoltDart:
+    DisplayName: VoltDart
+    Damage: 14
+    ManaCost: 8
+    Cooldown: 0.9
+    ProjectileSpeed: 240
+    Range: 174
+    Element: Lightning
+    IconSheet: dungeon_tiles
+    IconSlice: 127
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 1d5b4918-02a8-4c0d-546b-f96b03bdaf32
+  PrismBeam:
+    DisplayName: PrismBeam
+    Damage: 17
+    ManaCost: 10
+    Cooldown: 1.05
+    ProjectileSpeed: 180
+    Range: 186
+    Element: Light
+    IconSheet: dungeon_tiles
+    IconSlice: 128
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 6bc2933d-d21f-a0bd-e44d-09b51826a9d6
+  VoidPulse:
+    DisplayName: VoidPulse
+    Damage: 20
+    ManaCost: 12
+    Cooldown: 1.2
+    ProjectileSpeed: 195
+    Range: 198
+    Element: Shadow
+    IconSheet: dungeon_tiles
+    IconSlice: 125
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 5a3c688b-5019-0870-5508-919601cc0592
+  AetherBolt:
+    DisplayName: AetherBolt
+    Damage: 23
+    ManaCost: 14
+    Cooldown: 1.35
+    ProjectileSpeed: 210
+    Range: 210
+    Element: None
+    IconSheet: dungeon_tiles
+    IconSlice: 126
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 9b73fe73-ab2d-beba-b2e3-026e34aa65bf
+  CinderStorm:
+    DisplayName: CinderStorm
+    Damage: 26
+    ManaCost: 16
+    Cooldown: 0.6
+    ProjectileSpeed: 225
+    Range: 150
+    Element: Fire
+    IconSheet: dungeon_tiles
+    IconSlice: 127
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 3fa9a9d5-7492-7246-196b-0c41ad490afe
+  WinterShard:
+    DisplayName: WinterShard
+    Damage: 29
+    ManaCost: 18
+    Cooldown: 0.75
+    ProjectileSpeed: 240
+    Range: 162
+    Element: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 128
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 6eed6751-1bb3-c061-c4fe-3e627d5e9925
+  StaticArc:
+    DisplayName: StaticArc
+    Damage: 12
+    ManaCost: 20
+    Cooldown: 0.9
+    ProjectileSpeed: 180
+    Range: 174
+    Element: Lightning
+    IconSheet: dungeon_tiles
+    IconSlice: 125
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A spell from the tower's elemental curriculum.
+    AssetID: 3fc01da0-4045-9faa-e684-ff096d218dd6
+Tags: []

@@ -1,0 +1,407 @@
+Version: 1
+MapName: SunderedBridgeMap
+Width: 11
+Height: 9
+TileSize: 96
+LayerOrder: 0
+TilesetPath: iso_tiles
+IsEnabled: true
+TileDatabaseName: TerrainTiles
+TileRulesetPath: ''
+SprSheetPath: iso_tiles
+SprCellWidth: 96
+SprCellHeight: 96
+SprSpacing: 0
+SprMargin: 0
+OriginX: 0
+OriginY: 0
+ScrollFactorX: 1
+ScrollFactorY: 1
+TintR: 1
+TintG: 1
+TintB: 1
+Opacity: 1
+GridType: Isometric
+CollisionEnabled: true
+GridFlattened:
+- 18
+- 12
+- 12
+- 18
+- 4
+- 1
+- 5
+- 1
+- 18
+- 17
+- 2
+- 1
+- 1
+- 14
+- 14
+- 1
+- 20
+- 1
+- 9
+- 19
+- 9
+- 1
+- 17
+- 1
+- 1
+- 13
+- 13
+- 1
+- 8
+- 7
+- 9
+- 10
+- 17
+- 1
+- 1
+- 20
+- 6
+- 15
+- 16
+- 6
+- 8
+- 10
+- 18
+- 1
+- 2
+- 1
+- 8
+- 7
+- 6
+- 14
+- 14
+- 10
+- 2
+- 1
+- 18
+- 5
+- 7
+- 6
+- 8
+- 7
+- 1
+- 13
+- 13
+- 1
+- 1
+- 17
+- 2
+- 3
+- 1
+- 1
+- 1
+- 1
+- 20
+- 12
+- 12
+- 2
+- 1
+- 1
+- 2
+- 17
+- 2
+- 17
+- 1
+- 1
+- 3
+- 14
+- 14
+- 1
+- 1
+- 4
+- 18
+- 1
+- 1
+- 1
+- 2
+- 1
+- 18
+- 13
+- 13
+TileProperties: {}
+TileIndexDataDictionary:
+  1:
+    DisplayName: grass_plain
+    TileSize: 96
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: fc08726f-fb0e-507e-b5d6-4490b2fc1e0e
+  2:
+    DisplayName: grass_alt
+    TileSize: 96
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 20907e1a-fd18-511e-a0d1-67be1020bb1a
+  3:
+    DisplayName: grass_flower
+    TileSize: 96
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: b8270111-f33b-503c-941e-21427e064bbc
+  4:
+    DisplayName: grass_tuft
+    TileSize: 96
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 25c1010c-578c-51da-bdc4-cb7ff9a830c2
+  5:
+    DisplayName: grass_moss
+    TileSize: 96
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 37f3a2be-82c8-5960-a71c-58566eafe2a6
+  6:
+    DisplayName: path_a
+    TileSize: 96
+    TileType: Stone
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 562ecccc-9d16-5f53-80ae-8ff4d4fd0e94
+  7:
+    DisplayName: path_b
+    TileSize: 96
+    TileType: Stone
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 7431b48c-3ebd-562e-9619-514632368993
+  8:
+    DisplayName: path_c
+    TileSize: 96
+    TileType: Stone
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: c6956fd1-eb61-506a-a2f2-44b4f102852a
+  9:
+    DisplayName: stone_a
+    TileSize: 96
+    TileType: Stone
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: a308b074-130c-5b4e-b575-1b64069f37d8
+  10:
+    DisplayName: stone_b
+    TileSize: 96
+    TileType: Stone
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 60430a87-f57f-58d5-8fba-8c19673077af
+  11:
+    DisplayName: stone_rubble
+    TileSize: 96
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 07017130-8322-5f4a-8287-f1225fa7fa0a
+  12:
+    DisplayName: water_a
+    TileSize: 96
+    TileType: Water
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 81bf9607-0fbe-5f6b-a956-fd926e900304
+  13:
+    DisplayName: water_b
+    TileSize: 96
+    TileType: Water
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 79d44040-965d-51f3-a9bb-bc322ddf6614
+  14:
+    DisplayName: water_deep
+    TileSize: 96
+    TileType: Water
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 5fbed9db-1840-5600-8dc4-3371ba9bd062
+  15:
+    DisplayName: bridge_a
+    TileSize: 96
+    TileType: Stone
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: bab5d350-3d16-57ca-aabe-850270300f50
+  16:
+    DisplayName: bridge_b
+    TileSize: 96
+    TileType: Stone
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 6a60decb-087f-5caa-aff4-df9b00bd3752
+  17:
+    DisplayName: thicket
+    TileSize: 96
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 3db8ba8a-ba80-50f6-b17b-9f966e051a4a
+  18:
+    DisplayName: cliffs
+    TileSize: 96
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: e0168f4c-e1de-58ff-9144-11b7256d6618
+  19:
+    DisplayName: dais
+    TileSize: 96
+    TileType: Stone
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 293eb432-4082-5224-b887-5641413f027f
+  20:
+    DisplayName: sand_bank
+    TileSize: 96
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 39bfbdc3-0dae-5f37-a27e-c0e46e7027c8

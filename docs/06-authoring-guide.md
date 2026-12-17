@@ -34,7 +34,7 @@ Lua is not offered (as in the original WinForms explorer).
 | Manager | `Engine.Core.Runtime.GameManager` (`GameManager.cs:11`) | `scene.Managers.AddManager(m)` (`ManagersManager.cs:23-37`) | Implements `Initialize()`, `Update(float)`, `Shutdown()`. Driven by host `SceneManager`; `IsPersistent` is inert. Duplicate concrete types rejected. |
 | DataComponent | `Engine.Core.ECS.Components.DataComponent` (`DataComponent.cs:12`) | Database row / component ref | Abstract `DisplayName`, `Guid AssetID`, `DatabaseReference`, `DataReference`. Row-level `Clone()` is a deep serializer round-trip (BF14, `DataComponent.cs:52-70`); `Database.Clone()` deep-copies all rows via the same round-trip (`Database.cs:73-91`). |
 
-Twenty built-in systems are constructed and registered by the `SystemsManager` constructor (`SystemsManager.cs:73-194`); the 11 in `SaveScene`'s skip list are excluded from the scene YAML `Systems` list (`SceneSerializer.cs:80-93`) — the other 9 round-trip as scene systems.
+Twenty-three built-in systems are constructed and registered by the `SystemsManager` constructor (`SystemsManager.cs:73-249`); the 11 in `SaveScene`'s skip list are excluded from the scene YAML `Systems` list (`SceneSerializer.cs:80-93`) — the other 12 round-trip as scene systems.
 
 ## 4. Serialization & YAML Surface
 

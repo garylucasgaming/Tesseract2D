@@ -6,6 +6,7 @@ using Engine.Core.Serialization;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Xunit;
 using GameComponent = Engine.Core.ECS.GameComponent;
@@ -398,6 +399,39 @@ public sealed class AnimationTests
             var animation = imported.GetComponent<AnimationComponent>();
             Assert.True(sprite!.isEnabled, $"{go.Name}: imported sprite must be enabled");
             Assert.True(animation!.isEnabled, $"{go.Name}: imported animation must be enabled");
+        }
+    }
+
+    [Fact]
+    public void PlayingUpdateDefersSheetTextureLoadUntilContentManagerIsWired()
+    {
+        // Regression: editor Stop reloads the host while a stale play flag can
+        // run one Update before Render wires the ContentManager. The animation
+        // system used to call Spritesheet.LoadTexture(null) and throw.
+        var root = Path.Combine(Path.GetTempPath(), $"t2d-anim-content-{Guid.NewGuid():N}");
+        var sheets = Path.Combine(root, "Content", "Assets", "Spritesheets");
+        Directory.CreateDirectory(sheets);
+        try
+        {
+            File.WriteAllText(Path.Combine(sheets, "heroes.sprsheet"),
+                "Version: 1\nName: heroes\nTexturePath: heroes\nCellWidth: 16\nCellHeight: 16\nSpacing: 0\nMargin: 0\nSlices: []\n");
+
+            var context = new EngineContext { PlayState = true, CurrentProjectRoot = root };
+            var scene = new GameScene(context);
+            var entity = scene.Spawn("Hero");
+            entity.AddComponent<SpriteComponent>();
+            var animation = entity.AddComponent<AnimationComponent>();
+            animation.SpriteSheetPath = "heroes";
+
+            var exception = Record.Exception(() => scene.Update(0.016f, playModeActive: true));
+
+            Assert.Null(exception);
+            Assert.Null(entity.GetComponent<SpriteComponent>()!.OverrideSourceRectangle);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
         }
     }
 }

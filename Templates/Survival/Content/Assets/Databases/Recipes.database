@@ -1,0 +1,166 @@
+Version: 1
+ID: 40000000-0000-4000-8000-000000000004
+DataType: RecipeDataComponent
+Name: Recipes
+DataEntries:
+  WoodPickaxe:
+    DisplayName: WoodPickaxe
+    Station: None
+    Ingredients: [Wood]
+    IngredientCounts: [3]
+    Output: WoodPickaxe
+    OutputCount: 1
+    CraftSeconds: 0.6
+    RequiredTech: ''
+    AssetID: 40000000-0000-4000-8000-000000004001
+  WoodAxe:
+    DisplayName: WoodAxe
+    Station: None
+    Ingredients: [Wood]
+    IngredientCounts: [2]
+    Output: WoodAxe
+    OutputCount: 1
+    CraftSeconds: 0.5
+    RequiredTech: ''
+    AssetID: 40000000-0000-4000-8000-000000004002
+  WoodSword:
+    DisplayName: WoodSword
+    Station: None
+    Ingredients: [Wood]
+    IngredientCounts: [2]
+    Output: WoodSword
+    OutputCount: 1
+    CraftSeconds: 0.5
+    RequiredTech: ''
+    AssetID: 40000000-0000-4000-8000-000000004003
+  StonePickaxe:
+    DisplayName: StonePickaxe
+    Station: Workbench
+    Ingredients: [Wood, Stone]
+    IngredientCounts: [2, 3]
+    Output: StonePickaxe
+    OutputCount: 1
+    CraftSeconds: 0.9
+    RequiredTech: StoneTools
+    AssetID: 40000000-0000-4000-8000-000000004004
+  StoneAxe:
+    DisplayName: StoneAxe
+    Station: Workbench
+    Ingredients: [Wood, Stone]
+    IngredientCounts: [2, 2]
+    Output: StoneAxe
+    OutputCount: 1
+    CraftSeconds: 0.9
+    RequiredTech: StoneTools
+    AssetID: 40000000-0000-4000-8000-000000004005
+  StoneSword:
+    DisplayName: StoneSword
+    Station: Workbench
+    Ingredients: [Wood, Stone]
+    IngredientCounts: [1, 2]
+    Output: StoneSword
+    OutputCount: 1
+    CraftSeconds: 0.9
+    RequiredTech: StoneTools
+    AssetID: 40000000-0000-4000-8000-000000004006
+  CopperIngot:
+    DisplayName: CopperIngot
+    Station: Furnace
+    Ingredients: [CopperOre]
+    IngredientCounts: [2]
+    Output: CopperIngot
+    OutputCount: 1
+    CraftSeconds: 1
+    RequiredTech: CopperWorking
+    AssetID: 40000000-0000-4000-8000-000000004007
+  CopperPickaxe:
+    DisplayName: CopperPickaxe
+    Station: Workbench
+    Ingredients: [Wood, CopperIngot]
+    IngredientCounts: [2, 2]
+    Output: CopperPickaxe
+    OutputCount: 1
+    CraftSeconds: 1.2
+    RequiredTech: CopperWorking
+    AssetID: 40000000-0000-4000-8000-000000004008
+  CopperAxe:
+    DisplayName: CopperAxe
+    Station: Workbench
+    Ingredients: [Wood, CopperIngot]
+    IngredientCounts: [2, 2]
+    Output: CopperAxe
+    OutputCount: 1
+    CraftSeconds: 1.2
+    RequiredTech: CopperWorking
+    AssetID: 40000000-0000-4000-8000-000000004009
+  CopperSword:
+    DisplayName: CopperSword
+    Station: Workbench
+    Ingredients: [Wood, CopperIngot]
+    IngredientCounts: [1, 2]
+    Output: CopperSword
+    OutputCount: 1
+    CraftSeconds: 1.2
+    RequiredTech: CopperWorking
+    AssetID: 40000000-0000-4000-8000-00000000400a
+  IronIngot:
+    DisplayName: IronIngot
+    Station: Furnace
+    Ingredients: [IronOre]
+    IngredientCounts: [2]
+    Output: IronIngot
+    OutputCount: 1
+    CraftSeconds: 1.1
+    RequiredTech: IronWorking
+    AssetID: 40000000-0000-4000-8000-00000000400b
+  IronPickaxe:
+    DisplayName: IronPickaxe
+    Station: Workbench
+    Ingredients: [Wood, IronIngot]
+    IngredientCounts: [2, 2]
+    Output: IronPickaxe
+    OutputCount: 1
+    CraftSeconds: 1.4
+    RequiredTech: IronWorking
+    AssetID: 40000000-0000-4000-8000-00000000400c
+  IronAxe:
+    DisplayName: IronAxe
+    Station: Workbench
+    Ingredients: [Wood, IronIngot]
+    IngredientCounts: [2, 2]
+    Output: IronAxe
+    OutputCount: 1
+    CraftSeconds: 1.4
+    RequiredTech: IronWorking
+    AssetID: 40000000-0000-4000-8000-00000000400d
+  IronSword:
+    DisplayName: IronSword
+    Station: Workbench
+    Ingredients: [Wood, IronIngot]
+    IngredientCounts: [1, 2]
+    Output: IronSword
+    OutputCount: 1
+    CraftSeconds: 1.4
+    RequiredTech: IronWorking
+    AssetID: 40000000-0000-4000-8000-00000000400e
+  RoastedMushroom:
+    DisplayName: RoastedMushroom
+    Station: Campfire
+    Ingredients: [Mushroom]
+    IngredientCounts: [1]
+    Output: RoastedMushroom
+    OutputCount: 1
+    CraftSeconds: 0.6
+    RequiredTech: ''
+    AssetID: 40000000-0000-4000-8000-00000000400f
+  CookedBerries:
+    DisplayName: CookedBerries
+    Station: Campfire
+    Ingredients: [Berry]
+    IngredientCounts: [2]
+    Output: CookedBerries
+    OutputCount: 1
+    CraftSeconds: 0.6
+    RequiredTech: ''
+    AssetID: 40000000-0000-4000-8000-000000004010
+Tags: []

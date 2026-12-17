@@ -1,0 +1,34 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Source", "Source", "{7F1C8A62-3D72-4E58-9B41-6C2E5D9A8F30}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Survival.Gameplay", "Source\Survival.Gameplay\Survival.Gameplay.csproj", "{B4E2A9C1-5F83-4C6D-A72E-1D9B3F6C4E25}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Survival.Desktop", "Source\Survival.Desktop\Survival.Desktop.csproj", "{D8A7F3B2-6C14-4E9A-8B5D-2E4C7A1F9D63}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B4E2A9C1-5F83-4C6D-A72E-1D9B3F6C4E25}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4E2A9C1-5F83-4C6D-A72E-1D9B3F6C4E25}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4E2A9C1-5F83-4C6D-A72E-1D9B3F6C4E25}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4E2A9C1-5F83-4C6D-A72E-1D9B3F6C4E25}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D8A7F3B2-6C14-4E9A-8B5D-2E4C7A1F9D63}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D8A7F3B2-6C14-4E9A-8B5D-2E4C7A1F9D63}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D8A7F3B2-6C14-4E9A-8B5D-2E4C7A1F9D63}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D8A7F3B2-6C14-4E9A-8B5D-2E4C7A1F9D63}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{B4E2A9C1-5F83-4C6D-A72E-1D9B3F6C4E25} = {7F1C8A62-3D72-4E58-9B41-6C2E5D9A8F30}
+		{D8A7F3B2-6C14-4E9A-8B5D-2E4C7A1F9D63} = {7F1C8A62-3D72-4E58-9B41-6C2E5D9A8F30}
+	EndGlobalSection
+EndGlobal

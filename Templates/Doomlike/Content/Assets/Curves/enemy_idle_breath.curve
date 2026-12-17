@@ -1,0 +1,19 @@
+Version: 1
+Name: enemy_idle_breath
+DefaultMode: Smooth
+Keyframes:
+- Time: 0
+  Value: 0
+  Interpolation: Smooth
+- Time: 0.25
+  Value: 1
+  Interpolation: Smooth
+- Time: 0.5
+  Value: 0
+  Interpolation: Smooth
+- Time: 0.75
+  Value: -1
+  Interpolation: Smooth
+- Time: 1
+  Value: 0
+  Interpolation: Smooth

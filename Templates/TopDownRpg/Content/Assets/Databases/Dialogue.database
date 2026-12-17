@@ -1,0 +1,120 @@
+Version: 1
+ID: 539cfbf1-4484-98ad-3fd6-7f783f47f4c5
+DataType: DialogueLineDataComponent
+Name: Dialogue
+DataEntries:
+  elder_intro:
+    DisplayName: elder_intro
+    Text: Welcome, traveler. Our village has lost its Sun Sigil, and the old dungeon grows restless.
+    Choices: []
+    SpeakerName: Elder Mirelle
+    DisplayDuration: 2
+    AssetID: 8963dd25-7705-d4dd-4a7d-39736238b737
+  elder_choices:
+    DisplayName: elder_choices
+    Text: Will you help us recover the Sun Sigil?
+    Choices:
+    - I will recover the Sun Sigil.
+    - Tell me more about it.
+    - Not now.
+    SpeakerName: Elder Mirelle
+    DisplayDuration: 2
+    AssetID: 4f555ba0-a37e-2119-a6b7-1c1d3c026a21
+  elder_accept:
+    DisplayName: elder_accept
+    Text: Thank you! The old dungeon lies beyond the gate east of town. Beware the slimes.
+    Choices: []
+    SpeakerName: Elder Mirelle
+    DisplayDuration: 2
+    AssetID: 138e2090-5a34-920f-41bf-a2d7e519ac44
+  elder_more:
+    DisplayName: elder_more
+    Text: The Sigil was carried into the old dungeon. Its light should guide you through the dark.
+    Choices: []
+    SpeakerName: Elder Mirelle
+    DisplayDuration: 2
+    AssetID: 45026365-ddfa-4c79-27d5-0273bebc6758
+  elder_decline:
+    DisplayName: elder_decline
+    Text: Come back if you change your mind.
+    Choices: []
+    SpeakerName: Elder Mirelle
+    DisplayDuration: 2
+    AssetID: fd6151ac-286d-ca71-8ad8-4418dd5f077d
+  bram_intro:
+    DisplayName: bram_intro
+    Text: Steel and sorcery! What can I show you?
+    Choices: []
+    SpeakerName: Blacksmith Bram
+    DisplayDuration: 2
+    AssetID: 0c455ef3-b9c9-685d-fc2f-b6af0035362d
+  bram_choices:
+    DisplayName: bram_choices
+    Text: Speak up, I don't have all day.
+    Choices:
+    - Tell me about swords.
+    - What about armor?
+    - Any spells?
+    - Goodbye.
+    SpeakerName: Blacksmith Bram
+    DisplayDuration: 2
+    AssetID: 138df896-388b-da65-394f-ea7a9ee8b151
+  bram_swords:
+    DisplayName: bram_swords
+    Text: A good sword scales with your attack speed and elemental weakness. Fire melts slimes!
+    Choices: []
+    SpeakerName: Blacksmith Bram
+    DisplayDuration: 2
+    AssetID: 42260fd6-571b-5871-cf39-4b02696c4006
+  bram_armor:
+    DisplayName: bram_armor
+    Text: Armor adds defense and health, but heavy mail slows your stride.
+    Choices: []
+    SpeakerName: Blacksmith Bram
+    DisplayDuration: 2
+    AssetID: 363b15ed-cdae-1ff3-0d99-f6207a4d7c04
+  bram_spells:
+    DisplayName: bram_spells
+    Text: Spells spend mana. Watch your cooldown and match the element to the foe.
+    Choices: []
+    SpeakerName: Blacksmith Bram
+    DisplayDuration: 2
+    AssetID: a82536db-9297-e664-d9a4-c1c2d4247ec8
+  bram_bye:
+    DisplayName: bram_bye
+    Text: Come back when you've got gold!
+    Choices: []
+    SpeakerName: Blacksmith Bram
+    DisplayDuration: 2
+    AssetID: 6f9e31ce-0e6f-b2a0-9a15-5eb4669922bf
+  tomas_intro:
+    DisplayName: tomas_intro
+    Text: It's quiet since the old dungeon opened... almost too quiet.
+    Choices: []
+    SpeakerName: Villager Tomas
+    DisplayDuration: 2
+    AssetID: fd7872b5-26bd-6b18-bdf3-0e6debf601bc
+  tomas_choices:
+    DisplayName: tomas_choices
+    Text: Have you heard the rumors?
+    Choices:
+    - What's in the dungeon?
+    - Stay safe.
+    SpeakerName: Villager Tomas
+    DisplayDuration: 2
+    AssetID: 5a6e07ef-f83f-e47e-d443-f4e813a0b559
+  tomas_dungeon:
+    DisplayName: tomas_dungeon
+    Text: Slimes, skeletons and a glowing Sigil, they say. Take a spell before you go!
+    Choices: []
+    SpeakerName: Villager Tomas
+    DisplayDuration: 2
+    AssetID: 366333b9-6887-337a-da20-264fb33b4c1b
+  tomas_bye:
+    DisplayName: tomas_bye
+    Text: You too, traveler.
+    Choices: []
+    SpeakerName: Villager Tomas
+    DisplayDuration: 2
+    AssetID: 514c5b3c-4a13-8546-32f8-7403a40d79b5
+Tags: []

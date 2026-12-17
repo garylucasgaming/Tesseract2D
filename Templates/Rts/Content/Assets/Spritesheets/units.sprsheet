@@ -1,0 +1,24 @@
+Version: 1
+Name: units
+TexturePath: units
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: Worker
+  Index: 0
+- Name: Soldier
+  Index: 1
+- Name: Archer
+  Index: 2
+- Name: Raider
+  Index: 3
+- Name: Brute
+  Index: 4
+- Name: CrystalNode
+  Index: 5
+- Name: CrystalNodeRich
+  Index: 6
+- Name: Campfire
+  Index: 7

@@ -1,0 +1,16 @@
+Version: 1
+Name: buildings
+TexturePath: buildings
+CellWidth: 48
+CellHeight: 48
+Spacing: 0
+Margin: 0
+Slices:
+- Name: CommandCenter
+  Index: 0
+- Name: Barracks
+  Index: 1
+- Name: Camp
+  Index: 2
+- Name: BarracksSite
+  Index: 3

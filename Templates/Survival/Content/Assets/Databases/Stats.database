@@ -1,0 +1,30 @@
+Version: 1
+ID: 80000000-0000-4000-8000-000000000008
+DataType: StatDataComponent
+Name: Stats
+DataEntries:
+  MaxHealth:
+    DisplayName: MaxHealth
+    StartingValue: 100
+    PerPointGain: 10
+    Cap: 20
+    AssetID: 80000000-0000-4000-8000-000000008001
+  MoveSpeed:
+    DisplayName: MoveSpeed
+    StartingValue: 120
+    PerPointGain: 5
+    Cap: 20
+    AssetID: 80000000-0000-4000-8000-000000008002
+  GatherYield:
+    DisplayName: GatherYield
+    StartingValue: 1
+    PerPointGain: 0.1
+    Cap: 20
+    AssetID: 80000000-0000-4000-8000-000000008003
+  DamageMult:
+    DisplayName: DamageMult
+    StartingValue: 1
+    PerPointGain: 0.1
+    Cap: 20
+    AssetID: 80000000-0000-4000-8000-000000008004
+Tags: []

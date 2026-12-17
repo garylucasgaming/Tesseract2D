@@ -14,6 +14,13 @@ function simulationAvailability(mode) {
   };
 }
 
+// The SimulationStateChanged event and the simulation.* command responses
+// carry the same DTO; normalizing in one place keeps a malformed/missing
+// payload from stranding the shell buttons in the wrong mode.
+function normalizeSimulationMode(mode) {
+  return mode === 'Playing' || mode === 'Paused' ? mode : 'Editor';
+}
+
 const VIEWPORT_MODES = [
   { mode: 'Translate', label: 'Translate' },
   { mode: 'Scale', label: 'Scale' },
@@ -107,6 +114,19 @@ export default function EditorShell() {
     loadUserCss();
   }, []);
 
+  // Resync the simulation buttons on (re)mount: a shell reload while the
+  // backend is playing replays no SimulationStateChanged event, so without
+  // this fetch the shell renders 'Editor' and offers no Stop.
+  useEffect(() => {
+    let active = true;
+    sendCommand('simulation.state')
+      .then((state) => {
+        if (active) setSimulationMode(normalizeSimulationMode(state?.mode));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   // Load the authored viewport target resolution for the open project; a
   // closed project leaves the fields empty (Apply fails with a clear error).
   useEffect(() => {
@@ -165,8 +185,7 @@ export default function EditorShell() {
       setDirty(Boolean(envelope.payload?.dirty));
     }
     if (envelope.name === 'SimulationStateChanged') {
-      const mode = envelope.payload?.mode;
-      setSimulationMode(mode === 'Playing' || mode === 'Paused' ? mode : 'Editor');
+      setSimulationMode(normalizeSimulationMode(envelope.payload?.mode));
     }
     if (envelope.name === 'ViewportModeChanged') {
       const mode = envelope.payload?.mode;
@@ -280,10 +299,16 @@ export default function EditorShell() {
 
   const openToolCount = tools.filter((tool) => tool.isOpen).length;
 
+  // The command responses carry the authoritative SimulationStateDto — trust
+  // them alongside the SimulationStateChanged event. A missed event (shell
+  // reload/reconnect while the backend is mid-play) would otherwise strand
+  // the buttons: Play re-invoked no-ops (already playing) and Stop renders
+  // disabled, with no way out of the desynced UI state.
   async function playSimulation() {
     setError('');
     try {
-      await sendCommand('simulation.play');
+      const state = await sendCommand('simulation.play');
+      setSimulationMode(normalizeSimulationMode(state?.mode));
     } catch (failure) {
       setError(failure.message);
     }
@@ -292,7 +317,8 @@ export default function EditorShell() {
   async function pauseSimulation() {
     setError('');
     try {
-      await sendCommand('simulation.pause');
+      const state = await sendCommand('simulation.pause');
+      setSimulationMode(normalizeSimulationMode(state?.mode));
     } catch (failure) {
       setError(failure.message);
     }
@@ -301,7 +327,8 @@ export default function EditorShell() {
   async function stopSimulation() {
     setError('');
     try {
-      await sendCommand('simulation.stop');
+      const state = await sendCommand('simulation.stop');
+      setSimulationMode(normalizeSimulationMode(state?.mode));
     } catch (failure) {
       setError(failure.message);
     }

@@ -531,6 +531,10 @@ public sealed class FrontendGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
+        // Pre-render snapshot of whether this frame plays: PumpScreenshotCapture
+        // uses it below so waitForFirstFrame captures can never pick up a mode
+        // flip that landed mid-render.
+        var playingFrame = false;
         try
         {
             if (!_frameSource.TryGetFrame(out var frame))
@@ -538,6 +542,8 @@ public sealed class FrontendGame : Game
                 DrawPlaceholder(gameTime);
                 return;
             }
+
+            playingFrame = frame.PlayModeActive;
 
             if (_renderer is not null)
             {
@@ -567,7 +573,7 @@ public sealed class FrontendGame : Game
         {
             try
             {
-                _shaderPreview.PumpScreenshotCapture(GraphicsDevice);
+                _shaderPreview.PumpScreenshotCapture(GraphicsDevice, playingFrame);
             }
             catch (Exception captureException)
             {

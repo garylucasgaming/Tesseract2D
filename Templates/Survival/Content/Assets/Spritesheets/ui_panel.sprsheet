@@ -1,0 +1,10 @@
+Version: 1
+Name: ui_panel
+TexturePath: ui_panel
+CellWidth: 48
+CellHeight: 48
+Spacing: 0
+Margin: 0
+Slices:
+- Name: panel
+  Index: 0

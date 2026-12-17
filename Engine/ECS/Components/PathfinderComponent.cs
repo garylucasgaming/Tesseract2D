@@ -96,6 +96,15 @@ namespace Engine.Core.ECS.Components
         /// </summary>
         public bool AllowAgentOverlap = true;
 
+        /// <summary>
+        /// Name (<see cref="Map.MapName"/>) of the scene map this agent paths
+        /// on. Empty/whitespace selects the scene's ActiveMap (backward-
+        /// compatible default). Agents on a non-active map resolve their grid
+        /// and cell math against this map; an unknown name fails the request
+        /// gracefully.
+        /// </summary>
+        public string NavMapName = string.Empty;
+
         // ------------------------------------------------------------------
         // Request (script-written, system-consumed)
         // ------------------------------------------------------------------

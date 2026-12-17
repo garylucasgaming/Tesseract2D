@@ -1,0 +1,67 @@
+Version: 1
+PrefabId: '99999999-9999-4999-8999-999999999999'
+Name: 'Crate'
+RootId: '88888888-8888-4888-8888-888888888888'
+Entities:
+- Name: 'Crate'
+  Version: 1
+  Id: '88888888-8888-4888-8888-888888888888'
+  ParentId: '00000000-0000-0000-0000-000000000000'
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: 'Center'
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 18
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 18
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      SortingLayer: 'Default'
+      LayerDepth: 0
+      Effects: 'None'
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+      TexturePath: ''
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SpriteSheetPath: 'tiles'
+      SliceIndex: 4
+    PhysicsBodyComponent:
+      bodyType: 'Static'
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Offset:
+        X: 0
+        Y: 1
+      isTrigger: false
+      friction: 0
+      restitution: 0
+      Density: 1
+      Size:
+        X: 16
+        Y: 16

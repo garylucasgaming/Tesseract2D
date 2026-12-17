@@ -1,0 +1,66 @@
+Version: 1
+ID: 28000000-0000-4000-8000-0000000000a2
+DataType: EnemyDataComponent
+Name: Enemies
+DataEntries:
+  GoblinScout:
+    DisplayName: GoblinScout
+    Title: Goblin Scout
+    MaxHp: 26
+    AttackDamage: 6
+    HeavyDamage: 9
+    BlockGain: 4
+    Pattern: "attack,attack,heavy"
+    SpriteSheet: actors
+    SpriteSlice: 5
+    WorldSize: 76
+    IsBoss: false
+    EnrageAt: 0.5
+    Description: "A wiry scout that probes with quick jabs before a heavy swing."
+    AssetID: 28000000-0000-4000-8000-000000000101
+  Sporeling:
+    DisplayName: Sporeling
+    Title: Sporeling Slime
+    MaxHp: 24
+    AttackDamage: 5
+    HeavyDamage: 8
+    BlockGain: 3
+    Pattern: "attack,block,heavy"
+    SpriteSheet: actors
+    SpriteSlice: 7
+    WorldSize: 72
+    IsBoss: false
+    EnrageAt: 0.5
+    Description: "A bubbling slime that hardens between charges."
+    AssetID: 28000000-0000-4000-8000-000000000102
+  BoneGolem:
+    DisplayName: BoneGolem
+    Title: Bone Golem
+    MaxHp: 46
+    AttackDamage: 8
+    HeavyDamage: 13
+    BlockGain: 6
+    Pattern: "block,heavy,attack"
+    SpriteSheet: actors
+    SpriteSlice: 9
+    WorldSize: 92
+    IsBoss: false
+    EnrageAt: 0.5
+    Description: "An elite construct that braces before crushing blows."
+    AssetID: 28000000-0000-4000-8000-000000000103
+  LichKing:
+    DisplayName: LichKing
+    Title: Lich King
+    MaxHp: 70
+    AttackDamage: 10
+    HeavyDamage: 16
+    BlockGain: 8
+    Pattern: "drain,attack,block,heavy"
+    SpriteSheet: actors
+    SpriteSlice: 11
+    WorldSize: 116
+    IsBoss: true
+    EnrageAt: 0.5
+    Description: "Sovereign of the Spire. Below half health it enters a raging second phase."
+    AssetID: 28000000-0000-4000-8000-000000000104
+Tags: []

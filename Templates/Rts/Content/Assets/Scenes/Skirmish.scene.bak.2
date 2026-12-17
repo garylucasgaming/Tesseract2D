@@ -1,0 +1,7263 @@
+Version: 1
+SceneName: Skirmish
+Id: 16716e36-3b39-5294-9063-bbfe9baf1f7f
+TileMapFiles:
+- Skirmish_SkirmishMap.yaml
+ActiveMapIndex: 0
+VisibleMaps:
+- SkirmishMap
+Managers: []
+Systems:
+- Engine.Core.ECS.Systems.PlayerControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.InteractionSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PhysicsPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.FlowFieldPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AgentAvoidanceSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- RtsOverlaySystem, Rts.Gameplay, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+Entities:
+- Version: 1
+  Name: HUDCanvas
+  Id: b1000000-0000-4000-8000-000000000010
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 312
+      SizeY: 175
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 312
+        Y: 175
+      Scale:
+        X: 1
+        Y: 1
+    UICanvasComponent:
+      isInitialized: true
+      ChildElements:
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000101
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000102
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000103
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000104
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000105
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000106
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000107
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000108
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000109
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000110
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000111
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000112
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000113
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000114
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000115
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000116
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000117
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000118
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000119
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000120
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000121
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000122
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000123
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000124
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000125
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000126
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000127
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000128
+        ComponentType: ButtonComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000129
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000130
+        ComponentType: ButtonComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000131
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000132
+        ComponentType: ButtonComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000133
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000134
+        ComponentType: ButtonComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000135
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000136
+        ComponentType: ButtonComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000137
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000138
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000139
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000140
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000141
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000142
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000143
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000144
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000145
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000146
+        ComponentType: LabelComponent
+      Space: Screen
+      CanvasDrawLayer: UI
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+    RtsHud:
+      LastCommandVisibility: ''
+      IsActive: true
+- Version: 1
+  Name: Hud_CrystalPanel
+  Id: b1000000-0000-4000-8000-000000000101
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 20
+      Y: 16
+      XOffset: 20
+      YOffset: 16
+      SizeX: 300
+      SizeY: 96
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 20
+        Y: 16
+      LocalPosition:
+        X: 20
+        Y: 16
+      Size:
+        X: 300
+        Y: 96
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_panel_resource
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000101
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CrystalIcon
+  Id: b1000000-0000-4000-8000-000000000102
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 42
+      Y: 42
+      XOffset: 42
+      YOffset: 42
+      SizeX: 44
+      SizeY: 44
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 42
+        Y: 42
+      LocalPosition:
+        X: 42
+        Y: 42
+      Size:
+        X: 44
+        Y: 44
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000102
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CrystalTitle
+  Id: b1000000-0000-4000-8000-000000000103
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 100
+      Y: 26
+      XOffset: 100
+      YOffset: 26
+      SizeX: 196
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 100
+        Y: 26
+      LocalPosition:
+        X: 100
+        Y: 26
+      Size:
+        X: 196
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: CRYSTALS
+      TextSize: 44
+      TextColor:
+        X: 0.66
+        Y: 0.73
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CrystalCount
+  Id: b1000000-0000-4000-8000-000000000104
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 100
+      Y: 44
+      XOffset: 100
+      YOffset: 44
+      SizeX: 196
+      SizeY: 44
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 100
+        Y: 44
+      LocalPosition:
+        X: 100
+        Y: 44
+      Size:
+        X: 196
+        Y: 44
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 150
+      TextSize: 100
+      TextColor:
+        X: 0.98
+        Y: 0.8
+        Z: 0.42
+      FontAssetPath: Kenney Blocks
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_WavePanel
+  Id: b1000000-0000-4000-8000-000000000105
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 432
+      Y: 16
+      XOffset: 432
+      YOffset: 16
+      SizeX: 440
+      SizeY: 96
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 432
+        Y: 16
+      LocalPosition:
+        X: 432
+        Y: 16
+      Size:
+        X: 440
+        Y: 96
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_panel_wave
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000105
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_WaveTitle
+  Id: b1000000-0000-4000-8000-000000000106
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 456
+      Y: 26
+      XOffset: 456
+      YOffset: 26
+      SizeX: 392
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 456
+        Y: 26
+      LocalPosition:
+        X: 456
+        Y: 26
+      Size:
+        X: 392
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: NEXT WAVE
+      TextSize: 44
+      TextColor:
+        X: 0.66
+        Y: 0.73
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_WaveTimer
+  Id: b1000000-0000-4000-8000-000000000107
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 456
+      Y: 44
+      XOffset: 456
+      YOffset: 44
+      SizeX: 392
+      SizeY: 44
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 456
+        Y: 44
+      LocalPosition:
+        X: 456
+        Y: 44
+      Size:
+        X: 392
+        Y: 44
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 25s
+      TextSize: 96
+      TextColor:
+        X: 0.43
+        Y: 0.89
+        Z: 0.84
+      FontAssetPath: Kenney Blocks
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_MinimapHeader
+  Id: b1000000-0000-4000-8000-000000000108
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1026
+      Y: 18
+      XOffset: 1026
+      YOffset: 18
+      SizeX: 228
+      SizeY: 40
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1026
+        Y: 18
+      LocalPosition:
+        X: 1026
+        Y: 18
+      Size:
+        X: 228
+        Y: 40
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_minimap_header
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000108
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_Title
+  Id: b1000000-0000-4000-8000-000000000109
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1044
+      Y: 28
+      XOffset: 1044
+      YOffset: 28
+      SizeX: 192
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1044
+        Y: 28
+      LocalPosition:
+        X: 1044
+        Y: 28
+      Size:
+        X: 192
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: SKIRMISH
+      TextSize: 58
+      TextColor:
+        X: 0.98
+        Y: 0.8
+        Z: 0.42
+      FontAssetPath: Kenney Blocks
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_MinimapFooter
+  Id: b1000000-0000-4000-8000-000000000110
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1026
+      Y: 216
+      XOffset: 1026
+      YOffset: 216
+      SizeX: 228
+      SizeY: 28
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1026
+        Y: 216
+      LocalPosition:
+        X: 1026
+        Y: 216
+      Size:
+        X: 228
+        Y: 28
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_minimap_footer
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000110
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_MinimapHint
+  Id: b1000000-0000-4000-8000-000000000111
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1044
+      Y: 223
+      XOffset: 1044
+      YOffset: 223
+      SizeX: 200
+      SizeY: 14
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1044
+        Y: 223
+      LocalPosition:
+        X: 1044
+        Y: 223
+      Size:
+        X: 200
+        Y: 14
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Click map to pan
+      TextSize: 38
+      TextColor:
+        X: 0.66
+        Y: 0.73
+        Z: 0.85
+      FontAssetPath: Kenney Future Narrow
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionPanel
+  Id: b1000000-0000-4000-8000-000000000112
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 20
+      Y: 556
+      XOffset: 20
+      YOffset: 556
+      SizeX: 424
+      SizeY: 140
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 20
+        Y: 556
+      LocalPosition:
+        X: 20
+        Y: 556
+      Size:
+        X: 424
+        Y: 140
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_panel_selection
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000112
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionHeader
+  Id: b1000000-0000-4000-8000-000000000113
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 44
+      Y: 568
+      XOffset: 44
+      YOffset: 568
+      SizeX: 200
+      SizeY: 14
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 44
+        Y: 568
+      LocalPosition:
+        X: 44
+        Y: 568
+      Size:
+        X: 200
+        Y: 14
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: SELECTED
+      TextSize: 40
+      TextColor:
+        X: 0.66
+        Y: 0.73
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionIcon0
+  Id: b1000000-0000-4000-8000-000000000114
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 44
+      Y: 590
+      XOffset: 44
+      YOffset: 590
+      SizeX: 42
+      SizeY: 42
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 44
+        Y: 590
+      LocalPosition:
+        X: 44
+        Y: 590
+      Size:
+        X: 42
+        Y: 42
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000114
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionIcon1
+  Id: b1000000-0000-4000-8000-000000000115
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 92
+      Y: 590
+      XOffset: 92
+      YOffset: 590
+      SizeX: 42
+      SizeY: 42
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 92
+        Y: 590
+      LocalPosition:
+        X: 92
+        Y: 590
+      Size:
+        X: 42
+        Y: 42
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000115
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionIcon2
+  Id: b1000000-0000-4000-8000-000000000116
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 140
+      Y: 590
+      XOffset: 140
+      YOffset: 590
+      SizeX: 42
+      SizeY: 42
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 140
+        Y: 590
+      LocalPosition:
+        X: 140
+        Y: 590
+      Size:
+        X: 42
+        Y: 42
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000116
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionIcon3
+  Id: b1000000-0000-4000-8000-000000000117
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 188
+      Y: 590
+      XOffset: 188
+      YOffset: 590
+      SizeX: 42
+      SizeY: 42
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 188
+        Y: 590
+      LocalPosition:
+        X: 188
+        Y: 590
+      Size:
+        X: 42
+        Y: 42
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000117
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionName
+  Id: b1000000-0000-4000-8000-000000000118
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 242
+      Y: 580
+      XOffset: 242
+      YOffset: 580
+      SizeX: 178
+      SizeY: 20
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 242
+        Y: 580
+      LocalPosition:
+        X: 242
+        Y: 580
+      Size:
+        X: 178
+        Y: 20
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: Selection
+      TextSize: 56
+      TextColor:
+        X: 0.95
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionHp
+  Id: b1000000-0000-4000-8000-000000000119
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 242
+      Y: 602
+      XOffset: 242
+      YOffset: 602
+      SizeX: 178
+      SizeY: 16
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 242
+        Y: 602
+      LocalPosition:
+        X: 242
+        Y: 602
+      Size:
+        X: 178
+        Y: 16
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: HP 0/0
+      TextSize: 44
+      TextColor:
+        X: 0.41
+        Y: 0.85
+        Z: 0.52
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionCount
+  Id: b1000000-0000-4000-8000-000000000120
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 242
+      Y: 624
+      XOffset: 242
+      YOffset: 624
+      SizeX: 178
+      SizeY: 14
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 242
+        Y: 624
+      LocalPosition:
+        X: 242
+        Y: 624
+      Size:
+        X: 178
+        Y: 14
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: 0 selected
+      TextSize: 40
+      TextColor:
+        X: 0.66
+        Y: 0.73
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionHpBg
+  Id: b1000000-0000-4000-8000-000000000121
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 44
+      Y: 652
+      XOffset: 44
+      YOffset: 652
+      SizeX: 376
+      SizeY: 14
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 44
+        Y: 652
+      LocalPosition:
+        X: 44
+        Y: 652
+      Size:
+        X: 376
+        Y: 14
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_dim
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000121
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_SelectionHpFill
+  Id: b1000000-0000-4000-8000-000000000122
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 44
+      Y: 652
+      XOffset: 44
+      YOffset: 652
+      SizeX: 376
+      SizeY: 14
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 44
+        Y: 652
+      LocalPosition:
+        X: 44
+        Y: 652
+      Size:
+        X: 376
+        Y: 14
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_white
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 104
+        Y: 216
+        Z: 132
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000122
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_ControlsPanel
+  Id: b1000000-0000-4000-8000-000000000123
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 458
+      Y: 604
+      XOffset: 458
+      YOffset: 604
+      SizeX: 352
+      SizeY: 92
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 458
+        Y: 604
+      LocalPosition:
+        X: 458
+        Y: 604
+      Size:
+        X: 352
+        Y: 92
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_panel_legend
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000123
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_LegendTitle
+  Id: b1000000-0000-4000-8000-000000000124
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 482
+      Y: 614
+      XOffset: 482
+      YOffset: 614
+      SizeX: 200
+      SizeY: 12
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 482
+        Y: 614
+      LocalPosition:
+        X: 482
+        Y: 614
+      Size:
+        X: 200
+        Y: 12
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: CONTROLS
+      TextSize: 36
+      TextColor:
+        X: 0.66
+        Y: 0.73
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_Controls
+  Id: b1000000-0000-4000-8000-000000000125
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 482
+      Y: 632
+      XOffset: 482
+      YOffset: 632
+      SizeX: 304
+      SizeY: 56
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 482
+        Y: 632
+      LocalPosition:
+        X: 482
+        Y: 632
+      Size:
+        X: 304
+        Y: 56
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: >-
+        LMB Select / Drag | Shift Add
+
+        RMB Move / Harvest / Attack
+
+        S Stop | F1 Flow/A* | F2 Debug Overlay
+
+        Wheel/Q E Zoom | WASD Pan | R Restart
+      TextSize: 42
+      TextColor:
+        X: 0.8
+        Y: 0.85
+        Z: 0.93
+      FontAssetPath: Kenney Future Narrow
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CommandPanel
+  Id: b1000000-0000-4000-8000-000000000126
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 824
+      Y: 512
+      XOffset: 824
+      YOffset: 512
+      SizeX: 436
+      SizeY: 184
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 824
+        Y: 512
+      LocalPosition:
+        X: 824
+        Y: 512
+      Size:
+        X: 436
+        Y: 184
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_panel_command
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000126
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CommandTitle
+  Id: b1000000-0000-4000-8000-000000000127
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 848
+      Y: 526
+      XOffset: 848
+      YOffset: 526
+      SizeX: 300
+      SizeY: 14
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 848
+        Y: 526
+      LocalPosition:
+        X: 848
+        Y: 526
+      Size:
+        X: 300
+        Y: 14
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: COMMAND
+      TextSize: 42
+      TextColor:
+        X: 0.66
+        Y: 0.73
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdBuild
+  Id: b1000000-0000-4000-8000-000000000128
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 848
+      Y: 556
+      XOffset: 848
+      YOffset: 556
+      SizeX: 190
+      SizeY: 46
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 848
+        Y: 556
+      LocalPosition:
+        X: 848
+        Y: 556
+      Size:
+        X: 190
+        Y: 46
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_btn_build
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ButtonComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000128
+        ComponentType: SpriteComponent
+      BaseSprite: hud_btn_worker
+      HoverSprite: hud_btn_worker
+      HoverColor:
+        X: 1
+        Y: 1
+        Z: 1
+      ClickedSprite: hud_btn_worker
+      ClickedColor:
+        X: 1
+        Y: 1
+        Z: 1
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: b1000000-0000-4000-8000-000000000071
+        TargetComponentTypeName: OrderProcessor
+        MethodName: CommandBuildBarracks
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdBuildLabel
+  Id: b1000000-0000-4000-8000-000000000129
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 862
+      Y: 572
+      XOffset: 862
+      YOffset: 572
+      SizeX: 166
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 862
+        Y: 572
+      LocalPosition:
+        X: 862
+        Y: 572
+      Size:
+        X: 166
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: BUILD 120
+      TextSize: 50
+      TextColor:
+        X: 0.96
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdStop
+  Id: b1000000-0000-4000-8000-000000000130
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1050
+      Y: 556
+      XOffset: 1050
+      YOffset: 556
+      SizeX: 194
+      SizeY: 46
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1050
+        Y: 556
+      LocalPosition:
+        X: 1050
+        Y: 556
+      Size:
+        X: 194
+        Y: 46
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_btn_stop
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ButtonComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000130
+        ComponentType: SpriteComponent
+      BaseSprite: hud_btn_worker
+      HoverSprite: hud_btn_worker
+      HoverColor:
+        X: 1
+        Y: 1
+        Z: 1
+      ClickedSprite: hud_btn_worker
+      ClickedColor:
+        X: 1
+        Y: 1
+        Z: 1
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: b1000000-0000-4000-8000-000000000071
+        TargetComponentTypeName: OrderProcessor
+        MethodName: CommandStop
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdStopLabel
+  Id: b1000000-0000-4000-8000-000000000131
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1064
+      Y: 572
+      XOffset: 1064
+      YOffset: 572
+      SizeX: 170
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1064
+        Y: 572
+      LocalPosition:
+        X: 1064
+        Y: 572
+      Size:
+        X: 170
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: STOP [S]
+      TextSize: 50
+      TextColor:
+        X: 0.96
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdTrainWorker
+  Id: b1000000-0000-4000-8000-000000000132
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 848
+      Y: 612
+      XOffset: 848
+      YOffset: 612
+      SizeX: 126
+      SizeY: 46
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 848
+        Y: 612
+      LocalPosition:
+        X: 848
+        Y: 612
+      Size:
+        X: 126
+        Y: 46
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_btn_worker
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ButtonComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000132
+        ComponentType: SpriteComponent
+      BaseSprite: hud_btn_worker
+      HoverSprite: hud_btn_worker
+      HoverColor:
+        X: 1
+        Y: 1
+        Z: 1
+      ClickedSprite: hud_btn_worker
+      ClickedColor:
+        X: 1
+        Y: 1
+        Z: 1
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: b1000000-0000-4000-8000-000000000071
+        TargetComponentTypeName: OrderProcessor
+        MethodName: CommandTrainWorker
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdTrainWorkerLabel
+  Id: b1000000-0000-4000-8000-000000000133
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 862
+      Y: 628
+      XOffset: 862
+      YOffset: 628
+      SizeX: 102
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 862
+        Y: 628
+      LocalPosition:
+        X: 862
+        Y: 628
+      Size:
+        X: 102
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: WORKER 50
+      TextSize: 50
+      TextColor:
+        X: 0.96
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdTrainSoldier
+  Id: b1000000-0000-4000-8000-000000000134
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 982
+      Y: 612
+      XOffset: 982
+      YOffset: 612
+      SizeX: 126
+      SizeY: 46
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 982
+        Y: 612
+      LocalPosition:
+        X: 982
+        Y: 612
+      Size:
+        X: 126
+        Y: 46
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_btn_soldier
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ButtonComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000134
+        ComponentType: SpriteComponent
+      BaseSprite: hud_btn_worker
+      HoverSprite: hud_btn_worker
+      HoverColor:
+        X: 1
+        Y: 1
+        Z: 1
+      ClickedSprite: hud_btn_worker
+      ClickedColor:
+        X: 1
+        Y: 1
+        Z: 1
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: b1000000-0000-4000-8000-000000000071
+        TargetComponentTypeName: OrderProcessor
+        MethodName: CommandTrainSoldier
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdTrainSoldierLabel
+  Id: b1000000-0000-4000-8000-000000000135
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 996
+      Y: 628
+      XOffset: 996
+      YOffset: 628
+      SizeX: 102
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 996
+        Y: 628
+      LocalPosition:
+        X: 996
+        Y: 628
+      Size:
+        X: 102
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: SOLDIER 60
+      TextSize: 50
+      TextColor:
+        X: 0.96
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdTrainArcher
+  Id: b1000000-0000-4000-8000-000000000136
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1116
+      Y: 612
+      XOffset: 1116
+      YOffset: 612
+      SizeX: 128
+      SizeY: 46
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1116
+        Y: 612
+      LocalPosition:
+        X: 1116
+        Y: 612
+      Size:
+        X: 128
+        Y: 46
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_btn_archer
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ButtonComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000136
+        ComponentType: SpriteComponent
+      BaseSprite: hud_btn_worker
+      HoverSprite: hud_btn_worker
+      HoverColor:
+        X: 1
+        Y: 1
+        Z: 1
+      ClickedSprite: hud_btn_worker
+      ClickedColor:
+        X: 1
+        Y: 1
+        Z: 1
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: b1000000-0000-4000-8000-000000000071
+        TargetComponentTypeName: OrderProcessor
+        MethodName: CommandTrainArcher
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_CmdTrainArcherLabel
+  Id: b1000000-0000-4000-8000-000000000137
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1130
+      Y: 628
+      XOffset: 1130
+      YOffset: 628
+      SizeX: 104
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1130
+        Y: 628
+      LocalPosition:
+        X: 1130
+        Y: 628
+      Size:
+        X: 104
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ARCHER 70
+      TextSize: 50
+      TextColor:
+        X: 0.96
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_MessagePanel
+  Id: b1000000-0000-4000-8000-000000000138
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 340
+      Y: 126
+      XOffset: 340
+      YOffset: 126
+      SizeX: 600
+      SizeY: 52
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 340
+        Y: 126
+      LocalPosition:
+        X: 340
+        Y: 126
+      Size:
+        X: 600
+        Y: 52
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_panel_toast
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000138
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_Message
+  Id: b1000000-0000-4000-8000-000000000139
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 364
+      Y: 143
+      XOffset: 364
+      YOffset: 143
+      SizeX: 552
+      SizeY: 20
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 364
+        Y: 143
+      LocalPosition:
+        X: 364
+        Y: 143
+      Size:
+        X: 552
+        Y: 20
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: ''
+      TextSize: 52
+      TextColor:
+        X: 0.98
+        Y: 0.8
+        Z: 0.42
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_PlacementPanel
+  Id: b1000000-0000-4000-8000-000000000140
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 340
+      Y: 188
+      XOffset: 340
+      YOffset: 188
+      SizeX: 600
+      SizeY: 52
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 340
+        Y: 188
+      LocalPosition:
+        X: 340
+        Y: 188
+      Size:
+        X: 600
+        Y: 52
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_panel_placement
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000140
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_PlacementHint
+  Id: b1000000-0000-4000-8000-000000000141
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 364
+      Y: 205
+      XOffset: 364
+      YOffset: 205
+      SizeX: 552
+      SizeY: 20
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 364
+        Y: 205
+      LocalPosition:
+        X: 364
+        Y: 205
+      Size:
+        X: 552
+        Y: 20
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: ''
+      TextSize: 52
+      TextColor:
+        X: 0.43
+        Y: 0.89
+        Z: 0.84
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_EndDim
+  Id: b1000000-0000-4000-8000-000000000142
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 1280
+      SizeY: 720
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 1280
+        Y: 720
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_dim
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000142
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_EndPanel
+  Id: b1000000-0000-4000-8000-000000000143
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 380
+      Y: 262
+      XOffset: 380
+      YOffset: 262
+      SizeX: 520
+      SizeY: 190
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 380
+        Y: 262
+      LocalPosition:
+        X: 380
+        Y: 262
+      Size:
+        X: 520
+        Y: 190
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: hud_panel_end
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000143
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_EndTitle
+  Id: b1000000-0000-4000-8000-000000000144
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 428
+      Y: 286
+      XOffset: 428
+      YOffset: 286
+      SizeX: 424
+      SizeY: 52
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 428
+        Y: 286
+      LocalPosition:
+        X: 428
+        Y: 286
+      Size:
+        X: 424
+        Y: 52
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: VICTORY
+      TextSize: 192
+      TextColor:
+        X: 0.98
+        Y: 0.8
+        Z: 0.42
+      FontAssetPath: Kenney Blocks
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_EndSub
+  Id: b1000000-0000-4000-8000-000000000145
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 428
+      Y: 352
+      XOffset: 428
+      YOffset: 352
+      SizeX: 424
+      SizeY: 20
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 428
+        Y: 352
+      LocalPosition:
+        X: 428
+        Y: 352
+      Size:
+        X: 424
+        Y: 20
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: Enemy camp destroyed - the fords are yours.
+      TextSize: 56
+      TextColor:
+        X: 0.95
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Hud_EndHint
+  Id: b1000000-0000-4000-8000-000000000146
+  ParentId: b1000000-0000-4000-8000-000000000010
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 428
+      Y: 392
+      XOffset: 428
+      YOffset: 392
+      SizeX: 424
+      SizeY: 18
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 428
+        Y: 392
+      LocalPosition:
+        X: 428
+        Y: 392
+      Size:
+        X: 424
+        Y: 18
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: Press R to restart the skirmish
+      TextSize: 50
+      TextColor:
+        X: 0.98
+        Y: 0.8
+        Z: 0.42
+      FontAssetPath: Kenney Future
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapCanvas
+  Id: b1000000-0000-4000-8000-000000000020
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 192
+      SizeY: 144
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 192
+        Y: 144
+      Scale:
+        X: 1
+        Y: 1
+    UICanvasComponent:
+      isInitialized: true
+      ChildElements:
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000147
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000148
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000149
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000150
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000151
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000152
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000153
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000154
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000155
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000156
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000157
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000158
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000159
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000160
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000161
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000162
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000163
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000164
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000165
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000166
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000167
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000168
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000169
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000170
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000171
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000172
+        ComponentType: UIImageComponent
+      Space: World
+      CanvasDrawLayer: UI
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+    MinimapController:
+      MinimapScreenX: 1044
+      MinimapScreenY: 64
+      MinimapPixelWidth: 192
+      MinimapPixelHeight: 144
+      DotPoolSize: 24
+      ThumbnailWidth: 0
+      ThumbnailHeight: 0
+      VisibleDotCount: 0
+      IsActive: true
+- Version: 1
+  Name: MinimapBg
+  Id: b1000000-0000-4000-8000-000000000147
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1044
+      Y: 64
+      XOffset: 1044
+      YOffset: 64
+      SizeX: 192
+      SizeY: 144
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1044
+        Y: 64
+      LocalPosition:
+        X: 1044
+        Y: 64
+      Size:
+        X: 192
+        Y: 144
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_bg
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000147
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapCameraRect
+  Id: b1000000-0000-4000-8000-000000000148
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1090
+      Y: 88
+      XOffset: 1090
+      YOffset: 88
+      SizeX: 96
+      SizeY: 72
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1090
+        Y: 88
+      LocalPosition:
+        X: 1090
+        Y: 88
+      Size:
+        X: 96
+        Y: 72
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_frame
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000148
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot0
+  Id: b1000000-0000-4000-8000-000000000149
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1048
+      Y: 70
+      XOffset: 1048
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1048
+        Y: 70
+      LocalPosition:
+        X: 1048
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000149
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot1
+  Id: b1000000-0000-4000-8000-000000000150
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1050
+      Y: 70
+      XOffset: 1050
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1050
+        Y: 70
+      LocalPosition:
+        X: 1050
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000150
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot2
+  Id: b1000000-0000-4000-8000-000000000151
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1052
+      Y: 70
+      XOffset: 1052
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1052
+        Y: 70
+      LocalPosition:
+        X: 1052
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000151
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot3
+  Id: b1000000-0000-4000-8000-000000000152
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1054
+      Y: 70
+      XOffset: 1054
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1054
+        Y: 70
+      LocalPosition:
+        X: 1054
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000152
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot4
+  Id: b1000000-0000-4000-8000-000000000153
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1056
+      Y: 70
+      XOffset: 1056
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1056
+        Y: 70
+      LocalPosition:
+        X: 1056
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000153
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot5
+  Id: b1000000-0000-4000-8000-000000000154
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1058
+      Y: 70
+      XOffset: 1058
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1058
+        Y: 70
+      LocalPosition:
+        X: 1058
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000154
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot6
+  Id: b1000000-0000-4000-8000-000000000155
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1060
+      Y: 70
+      XOffset: 1060
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1060
+        Y: 70
+      LocalPosition:
+        X: 1060
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000155
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot7
+  Id: b1000000-0000-4000-8000-000000000156
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1062
+      Y: 70
+      XOffset: 1062
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1062
+        Y: 70
+      LocalPosition:
+        X: 1062
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000156
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot8
+  Id: b1000000-0000-4000-8000-000000000157
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1064
+      Y: 70
+      XOffset: 1064
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1064
+        Y: 70
+      LocalPosition:
+        X: 1064
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000157
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot9
+  Id: b1000000-0000-4000-8000-000000000158
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1066
+      Y: 70
+      XOffset: 1066
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1066
+        Y: 70
+      LocalPosition:
+        X: 1066
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000158
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot10
+  Id: b1000000-0000-4000-8000-000000000159
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1068
+      Y: 70
+      XOffset: 1068
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1068
+        Y: 70
+      LocalPosition:
+        X: 1068
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000159
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot11
+  Id: b1000000-0000-4000-8000-000000000160
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1070
+      Y: 70
+      XOffset: 1070
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1070
+        Y: 70
+      LocalPosition:
+        X: 1070
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000160
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot12
+  Id: b1000000-0000-4000-8000-000000000161
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1072
+      Y: 70
+      XOffset: 1072
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1072
+        Y: 70
+      LocalPosition:
+        X: 1072
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000161
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot13
+  Id: b1000000-0000-4000-8000-000000000162
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1074
+      Y: 70
+      XOffset: 1074
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1074
+        Y: 70
+      LocalPosition:
+        X: 1074
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000162
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot14
+  Id: b1000000-0000-4000-8000-000000000163
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1076
+      Y: 70
+      XOffset: 1076
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1076
+        Y: 70
+      LocalPosition:
+        X: 1076
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000163
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot15
+  Id: b1000000-0000-4000-8000-000000000164
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1078
+      Y: 70
+      XOffset: 1078
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1078
+        Y: 70
+      LocalPosition:
+        X: 1078
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000164
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot16
+  Id: b1000000-0000-4000-8000-000000000165
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1080
+      Y: 70
+      XOffset: 1080
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1080
+        Y: 70
+      LocalPosition:
+        X: 1080
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000165
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot17
+  Id: b1000000-0000-4000-8000-000000000166
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1082
+      Y: 70
+      XOffset: 1082
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1082
+        Y: 70
+      LocalPosition:
+        X: 1082
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000166
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot18
+  Id: b1000000-0000-4000-8000-000000000167
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1084
+      Y: 70
+      XOffset: 1084
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1084
+        Y: 70
+      LocalPosition:
+        X: 1084
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000167
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot19
+  Id: b1000000-0000-4000-8000-000000000168
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1086
+      Y: 70
+      XOffset: 1086
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1086
+        Y: 70
+      LocalPosition:
+        X: 1086
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000168
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot20
+  Id: b1000000-0000-4000-8000-000000000169
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1088
+      Y: 70
+      XOffset: 1088
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1088
+        Y: 70
+      LocalPosition:
+        X: 1088
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000169
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot21
+  Id: b1000000-0000-4000-8000-000000000170
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1090
+      Y: 70
+      XOffset: 1090
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1090
+        Y: 70
+      LocalPosition:
+        X: 1090
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000170
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot22
+  Id: b1000000-0000-4000-8000-000000000171
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1092
+      Y: 70
+      XOffset: 1092
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1092
+        Y: 70
+      LocalPosition:
+        X: 1092
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000171
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MinimapDot23
+  Id: b1000000-0000-4000-8000-000000000172
+  ParentId: b1000000-0000-4000-8000-000000000020
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1094
+      Y: 70
+      XOffset: 1094
+      YOffset: 70
+      SizeX: 6
+      SizeY: 6
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 1094
+        Y: 70
+      LocalPosition:
+        X: 1094
+        Y: 70
+      Size:
+        X: 6
+        Y: 6
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: minimap_dot
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000172
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Camera
+  Id: b1000000-0000-4000-8000-000000000033
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 320
+      Y: 576
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 320
+        Y: 576
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    GameCameraComponent:
+      IsPrimary: true
+      Zoom: 2
+      Rotation: 0
+      IgnoreRotation: true
+      FollowOffset:
+        X: 0
+        Y: 0
+      FollowSmoothing: 0
+      LimitEnabled: true
+      LimitLeft: 0
+      LimitTop: 0
+      LimitRight: 1024
+      LimitBottom: 768
+      LimitSmoothed: true
+      DeadZone: 0
+      Offset:
+        X: 0
+        Y: 0
+      SnapToPixels: true
+      BackgroundColor:
+        X: 0.05
+        Y: 0.07
+        Z: 0.1
+        W: 1
+    AudioListenerComponent: {}
+    CameraRig:
+      PanSpeed: 220
+      EdgeScrollMargin: 8
+      EdgeScrollSpeed: 260
+      ZoomStep: 0.12
+      MinZoom: 1
+      MaxZoom: 3
+      EdgeScrollEnabled: true
+      PanFrames: 0
+      IsActive: true
+- Version: 1
+  Name: SfxSelect
+  Id: ac894782-a902-5764-bfe7-6e0d67307e45
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_select
+      Volume: 0.45
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxDenied
+  Id: 3f15049d-4e09-558e-a6e1-861b3ad35bd8
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_denied
+      Volume: 0.45
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxHarvest
+  Id: 6f8e58d0-595f-5c53-9876-96855e47f11a
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_harvest
+      Volume: 0.35
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxDeposit
+  Id: 7dd94592-f025-5058-9801-d4932744b3cc
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_deposit
+      Volume: 0.45
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxBuild
+  Id: 1f213f2f-8006-5c47-95f5-c299ee21f6e2
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_build
+      Volume: 0.4
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxBuildComplete
+  Id: 5e0c06a5-5b76-5fe4-85c7-039c847197ad
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_buildcomplete
+      Volume: 0.55
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxTrain
+  Id: 25dd50e0-0dd0-5425-b601-bbe20898294d
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_train
+      Volume: 0.45
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxPlace
+  Id: c3a61d5f-4650-5640-a3da-c8f22dba1236
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_place
+      Volume: 0.45
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxHit
+  Id: 1c8088f4-d85e-578d-b8a9-4d676ca91980
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_hit
+      Volume: 0.4
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxDeath
+  Id: 152bd244-dd71-5881-b497-b5676fa91e97
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_death
+      Volume: 0.45
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxWaveHorn
+  Id: 450ff684-49ab-571a-a836-e956b73d3867
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_wavehorn
+      Volume: 0.55
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: MusicLoop
+  Id: a2668271-9f6e-54dd-bc41-ae312a13fc37
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: music_loop
+      Volume: 0.26
+      Pitch: 0
+      IsLooping: true
+      PlayOnStart: true
+      SpatialEnabled: false
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: CommandCenter
+  Id: b1000000-0000-4000-8000-000000000040
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 160
+      Y: 640
+      XOffset: 0
+      YOffset: 0
+      SizeX: 64
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 160
+        Y: 640
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 64
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: buildings
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Buildings
+      RowName: CommandCenter
+      RowId: 00000000-0000-0000-0000-000000000000
+    AudioComponent:
+      SoundPath: sfx_buildcomplete
+      Volume: 0.4
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    Producer:
+      DatabaseName: Buildings
+      FallbackRowName: CommandCenter
+      IsConstructionSite: false
+      PlacementCellX: 8
+      PlacementCellY: 38
+      ConstructionCompletions: 0
+      IsActive: true
+- Version: 1
+  Name: Camp
+  Id: b1000000-0000-4000-8000-000000000041
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 832
+      Y: 128
+      XOffset: 0
+      YOffset: 0
+      SizeX: 64
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 832
+        Y: 128
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 64
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: buildings
+      SliceIndex: 2
+      Colour:
+        X: 255
+        Y: 204
+        Z: 194
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Buildings
+      RowName: Camp
+      RowId: 00000000-0000-0000-0000-000000000000
+    AudioComponent:
+      SoundPath: sfx_buildcomplete
+      Volume: 0.4
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    Producer:
+      DatabaseName: Buildings
+      FallbackRowName: Camp
+      IsConstructionSite: false
+      PlacementCellX: 50
+      PlacementCellY: 6
+      ConstructionCompletions: 0
+      IsActive: true
+- Version: 1
+  Name: EnemySpawn
+  Id: b1000000-0000-4000-8000-000000000042
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 872
+      Y: 200
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 872
+        Y: 200
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: CrystalNode1
+  Id: b1000000-0000-4000-8000-000000000050
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 248
+      Y: 632
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 248
+        Y: 632
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 6
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNodeRich
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNodeRich
+      IsActive: true
+- Version: 1
+  Name: CrystalNode2
+  Id: b1000000-0000-4000-8000-000000000051
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 344
+      Y: 584
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 344
+        Y: 584
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNode
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNode
+      IsActive: true
+- Version: 1
+  Name: CrystalNode3
+  Id: b1000000-0000-4000-8000-000000000052
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 104
+      Y: 456
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 104
+        Y: 456
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNode
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNode
+      IsActive: true
+- Version: 1
+  Name: CrystalNode4
+  Id: b1000000-0000-4000-8000-000000000053
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 408
+      Y: 664
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 408
+        Y: 664
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNode
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNode
+      IsActive: true
+- Version: 1
+  Name: CrystalNode5
+  Id: b1000000-0000-4000-8000-000000000054
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 440
+      Y: 216
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 440
+        Y: 216
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNode
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNode
+      IsActive: true
+- Version: 1
+  Name: CrystalNode6
+  Id: b1000000-0000-4000-8000-000000000055
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 616
+      Y: 168
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 616
+        Y: 168
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 6
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNodeRich
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNodeRich
+      IsActive: true
+- Version: 1
+  Name: CrystalNode7
+  Id: b1000000-0000-4000-8000-000000000056
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 568
+      Y: 568
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 568
+        Y: 568
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNode
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNode
+      IsActive: true
+- Version: 1
+  Name: CrystalNode8
+  Id: b1000000-0000-4000-8000-000000000057
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 728
+      Y: 408
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 728
+        Y: 408
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNode
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNode
+      IsActive: true
+- Version: 1
+  Name: Worker
+  Id: b1000000-0000-4000-8000-000000000030
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 232
+      Y: 680
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 232
+        Y: 680
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Units
+      RowName: Worker
+      RowId: 00000000-0000-0000-0000-000000000000
+    PathfinderComponent:
+      MoveSpeed: 68
+      MovementMode: Kinematic
+      AllowDiagonals: true
+      StoppingDistance: 2
+      PathSmoothing: true
+      AllowAgentOverlap: true
+      NavMapName: ''
+    FlowFieldComponent:
+      MoveSpeed: 68
+      StoppingDistance: 2
+      AllowDiagonals: true
+      FieldsShared: true
+      TargetCellX: 0
+      TargetCellY: 0
+      CurrentDirection:
+        X: 0
+        Y: 0
+    AgentAvoidanceComponent:
+      Radius: 4.5
+      Weight: 1
+    AudioComponent:
+      SoundPath: sfx_harvest
+      Volume: 0.35
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    UnitController:
+      DatabaseName: Units
+      FallbackRowName: Worker
+      AggroRadius: 42
+      HarvestRange: 28
+      DepositRange: 30
+      BuildRange: 26
+      AttackAnimationDuration: 0.16
+      AttackAnimationScaleX: 0.3
+      AttackAnimationScaleY: 0.18
+      IsActive: true
+- Version: 1
+  Name: Soldier
+  Id: b1000000-0000-4000-8000-000000000031
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 248
+      Y: 696
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 248
+        Y: 696
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Units
+      RowName: Soldier
+      RowId: 00000000-0000-0000-0000-000000000000
+    PathfinderComponent:
+      MoveSpeed: 58
+      MovementMode: Kinematic
+      AllowDiagonals: true
+      StoppingDistance: 2
+      PathSmoothing: true
+      AllowAgentOverlap: true
+      NavMapName: ''
+    FlowFieldComponent:
+      MoveSpeed: 58
+      StoppingDistance: 2
+      AllowDiagonals: true
+      FieldsShared: true
+      TargetCellX: 0
+      TargetCellY: 0
+      CurrentDirection:
+        X: 0
+        Y: 0
+    AgentAvoidanceComponent:
+      Radius: 4.5
+      Weight: 1
+    AudioComponent:
+      SoundPath: sfx_hit
+      Volume: 0.35
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    UnitController:
+      DatabaseName: Units
+      FallbackRowName: Soldier
+      AggroRadius: 42
+      HarvestRange: 28
+      DepositRange: 30
+      BuildRange: 26
+      AttackAnimationDuration: 0.16
+      AttackAnimationScaleX: 0.3
+      AttackAnimationScaleY: 0.18
+      IsActive: true
+- Version: 1
+  Name: Archer
+  Id: b1000000-0000-4000-8000-000000000032
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 216
+      Y: 696
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 216
+        Y: 696
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 2
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Units
+      RowName: Archer
+      RowId: 00000000-0000-0000-0000-000000000000
+    PathfinderComponent:
+      MoveSpeed: 55
+      MovementMode: Kinematic
+      AllowDiagonals: true
+      StoppingDistance: 2
+      PathSmoothing: true
+      AllowAgentOverlap: true
+      NavMapName: ''
+    FlowFieldComponent:
+      MoveSpeed: 55
+      StoppingDistance: 2
+      AllowDiagonals: true
+      FieldsShared: true
+      TargetCellX: 0
+      TargetCellY: 0
+      CurrentDirection:
+        X: 0
+        Y: 0
+    AgentAvoidanceComponent:
+      Radius: 4.5
+      Weight: 1
+    AudioComponent:
+      SoundPath: sfx_hit
+      Volume: 0.35
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    UnitController:
+      DatabaseName: Units
+      FallbackRowName: Archer
+      AggroRadius: 42
+      HarvestRange: 28
+      DepositRange: 30
+      BuildRange: 26
+      AttackAnimationDuration: 0.16
+      AttackAnimationScaleX: 0.3
+      AttackAnimationScaleY: 0.18
+      IsActive: true
+- Version: 1
+  Name: Selection
+  Id: b1000000-0000-4000-8000-000000000070
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    SelectionManager:
+      DragThresholdPixels: 6
+      ClickPickRadius: 14
+      IsActive: true
+- Version: 1
+  Name: Orders
+  Id: b1000000-0000-4000-8000-000000000071
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    OrderProcessor:
+      RestartSceneName: Skirmish
+      LastOrder: ''
+      OrdersIssued: 0
+      LastMoveUsedFlowField: 0
+      IsActive: true
+- Version: 1
+  Name: BuildPlacer
+  Id: b1000000-0000-4000-8000-000000000072
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    RtsBuildPlacer:
+      DatabaseName: Buildings
+      GhostEntityName: BuildGhost
+      IsPlacing: false
+      PlacementValid: false
+      BuildingRowName: ''
+      FootprintW: 0
+      FootprintH: 0
+      IsActive: true
+- Version: 1
+  Name: Waves
+  Id: b1000000-0000-4000-8000-000000000073
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 8
+      SizeY: 8
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 8
+        Y: 8
+      Scale:
+        X: 1
+        Y: 1
+    WaveDirector:
+      DatabaseName: Waves
+      SpawnSpread: 7
+      CurrentWaveIndex: -1
+      SpawnedCount: 0
+      ActiveEnemyCount: 0
+      FlowFieldOrderIssued: false
+      IsActive: true
+- Version: 1
+  Name: BuildGhost
+  Id: b1000000-0000-4000-8000-000000000060
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 48
+      SizeY: 48
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 48
+        Y: 48
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: buildings
+      SliceIndex: 3
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.6
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: WaterSparkle
+  Id: b1000000-0000-4000-8000-000000000061
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 1024
+      SizeY: 768
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 1024
+        Y: 768
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: water_overlay
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.5
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: water_sparkle
+      Color:
+        X: 0.8
+        Y: 0.95
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+- Version: 1
+  Name: FogOverlay
+  Id: b1000000-0000-4000-8000-000000000062
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 1024
+      SizeY: 768
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 1024
+        Y: 768
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: fx_white
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.9
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: fog_of_war
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+      Parameters: []
+    FogMaskFeed:
+      UpdateInterval: 0.25
+      OverlayStrength: 0.92
+      MaskWidth: 0
+      MaskHeight: 0
+      UpdateCount: 0
+      ExploredCellCount: 0
+      IsActive: true

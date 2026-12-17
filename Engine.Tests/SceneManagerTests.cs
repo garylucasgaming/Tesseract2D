@@ -92,6 +92,27 @@ public class SceneManagerTests
         Assert.Equal("Content/Assets/Scenes/Main.scene", manager.GetSourcePath("Main"));
     }
 
+    [Fact]
+    public void DeactivateAllAndLoadOrderHelpersCoverSceneSwitchNeeds()
+    {
+        var manager = NewManager();
+        var first = new GameScene();
+        var second = new GameScene();
+        manager.Register("First", first, 0);
+        manager.Register("Second", second, 1);
+        manager.Activate("First");
+        manager.Activate("Second");
+
+        Assert.Equal("First", manager.FindRegisteredName("first"));
+        Assert.Equal(2, manager.GetNextLoadOrder());
+
+        manager.DeactivateAll();
+
+        Assert.False(manager.IsActive("First"));
+        Assert.False(manager.IsActive("Second"));
+        Assert.Empty(manager.GetActiveScenes());
+    }
+
     private static SceneManager NewManager()
     {
         var context = new EngineContext { CurrentProjectRoot = Path.GetTempPath() };

@@ -114,6 +114,7 @@ namespace Engine.Core.Runtime
         /// <summary>Loads the sheet's texture through the ContentManager (asset key → Textures/...).</summary>
         public void LoadTexture(ContentManager content)
         {
+            ArgumentNullException.ThrowIfNull(content);
             var relativePath = AssetManager.GetContentRelativePath(TexturePath, AssetType.Texture);
             Texture = content.Load<Texture2D>(relativePath);
             (Columns, Rows) = ComputeGrid(CellWidth, CellHeight, Spacing, Margin, Texture.Width, Texture.Height);

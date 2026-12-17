@@ -1128,6 +1128,96 @@ public sealed class MapCommandsTests
     }
 
     [Fact]
+    public async Task MapRenameMovesTheOnDiskSidecarAndRewritesTheSceneReference()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, _, _) = CreateDispatcher(fixture);
+        var sceneDir = Path.Combine(fixture.RootPath, "Content", "Assets", "Scenes");
+        var sceneFile = Path.Combine(sceneDir, "Main.scene");
+
+        // The fixture saved the scene to disk, so both derived sidecars exist
+        // and the scene file references them (scratch paths only — never the
+        // real saved projects).
+        Assert.True(File.Exists(Path.Combine(sceneDir, "Main_TestMap.yaml")));
+        Assert.True(File.Exists(Path.Combine(sceneDir, "Main_Second.yaml")));
+        Assert.Contains("Main_Second.yaml", File.ReadAllText(sceneFile));
+
+        var renamed = await Dispatch(dispatcher, "map.rename", new { mapName = "Second", newName = "Caves" });
+
+        Assert.True(renamed.Success, renamed.Error);
+        Assert.True(File.Exists(Path.Combine(sceneDir, "Main_Caves.yaml")), "the renamed sidecar must be written under the new name");
+        Assert.False(File.Exists(Path.Combine(sceneDir, "Main_Second.yaml")), "the pre-rename sidecar must not be orphaned");
+        var sceneText = File.ReadAllText(sceneFile);
+        Assert.Contains("Main_Caves.yaml", sceneText);
+        Assert.DoesNotContain("Main_Second.yaml", sceneText);
+    }
+
+    [Fact]
+    public async Task MapRenameInsideCommandBatchDefersTheRetireUntilTheFlush()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, _, _) = CreateDispatcher(fixture);
+        var sceneDir = Path.Combine(fixture.RootPath, "Content", "Assets", "Scenes");
+        var oldPath = Path.Combine(sceneDir, "Main_Second.yaml");
+        var newPath = Path.Combine(sceneDir, "Main_Caves.yaml");
+        Assert.True(File.Exists(oldPath));
+
+        // Same scope command.batch opens: the sidecar save AND the retire
+        // defer to it, so inside the open batch neither has hit disk yet.
+        using (CommandBatchScope.Begin())
+        {
+            var renamed = await Dispatch(dispatcher, "map.rename", new { mapName = "Second", newName = "Caves" });
+            Assert.True(renamed.Success, renamed.Error);
+            Assert.True(File.Exists(oldPath), "inside an open batch the old sidecar must not be retired yet");
+            Assert.False(File.Exists(newPath), "inside an open batch the renamed sidecar must not be flushed yet");
+        }
+
+        // Scope closed: the flush wrote the renamed sidecar, THEN the retire
+        // removed the old one.
+        Assert.True(File.Exists(newPath), "the renamed sidecar must be flushed before the retire runs");
+        Assert.False(File.Exists(oldPath), "the old sidecar must be retired only after the flush");
+        var sceneText = File.ReadAllText(Path.Combine(sceneDir, "Main.scene"));
+        Assert.Contains("Main_Caves.yaml", sceneText);
+        Assert.DoesNotContain("Main_Second.yaml", sceneText);
+    }
+
+    [Fact]
+    public async Task MapRenameWithoutSceneFileOnDiskRetiresTheOldSidecarDirectly()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, _, _) = CreateDispatcher(fixture);
+        var sceneDir = Path.Combine(fixture.RootPath, "Content", "Assets", "Scenes");
+        File.Delete(Path.Combine(sceneDir, "Main.scene"));
+
+        var renamed = await Dispatch(dispatcher, "map.rename", new { mapName = "Second", newName = "Caves" });
+
+        Assert.True(renamed.Success, renamed.Error);
+        Assert.False(File.Exists(Path.Combine(sceneDir, "Main_Second.yaml")), "with no scene file to rewrite, the old sidecar is retired directly");
+        Assert.True(File.Exists(Path.Combine(sceneDir, "Main_Caves.yaml")));
+    }
+
+    [Fact]
+    public async Task MapRenameWithAmbiguousSceneReferenceKeepsTheOldSidecar()
+    {
+        using var fixture = new MapFixture();
+        var (dispatcher, _, _) = CreateDispatcher(fixture);
+        var sceneDir = Path.Combine(fixture.RootPath, "Content", "Assets", "Scenes");
+        var sceneFile = Path.Combine(sceneDir, "Main.scene");
+        // Duplicate the entry so the old file name is no longer exactly once.
+        File.WriteAllText(sceneFile, File.ReadAllText(sceneFile).Replace("Main_Second.yaml", "Main_Second.yaml\n- Main_Second.yaml"));
+
+        var renamed = await Dispatch(dispatcher, "map.rename", new { mapName = "Second", newName = "Caves" });
+
+        Assert.True(renamed.Success, renamed.Error);
+        Assert.True(File.Exists(Path.Combine(sceneDir, "Main_Second.yaml")), "the old sidecar must be kept when the reference rewrite is ambiguous");
+        Assert.True(File.Exists(Path.Combine(sceneDir, "Main_Caves.yaml")));
+        var sceneText = File.ReadAllText(sceneFile);
+        Assert.DoesNotContain("Main_Caves.yaml", sceneText);
+        Assert.Equal(2, sceneText.Split("Main_Second.yaml").Length - 1);
+        Assert.False(File.Exists(sceneFile + ".autosave.tmp"), "an ambiguous rewrite must not leave a temp file");
+    }
+
+    [Fact]
     public async Task MapResizeAppliesToNamedMapAndRejectsInvalidSizes()
     {
         using var fixture = new MapFixture();

@@ -1,0 +1,25 @@
+TopDownRpg template generated assets
+
+The files listed below are original works created for the Tesseract2D
+TopDownRpg template and are dedicated to the public domain under the
+Creative Commons Zero (CC0 1.0 Universal) Public Domain Dedication.
+
+Files:
+- Content/Assets/Textures/hero.png (8-frame 16x16 animation strip derived
+  from the Kenney Tiny Dungeon CC0 cell 88; down/up/left/right with 1px bob)
+- Content/Assets/Textures/ui_panel.png (original dark UI panel background)
+- Content/Assets/Textures/combat_fx.png (original 12-frame 32x32 combat FX
+  strip: player slash, enemy claw/bite and hit spark)
+- Content/Assets/Spritesheets/town_tiles.sprsheet
+- Content/Assets/Spritesheets/dungeon_tiles.sprsheet
+- Content/Assets/Spritesheets/hero.sprsheet
+- Content/Assets/Spritesheets/combat_fx.sprsheet
+- Content/Assets/AnimTrees/hero.animtree
+
+CC0 1.0 Universal summary:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these works. You can copy, modify, distribute
+and perform the works, even for commercial purposes, all without asking
+permission.

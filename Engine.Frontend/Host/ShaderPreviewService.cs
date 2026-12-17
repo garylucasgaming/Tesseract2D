@@ -85,13 +85,38 @@ public sealed class ShaderPreviewService : IDisposable
         ShaderPreviewCompiledRenderRequest Request,
         TaskCompletionSource<ShaderPreviewRenderDto> Completion);
 
-    private readonly record struct ScreenshotJob(
-        TaskCompletionSource<ViewportScreenshotDto> Completion);
+    /// <summary>
+    /// One queued scene-view capture. <c>WaitForFirstFrame</c> parks the job
+    /// (see <see cref="TryDrainScreenshotJobs"/>) until a frame drawn in play
+    /// mode releases it, so the capture shows the first playing frame instead
+    /// of the last editor frame still on the backbuffer. <c>FirstFrameTimeoutTick</c>
+    /// stamps the caller's bounded-wait deadline (<see cref="Environment.TickCount64"/>
+    /// based) so a parked job whose caller has timed out is swept instead of
+    /// leaking; <see cref="long.MaxValue"/> (the default) never expires.
+    /// </summary>
+    internal readonly record struct ScreenshotJob(
+        TaskCompletionSource<ViewportScreenshotDto> Completion,
+        bool WaitForFirstFrame = false,
+        long FirstFrameTimeoutTick = long.MaxValue);
+
+    private const string FirstFrameTimeoutIssue = "first-frame-timeout";
+
+    private static ViewportScreenshotDto FirstFrameTimeout()
+        => new(0, 0, Array.Empty<byte>(), FirstFrameTimeoutIssue);
 
     private readonly EditorSceneSession _session;
     private readonly ConcurrentQueue<RenderJob> _queue = new();
     private readonly ConcurrentQueue<CompiledRenderJob> _compiledQueue = new();
     private readonly ConcurrentQueue<ScreenshotJob> _screenshotQueue = new();
+
+    // Screenshot jobs parked until a frame is drawn in play mode (viewport
+    // screenshot waitForFirstFrame). The GL-owner thread drains, sweeps and
+    // parks them inside PumpScreenshotCapture, but Dispose may sweep abandoned
+    // jobs from a teardown thread, so every access takes
+    // _heldFirstFrameJobsGate. Command threads only enqueue into
+    // _screenshotQueue, which stays lock-free.
+    private readonly List<ScreenshotJob> _heldFirstFrameJobs = new();
+    private readonly object _heldFirstFrameJobsGate = new();
     private readonly Dictionary<string, Texture2D> _inputTextures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<string> _inputTextureOrder = new();
 
@@ -601,21 +626,31 @@ public sealed class ShaderPreviewService : IDisposable
     /// bounded-wait contract as <see cref="Render"/>: a stopped viewport
     /// cannot hang a command thread forever.
     /// </summary>
-    public ViewportScreenshotDto CaptureSceneView()
-        => CaptureSceneView(TimeSpan.FromSeconds(15));
+    public ViewportScreenshotDto CaptureSceneView(bool waitForFirstFrame = false)
+        => CaptureSceneView(TimeSpan.FromSeconds(15), waitForFirstFrame);
 
-    /// <summary>Test/internal overload with an explicit wait bound.</summary>
-    internal ViewportScreenshotDto CaptureSceneView(TimeSpan wait)
+    /// <summary>
+    /// Test/internal overload with an explicit wait bound. With
+    /// <paramref name="waitForFirstFrame"/> the job is held until the viewport
+    /// draws a frame in play mode; if that never happens within the bound the
+    /// wait expires with a dedicated <see cref="FirstFrameTimeoutIssue"/>
+    /// issue — either here or, later, when the pump sweeps the parked job.
+    /// </summary>
+    internal ViewportScreenshotDto CaptureSceneView(TimeSpan wait, bool waitForFirstFrame = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var completion = new TaskCompletionSource<ViewportScreenshotDto>(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        _screenshotQueue.Enqueue(new ScreenshotJob(completion));
+        _screenshotQueue.Enqueue(new ScreenshotJob(
+            completion,
+            waitForFirstFrame,
+            Environment.TickCount64 + (long)wait.TotalMilliseconds));
 
         if (!completion.Task.Wait(wait))
         {
-            return new ViewportScreenshotDto(0, 0, Array.Empty<byte>(), "preview-timeout");
+            return new ViewportScreenshotDto(
+                0, 0, Array.Empty<byte>(), waitForFirstFrame ? FirstFrameTimeoutIssue : "preview-timeout");
         }
 
         return completion.Task.Result;
@@ -625,14 +660,96 @@ public sealed class ShaderPreviewService : IDisposable
     /// Drains pending screenshot jobs on the viewport thread. Must be called
     /// from <c>FrontendGame.Draw</c> after the scene render and before the
     /// frame is presented, so the readback sees the frame that was just drawn
-    /// instead of an undefined post-present buffer. No-op with an empty queue.
+    /// instead of an undefined post-present buffer. <paramref
+    /// name="playingFrame"/> is the caller's pre-render snapshot of whether
+    /// this frame was drawn with the session in play mode (the frame's
+    /// PlayModeActive flag): because it was taken before the render, a mode
+    /// flip landing mid-render can never make a playing capture pick up
+    /// editor content. No-op with nothing to do.
     /// </summary>
-    internal void PumpScreenshotCapture(GraphicsDevice device)
+    internal void PumpScreenshotCapture(GraphicsDevice device, bool playingFrame)
     {
-        while (_screenshotQueue.TryDequeue(out var job))
+        List<ScreenshotJob>? ready;
+        lock (_heldFirstFrameJobsGate)
         {
-            job.Completion.TrySetResult(CaptureBackBuffer(device));
+            if (!TryDrainScreenshotJobs(_screenshotQueue, _heldFirstFrameJobs, playingFrame, out ready))
+            {
+                return;
+            }
         }
+
+        // One readback serves every job released this frame: they all capture
+        // the same just-drawn frame.
+        var dto = CaptureBackBuffer(device);
+        foreach (var job in ready!)
+        {
+            job.Completion.TrySetResult(dto);
+        }
+    }
+
+    /// <summary>
+    /// Queue discipline behind <see cref="PumpScreenshotCapture"/>, split out
+    /// so tests can drive it without a GL device. Drains <paramref
+    /// name="queue"/> for one drawn frame; jobs flagged waitForFirstFrame park
+    /// in <paramref name="held"/> until a playing frame (<paramref
+    /// name="playingFrame"/>) releases them together with anything else queued
+    /// by then. Parked jobs whose caller's bounded wait has expired are swept:
+    /// completed with the timeout issue and dropped, so a timed-out caller
+    /// neither hangs nor leaks into <paramref name="held"/> while the session
+    /// sits in edit mode. Returns false (with <paramref name="ready"/> null)
+    /// when nothing is ready to capture this frame. In production both
+    /// collections are guarded by <see cref="_heldFirstFrameJobsGate"/>; tests
+    /// own their instances and need no lock.
+    /// </summary>
+    internal static bool TryDrainScreenshotJobs(
+        ConcurrentQueue<ScreenshotJob> queue,
+        List<ScreenshotJob> held,
+        bool playingFrame,
+        out List<ScreenshotJob>? ready)
+    {
+        ArgumentNullException.ThrowIfNull(queue);
+        ArgumentNullException.ThrowIfNull(held);
+
+        ready = null;
+
+        if (queue.IsEmpty && held.Count == 0)
+        {
+            // Steady state of the per-frame pump: nothing parked, nothing
+            // queued — return before allocating anything.
+            return false;
+        }
+
+        var now = Environment.TickCount64;
+        for (var i = held.Count - 1; i >= 0; i--)
+        {
+            if (held[i].FirstFrameTimeoutTick > now)
+            {
+                continue;
+            }
+
+            held[i].Completion.TrySetResult(FirstFrameTimeout());
+            held.RemoveAt(i);
+        }
+
+        if (playingFrame && held.Count > 0)
+        {
+            // The first frame drawn in play mode releases every parked job.
+            ready = new List<ScreenshotJob>(held);
+            held.Clear();
+        }
+
+        while (queue.TryDequeue(out var job))
+        {
+            if (job.WaitForFirstFrame && !playingFrame)
+            {
+                held.Add(job);
+                continue;
+            }
+
+            (ready ??= new List<ScreenshotJob>()).Add(job);
+        }
+
+        return ready is not null;
     }
 
     /// <summary>
@@ -672,12 +789,29 @@ public sealed class ShaderPreviewService : IDisposable
     /// <summary>
     /// GPU resources stay owned by the viewport device; they are released on
     /// the next pump after disposal (no-op when the viewport is already gone —
-    /// process teardown reclaims them). Disposal itself only flags the queue,
-    /// because GPU resources must never be touched off the viewport thread.
+    /// process teardown reclaims them). Disposal flags the queue and sweeps
+    /// any still-parked first-frame jobs, completing them with the timeout
+    /// issue so no caller is left waiting on a dead service.
     /// </summary>
     public void Dispose()
     {
         _disposed = true;
+
+        // Parked first-frame jobs must never hang their callers or outlive the
+        // service: complete them with the timeout issue and drop them. The
+        // gate serializes this against the viewport pump, which may still run
+        // once more after disposal to release GPU resources.
+        List<ScreenshotJob> abandoned;
+        lock (_heldFirstFrameJobsGate)
+        {
+            abandoned = new List<ScreenshotJob>(_heldFirstFrameJobs);
+            _heldFirstFrameJobs.Clear();
+        }
+
+        foreach (var job in abandoned)
+        {
+            job.Completion.TrySetResult(FirstFrameTimeout());
+        }
     }
 
     private void ReleaseGpuResources()

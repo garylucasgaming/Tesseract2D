@@ -1,0 +1,50 @@
+﻿{
+    "Version":  1,
+    "EngineVersion":  "1.0.0",
+    "ProjectName":  "Platformer",
+    "LastUsedScene":  "Level1",
+    "TargetPlatforms":  [
+                            "Desktop"
+                        ],
+    "AssetRegistry":  {
+
+                      },
+    "Rendering":  {
+                      "QualityTier":  "Medium",
+                      "GraphicsBackend":  "DesktopGL",
+                      "TargetWidth":  1280,
+                      "TargetHeight":  720,
+                      "LightmapFullResolution":  false
+                  },
+    "Editor":  {
+                   "GridSizeX":  1,
+                   "GridSizeY":  1,
+                   "ShowGrid":  true,
+                   "GizmoMode":  "Transform",
+                   "PanelState":  {
+
+                                  }
+               },
+    "RegisteredScenes":  [
+                             "Content/Assets/Scenes/Level1.scene",
+                             "Content/Assets/Scenes/Level2.scene",
+                             "Content/Assets/Scenes/Level3.scene"
+                         ],
+    "StartupScene":  "Content/Assets/Scenes/Level1.scene",
+    "AudioMixer":  "",
+    "AudioSoftwareMixing":  false,
+    "Content":  {
+                    "ContentRoot":  "Content",
+                    "AssetsRoot":  "Content/Assets",
+                    "ScriptSourceRoot":  "Content/Assets/Scripts",
+                    "ScriptOutputRoot":  "",
+                    "ScenesRoot":  "Content/Assets/Scenes",
+                    "DatabasesRoot":  "Content/Assets/Databases",
+                    "TargetPlatform":  "Desktop"
+                },
+    "Physics":  {
+                    "CategoryNames":  [
+
+                                      ]
+                }
+}

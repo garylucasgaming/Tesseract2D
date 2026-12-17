@@ -1,0 +1,20 @@
+Version: 1
+Name: units
+TexturePath: units
+CellWidth: 128
+CellHeight: 176
+Spacing: 0
+Margin: 0
+Slices:
+- Name: warden
+  Index: 0
+- Name: ranger
+  Index: 1
+- Name: pyromancer
+  Index: 2
+- Name: raider
+  Index: 3
+- Name: hexbow
+  Index: 4
+- Name: brute
+  Index: 5

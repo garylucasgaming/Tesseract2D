@@ -4,6 +4,7 @@ using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using nkast.Aether.Physics2D.Common;
 using nkast.Aether.Physics2D.Dynamics;
+using nkast.Aether.Physics2D.Dynamics.Contacts;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -58,6 +59,115 @@ namespace Engine.Core.ECS.Systems
             UpdatePolicy = SystemUpdatePolicy.TickUpdate;
             UsedInEditor = false;
             ContextScene = base.ContextScene;
+        }
+
+        // ------------------------------------------------------------------
+        // One-way (jump-through) platform filtering
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// The world instance the one-way PreSolve filter is currently hooked
+        /// into. A scene recreating its <see cref="PhysicsManager"/> gets a new
+        /// Aether World; the hook re-points on the first tick that sees the
+        /// change (the old World dies with its manager — leaving the delegate
+        /// subscribed there is harmless).
+        /// </summary>
+        private World? _oneWayHookedWorld;
+
+        /// <summary>
+        /// One-way platform alignment threshold (cosine): a contact resolves
+        /// only when its world normal is within 60° of the platform's
+        /// <see cref="OneWayPlatformComponent.PlatformNormal"/>. Below it,
+        /// underside and side contacts pass through.
+        /// </summary>
+        private const float OneWayAlignmentThreshold = 0.5f;
+
+        /// <summary>
+        /// Resolves the one-way flag for a fixture: fixture <c>Tag</c> holds
+        /// the owning <see cref="ColliderComponent"/> (set by
+        /// <c>ColliderComponent.Initialize</c>), whose GameObject may carry
+        /// <see cref="OneWayPlatformComponent"/>. Tilemap fixtures have no Tag
+        /// and never resolve one-way here.
+        /// </summary>
+        private static OneWayPlatformComponent? ResolveOneWayPlatform(Fixture? fixture)
+        {
+            if (fixture?.Tag is not ColliderComponent collider)
+                return null;
+
+            var owner = collider.gameObject;
+            if (owner == null)
+                return null;
+
+            return owner.GetComponent<OneWayPlatformComponent>();
+        }
+
+        /// <summary>
+        /// Per-contact pre-solve filter (called by Aether after the manifold is
+        /// updated for this step, before the solver runs): contacts against a
+        /// <see cref="OneWayPlatformComponent"/> entity resolve only when the
+        /// world normal — oriented platform → mover — aligns with the
+        /// platform's solid face. Runs every step, so a mover that passes
+        /// through and then falls back onto the marked face lands normally;
+        /// the disabled state does not stick.
+        /// </summary>
+        private void FilterOneWayContacts(Contact contact, ref nkast.Aether.Physics2D.Collision.Manifold oldManifold)
+        {
+            var platformA = ResolveOneWayPlatform(contact.FixtureA);
+            var platformB = ResolveOneWayPlatform(contact.FixtureB);
+            if (platformA == null && platformB == null)
+                return;
+
+            var platform = platformA ?? platformB!;
+            if (!platform.isEnabled)
+                return;
+
+            // Sensors never resolve anyway; disabling them would also suppress
+            // their trigger callbacks, so leave sensor contacts untouched.
+            if (contact.FixtureA.IsSensor || contact.FixtureB.IsSensor)
+                return;
+
+            var manifold = contact.Manifold;
+            if (!contact.IsTouching || manifold.PointCount == 0)
+                return;
+
+            // LocalNormal lives in fixtureA's body frame; rotate into world
+            // space (fixtures share their body's frame in this engine).
+            var bodyA = contact.FixtureA.Body;
+            float cos = MathF.Cos(bodyA.Rotation), sin = MathF.Sin(bodyA.Rotation);
+            var normal = new Vector2(
+                manifold.LocalNormal.X * cos - manifold.LocalNormal.Y * sin,
+                manifold.LocalNormal.X * sin + manifold.LocalNormal.Y * cos);
+
+            // The manifold normal points from fixtureA toward fixtureB. Orient
+            // it platform → mover so the alignment test is direction-stable.
+            if (platformA == null)
+                normal = -normal;
+
+            var solid = platform.PlatformNormal;
+            float lengthSq = solid.LengthSquared();
+            // A zeroed normal falls back to the default solid top (0, -1) —
+            // zero never means pass-through; drop-through is isEnabled.
+            solid = lengthSq < 1e-12f ? new Vector2(0f, -1f) : solid / MathF.Sqrt(lengthSq);
+
+            // Underside/side contacts don't align with the solid face.
+            if (Vector2.Dot(normal, solid) < OneWayAlignmentThreshold)
+                contact.Enabled = false;
+        }
+
+        /// <summary>
+        /// Hooks the one-way platform filter into the active Aether world
+        /// (once per world instance — see <see cref="_oneWayHookedWorld"/>).
+        /// </summary>
+        private void HookOneWayFilter(World world)
+        {
+            if (ReferenceEquals(_oneWayHookedWorld, world))
+                return;
+
+            if (_oneWayHookedWorld != null)
+                _oneWayHookedWorld.ContactManager.PreSolve -= FilterOneWayContacts;
+
+            world.ContactManager.PreSolve += FilterOneWayContacts;
+            _oneWayHookedWorld = world;
         }
 
         public void ResetPhysicsTransforms()
@@ -254,6 +364,13 @@ namespace Engine.Core.ECS.Systems
             }
 
             float ppm = PixelsPerMeter;
+
+            // One-way platform filtering lives inside the Aether world's
+            // PreSolve pass (runs after the manifold update, before solving —
+            // verified against Aether.Physics2D.MG 2.2.0: Contact.Enabled
+            // suppresses the step's solver pass and resets on the next
+            // touch transition, so the filter must re-evaluate every step).
+            HookOneWayFilter(physicsSpace);
 
             // BF28: drop pairs for entities that can no longer be reached
             // before the tick runs.

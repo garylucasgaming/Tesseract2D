@@ -1,0 +1,152 @@
+Version: 2
+Actions:
+- Name: MoveX
+  Type: Axis
+  Bindings:
+  - Device: Keyboard
+    Code: A
+    Sign: -1
+    Modifiers: []
+  - Device: Keyboard
+    Code: D
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Left
+    Sign: -1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Right
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Axis0
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadLeft
+    Sign: -1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadRight
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: MoveY
+  Type: Axis
+  Bindings:
+  - Device: Keyboard
+    Code: W
+    Sign: -1
+    Modifiers: []
+  - Device: Keyboard
+    Code: S
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Up
+    Sign: -1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Down
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Axis1
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadUp
+    Sign: -1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadDown
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Confirm
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Enter
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Space
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: A
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Attack
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: D1
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: A
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: X
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Wait
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: D2
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: S
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: B
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Cancel
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Escape
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Back
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Restart
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: R
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Y
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1

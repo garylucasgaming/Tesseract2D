@@ -1,0 +1,34 @@
+Doomlike template generated assets
+
+The files listed below are original works created for the Tesseract2D
+Doomlike template and are dedicated to the public domain under the
+Creative Commons Zero (CC0 1.0 Universal) Public Domain Dedication.
+
+Files:
+- Content/Assets/Textures/doom_walls.png (256x64, four 64x64 wall
+  material columns derived from Kenney Tiny Dungeon CC0 tiles: index 0
+  dark filler from tile_0037, index 1 brick from tile_0057, index 2
+  stone from tile_0040, index 3 metal hazard from tile_0032)
+- Content/Assets/Textures/doom_sprites.png (384x64, six 64x64 billboard
+  cells derived from Kenney Tiny Dungeon CC0 tiles: imp=tile_0110,
+  cultist=tile_0084, brute=tile_0108, medkit=tile_0115, ammo=tile_0101,
+  exit_switch=tile_0033)
+- Content/Assets/Spritesheets/doom_sprites.sprsheet
+- Content/Assets/Textures/doom_sprites.png slices 6 "fireball" and 7
+  "player_shot" (original 16x16 pixel energy bolts upscaled nearest 4x
+  to 64x64)
+- Content/Assets/Textures/ui_panel.png (original 32x32 dark slate
+  panel pattern)
+- Content/Assets/Textures/ui_accent.png (original 16x16 orange accent
+  strip)
+- Content/Assets/Textures/crosshair.png (original 40x40 crosshair)
+- Content/Assets/Textures/weapon_blaster.png (original 200x130
+  first-person blaster overlay pixel art)
+
+CC0 1.0 Universal summary:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright
+and related or neighboring rights to these works. You can copy, modify,
+distribute and perform the works, even for commercial purposes, all
+without asking permission.

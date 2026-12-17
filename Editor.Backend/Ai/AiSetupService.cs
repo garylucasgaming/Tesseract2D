@@ -316,7 +316,7 @@ public class AiSetupService
         {
             schema = ManifestSchema,
             generatedAt = DateTime.UtcNow.ToString("u"),
-            pipeName = AiCommandHost.DefaultPipeName,
+            pipeName = AiCommandHost.ResolvePipeName(),
             commandCount = commands.Count,
             commands,
         };
@@ -548,8 +548,9 @@ public class AiSetupService
         `files.createScript` (or `files_create_script`) so the runtime sees new types.
 
         ### Tilemaps & their database
-        Create the database and rows first: `database.create`, then `database.row.add` per row
-        (row mutations auto-save to the backing file). Wire it to the map with `t2d_dispatch`
+        Create the database and rows first with the curated tools: `database_create`, then
+        `database_row_add` / `database_row_set` per row (create and row mutations auto-save
+        to the backing file). Wire it to the map with `t2d_dispatch`
         commands `map.database.set` and `map.tileset.set` — use bare filenames, the runtime
         strips folder/extension and rebuilds `Textures/<name>` asset keys. Bind tile indexes
         with `map_tile_type_set`, then paint with `map_tile_value_set`: an empty painted cell
@@ -596,10 +597,11 @@ public class AiSetupService
         `map_resize`, `map_list`, `map_set_active`.
 
         ## Tile databases
-        `.database` via `database.create`; rows via `database.row.add` / `database.row.set`
-        / `database.row.remove` (auto-save on mutation); `database.save`; reads
-        `database.list` / `database.describe`. Dispatch-only — no curated tools. Bind to a
-        map with `map.database.set`; row fields must exist on the row's data-component type.
+        Curated: `database_list` / `database_get` (reads), `database_create`,
+        `database_row_add` / `database_row_set` / `database_row_remove` — create and every
+        row mutation auto-save the bound `.database` asset, so there is no `database_save`
+        tool. Bind to a map with `t2d_dispatch` `map.database.set`; row fields must exist
+        on the row's data-component type.
 
         ## Tile rulesets
         `.tilerules.yaml` via `map.ruleset.create` / `map.ruleset.save` plus family /

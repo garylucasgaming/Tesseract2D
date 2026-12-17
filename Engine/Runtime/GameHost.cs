@@ -290,6 +290,119 @@ namespace Engine.Core.Runtime
             SetHotReloadState(HotReloadState.UpToDate);
         }
 
+        /// <summary>
+        /// Switches play to another scene from the project manifest or scene
+        /// registry. The target is loaded fresh from disk (so collected coins,
+        /// win flags and physics state reset), all previously active scenes are
+        /// deactivated first, and the target becomes the primary active scene.
+        /// Returns false and logs instead of throwing when the scene cannot be
+        /// resolved or loaded, so a gameplay script request never kills a frame.
+        /// </summary>
+        public bool TrySwitchScene(string sceneName)
+        {
+            Initialize();
+
+            var requested = sceneName?.Trim();
+            if(string.IsNullOrWhiteSpace(requested))
+                return false;
+
+            var manifest = Context.CurrentProjectManifest;
+            var projectRoot = Context.CurrentProjectRoot;
+            if(manifest == null && !string.IsNullOrWhiteSpace(projectRoot))
+            {
+                var manifestPath = ProjectLayout.GetManifestPath(projectRoot);
+                if(File.Exists(manifestPath))
+                {
+                    try
+                    {
+                        manifest = ProjectManifestSerializer.Load(manifestPath);
+                        Context.CurrentProjectManifest = manifest;
+                    }
+                    catch
+                    {
+                        manifest = null;
+                    }
+                }
+            }
+
+            string? targetName = null;
+            string? targetPath = null;
+
+            if(manifest != null && !string.IsNullOrWhiteSpace(projectRoot))
+            {
+                var requestedKey = NormalizeSceneKey(requested);
+                var requestedStem = NormalizeSceneKey(Path.GetFileNameWithoutExtension(requested.Replace('\\', '/')));
+                foreach(var entry in BuildManifestSceneEntries(manifest, projectRoot))
+                {
+                    var entryStem = NormalizeSceneKey(Path.GetFileNameWithoutExtension(entry.RelativePath));
+                    if(string.Equals(entry.Name, requestedKey, StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(NormalizeSceneKey(entry.RelativePath), requestedKey, StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(entryStem, requestedStem, StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetName = entry.Name;
+                        targetPath = entry.FullPath;
+                        break;
+                    }
+                }
+            }
+
+            if(targetPath == null && Scenes.IsRegistered(requested))
+            {
+                targetName = Scenes.FindRegisteredName(requested);
+                targetPath = targetName == null ? null : Scenes.GetSourcePath(targetName);
+            }
+
+            if(targetPath == null && !string.IsNullOrWhiteSpace(projectRoot))
+            {
+                var candidate = Path.Combine(Context.ScenesPath, requested + ".scene");
+                if(File.Exists(candidate))
+                {
+                    targetName = Path.GetFileNameWithoutExtension(candidate);
+                    targetPath = candidate;
+                }
+            }
+
+            if(string.IsNullOrWhiteSpace(targetName) || string.IsNullOrWhiteSpace(targetPath) || !File.Exists(targetPath))
+            {
+                Log.Warning(
+                    $"[GameHost] Cannot switch scene: '{requested}' is not a registered or manifest scene.",
+                    source: "GameHost",
+                    category: "Scene");
+                return false;
+            }
+
+            var loadOrder = Scenes.IsRegistered(targetName)
+                ? Scenes.GetLoadOrder(targetName)
+                : Scenes.GetNextLoadOrder();
+            var database = Scenes.IsRegistered(targetName)
+                ? Scenes.GetDatabase(targetName)
+                : null;
+
+            Scenes.DeactivateAll();
+            if(Scenes.IsRegistered(targetName))
+                Scenes.Unload(targetName);
+            SweepUnreferencedAssets("scene.switch");
+
+            try
+            {
+                LoadScene(targetName, targetPath, database, loadOrder);
+                ActivateScene(targetName);
+                Log.Info(
+                    $"[GameHost] Switched scene to '{targetName}'.",
+                    source: "GameHost",
+                    category: "Scene");
+                return true;
+            }
+            catch(Exception exception)
+            {
+                Log.Error(
+                    $"[GameHost] Failed to switch scene to '{requested}': {exception.Message}",
+                    source: "GameHost",
+                    category: "Scene");
+                return false;
+            }
+        }
+
         public void DeactivateScene(string name)
         {
             Initialize();
@@ -504,6 +617,8 @@ namespace Engine.Core.Runtime
 
             foreach(var scene in activeScenes)
                 scene.Update(deltaTime, Context.PlayState);
+
+            ProcessSceneChangeRequests(activeScenes);
 
             if(profiling)
             {
@@ -769,6 +884,20 @@ namespace Engine.Core.Runtime
         private static string NormalizeSceneKey(string value)
         {
             return value.Replace('\\', '/').Trim().TrimStart('/');
+        }
+
+        private void ProcessSceneChangeRequests(IReadOnlyList<GameScene> updatedScenes)
+        {
+            string? requested = null;
+            foreach(var scene in updatedScenes)
+            {
+                var candidate = scene.ConsumeSceneChangeRequest();
+                if(requested == null && !string.IsNullOrWhiteSpace(candidate))
+                    requested = candidate;
+            }
+
+            if(requested != null)
+                TrySwitchScene(requested);
         }
 
         private void RefreshPrimaryScene()

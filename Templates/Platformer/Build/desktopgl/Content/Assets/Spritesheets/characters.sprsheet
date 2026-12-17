@@ -1,0 +1,20 @@
+﻿Version: 1
+Name: characters
+TexturePath: characters_packed
+CellWidth: 24
+CellHeight: 24
+Spacing: 0
+Margin: 0
+Slices:
+- Name: playerIdleA
+  Index: 0
+- Name: playerIdleB
+  Index: 1
+- Name: slimeA
+  Index: 11
+- Name: slimeB
+  Index: 12
+- Name: pickupA
+  Index: 13
+- Name: pickupB
+  Index: 14

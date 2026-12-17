@@ -1,0 +1,75 @@
+Version: 1
+ID: 7bdb8bfb-61ad-5520-8db2-948fc4896504
+DataType: RtsBuildingDataComponent
+Name: Buildings
+DataEntries:
+  CommandCenter:
+    DisplayName: CommandCenter
+    Faction: Blue
+    FootprintW: 4
+    FootprintH: 4
+    MaxHp: 1200
+    Cost: 0
+    BuildTime: 0
+    Produces:
+    - Worker
+    QueueDepth: 4
+    IsDeposit: true
+    IsVictoryTarget: false
+    IconSheet: buildings
+    IconSlice: 0
+    TintR: 1
+    TintG: 1
+    TintB: 1
+    SpriteSheet: buildings
+    SpriteSlice: 0
+    VisionRange: 7
+    Description: Trains Workers and accepts crystal deposits. Defeat if destroyed.
+    AssetID: dd928fe8-61d0-5368-8ef5-3fefed5441f3
+  Barracks:
+    DisplayName: Barracks
+    Faction: Blue
+    FootprintW: 3
+    FootprintH: 3
+    MaxHp: 600
+    Cost: 120
+    BuildTime: 6
+    Produces:
+    - Soldier
+    - Archer
+    QueueDepth: 4
+    IsDeposit: false
+    IsVictoryTarget: false
+    IconSheet: buildings
+    IconSlice: 1
+    TintR: 1
+    TintG: 1
+    TintB: 1
+    SpriteSheet: buildings
+    SpriteSlice: 1
+    VisionRange: 6
+    Description: Worker-built production building for Soldiers and Archers.
+    AssetID: 111ddfca-fa0d-5945-88c9-f3b045941886
+  Camp:
+    DisplayName: Camp
+    Faction: Red
+    FootprintW: 4
+    FootprintH: 4
+    MaxHp: 900
+    Cost: 0
+    BuildTime: 0
+    Produces: []
+    QueueDepth: 0
+    IsDeposit: false
+    IsVictoryTarget: true
+    IconSheet: buildings
+    IconSlice: 2
+    TintR: 1.0
+    TintG: 0.8
+    TintB: 0.76
+    SpriteSheet: buildings
+    SpriteSlice: 2
+    VisionRange: 7
+    Description: Enemy camp. Destroy it to win the skirmish.
+    AssetID: 5920c07d-3b1b-5354-8558-08d74a29764e
+Tags: []

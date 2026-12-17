@@ -279,12 +279,16 @@ internal sealed class MapToolService
 
         var map = scene.SceneMaps[index];
         var name = RequireUniqueName(scene, request.NewName, exclude: map);
+        var oldName = map.MapName;
         map.MapName = name;
         // Save-on-mutation: the renamed sidecar is written under the new
-        // <Scene>_<Map>.yaml name. The old sidecar is deliberately NOT deleted:
-        // the stale scene file still references it, so a crash-reload stays
-        // loadable with the pre-rename data until the next scene.save.
+        // <Scene>_<Map>.yaml name, then the orphaned pre-rename sidecar is
+        // retired (the stale scene file's TileMapFiles entry is rewritten and
+        // the old file deleted; the old file is kept instead when that rewrite
+        // is not provably safe — see RetireRenamedMapSidecar). Inside a
+        // command.batch both steps defer together, retire strictly after save.
         _sidecarSave.Save(map);
+        _sidecarSave.Retire(oldName, map);
         return List();
     }
 

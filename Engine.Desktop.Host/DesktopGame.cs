@@ -33,6 +33,15 @@ namespace Engine.Desktop.Host
         {
             _options = options ?? new DesktopLaunchOptions();
             _graphics = new GraphicsDeviceManager(this);
+            // Same opt-out as the editor host (FrontendGame PreparingDeviceSettings):
+            // MonoGame DesktopGL clears the back buffer on every mid-frame
+            // SetRenderTarget(null) while the usage is DiscardContents (the
+            // default) — the LightingSystem's composite unbind would erase the
+            // drawn frame and composite over black. Hosts clear at frame start,
+            // so nothing depends on the bind-time discard.
+            _graphics.PreparingDeviceSettings += (_, args) =>
+                args.GraphicsDeviceInformation.PresentationParameters.RenderTargetUsage =
+                    RenderTargetUsage.PreserveContents;
             Content.RootDirectory = "Content";
             IsMouseVisible = true;
             // Keep the letterbox observable: a resized window must letterbox, not stretch.

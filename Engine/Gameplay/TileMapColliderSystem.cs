@@ -29,10 +29,10 @@ namespace Engine.Core.Gameplay
     ///   journal) and patches only rects overlapping each dirty region;
     ///   a full-map flag or a first attach does a full rebuild.
     /// - Eligibility is re-checked every tick (map enabled + map collision
-    ///   enabled + Square projection), so toggles take effect without extra
-    ///   plumbing; non-Square projections are skipped (their cell→world layout
-    ///   is not axis-aligned — marching-squares/iso colliders are a post-beta
-    ///   backlog item per docs/TILEMAP_REFACTOR_PLAN.md).
+    ///   enabled + Square/Isometric projection), so toggles take effect without
+    ///   extra plumbing; DualGrid is still skipped (its display lattice is
+    ///   offset from the logical cells — the same reason NavigationGrid forces
+    ///   it to Square).
     /// - The bodies are raw Aether bodies, deliberately NOT GameObjects: they
     ///   are static, never rendered, and keeping them out of the entity list
     ///   avoids PhysicsSystem's per-entity init/sync machinery and runtime-
@@ -52,6 +52,12 @@ namespace Engine.Core.Gameplay
             // dictionary keys) and the fixture built from each rect.
             public readonly List<MapCellRect> Rects = new();
             public readonly Dictionary<MapCellRect, Fixture> Fixtures = new();
+
+            // Isometric maps skip the greedy-rect merge (diamond footprints do
+            // not partition into disjoint axis-aligned rects): one diamond
+            // fixture per solid cell, keyed by cell for incremental patching.
+            public bool IsIso;
+            public readonly Dictionary<MapCell, Fixture> IsoFixtures = new();
         }
 
         private readonly Dictionary<Map, MapColliderEntry> _entries = new();
@@ -94,7 +100,7 @@ namespace Engine.Core.Gameplay
                 var map = scene.SceneMaps[i];
                 var eligible = map.IsEnabled
                                && map.CollisionEnabled
-                               && map.GridType == MapGridType.Square;
+                               && map.GridType is MapGridType.Square or MapGridType.Isometric;
 
                 if(!eligible)
                 {
@@ -153,19 +159,34 @@ namespace Engine.Core.Gameplay
                 Body = world.CreateBody(new Vector2(map.Origin.X / ppm, map.Origin.Y / ppm)),
             };
             entry.Body.BodyType = BodyType.Static;
+            entry.IsIso = map.GridType == MapGridType.Isometric;
 
-            entry.Rects.AddRange(TileColliderMesh.BuildRects(
-                map.Width, map.Height, map.IsCellColliderSolid));
-            foreach(var rect in entry.Rects)
-                entry.Fixtures[rect] = CreateFixture(entry.Body, map, rect, ppm);
+            if(entry.IsIso)
+            {
+                for(var y = 0; y < map.Height; y++)
+                {
+                    for(var x = 0; x < map.Width; x++)
+                    {
+                        if(map.IsCellColliderSolid(x, y))
+                            entry.IsoFixtures[new MapCell(x, y)] = CreateIsoFixture(entry.Body, map, x, y, ppm);
+                    }
+                }
+            }
+            else
+            {
+                entry.Rects.AddRange(TileColliderMesh.BuildRects(
+                    map.Width, map.Height, map.IsCellColliderSolid));
+                foreach(var rect in entry.Rects)
+                    entry.Fixtures[rect] = CreateFixture(entry.Body, map, rect, ppm);
+            }
 
-            // One-shot attach diagnostics: a zero rect count means the map's
-            // tile data grid was empty at play start (collision gate passed but
-            // no cell carried hasCollider data) — the usual silent "no
-            // collisions" cause.
+            // One-shot attach diagnostics: a zero fixture count means the
+            // map's tile data grid was empty at play start (collision gate
+            // passed but no cell carried hasCollider data) — the usual silent
+            // "no collisions" cause.
             Log.Info(
-                $"[TileMapColliderSystem] Attached '{map.MapName}': {map.Width}x{map.Height} @ {(map.TileSize > 0 ? map.TileSize : 32)}px, " +
-                $"ppm {ppm}, rects {entry.Rects.Count}, fixtures {entry.Fixtures.Count}");
+                $"[TileMapColliderSystem] Attached '{map.MapName}': {map.Width}x{map.Height} @ {(map.TileSize > 0 ? map.TileSize : 32)}px " +
+                $"{(entry.IsIso ? "iso-diamond" : "square-rects")}, ppm {ppm}, rects {entry.Rects.Count}, fixtures {entry.Fixtures.Count + entry.IsoFixtures.Count}");
 
             _entries[map] = entry;
             return entry;
@@ -182,6 +203,12 @@ namespace Engine.Core.Gameplay
         {
             if(allDirty)
             {
+                if(entry.IsIso)
+                {
+                    RebuildIso(map, entry, ppm);
+                    return;
+                }
+
                 foreach(var fixture in entry.Fixtures.Values)
                     entry.Body.Remove(fixture);
                 entry.Fixtures.Clear();
@@ -191,6 +218,14 @@ namespace Engine.Core.Gameplay
                     map.Width, map.Height, map.IsCellColliderSolid));
                 foreach(var rect in entry.Rects)
                     entry.Fixtures[rect] = CreateFixture(entry.Body, map, rect, ppm);
+
+                return;
+            }
+
+            if(entry.IsIso)
+            {
+                foreach(var dirty in _dirtyBuffer)
+                    PatchIso(map, entry, ppm, dirty);
 
                 return;
             }
@@ -219,6 +254,97 @@ namespace Engine.Core.Gameplay
 
             entry.AttachedWorld.Remove(entry.Body);
             _entries.Remove(map);
+        }
+
+        /// <summary>
+        /// Full iso rebuild: drop every cell fixture and rebuild from the live
+        /// solid mask (GridType can flip between Square/Isometric at runtime —
+        /// the entry's mode tracks the map at attach time, and a grid-type
+        /// flip re-attaches from scratch anyway because eligibility drives
+        /// Detach; this path covers allDirty data edits on an iso map).
+        /// </summary>
+        private void RebuildIso(Map map, MapColliderEntry entry, float ppm)
+        {
+            foreach(var fixture in entry.IsoFixtures.Values)
+                entry.Body.Remove(fixture);
+            entry.IsoFixtures.Clear();
+
+            for(var y = 0; y < map.Height; y++)
+            {
+                for(var x = 0; x < map.Width; x++)
+                {
+                    if(map.IsCellColliderSolid(x, y))
+                        entry.IsoFixtures[new MapCell(x, y)] = CreateIsoFixture(entry.Body, map, x, y, ppm);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Incremental iso patch over one dirty cell region: cells that left
+        /// the solid mask lose their fixture, cells that joined gain one.
+        /// Untouched cells keep their fixture objects (same stability
+        /// contract as the Square rect path).
+        /// </summary>
+        private void PatchIso(Map map, MapColliderEntry entry, float ppm, MapCellRect dirty)
+        {
+            int minX = Math.Max(0, dirty.X);
+            int minY = Math.Max(0, dirty.Y);
+            int maxX = Math.Min(map.Width - 1, dirty.X + dirty.Width - 1);
+            int maxY = Math.Min(map.Height - 1, dirty.Y + dirty.Height - 1);
+
+            for(var y = minY; y <= maxY; y++)
+            {
+                for(var x = minX; x <= maxX; x++)
+                {
+                    var cell = new MapCell(x, y);
+                    if(map.IsCellColliderSolid(x, y))
+                    {
+                        if(!entry.IsoFixtures.ContainsKey(cell))
+                            entry.IsoFixtures[cell] = CreateIsoFixture(entry.Body, map, x, y, ppm);
+                    }
+                    else if(entry.IsoFixtures.Remove(cell, out var fixture))
+                    {
+                        entry.Body.Remove(fixture);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// One diamond footprint fixture for an isometric cell: the 2:1
+        /// diamond inscribed in the cell's render bounding box
+        /// (<see cref="MapGridMath.CellToWorld"/> top-left, <see cref="Map.TileSize"/>
+        /// wide/tall), in map-relative pixels divided by the scene's
+        /// pixels-per-meter (same conversion and ≤ 0 epsilon guard as
+        /// PhysicsSystem). Vertices are ordered so the shoelace sum is
+        /// positive (CCW in Aether's coordinate frame — custom polygons
+        /// supplied clockwise would invert the collision normals).
+        /// </summary>
+        private static Fixture CreateIsoFixture(Body body, Map map, int cellX, int cellY, float ppm)
+        {
+            float safePpm = ppm <= 0f ? 64f : ppm;
+            float tileSize = map.TileSize > 0 ? map.TileSize : 32;
+
+            var topLeft = MapGridMath.CellToWorld(MapGridType.Isometric, cellX, cellY, tileSize, tileSize);
+            float halfW = tileSize / 2f;
+            float halfH = tileSize / 2f;
+
+            // Diamond corners relative to the bounding-box top-left: top,
+            // right, bottom, left.
+            var vertices = new Vertices(4)
+            {
+                new Vector2(topLeft.X + halfW, topLeft.Y) / safePpm,
+                new Vector2(topLeft.X + halfW * 2f, topLeft.Y + halfH) / safePpm,
+                new Vector2(topLeft.X + halfW, topLeft.Y + halfH * 2f) / safePpm,
+                new Vector2(topLeft.X, topLeft.Y + halfH) / safePpm,
+            };
+
+            var fixture = body.CreateFixture(new PolygonShape(vertices, 1f));
+            // Match the default editor collider feel (ColliderComponent defaults).
+            fixture.CollisionCategories = Category.All;
+            fixture.CollidesWith = Category.All;
+            fixture.Friction = 0.2f;
+            return fixture;
         }
 
         /// <summary>

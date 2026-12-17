@@ -30,7 +30,7 @@ public sealed class ViewportScreenshotCommandsTests
     private static CommandCatalog CreateCatalog(ViewportScreenshotDto capture)
     {
         var catalog = new CommandCatalog();
-        ViewportScreenshotCommands.Register(catalog, () => capture);
+        ViewportScreenshotCommands.Register(catalog, _ => capture);
         return catalog;
     }
 
@@ -41,7 +41,7 @@ public sealed class ViewportScreenshotCommandsTests
     }
 
     [Fact]
-    public async Task Schema_DeclaresTheOptionalScaleAndThumbnailProperties()
+    public async Task Schema_DeclaresTheOptionalScaleThumbnailAndFirstFrameProperties()
     {
         var catalog = CreateCatalog(new ViewportScreenshotDto(64, 32, SolidPng(64, 32), null));
 
@@ -55,6 +55,9 @@ public sealed class ViewportScreenshotCommandsTests
 
         var includeThumbnail = schema.GetProperty("properties").GetProperty("includeThumbnail");
         Assert.Equal("boolean", includeThumbnail.GetProperty("type").GetString());
+
+        var waitForFirstFrame = schema.GetProperty("properties").GetProperty("waitForFirstFrame");
+        Assert.Equal("boolean", waitForFirstFrame.GetProperty("type").GetString());
     }
 
     [Fact]
@@ -129,7 +132,7 @@ public sealed class ViewportScreenshotCommandsTests
         var catalog = new CommandCatalog();
         ViewportScreenshotCommands.Register(
             catalog,
-            () =>
+            _ =>
             {
                 captureCalled = true;
                 return new ViewportScreenshotDto(64, 32, SolidPng(64, 32), null);
@@ -171,7 +174,61 @@ public sealed class ViewportScreenshotCommandsTests
     public void ParseInput_NonObjectInputKeepsDefaults()
     {
         Assert.Equal(
-            (ViewportScreenshotCommands.MaxScale, false, (string?)null),
+            (ViewportScreenshotCommands.MaxScale, false, false, (string?)null),
             ViewportScreenshotCommands.ParseInput(JsonSerializer.SerializeToElement(true)));
+    }
+
+    [Fact]
+    public void ParseInput_EmptyObjectKeepsDefaultsIncludingFirstFrameOff()
+    {
+        Assert.Equal(
+            (ViewportScreenshotCommands.MaxScale, false, false, (string?)null),
+            ViewportScreenshotCommands.ParseInput(JsonSerializer.SerializeToElement(new { })));
+    }
+
+    [Fact]
+    public void ParseInput_WaitForFirstFrameParsesThrough()
+    {
+        var (scale, includeThumbnail, waitForFirstFrame, issue) =
+            ViewportScreenshotCommands.ParseInput(JsonSerializer.SerializeToElement(new { waitForFirstFrame = true }));
+
+        Assert.Equal(ViewportScreenshotCommands.MaxScale, scale);
+        Assert.False(includeThumbnail);
+        Assert.True(waitForFirstFrame);
+        Assert.Null(issue);
+    }
+
+    [Fact]
+    public void Dispatch_WithWaitForFirstFrame_PassesTheFlagToTheCapture()
+    {
+        bool? received = null;
+        var catalog = new CommandCatalog();
+        ViewportScreenshotCommands.Register(catalog, waitForFirstFrame =>
+        {
+            received = waitForFirstFrame;
+            return new ViewportScreenshotDto(64, 32, SolidPng(64, 32), null);
+        });
+
+        var output = Dispatch(catalog, new { waitForFirstFrame = true });
+
+        Assert.True(output.GetProperty("ok").GetBoolean());
+        Assert.True(received);
+    }
+
+    [Fact]
+    public void Dispatch_WithoutOptions_CaptureSeesFirstFrameFlagOff()
+    {
+        bool? received = null;
+        var catalog = new CommandCatalog();
+        ViewportScreenshotCommands.Register(catalog, waitForFirstFrame =>
+        {
+            received = waitForFirstFrame;
+            return new ViewportScreenshotDto(64, 32, SolidPng(64, 32), null);
+        });
+
+        var output = Dispatch(catalog, new { });
+
+        Assert.True(output.GetProperty("ok").GetBoolean());
+        Assert.False(received);
     }
 }

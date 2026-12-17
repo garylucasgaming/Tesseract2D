@@ -1,0 +1,126 @@
+Version: 1
+ID: 825d0065-501c-5806-b639-e44a970df102
+DataType: TileDataComponent
+Name: TerrainTiles
+DataEntries:
+  grass_plain:
+    DisplayName: 'grass_plain'
+    TileSize: 96
+    TileType: 'Grass'
+    hasCollider: false
+    AssetID: fc08726f-fb0e-507e-b5d6-4490b2fc1e0e
+  grass_alt:
+    DisplayName: 'grass_alt'
+    TileSize: 96
+    TileType: 'Grass'
+    hasCollider: false
+    AssetID: 20907e1a-fd18-511e-a0d1-67be1020bb1a
+  grass_flower:
+    DisplayName: 'grass_flower'
+    TileSize: 96
+    TileType: 'Grass'
+    hasCollider: false
+    AssetID: b8270111-f33b-503c-941e-21427e064bbc
+  grass_tuft:
+    DisplayName: 'grass_tuft'
+    TileSize: 96
+    TileType: 'Grass'
+    hasCollider: false
+    AssetID: 25c1010c-578c-51da-bdc4-cb7ff9a830c2
+  grass_moss:
+    DisplayName: 'grass_moss'
+    TileSize: 96
+    TileType: 'Grass'
+    hasCollider: false
+    AssetID: 37f3a2be-82c8-5960-a71c-58566eafe2a6
+  path_a:
+    DisplayName: 'path_a'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: false
+    AssetID: 562ecccc-9d16-5f53-80ae-8ff4d4fd0e94
+  path_b:
+    DisplayName: 'path_b'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: false
+    AssetID: 7431b48c-3ebd-562e-9619-514632368993
+  path_c:
+    DisplayName: 'path_c'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: false
+    AssetID: c6956fd1-eb61-506a-a2f2-44b4f102852a
+  stone_a:
+    DisplayName: 'stone_a'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: false
+    AssetID: a308b074-130c-5b4e-b575-1b64069f37d8
+  stone_b:
+    DisplayName: 'stone_b'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: false
+    AssetID: 60430a87-f57f-58d5-8fba-8c19673077af
+  stone_rubble:
+    DisplayName: 'stone_rubble'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: true
+    AssetID: 07017130-8322-5f4a-8287-f1225fa7fa0a
+  water_a:
+    DisplayName: 'water_a'
+    TileSize: 96
+    TileType: 'Water'
+    hasCollider: true
+    AssetID: 81bf9607-0fbe-5f6b-a956-fd926e900304
+  water_b:
+    DisplayName: 'water_b'
+    TileSize: 96
+    TileType: 'Water'
+    hasCollider: true
+    AssetID: 79d44040-965d-51f3-a9bb-bc322ddf6614
+  water_deep:
+    DisplayName: 'water_deep'
+    TileSize: 96
+    TileType: 'Water'
+    hasCollider: true
+    AssetID: 5fbed9db-1840-5600-8dc4-3371ba9bd062
+  bridge_a:
+    DisplayName: 'bridge_a'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: false
+    AssetID: bab5d350-3d16-57ca-aabe-850270300f50
+  bridge_b:
+    DisplayName: 'bridge_b'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: false
+    AssetID: 6a60decb-087f-5caa-aff4-df9b00bd3752
+  thicket:
+    DisplayName: 'thicket'
+    TileSize: 96
+    TileType: 'Grass'
+    hasCollider: true
+    AssetID: 3db8ba8a-ba80-50f6-b17b-9f966e051a4a
+  cliffs:
+    DisplayName: 'cliffs'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: true
+    AssetID: e0168f4c-e1de-58ff-9144-11b7256d6618
+  dais:
+    DisplayName: 'dais'
+    TileSize: 96
+    TileType: 'Stone'
+    hasCollider: false
+    AssetID: 293eb432-4082-5224-b887-5641413f027f
+  sand_bank:
+    DisplayName: 'sand_bank'
+    TileSize: 96
+    TileType: 'Grass'
+    hasCollider: false
+    AssetID: 39bfbdc3-0dae-5f37-a27e-c0e46e7027c8
+Tags: []

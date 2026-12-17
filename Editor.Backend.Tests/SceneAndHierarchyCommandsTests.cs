@@ -74,10 +74,15 @@ public sealed class SceneAndHierarchyCommandsTests : IDisposable
             .Where(entry => !DispatcherCoreCommands.IsCoreCommandId(entry.GetProperty("id").GetString()!))
             .ToDictionary(entry => entry.GetProperty("id").GetString()!, StringComparer.Ordinal);
         Assert.Equal(
-            new[] { "hierarchy.refresh", "scene.activate", "scene.create", "scene.list", "scene.save", "selection.set" },
+            new[] { "hierarchy.refresh", "scene.activate", "scene.create", "scene.list", "scene.reload", "scene.save", "selection.set" },
             descriptions.Keys.OrderBy(id => id, StringComparer.Ordinal));
 
         AssertDescription(descriptions["scene.list"], Array.Empty<string>(), new[] { "scene:read" }, Array.Empty<string>());
+        AssertDescription(
+            descriptions["scene.reload"],
+            new[] { EditorEventTypes.ActiveSceneChanged, EditorEventTypes.SceneHierarchyChanged, EditorEventTypes.SelectionChanged },
+            new[] { "scene:write" },
+            Array.Empty<string>());
         AssertDescription(
             descriptions["scene.activate"],
             new[] { EditorEventTypes.ActiveSceneChanged, EditorEventTypes.SceneHierarchyChanged, EditorEventTypes.SelectionChanged },
@@ -138,6 +143,66 @@ public sealed class SceneAndHierarchyCommandsTests : IDisposable
             published.Select(e => e.Type));
         Assert.All(result.Events, e => Assert.Equal("scene.activate", e.Source));
         Assert.Equal(Level2Path, _session.GetHierarchy().ScenePath);
+        AssertStateClean();
+    }
+
+    [Fact]
+    public async Task SceneReloadRedispatchesActivateOnTheActiveSceneAndEmitsItsEvents()
+    {
+        var published = Subscribe();
+        await Dispatch("scene.activate", new { scenePath = Level2Path });
+        published.Clear();
+
+        var result = await Dispatch("scene.reload", new { });
+
+        Assert.True(result.Success);
+        Assert.Equal(Level2Path, result.Output.GetProperty("scenePath").GetString());
+        Assert.Equal(
+            new[] { EditorEventTypes.ActiveSceneChanged, EditorEventTypes.SceneHierarchyChanged, EditorEventTypes.SelectionChanged },
+            result.Events.Select(e => e.Type));
+        Assert.Equal(
+            new[] { EditorEventTypes.ActiveSceneChanged, EditorEventTypes.SceneHierarchyChanged, EditorEventTypes.SelectionChanged },
+            published.Select(e => e.Type));
+        Assert.All(result.Events, e => Assert.Equal("scene.reload", e.Source));
+        Assert.Equal(Level2Path, _session.GetHierarchy().ScenePath);
+        AssertStateClean();
+    }
+
+    [Fact]
+    public async Task SceneReloadWithoutActiveSceneFailsWithCommandFailed()
+    {
+        var settings = new UserSettingsService(Path.Combine(_root, "empty-settings.json"));
+        var dirtyState = new DirtyState(_eventBus);
+        var session = new EditorSceneSession(settings, inputSourceFactory: null, dirtyState);
+        var catalog = new CommandCatalog();
+        SceneCommands.Register(catalog, session);
+        var dispatcher = new CommandDispatcher(catalog, _eventBus, dirtyState, new UndoStack());
+        var published = Subscribe();
+
+        var result = await dispatcher.DispatchAsync(new CommandRequest("scene.reload", JsonSerializer.SerializeToElement(new { })));
+
+        Assert.False(result.Success);
+        Assert.Equal(CommandErrors.CommandFailed, result.Error);
+        Assert.Equal(new[] { EditorEventTypes.CommandFailed }, result.Events.Select(e => e.Type));
+        Assert.Equal(new[] { EditorEventTypes.CommandFailed }, published.Select(e => e.Type));
+    }
+
+    [Fact]
+    public async Task SceneReloadDiscardsUnsavedEditorState()
+    {
+        // In-memory-only mutation, never scene.save'd.
+        _session.AddEntity("Unsaved", null);
+        Assert.Contains("Unsaved", _session.GetHierarchy().Entities.Select(e => e.Name));
+        var published = Subscribe();
+
+        var result = await Dispatch("scene.reload", new { });
+
+        Assert.True(result.Success);
+        // The on-disk file (ARoot/AChild/BRoot from SaveTestScene) was reloaded,
+        // so the unsaved entity is gone.
+        var names = _session.GetHierarchy().Entities.Select(e => e.Name).ToArray();
+        Assert.DoesNotContain("Unsaved", names);
+        Assert.Equal(new[] { "ARoot", "AChild", "BRoot" }, names);
         AssertStateClean();
     }
 

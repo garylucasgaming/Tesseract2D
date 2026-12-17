@@ -1,0 +1,34 @@
+﻿Version: 1
+Name: tiles
+TexturePath: tilemap_packed
+CellWidth: 18
+CellHeight: 18
+Spacing: 0
+Margin: 0
+Slices:
+- Name: grassTopLeft
+  Index: 0
+- Name: grassTop
+  Index: 1
+- Name: grassTopRight
+  Index: 3
+- Name: dirt
+  Index: 41
+- Name: stone
+  Index: 81
+- Name: caveStone
+  Index: 101
+- Name: coin
+  Index: 28
+- Name: water
+  Index: 34
+- Name: spikes
+  Index: 105
+- Name: oneWayPlatform
+  Index: 110
+- Name: movingPlatform
+  Index: 113
+- Name: doorTop
+  Index: 130
+- Name: doorBottom
+  Index: 150

@@ -1,0 +1,37 @@
+Version: 1
+Name: terrain3d
+DatabaseName: ''
+Nodes:
+- Id: fbm1
+  Type: noise.fbm
+  X: 0
+  Y: 0
+  Inputs:
+  - Id: x
+    Name: x
+    Type: data:number
+    Required: false
+  - Id: y
+    Name: y
+    Type: data:number
+    Required: false
+  - Id: z
+    Name: z
+    Type: data:number
+    Required: false
+  Outputs:
+  - Id: value
+    Name: value
+    Type: data:number
+    Required: false
+  Properties:
+    type: perlin
+    seed: 1337
+    frequency: 0.055
+    octaves: 5
+    lacunarity: 2
+    gain: 0.5
+    weightedStrength: 0
+    normalized: true
+    amplitude: 1
+Edges: []

@@ -1,0 +1,32 @@
+Version: 1
+ID: 04c58826-3e88-5293-a9cb-4e43ac46e6db
+DataType: RtsResourceNodeDataComponent
+Name: Resources
+DataEntries:
+  CrystalNode:
+    DisplayName: CrystalNode
+    Amount: 220
+    HarvestRateMultiplier: 1.0
+    IconSheet: units
+    IconSlice: 5
+    TintR: 1
+    TintG: 1
+    TintB: 1
+    SpriteSheet: units
+    SpriteSlice: 5
+    Description: Standard crystal deposit. Depletes and clears its collider tile.
+    AssetID: 9ff1c986-1229-5e81-9bd4-606277cdfccf
+  CrystalNodeRich:
+    DisplayName: CrystalNodeRich
+    Amount: 420
+    HarvestRateMultiplier: 1.25
+    IconSheet: units
+    IconSlice: 6
+    TintR: 1
+    TintG: 1
+    TintB: 1
+    SpriteSheet: units
+    SpriteSlice: 6
+    Description: Rich crystal vein with a faster harvest multiplier.
+    AssetID: d2c77e7e-9008-5ee3-8254-df3250eab9da
+Tags: []

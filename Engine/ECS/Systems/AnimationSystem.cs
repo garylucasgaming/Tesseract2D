@@ -158,6 +158,13 @@ namespace Engine.Core.ECS.Systems
             if (entry.Sheet is not null && entry.SheetPath == path)
                 return true;
 
+            // Freshly swapped hosts can run an update tick before the first
+            // render pass wires the ContentManager (e.g. editor Stop reload with
+            // a stale play flag). Defer silently and retry next frame instead of
+            // calling LoadTexture(null), which threw NullReferenceException.
+            if (SheetResolver is null && _content is null)
+                return false;
+
             var sheet = SheetResolver?.Invoke(path) ?? LoadFromContent(path);
             if (sheet is null)
             {
@@ -173,11 +180,26 @@ namespace Engine.Core.ECS.Systems
 
         private Spritesheet? LoadFromContent(string path)
         {
+            if (_content is null)
+                return null;
+
             // The live scene context is authoritative: the static
             // EngineContext.Current is not synced by every host, so the
             // ContentManager-only fallback would look under the build output.
             var sheet = Spritesheet.TryLoad(_content, path, ContextScene?.Context);
-            sheet?.LoadTexture(_content);
+            if (sheet is null)
+                return null;
+
+            try
+            {
+                sheet.LoadTexture(_content);
+            }
+            catch (Exception exception)
+            {
+                Utilities.Log.Error($"[Animation] Sheet '{path}' texture failed to load: {exception.Message}");
+                return null;
+            }
+
             return sheet;
         }
 

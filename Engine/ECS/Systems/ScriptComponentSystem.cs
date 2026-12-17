@@ -38,7 +38,14 @@ namespace Engine.Core.ECS.Systems
         {
             PruneStalePairs(gameObjects);
 
+            // Snapshot the warm cache: a script may spawn (PrefabRuntime /
+            // GameScene.Spawn) or destroy entities during Update, which mutates
+            // the system caches through Entities.OnEntityCreated/OnEntityRemoved.
+            var snapshot = new List<GameObject>(gameObjects.Count);
             foreach(var gameObject in gameObjects)
+                snapshot.Add(gameObject);
+
+            foreach(var gameObject in snapshot)
             {
                 if(!TryGetCachedScript(gameObject, out var comp))
                     continue;

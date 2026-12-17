@@ -49,6 +49,9 @@ namespace Engine.Core.ECS.Managers
         public  TransformSystem transformSystem { get; private set; } = null!;
         public  InputActionSystem inputActionSystem { get; private set; } = null!;
         public  PlayerControllerSystem playerControllerSystem { get; private set; } = null!;
+
+        public InteractionSystem interactionSystem { get; private set; } = null!;
+
         public  CharacterControllerSystem characterControllerSystem { get; private set; } = null!;
         public  AudioSystem audioSystem { get; private set; } = null!;
         public  CameraSystem cameraSystem { get; private set; } = null!;
@@ -59,6 +62,22 @@ namespace Engine.Core.ECS.Managers
         // after SpriteRenderSystem (the render pass iterates registration order).
         public  LightingSystem lightingSystem { get; private set; } = null!;
 
+        // Doc 29 §3: the doom-like column caster. Registered after the lighting
+        // composite so its wall strips draw into the sprite session un-multiplied
+        // (distance shading is its own); the render pass skips the flat tile +
+        // sprite composite when its frame override is active (play mode only).
+        public  RaycastRenderSystem raycastRenderSystem { get; private set; } = null!;
+
+        /// <summary>
+        /// True when the play-mode raycast pass (doc 29 §3) is replacing the
+        /// flat tile/sprite 2D passes this frame — GameScene.Render gates the
+        /// tile pass on this, SystemsManager.Render gates the sprite/lighting
+        /// composite. Cheap: one play-state check plus an insertion-ordered
+        /// scan over the scene's camera-entity bucket.
+        /// </summary>
+        public bool RaycastRenderOverrideActive
+            => raycastRenderSystem is { IsEnabled: true } && raycastRenderSystem.IsFrameOverrideActive;
+
         public PhysicsSystem physicsSystem { get; private set; } = null!;
 
         public TileMapColliderSystem tileMapColliderSystem { get; private set; } = null!;
@@ -67,6 +86,13 @@ namespace Engine.Core.ECS.Managers
 
         public PhysicsPathfindingSystem physicsPathfindingSystem { get; private set; } = null!;
 
+        public PathFollowerSystem pathFollowerSystem { get; private set; } = null!;
+
+        public FlowFieldPathfindingSystem flowFieldPathfindingSystem { get; private set; } = null!;
+
+        public AgentAvoidanceSystem agentAvoidanceSystem { get; private set; } = null!;
+
+        public CurveTweenSystem curveTweenSystem { get; private set; } = null!;
         public ScriptComponentSystem scriptComponentSystem { get; private set; } = null!;
 
         public TimelineSystem timelineSystem { get; private set; } = null!;
@@ -108,6 +134,14 @@ namespace Engine.Core.ECS.Managers
                 playerControllerSystem = new PlayerControllerSystem(Session.InputManager) { ContextScene = ContextScene };
                 AddSystem(playerControllerSystem);
             }
+            if(interactionSystem == null)
+            {
+                // Same input-consuming band as PlayerControllerSystem: resolves
+                // InteractionComponent targets (proximity + interact press edge
+                // → GameEvent) for the RPG/tactical/doom templates.
+                interactionSystem = new InteractionSystem(Session.InputManager) { ContextScene = ContextScene };
+                AddSystem(interactionSystem);
+            }
             if(characterControllerSystem == null)
             {
                 characterControllerSystem = new CharacterControllerSystem() { ContextScene = ContextScene };
@@ -147,6 +181,12 @@ namespace Engine.Core.ECS.Managers
                 AddSystem(lightingSystem);
             }
 
+            if(raycastRenderSystem == null)
+            {
+                raycastRenderSystem = new RaycastRenderSystem() { ContextScene = ContextScene };
+                AddSystem(raycastRenderSystem);
+            }
+
             if(physicsSystem == null)
             {
                 // Phase 6b: the tilemap collider system syncs its static
@@ -170,8 +210,30 @@ namespace Engine.Core.ECS.Managers
 
                 physicsPathfindingSystem = new PhysicsPathfindingSystem() { ContextScene = ContextScene };
                 AddSystem(physicsPathfindingSystem);
+
+                // Waypoint follower (moving platforms / patrols / elevators):
+                // same kinematic-transform band as the pathfinding pair, so
+                // transform writes land before ScriptComponentSystem reads.
+                pathFollowerSystem = new PathFollowerSystem() { ContextScene = ContextScene };
+                AddSystem(pathFollowerSystem);
+
+                // Shared flow-field group movement + kinematic separation:
+                // same band as the pathfinding pair, so group movement and
+                // de-clumping land before ScriptComponentSystem reads.
+                flowFieldPathfindingSystem = new FlowFieldPathfindingSystem() { ContextScene = ContextScene };
+                AddSystem(flowFieldPathfindingSystem);
+
+                agentAvoidanceSystem = new AgentAvoidanceSystem() { ContextScene = ContextScene };
+                AddSystem(agentAvoidanceSystem);
             }
 
+            if(curveTweenSystem == null)
+            {
+                // Curve tweens advance before scripts so a script reading
+                // CurveTweenComponent.Value observes this frame's sample.
+                curveTweenSystem = new CurveTweenSystem() { ContextScene = ContextScene };
+                AddSystem(curveTweenSystem);
+            }
             if(scriptComponentSystem == null)
             {
                 scriptComponentSystem = new ScriptComponentSystem() { ContextScene = ContextScene };
@@ -361,6 +423,14 @@ namespace Engine.Core.ECS.Managers
             spriteRenderSystem.SetEngineLightMap(lightingSystem?.LightMapTexture);
 
             // Directly iterate through your pre-existing warm cache dictionary!
+            // Raycast override (doc 29 §3): when the play-mode doom-like pass
+            // drives the frame, the standard tile/sprite composite — the
+            // SpriteRenderSystem draws AND the LightingSystem composite over
+            // them — is skipped so the projected view does not stack on the
+            // flat passes. Sprite content loading below still ran, so
+            // billboard textures stay resident for the raycast billboards.
+            bool raycastOverride = raycastRenderSystem is { IsEnabled: true } && raycastRenderSystem.IsFrameOverrideActive;
+
             foreach(var kvp in _systemEntityCache)
             {
                 var system = kvp.Key;
@@ -398,7 +468,16 @@ namespace Engine.Core.ECS.Managers
                 if (system is AnimTreeSystem animTreeSystem)
                     animTreeSystem.SetContentManager(cm);
 
-                if(Profiler.Enabled)
+                // The raycast pass loads its wall tileset through the project
+                // content root (same pass as the sprite textures).
+                if (system is RaycastRenderSystem raycastPass)
+                    raycastPass.SetContentManager(cm);
+
+                if(raycastOverride && (system is SpriteRenderSystem || system is LightingSystem))
+                {
+                    // Flat 2D composite replaced by the raycast pass (above).
+                }
+                else if(Profiler.Enabled)
                 {
                     // Profiler tool (opt-in): per-system render scope.
                     using var profilerScope = Profiler.Scope(system.GetType().Name + ".Render");
@@ -414,6 +493,7 @@ namespace Engine.Core.ECS.Managers
             // Phase 6b: simulation stop drops the tilemap collider bodies so
             // edit mode does not keep stale fixtures around for the next run.
             tileMapColliderSystem?.ResetColliders();
+            curveTweenSystem?.ResetPlayback();
 
             if(_systemEntityCache.TryGetValue(scriptComponentSystem, out var entities))
             {

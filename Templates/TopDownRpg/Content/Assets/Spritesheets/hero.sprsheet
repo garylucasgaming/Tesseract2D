@@ -1,0 +1,24 @@
+Version: 1
+Name: hero
+TexturePath: hero
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: down_a
+  Index: 0
+- Name: down_b
+  Index: 1
+- Name: up_a
+  Index: 2
+- Name: up_b
+  Index: 3
+- Name: left_a
+  Index: 4
+- Name: left_b
+  Index: 5
+- Name: right_a
+  Index: 6
+- Name: right_b
+  Index: 7

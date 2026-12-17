@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- KNI chain-retarget (same pattern as Engine.Gameplay.csproj): desktop stays
+       net8.0; when a KNI web/android host passes the EnableKni*/Tfm globals, this
+       project retargets to the host band so Engine.Core's KNI-typed reference
+       binds and the web wasm app can compile the project's gameplay assembly. -->
+  <PropertyGroup>
+    <KniAndroidTfm Condition=" '$(KniAndroidTfm)' == '' ">net8.0-android</KniAndroidTfm>
+    <TargetFramework Condition=" '$(KniWebTfm)' != '' ">$(KniWebTfm)</TargetFramework>
+    <TargetFramework Condition=" '$(KniWebTfm)' == '' and '$(EnableKniAndroid)' == 'true' ">$(KniAndroidTfm)</TargetFramework>
+    <IsRidAgnostic Condition=" '$(EnableKniAndroid)' == 'true' ">true</IsRidAgnostic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Engine\Engine.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Include Content/Assets files so they show up under the project hierarchy in Visual Studio -->
+  <ItemGroup>
+    <Compile Include="..\..\Content\Assets\**\*.cs" />
+  </ItemGroup>
+</Project>

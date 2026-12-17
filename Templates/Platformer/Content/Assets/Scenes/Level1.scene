@@ -1,0 +1,2221 @@
+Version: 1
+SceneName: Level1
+Id: d48175b1-fd0b-40be-aeae-2f7570a423a1
+TileMapFiles:
+- Level1_MapL1.yaml
+ActiveMapIndex: 0
+VisibleMaps:
+- MapL1
+Managers: []
+Systems:
+- Engine.Core.ECS.Systems.PlayerControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.InteractionSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PhysicsPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.FlowFieldPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AgentAvoidanceSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.CurveTweenSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+Entities:
+- Version: 1
+  Name: HUDCanvas
+  Id: 59ebd211-fc0e-40dc-b949-940b06ea8763
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 312
+      SizeY: 175
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 312
+        Y: 175
+      Scale:
+        X: 1
+        Y: 1
+    UICanvasComponent:
+      isInitialized: true
+      ChildElements:
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: f7738af8-3d71-4b04-a9e5-bb696eb56fac
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: ca1754cd-dd16-47f6-abc1-d4ca01394909
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 4f5ea0fd-356b-4289-9b4b-19b567989bd4
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 7fc4da69-4656-423a-af33-64c8fcc0b052
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 58160da9-e855-4370-92e3-d9b887f8d714
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 2842c904-626e-4778-8e1f-893f2505abdb
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: d55bf8bd-3105-470b-be7f-83bbedb4672b
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 9679194b-b8a3-4d5e-94b6-cc429d9e9cf0
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: c42fd836-c4a2-449d-ba30-87f5adbd6a1c
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 34e504bd-435e-4c62-98a4-52e770ad99a6
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 4852de33-944d-4d77-ab31-f1e09aa1736c
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 3b0d0b88-e881-442e-aec6-8a299bafc8dc
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: e59bb7ec-cf34-40bc-90da-d3a554eb17a8
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 892dd9fe-6ec7-4ca8-8ed8-14405d3f451a
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 4f5912f4-2a30-4fb4-a0cb-56dabbefecd1
+        ComponentType: LabelComponent
+      Space: Screen
+      CanvasDrawLayer: UI
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: TitleCard
+  Id: 9d9577f0-491f-441b-b76b-380d5ff605a3
+  ParentId: 59ebd211-fc0e-40dc-b949-940b06ea8763
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: TitleCardPanel
+  Id: f7738af8-3d71-4b04-a9e5-bb696eb56fac
+  ParentId: 9d9577f0-491f-441b-b76b-380d5ff605a3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 340
+      Y: 190
+      XOffset: 340
+      YOffset: 190
+      SizeX: 600
+      SizeY: 340
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 340
+        Y: 190
+      LocalPosition:
+        X: 340
+        Y: 190
+      Size:
+        X: 600
+        Y: 340
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel_title
+      SpriteSheetPath: ''
+      SliceIndex: 0
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: f7738af8-3d71-4b04-a9e5-bb696eb56fac
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: TitleCardLine0
+  Id: ca1754cd-dd16-47f6-abc1-d4ca01394909
+  ParentId: 9d9577f0-491f-441b-b76b-380d5ff605a3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 450
+      Y: 225
+      XOffset: 450
+      YOffset: 225
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 450
+        Y: 225
+      LocalPosition:
+        X: 450
+        Y: 225
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: SKYBOUND
+      TextSize: 192
+      TextColor:
+        X: 1
+        Y: 0.86
+        Z: 0.35
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: TitleCardLine1
+  Id: 4f5ea0fd-356b-4289-9b4b-19b567989bd4
+  ParentId: 9d9577f0-491f-441b-b76b-380d5ff605a3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 492
+      Y: 300
+      XOffset: 492
+      YOffset: 300
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 492
+        Y: 300
+      LocalPosition:
+        X: 492
+        Y: 300
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Level 1 - Green Hills
+      TextSize: 72
+      TextColor:
+        X: 0.85
+        Y: 0.92
+        Z: 1
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: TitleCardLine2
+  Id: 7fc4da69-4656-423a-af33-64c8fcc0b052
+  ParentId: 9d9577f0-491f-441b-b76b-380d5ff605a3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 350
+      Y: 365
+      XOffset: 350
+      YOffset: 365
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 350
+        Y: 365
+      LocalPosition:
+        X: 350
+        Y: 365
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'A/D or Arrows: Move   Space/A: Jump'
+      TextSize: 56
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: TitleCardLine3
+  Id: 58160da9-e855-4370-92e3-d9b887f8d714
+  ParentId: 9d9577f0-491f-441b-b76b-380d5ff605a3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 390
+      Y: 420
+      XOffset: 390
+      YOffset: 420
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 390
+        Y: 420
+      LocalPosition:
+        X: 390
+        Y: 420
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Enter or Gamepad Start: Begin'
+      TextSize: 64
+      TextColor:
+        X: 0.7
+        Y: 1
+        Z: 0.75
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: WinCard
+  Id: dd94e181-56be-43c7-a940-5d9b9035a7b3
+  ParentId: 59ebd211-fc0e-40dc-b949-940b06ea8763
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: WinCardPanel
+  Id: 2842c904-626e-4778-8e1f-893f2505abdb
+  ParentId: dd94e181-56be-43c7-a940-5d9b9035a7b3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 340
+      Y: 190
+      XOffset: 340
+      YOffset: 190
+      SizeX: 600
+      SizeY: 340
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 340
+        Y: 190
+      LocalPosition:
+        X: 340
+        Y: 190
+      Size:
+        X: 600
+        Y: 340
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel_win
+      SpriteSheetPath: ''
+      SliceIndex: 0
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 2842c904-626e-4778-8e1f-893f2505abdb
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: WinCardLine0
+  Id: d55bf8bd-3105-470b-be7f-83bbedb4672b
+  ParentId: dd94e181-56be-43c7-a940-5d9b9035a7b3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 388
+      Y: 255
+      XOffset: 388
+      YOffset: 255
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 388
+        Y: 255
+      LocalPosition:
+        X: 388
+        Y: 255
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: LEVEL CLEAR!
+      TextSize: 176
+      TextColor:
+        X: 0.55
+        Y: 1
+        Z: 0.6
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: WinCardLine1
+  Id: 9679194b-b8a3-4d5e-94b6-cc429d9e9cf0
+  ParentId: dd94e181-56be-43c7-a940-5d9b9035a7b3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 390
+      Y: 345
+      XOffset: 390
+      YOffset: 345
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 390
+        Y: 345
+      LocalPosition:
+        X: 390
+        Y: 345
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Green Hills cleared!
+      TextSize: 72
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: WinCardLine2
+  Id: c42fd836-c4a2-449d-ba30-87f5adbd6a1c
+  ParentId: dd94e181-56be-43c7-a940-5d9b9035a7b3
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 360
+      Y: 420
+      XOffset: 360
+      YOffset: 420
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 360
+        Y: 420
+      LocalPosition:
+        X: 360
+        Y: 420
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Next: Level 2 - Waterworks'
+      TextSize: 56
+      TextColor:
+        X: 0.85
+        Y: 0.95
+        Z: 1
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LoseCard
+  Id: 648f1a08-ac29-4a36-9c03-a061686a8cdb
+  ParentId: 59ebd211-fc0e-40dc-b949-940b06ea8763
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: LoseCardPanel
+  Id: 34e504bd-435e-4c62-98a4-52e770ad99a6
+  ParentId: 648f1a08-ac29-4a36-9c03-a061686a8cdb
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 340
+      Y: 190
+      XOffset: 340
+      YOffset: 190
+      SizeX: 600
+      SizeY: 340
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 340
+        Y: 190
+      LocalPosition:
+        X: 340
+        Y: 190
+      Size:
+        X: 600
+        Y: 340
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel_lose
+      SpriteSheetPath: ''
+      SliceIndex: 0
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 34e504bd-435e-4c62-98a4-52e770ad99a6
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LoseCardLine0
+  Id: 4852de33-944d-4d77-ab31-f1e09aa1736c
+  ParentId: 648f1a08-ac29-4a36-9c03-a061686a8cdb
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 420
+      Y: 255
+      XOffset: 420
+      YOffset: 255
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 420
+        Y: 255
+      LocalPosition:
+        X: 420
+        Y: 255
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: TRY AGAIN
+      TextSize: 176
+      TextColor:
+        X: 1
+        Y: 0.45
+        Z: 0.42
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LoseCardLine1
+  Id: 3b0d0b88-e881-442e-aec6-8a299bafc8dc
+  ParentId: 648f1a08-ac29-4a36-9c03-a061686a8cdb
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 384
+      Y: 345
+      XOffset: 384
+      YOffset: 345
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 384
+        Y: 345
+      LocalPosition:
+        X: 384
+        Y: 345
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Watch out for hazards!
+      TextSize: 72
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LoseCardLine2
+  Id: e59bb7ec-cf34-40bc-90da-d3a554eb17a8
+  ParentId: 648f1a08-ac29-4a36-9c03-a061686a8cdb
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 420
+      Y: 420
+      XOffset: 420
+      YOffset: 420
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 420
+        Y: 420
+      LocalPosition:
+        X: 420
+        Y: 420
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Press Start to restart
+      TextSize: 64
+      TextColor:
+        X: 0.95
+        Y: 0.9
+        Z: 0.85
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: CoinLabel
+  Id: 892dd9fe-6ec7-4ca8-8ed8-14405d3f451a
+  ParentId: 59ebd211-fc0e-40dc-b949-940b06ea8763
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 24
+      Y: 16
+      XOffset: 24
+      YOffset: 16
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 24
+        Y: 16
+      LocalPosition:
+        X: 24
+        Y: 16
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 'Coins: 0 / 4'
+      TextSize: 64
+      TextColor:
+        X: 1
+        Y: 0.92
+        Z: 0.55
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LevelLabel
+  Id: 4f5912f4-2a30-4fb4-a0cb-56dabbefecd1
+  ParentId: 59ebd211-fc0e-40dc-b949-940b06ea8763
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 1000
+      Y: 16
+      XOffset: 1000
+      YOffset: 16
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1000
+        Y: 16
+      LocalPosition:
+        X: 1000
+        Y: 16
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Level 1 - Green Hills
+      TextSize: 56
+      TextColor:
+        X: 0.9
+        Y: 0.95
+        Z: 1
+      FontAssetPath: Kenney Pixel
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Music
+  Id: 05ea0b44-b881-48d3-ae23-ac672079474f
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Audio
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: music_loop
+      Volume: 0.22
+      Pitch: 0
+      IsLooping: true
+      PlayOnStart: true
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxStart
+  Id: 0458e20f-2850-4209-80a9-ce5e6850f927
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Audio
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_start
+      Volume: 0.75
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxJump
+  Id: 9a9330dc-00fb-40da-85c3-3ee7bb8f3d8e
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Audio
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_jump
+      Volume: 0.55
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxCoin
+  Id: cb38301e-cc08-4b33-a0b5-45cfee8ec689
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Audio
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_coin
+      Volume: 0.7
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxWin
+  Id: b8771f63-f04a-4c59-96c4-f94a72fd9bcf
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Audio
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_win
+      Volume: 0.8
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxLose
+  Id: 073c5150-a539-4b06-bb4c-65c74f4b222d
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Audio
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_lose
+      Volume: 0.7
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: Player
+  Id: cdb5ed99-c45f-4da7-bbe0-3abfc0dede91
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Player
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 81
+      Y: 258
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 81
+        Y: 258
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: player
+      SliceIndex: 0
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: hero_aura
+      Color:
+        X: 0.75
+        Y: 1
+        Z: 0.85
+        W: 1
+      Strength: 0.55
+      Parameters: []
+    AnimationComponent:
+      SpriteSheetPath: player
+      Frames:
+      - 0
+      - 1
+      Fps: 3
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    StateComponent:
+      States:
+      - idle
+      - run
+      - jump
+      - fall
+      DefaultState: idle
+      OnStateChanged:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+    AnimTreeComponent:
+      AnimTreePath: player
+      DefaultTrigger: ''
+      AutoPlay: true
+      DriveFromState: true
+    PlatformerPlayer:
+      MoveSpeed: 112
+      JumpSpeed: 255
+      JumpCutMultiplier: 0.5
+      CoyoteTime: 0.1
+      JumpBuffer: 0.1
+      JumpSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 9a9330dc-00fb-40da-85c3-3ee7bb8f3d8e
+      MovementEnabled: false
+      IsActive: true
+    PhysicsBodyComponent:
+      bodyType: Dynamic
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 14
+        Y: 20
+      Offset:
+        X: 0
+        Y: 2
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: false
+      friction: 0
+      restitution: 0
+      Density: 1
+    CharacterControllerComponent:
+      VelocityX: 0
+      VelocityY: 0
+      UseGravity: true
+      Gravity: 700
+      MaxFallSpeed: 520
+- Version: 1
+  Name: Camera
+  Id: 251ab7cf-3efc-4f8f-8432-29e437253247
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 81
+      Y: 180
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 81
+        Y: 180
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    GameCameraComponent:
+      IsPrimary: true
+      Zoom: 2
+      Rotation: 0
+      IgnoreRotation: true
+      FollowTarget:
+        $ref: Engine.Core.ECS.GameObject
+        Id: cdb5ed99-c45f-4da7-bbe0-3abfc0dede91
+      FollowOffset:
+        X: 0
+        Y: -18
+      FollowSmoothing: 0
+      LimitEnabled: true
+      LimitLeft: 320
+      LimitTop: 180
+      LimitRight: 544
+      LimitBottom: 180
+      LimitSmoothed: false
+      DeadZone: 0
+      Offset:
+        X: 0
+        Y: 0
+      SnapToPixels: true
+      BackgroundColor:
+        X: 0.36
+        Y: 0.58
+        Z: 0.84
+        W: 1
+- Version: 1
+  Name: Coin1
+  Id: 3b6b40a8-50b1-4ebc-9e5f-49cdb1af0b47
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Collectible
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 189
+      Y: 248
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 189
+        Y: 248
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: characters
+      SliceIndex: 13
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: shimmer
+      Color:
+        X: 1
+        Y: 0.84
+        Z: 0.28
+        W: 1
+      Strength: 0.55
+      Parameters: []
+    AnimationComponent:
+      SpriteSheetPath: characters
+      Frames:
+      - 13
+      - 14
+      Fps: 6
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: Static
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 16
+        Y: 16
+      Offset:
+        X: 0
+        Y: 0
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+    CoinPickup:
+      FlowEntity:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 7db4a5eb-de6d-447f-b460-6877346b4ae8
+      Value: 1
+      CoinSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: cb38301e-cc08-4b33-a0b5-45cfee8ec689
+      IsActive: true
+- Version: 1
+  Name: Coin2
+  Id: 7ec4f1de-5047-4925-affd-b2d8df1291db
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Collectible
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 387
+      Y: 208
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 387
+        Y: 208
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: characters
+      SliceIndex: 13
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: shimmer
+      Color:
+        X: 1
+        Y: 0.84
+        Z: 0.28
+        W: 1
+      Strength: 0.55
+      Parameters: []
+    AnimationComponent:
+      SpriteSheetPath: characters
+      Frames:
+      - 13
+      - 14
+      Fps: 6
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: Static
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 16
+        Y: 16
+      Offset:
+        X: 0
+        Y: 0
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+    CoinPickup:
+      FlowEntity:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 7db4a5eb-de6d-447f-b460-6877346b4ae8
+      Value: 1
+      CoinSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: cb38301e-cc08-4b33-a0b5-45cfee8ec689
+      IsActive: true
+- Version: 1
+  Name: Coin3
+  Id: f4ed0a82-fc92-44f2-8104-f0823ebc2061
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Collectible
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 423
+      Y: 208
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 423
+        Y: 208
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: characters
+      SliceIndex: 13
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: shimmer
+      Color:
+        X: 1
+        Y: 0.84
+        Z: 0.28
+        W: 1
+      Strength: 0.55
+      Parameters: []
+    AnimationComponent:
+      SpriteSheetPath: characters
+      Frames:
+      - 13
+      - 14
+      Fps: 6
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: Static
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 16
+        Y: 16
+      Offset:
+        X: 0
+        Y: 0
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+    CoinPickup:
+      FlowEntity:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 7db4a5eb-de6d-447f-b460-6877346b4ae8
+      Value: 1
+      CoinSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: cb38301e-cc08-4b33-a0b5-45cfee8ec689
+      IsActive: true
+- Version: 1
+  Name: Coin4
+  Id: 896730ae-1827-43a7-aaf9-264c62dadc0a
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Collectible
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 711
+      Y: 248
+      XOffset: 0
+      YOffset: 0
+      SizeX: 24
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 711
+        Y: 248
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 24
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: characters
+      SliceIndex: 13
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: shimmer
+      Color:
+        X: 1
+        Y: 0.84
+        Z: 0.28
+        W: 1
+      Strength: 0.55
+      Parameters: []
+    AnimationComponent:
+      SpriteSheetPath: characters
+      Frames:
+      - 13
+      - 14
+      Fps: 6
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    PhysicsBodyComponent:
+      bodyType: Static
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 16
+        Y: 16
+      Offset:
+        X: 0
+        Y: 0
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+    CoinPickup:
+      FlowEntity:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 7db4a5eb-de6d-447f-b460-6877346b4ae8
+      Value: 1
+      CoinSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: cb38301e-cc08-4b33-a0b5-45cfee8ec689
+      IsActive: true
+- Version: 1
+  Name: OneWay1
+  Id: d12f733a-0f01-42ca-b2cd-bb257342b594
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Platform
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 396
+      Y: 236.5
+      XOffset: 0
+      YOffset: 0
+      SizeX: 72
+      SizeY: 5
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 396
+        Y: 236.5
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 72
+        Y: 5
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: platform_4
+      SpriteSheetPath: ''
+      SliceIndex: 0
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PhysicsBodyComponent:
+      bodyType: Static
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 72
+        Y: 5
+      Offset:
+        X: 0
+        Y: 0
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: false
+      friction: 0
+      restitution: 0
+      Density: 1
+    OneWayPlatformComponent:
+      PlatformNormal:
+        X: 0
+        Y: -1
+- Version: 1
+  Name: Crate1
+  Id: 8a933e31-edb9-423c-892c-2646be9c8663
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Prefab
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 153
+      Y: 261
+      XOffset: 0
+      YOffset: 0
+      SizeX: 18
+      SizeY: 18
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 153
+        Y: 261
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 18
+        Y: 18
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: tiles
+      SliceIndex: 4
+      Colour:
+        X: 1
+        Y: 1
+        Z: 1
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PhysicsBodyComponent:
+      bodyType: Static
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 16
+        Y: 16
+      Offset:
+        X: 0
+        Y: 1
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: false
+      friction: 0
+      restitution: 0
+      Density: 1
+    PrefabInstanceComponent:
+      PrefabId: 99999999-9999-4999-8999-999999999999
+      SourcePath: Content/Assets/Prefabs/Crate.prefab
+- Version: 1
+  Name: Goal
+  Id: 77cf502d-f858-4a6c-9278-49bbab825cf2
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags:
+  - Goal
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 783
+      Y: 252
+      XOffset: 0
+      YOffset: 0
+      SizeX: 18
+      SizeY: 36
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 783
+        Y: 252
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 18
+        Y: 36
+      Scale:
+        X: 1
+        Y: 1
+    PhysicsBodyComponent:
+      bodyType: Static
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 14
+        Y: 32
+      Offset:
+        X: 0
+        Y: 0
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: true
+      friction: 0
+      restitution: 0
+      Density: 1
+    GoalDoor:
+      FlowEntity:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 7db4a5eb-de6d-447f-b460-6877346b4ae8
+      IsActive: true
+- Version: 1
+  Name: Flow
+  Id: 7db4a5eb-de6d-447f-b460-6877346b4ae8
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LevelFlow:
+      Player:
+        $ref: Engine.Core.ECS.GameObject
+        Id: cdb5ed99-c45f-4da7-bbe0-3abfc0dede91
+      Goal:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 77cf502d-f858-4a6c-9278-49bbab825cf2
+      TitleCard:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 9d9577f0-491f-441b-b76b-380d5ff605a3
+      WinCard:
+        $ref: Engine.Core.ECS.GameObject
+        Id: dd94e181-56be-43c7-a940-5d9b9035a7b3
+      LoseCard:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 648f1a08-ac29-4a36-9c03-a061686a8cdb
+      CoinLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 892dd9fe-6ec7-4ca8-8ed8-14405d3f451a
+      TotalCoins: 4
+      KillY: 420
+      StartSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 0458e20f-2850-4209-80a9-ce5e6850f927
+      WinSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: b8771f63-f04a-4c59-96c4-f94a72fd9bcf
+      LoseSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 073c5150-a539-4b06-bb4c-65c74f4b222d
+      NextScene: Level2
+      AutoAdvanceDelay: 0.85
+      IsActive: true

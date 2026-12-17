@@ -1,0 +1,32 @@
+Version: 1
+Name: rts_tiles
+TexturePath: rts_tiles
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: blank
+  Index: 0
+- Name: grass
+  Index: 1
+- Name: grass_alt
+  Index: 2
+- Name: dirt
+  Index: 3
+- Name: dirt_alt
+  Index: 4
+- Name: water
+  Index: 5
+- Name: ford
+  Index: 6
+- Name: rock
+  Index: 7
+- Name: crystal
+  Index: 8
+- Name: structure
+  Index: 9
+- Name: sand
+  Index: 10
+- Name: ruin
+  Index: 11

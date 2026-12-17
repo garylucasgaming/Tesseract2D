@@ -58,4 +58,28 @@ public class SpriteLoadGatingTests
         sprite.NormalMapPath = "some/normal";
         sprite.ReleaseLoadedAssets();
     }
+
+    [Fact]
+    public void ChangingSheetOrSliceBumpsTheSceneLoadVersionAndReArms()
+    {
+        // N4 follow-up: the sheet key and the slice are load-gated setters
+        // like TexturePath — a live edit must both bump the version (the
+        // next load pass runs) and clear isSpriteLoaded (the pass actually
+        // re-loads the sprite instead of trusting the old slice).
+        var scene = new GameScene();
+        var entity = scene.Spawn("Sprite", 0f, 0f);
+        entity.AddComponent(new SpriteComponent());
+        var sprite = entity.GetComponent<SpriteComponent>()!;
+        sprite.isSpriteLoaded = true;
+
+        int before = scene.Systems.ContentLoadVersion;
+        sprite.SpriteSheetPath = "cells";
+        Assert.Equal(before + 1, scene.Systems.ContentLoadVersion);
+        Assert.False(sprite.isSpriteLoaded);
+
+        before = scene.Systems.ContentLoadVersion;
+        sprite.SliceIndex = 2;
+        Assert.Equal(before + 1, scene.Systems.ContentLoadVersion);
+        Assert.False(sprite.isSpriteLoaded);
+    }
 }

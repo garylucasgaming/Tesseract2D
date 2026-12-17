@@ -16,7 +16,7 @@ internal static class BridgeConnect
     public static string UnreachableMessage
         => IsDisabledByEnvironment
             ? "The editor AI bridge is disabled: T2D_DISABLE_AI_BRIDGE=1 is set for the editor process. Remove the variable and restart the editor."
-            : $"The editor AI bridge is not reachable: no pipe '{PipeClient.DefaultPipeName}' was found within {PipeClient.DefaultConnectTimeoutMs} ms. Start the Tesseract2D editor and try again.";
+            : $"The editor AI bridge is not reachable: no pipe '{PipeClient.ResolvePipeName()}' was found within {PipeClient.DefaultConnectTimeoutMs} ms. Start the Tesseract2D editor and try again.";
 
     /// <summary>Fetches the editor command catalog via <c>command.describe</c>.</summary>
     public static async Task<CommandCatalogSnapshot> DescribeAsync(PipeClient client, CancellationToken cancellation = default)

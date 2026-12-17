@@ -57,7 +57,7 @@ internal static class ManifestCommand
         {
             schema = "t2d-command-manifest/1",
             generatedAt = DateTime.UtcNow.ToString("u"),
-            pipeName = PipeClient.DefaultPipeName,
+            pipeName = PipeClient.ResolvePipeName(),
             commandCount = commands.Count,
             commands,
         };

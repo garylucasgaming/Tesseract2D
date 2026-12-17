@@ -1,0 +1,1476 @@
+Version: 1
+MapName: TownMap
+Width: 40
+Height: 24
+TileSize: 16
+LayerOrder: 0
+TilesetPath: town_tiles
+IsEnabled: true
+TileDatabaseName: TownTiles
+TileRulesetPath: ''
+SprSheetPath: town_tiles
+SprCellWidth: 16
+SprCellHeight: 16
+SprSpacing: 0
+SprMargin: 0
+OriginX: 0
+OriginY: 0
+ScrollFactorX: 1
+ScrollFactorY: 1
+TintR: 1
+TintG: 1
+TintB: 1
+Opacity: 1
+GridType: Square
+CollisionEnabled: true
+GridFlattened:
+- 18
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 7
+- 3
+- 3
+- 30
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 27
+- 18
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 5
+- 6
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 13
+- 41
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 3
+- 30
+- 1
+- 1
+- 2
+- 50
+- 48
+- 50
+- 48
+- 50
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 40
+- 14
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 52
+- 54
+- 52
+- 54
+- 52
+- 1
+- 1
+- 2
+- 1
+- 1
+- 27
+- 18
+- 1
+- 2
+- 1
+- 48
+- 50
+- 48
+- 50
+- 48
+- 1
+- 18
+- 30
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 13
+- 41
+- 1
+- 1
+- 2
+- 1
+- 1
+- 4
+- 18
+- 1
+- 54
+- 52
+- 54
+- 52
+- 54
+- 1
+- 2
+- 18
+- 3
+- 2
+- 3
+- 30
+- 2
+- 1
+- 1
+- 73
+- 72
+- 73
+- 72
+- 73
+- 1
+- 27
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 40
+- 41
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 75
+- 76
+- 75
+- 76
+- 75
+- 2
+- 1
+- 1
+- 2
+- 1
+- 27
+- 18
+- 1
+- 1
+- 2
+- 72
+- 73
+- 85
+- 73
+- 72
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 13
+- 14
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 76
+- 75
+- 86
+- 75
+- 76
+- 1
+- 1
+- 2
+- 1
+- 1
+- 3
+- 30
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 40
+- 41
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 27
+- 18
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 3
+- 30
+- 1
+- 1
+- 4
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 13
+- 14
+- 13
+- 14
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 99
+- 96
+- 99
+- 96
+- 99
+- 27
+- 18
+- 1
+- 2
+- 18
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 25
+- 14
+- 13
+- 14
+- 13
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 96
+- 99
+- 96
+- 99
+- 96
+- 3
+- 30
+- 2
+- 13
+- 40
+- 13
+- 40
+- 13
+- 40
+- 13
+- 40
+- 13
+- 40
+- 13
+- 40
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 40
+- 13
+- 40
+- 13
+- 40
+- 13
+- 13
+- 103
+- 96
+- 99
+- 96
+- 99
+- 27
+- 18
+- 1
+- 14
+- 41
+- 14
+- 14
+- 41
+- 14
+- 14
+- 41
+- 14
+- 14
+- 41
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 13
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 41
+- 14
+- 14
+- 41
+- 14
+- 14
+- 41
+- 96
+- 99
+- 96
+- 99
+- 96
+- 3
+- 30
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 99
+- 96
+- 99
+- 96
+- 99
+- 27
+- 18
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 13
+- 14
+- 13
+- 14
+- 25
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 3
+- 30
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 13
+- 14
+- 25
+- 14
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 27
+- 18
+- 1
+- 2
+- 1
+- 60
+- 62
+- 60
+- 62
+- 60
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 13
+- 41
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 7
+- 18
+- 1
+- 2
+- 1
+- 1
+- 2
+- 3
+- 30
+- 2
+- 1
+- 1
+- 62
+- 60
+- 62
+- 60
+- 62
+- 1
+- 2
+- 1
+- 30
+- 18
+- 1
+- 1
+- 2
+- 1
+- 1
+- 40
+- 41
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 3
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 27
+- 18
+- 1
+- 1
+- 2
+- 74
+- 78
+- 74
+- 78
+- 74
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 13
+- 14
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 3
+- 30
+- 1
+- 2
+- 1
+- 78
+- 74
+- 84
+- 74
+- 78
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 40
+- 41
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 18
+- 27
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 27
+- 18
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 13
+- 41
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 3
+- 30
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 40
+- 14
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 27
+- 18
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 1
+- 1
+- 2
+- 3
+- 30
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 18
+- 4
+- 27
+TileProperties: {}
+TileIndexDataDictionary:
+  1:
+    DisplayName: TownTile_001
+    TileSize: 16
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: de4d23e4-74b7-d499-bbe9-b78f95b7e3d5
+  2:
+    DisplayName: TownTile_002
+    TileSize: 16
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 6a42db8c-1b02-c28f-71bd-92b1391be5b3
+  3:
+    DisplayName: TownTile_003
+    TileSize: 16
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: c16da27a-bf5a-cb8d-6a38-17b856c744a6
+  4:
+    DisplayName: TownTile_004
+    TileSize: 16
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: c111c033-c305-ac8c-5aeb-f518a9dd158a
+  5:
+    DisplayName: TownTile_005
+    TileSize: 16
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: ff65d3e6-60a3-8d72-063c-fc7c999c20eb
+  6:
+    DisplayName: TownTile_006
+    TileSize: 16
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: c2acaf83-214b-ff6d-2479-784c28dbc27a
+  7:
+    DisplayName: TownTile_007
+    TileSize: 16
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 0e853c92-094b-cba9-3006-21ba3c7b1dc8
+  13:
+    DisplayName: TownTile_013
+    TileSize: 16
+    TileType: Air
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: fb1d5a52-03ea-9540-a7fc-ecbdfff7d1c7
+  14:
+    DisplayName: TownTile_014
+    TileSize: 16
+    TileType: Air
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: b8facf0b-3bb4-2d32-be16-b5643e32931a
+  18:
+    DisplayName: TownTile_018
+    TileSize: 16
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 5aaf423e-c775-4287-c831-27081a6eeadd
+  25:
+    DisplayName: TownTile_025
+    TileSize: 16
+    TileType: Air
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 2e7df766-fe54-f53e-efdf-9aeeee4d7229
+  27:
+    DisplayName: TownTile_027
+    TileSize: 16
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: d4006bed-8e4e-c4ca-945c-dd68418ee12b
+  30:
+    DisplayName: TownTile_030
+    TileSize: 16
+    TileType: Grass
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: a3325771-bc6f-2d40-9b38-a7c7093100c4
+  40:
+    DisplayName: TownTile_040
+    TileSize: 16
+    TileType: Air
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9d490f97-34a0-b9dd-ba39-b3e230973c0c
+  41:
+    DisplayName: TownTile_041
+    TileSize: 16
+    TileType: Grass
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 8b2df6a1-13f4-15c0-6ad2-1042b2560218
+  48:
+    DisplayName: TownTile_048
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 7b6d1479-6af7-473a-5f37-6c9433470edf
+  50:
+    DisplayName: TownTile_050
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: f05e74e8-f484-8463-a390-60070742595e
+  52:
+    DisplayName: TownTile_052
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 95b4c18b-cb52-80e1-67f8-2ade81491a22
+  54:
+    DisplayName: TownTile_054
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: ca0e0e6a-756d-f4e3-0dfa-7610d342474e
+  60:
+    DisplayName: TownTile_060
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: c42c45e2-d7ae-7515-210c-dbdcc31c290f
+  62:
+    DisplayName: TownTile_062
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 32122156-efd1-453d-63ce-917f486f35af
+  72:
+    DisplayName: TownTile_072
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: e4093e48-3c49-343f-d462-d3dacab8a445
+  73:
+    DisplayName: TownTile_073
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 301733e0-c365-4981-16e2-0519811966fc
+  74:
+    DisplayName: TownTile_074
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: bafa8102-2948-004e-0e58-d519654e1679
+  75:
+    DisplayName: TownTile_075
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 89cf577b-7e71-8822-83d7-1477a7d9462d
+  76:
+    DisplayName: TownTile_076
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 2e82e20d-a525-f989-463f-7a81c7843e1a
+  78:
+    DisplayName: TownTile_078
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: e0daa28c-6141-7ac6-b3a1-9b10146ea07b
+  84:
+    DisplayName: TownTile_084
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: b59e309f-33ac-0dbd-c7b2-79a6a0f5ee91
+  85:
+    DisplayName: TownTile_085
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 7cb978bb-d08f-abe6-03b8-0252bfd52f2f
+  86:
+    DisplayName: TownTile_086
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: a73e83dc-2a7f-ee3c-7e26-9dde63b7663c
+  96:
+    DisplayName: TownTile_096
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 8f32b928-c05b-5fe3-3005-4301978ca3ad
+  99:
+    DisplayName: TownTile_099
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 8e41c1fe-751c-d428-64c0-98c1e83f5f4e
+  103:
+    DisplayName: TownTile_103
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 316feebe-3b6d-7f1a-d1e1-706006078645

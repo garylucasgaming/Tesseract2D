@@ -1,0 +1,150 @@
+Version: 1
+ID: 97f8f6ee-f1c1-4c5c-681d-4dc2e7e7e36c
+DataType: EnemyDataComponent
+Name: Enemies
+DataEntries:
+  GreenSlime:
+    DisplayName: GreenSlime
+    MaxHealth: 34
+    Damage: 8
+    MoveSpeed: 55
+    ChaseRadius: 150
+    AttackRange: 22
+    AttackCooldown: 0.9
+    Weakness: Fire
+    Resistance: Ice
+    IsBoss: false
+    IconSheet: dungeon_tiles
+    IconSlice: 108
+    TintR: 0.75
+    TintG: 1
+    TintB: 0.75
+    Description: A common cave slime. Vulnerable to fire.
+    AssetID: 246ed405-09da-b16a-6ff1-c30b67c2fd06
+  BlueSlime:
+    DisplayName: BlueSlime
+    MaxHealth: 42
+    Damage: 9
+    MoveSpeed: 50
+    ChaseRadius: 150
+    AttackRange: 22
+    AttackCooldown: 1
+    Weakness: Lightning
+    Resistance: Ice
+    IsBoss: false
+    IconSheet: dungeon_tiles
+    IconSlice: 108
+    TintR: 0.55
+    TintG: 0.78
+    TintB: 1
+    Description: A cold slime that shrugs off ice.
+    AssetID: dcde0d4e-d59a-adc0-e8b8-82396bfbb492
+  BoneGuard:
+    DisplayName: BoneGuard
+    MaxHealth: 52
+    Damage: 11
+    MoveSpeed: 45
+    ChaseRadius: 160
+    AttackRange: 24
+    AttackCooldown: 1.2
+    Weakness: Light
+    Resistance: Shadow
+    IsBoss: false
+    IconSheet: dungeon_tiles
+    IconSlice: 121
+    TintR: 0.9
+    TintG: 0.9
+    TintB: 0.85
+    Description: Animated bones that guard the Sigil chamber.
+    AssetID: c5ec766c-7fa3-62f1-56fb-762523dd39f0
+  CaveBat:
+    DisplayName: CaveBat
+    MaxHealth: 24
+    Damage: 6
+    MoveSpeed: 75
+    ChaseRadius: 170
+    AttackRange: 20
+    AttackCooldown: 0.7
+    Weakness: Lightning
+    Resistance: None
+    IsBoss: false
+    IconSheet: dungeon_tiles
+    IconSlice: 120
+    TintR: 0.85
+    TintG: 0.75
+    TintB: 0.95
+    Description: A fast cave bat.
+    AssetID: 10e13850-a373-349f-5558-9a5160e98252
+  EmberImp:
+    DisplayName: EmberImp
+    MaxHealth: 30
+    Damage: 10
+    MoveSpeed: 65
+    ChaseRadius: 150
+    AttackRange: 22
+    AttackCooldown: 1
+    Weakness: Ice
+    Resistance: Fire
+    IsBoss: false
+    IconSheet: dungeon_tiles
+    IconSlice: 110
+    TintR: 1
+    TintG: 0.6
+    TintB: 0.45
+    Description: A fire imp that resists flame.
+    AssetID: fec10110-177c-13e2-3e41-6af9057f8298
+  MossSlime:
+    DisplayName: MossSlime
+    MaxHealth: 38
+    Damage: 7
+    MoveSpeed: 50
+    ChaseRadius: 140
+    AttackRange: 22
+    AttackCooldown: 0.9
+    Weakness: Fire
+    Resistance: None
+    IsBoss: false
+    IconSheet: dungeon_tiles
+    IconSlice: 108
+    TintR: 0.8
+    TintG: 0.95
+    TintB: 0.6
+    Description: A mossy slime from the damp tunnels.
+    AssetID: b0bc4a78-0bc9-57e5-f61c-8bc436c5bbd9
+  ShadowWisp:
+    DisplayName: ShadowWisp
+    MaxHealth: 36
+    Damage: 12
+    MoveSpeed: 70
+    ChaseRadius: 160
+    AttackRange: 24
+    AttackCooldown: 1.3
+    Weakness: Light
+    Resistance: Shadow
+    IsBoss: false
+    IconSheet: dungeon_tiles
+    IconSlice: 124
+    TintR: 0.65
+    TintG: 0.55
+    TintB: 0.9
+    Description: A drifting wisp of shadow.
+    AssetID: 60267073-5c0c-6c2a-a692-f26b5881a182
+  StoneGolem:
+    DisplayName: StoneGolem
+    MaxHealth: 90
+    Damage: 15
+    MoveSpeed: 35
+    ChaseRadius: 180
+    AttackRange: 28
+    AttackCooldown: 1.5
+    Weakness: Ice
+    Resistance: Lightning
+    IsBoss: true
+    IconSheet: dungeon_tiles
+    IconSlice: 87
+    TintR: 0.8
+    TintG: 0.82
+    TintB: 0.85
+    Description: A hulking stone guardian.
+    AssetID: ad964eee-e77c-dc70-ad2e-e6bc49495ac1
+Tags: []

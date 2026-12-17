@@ -1,0 +1,53 @@
+isotactics-synthesized-audio_CC0.txt
+=====================================
+
+Dedication to the public domain (CC0 1.0 Universal)
+---------------------------------------------------
+
+All synthesized audio files in this template's Content/Assets/Audio/ folder
+are original works created specifically for the Tesseract2D IsoTactics
+template, and are hereby dedicated to the public domain under the Creative
+Commons CC0 1.0 Universal Public Domain Dedication:
+
+    https://creativecommons.org/publicdomain/zero/1.0/
+
+Covered files (Templates/IsoTactics/Content/Assets/Audio/):
+  - sfx_select.wav
+  - sfx_move.wav
+  - sfx_slash.wav
+  - sfx_arrow.wav
+  - sfx_fire.wav
+  - sfx_hit.wav
+  - sfx_death.wav
+  - sfx_turn.wav
+  - sfx_victory.wav
+  - sfx_defeat.wav
+  - music_loop.wav
+
+To the fullest extent permitted by applicable law, the author waives and
+dedicates all copyright, neighboring rights, and related rights in these
+files, including the rights to reproduce, distribute, remix, edit, perform,
+and otherwise use them for any purpose, commercial or non-commercial, without
+permission, attribution, or compensation. No rights are reserved.
+
+Originality
+-----------
+
+Every file was synthesized procedurally from mathematical waveforms,
+envelopes, and deterministic pseudorandom noise. The audio contains no
+third-party recordings, samples, loops, melodies, or other copyrighted
+material. The files were generated specifically for the Tesseract2D
+IsoTactics template, and all SFX are 44.1 kHz 16-bit mono PCM WAV; the music
+loop is 22.05 kHz 16-bit mono PCM WAV.
+
+Attribution is not required. Credit to the "Tesseract2D IsoTactics template"
+is appreciated but optional.
+
+No warranty
+-----------
+
+The audio files are provided "as is", without warranty of any kind, express
+or implied, including but not limited to warranties of merchantability,
+fitness for a particular purpose, and non-infringement.
+
+Dedicated: 2026-12-16

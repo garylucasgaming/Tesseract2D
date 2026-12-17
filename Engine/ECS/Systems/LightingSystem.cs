@@ -355,8 +355,10 @@ namespace Engine.Core.ECS.Systems
 
         /// <summary>
         /// The most recent accumulated lightmap, for the EngineLightMap binder
-        /// contract (decision 16). Null before the first accumulation; a scene
-        /// with no lights holds a white lightmap — fully lit — either way.
+        /// contract (decision 16). Null before the first accumulation AND
+        /// whenever the scene currently has no lights (the pass releases the
+        /// targets on that transition); the binder treats a null bind as its
+        /// white fully-lit fallback, so both states composite fully lit.
         /// </summary>
         public Texture2D? LightMapTexture => _lightmap;
 
@@ -382,14 +384,30 @@ namespace Engine.Core.ECS.Systems
             // No lighting components in the scene → the entire pass is a no-op:
             // the lightmap would clear white and the composite would multiply
             // white (no visual change). Skip the batch break entirely instead
-            // of paying the render-target round-trip. LightMapTexture stays
-            // null, which the EngineLightMap binder treats as its white
-            // fallback (locked lighting decision 16). Collected here (not in
-            // Update) so a scene flip 0→N lights resumes the pass next frame
-            // and stale state from a previous scene can't leak through.
+            // of paying the render-target round-trip. The targets are also
+            // released here so LightMapTexture observes null: the
+            // EngineLightMap binder treats a null bind as its white fully-lit
+            // fallback (locked lighting decision 16), so effect sprites go
+            // fully lit the frame after the last light disappears instead of
+            // sampling the stale accumulated lightmap of the lit scene.
+            // (One-frame stale window on the transition frame itself:
+            // SystemsManager wires EngineLightMap before this pass runs.)
+            // Collected here (not in Update) so a scene flip 0→N lights
+            // resumes the pass next frame and stale state from a previous
+            // scene can't leak through.
             CollectLights(gameObjects);
             if(_lights.Count == 0)
+            {
+                if(_lightmap != null)
+                {
+                    _lightmap.Dispose();
+                    _lightmap = null;
+                    _normals?.Dispose();
+                    _normals = null;
+                    _lightmapDevice = null;
+                }
                 return;
+            }
 
             // Both hosts set the device viewport to the game region (the sprite
             // pass region) before scene.Systems.Render — the editor in
@@ -400,6 +418,21 @@ namespace Engine.Core.ECS.Systems
             int viewportHeight = device.Viewport.Height;
             if(viewportWidth <= 0 || viewportHeight <= 0)
                 return;
+
+            // MonoGame DesktopGL clears the BACK BUFFER every time
+            // SetRenderTarget(null) re-binds it: GraphicsDevice.ApplyRenderTargets
+            // clears whenever PresentationParameters.RenderTargetUsage ==
+            // DiscardContents (the default). This pass must unbind its lightmap
+            // mid-frame, AFTER the host batch already drew the scene into that
+            // back buffer — the discard would erase the whole frame and the
+            // composite below would then multiply the lightmap over black,
+            // rendering the viewport black whenever any light component exists.
+            // PreserveContents opts the host back buffer out of the discard
+            // clear; ApplyRenderTargets reads the parameter object live on
+            // every rebind, so an idempotent assignment here (no device
+            // recreation, no restore — later RT passes benefit too) is enough.
+            if(device.PresentationParameters.RenderTargetUsage != RenderTargetUsage.PreserveContents)
+                device.PresentationParameters.RenderTargetUsage = RenderTargetUsage.PreserveContents;
 
             // Project-level lightmap resolution setting (B5 polish): the live
             // manifest is shared with the host context (ApplyProjectManifest),
@@ -963,7 +996,7 @@ namespace Engine.Core.ECS.Systems
                                 null, // sheet-sliced sprites draw the full normal map (v1 limitation)
                                 flagTint,
                                 spriteTransform.Rotation,
-                                spriteTransform.OriginVector,
+                                spriteTransform.GetOriginInSourcePixels(new Vector2(normalMap.Width, normalMap.Height)),
                                 NormalMapScale(sprite, spriteTransform, normalMap),
                                 sprite.Effects,
                                 0f);
@@ -1947,7 +1980,13 @@ namespace Engine.Core.ECS.Systems
             _normals?.Dispose();
             // RT creation follows the tilemap chunk-baking precedent
             // (TileMapChunkCache): no mipmaps, Color surface, no depth, no
-            // multisampling, discard contents (we clear every accumulation).
+            // multisampling. Unlike the bake, PreserveContents is REQUIRED
+            // here: with DiscardContents MonoGame clears the target every time
+            // it is BOUND (GraphicsDevice.ApplyRenderTargets), which on the
+            // static-light reuse path (no re-accumulation) would blank the
+            // lightmap and composite the scene to black. Every accumulation
+            // clears explicitly before drawing, so nothing depends on the
+            // bind-time clear.
             _lightmap = new RenderTarget2D(
                 device,
                 width,
@@ -1956,7 +1995,7 @@ namespace Engine.Core.ECS.Systems
                 SurfaceFormat.Color,
                 DepthFormat.None,
                 preferredMultiSampleCount: 0,
-                RenderTargetUsage.DiscardContents);
+                RenderTargetUsage.PreserveContents);
             // Same lifecycle for the Tier 2 screen-space normals target: the
             // normals pass clears it to the flat normal every frame it runs.
             _normals = new RenderTarget2D(
@@ -1967,7 +2006,7 @@ namespace Engine.Core.ECS.Systems
                 SurfaceFormat.Color,
                 DepthFormat.None,
                 preferredMultiSampleCount: 0,
-                RenderTargetUsage.DiscardContents);
+                RenderTargetUsage.PreserveContents);
             _lightmapDevice = device;
             _lightmapWidth = width;
             _lightmapHeight = height;

@@ -648,6 +648,250 @@ public sealed class ToolBridgeCuratedTests
     }
 
     [Fact]
+    public async Task DatabaseTools_DispatchBackingCommandsAndInput()
+    {
+        var requests = new ConcurrentQueue<CapturedRequest>();
+        var (pipeName, server) = StartCapturing(requests, (_, _) => "{}");
+        using var serverLifetime = server;
+        var bridge = CreateBridge(pipeName, catalog: null);
+
+        await bridge.DatabaseList(CancellationToken.None);
+        Assert.Equal("database.list", Take(requests).Command);
+
+        await bridge.DatabaseGet("EnemyTypes", CancellationToken.None);
+        var get = Take(requests);
+        Assert.Equal("database.describe", get.Command);
+        Assert.Equal("EnemyTypes", get.Input.GetProperty("databaseName").GetString());
+
+        await bridge.DatabaseCreate("EnemyTypes", "TileDataComponent", CancellationToken.None);
+        var create = Take(requests);
+        Assert.Equal("database.create", create.Command);
+        Assert.Equal("EnemyTypes", create.Input.GetProperty("name").GetString());
+        Assert.Equal("TileDataComponent", create.Input.GetProperty("typeName").GetString());
+
+        await bridge.DatabaseRowAdd("EnemyTypes", CancellationToken.None);
+        var rowAdd = Take(requests);
+        Assert.Equal("database.row.add", rowAdd.Command);
+        Assert.Equal("EnemyTypes", rowAdd.Input.GetProperty("databaseName").GetString());
+
+        await bridge.DatabaseRowSet("EnemyTypes", "9e2a3bd4-1f0b-4c8e-9f2a-6b1c5d7e0a31", "SpritePath", "hero");
+        var rowSet = Take(requests);
+        Assert.Equal("database.row.set", rowSet.Command);
+        Assert.Equal("EnemyTypes", rowSet.Input.GetProperty("databaseName").GetString());
+        Assert.Equal("9e2a3bd4-1f0b-4c8e-9f2a-6b1c5d7e0a31", rowSet.Input.GetProperty("assetId").GetString());
+        Assert.Equal("SpritePath", rowSet.Input.GetProperty("fieldName").GetString());
+        Assert.Equal("hero", rowSet.Input.GetProperty("rawValue").GetString());
+
+        await bridge.DatabaseRowRemove("EnemyTypes", "9e2a3bd4-1f0b-4c8e-9f2a-6b1c5d7e0a31", CancellationToken.None);
+        var rowRemove = Take(requests);
+        Assert.Equal("database.row.remove", rowRemove.Command);
+        Assert.Equal("EnemyTypes", rowRemove.Input.GetProperty("databaseName").GetString());
+        Assert.Equal("9e2a3bd4-1f0b-4c8e-9f2a-6b1c5d7e0a31", rowRemove.Input.GetProperty("assetId").GetString());
+    }
+
+    /// <summary>
+    /// The database curated specs bind the exact tool names / backing command
+    /// ids the docs promise (doc 22 §6 Databases group), with the read-back
+    /// pair read-only and no database_save spec (row mutations auto-save).
+    /// </summary>
+    [Fact]
+    public void DatabaseTools_CuratedSpecsBindCommandsAndReadOnlyFlags()
+    {
+        var specs = ToolCatalog.Curated.Where(spec => spec.ToolName.StartsWith("database_", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                ("database_list", "database.list", true),
+                ("database_get", "database.describe", true),
+                ("database_create", "database.create", false),
+                ("database_row_add", "database.row.add", false),
+                ("database_row_set", "database.row.set", false),
+                ("database_row_remove", "database.row.remove", false),
+            },
+            specs.Select(spec => (spec.ToolName, spec.BackingCommandId!, spec.ReadOnly)).ToArray());
+    }
+
+    /// <summary>
+    /// The scene curated specs bind the exact tool names / backing command ids
+    /// the docs promise (doc 22 §6 Scenes group); scene_list is the only
+    /// read-only one and scene.reload shares scene.activate's hard-reload
+    /// semantics (unsaved editor state is discarded).
+    /// </summary>
+    [Fact]
+    public void SceneTools_CuratedSpecsBindCommandsAndReadOnlyFlags()
+    {
+        var specs = ToolCatalog.Curated.Where(spec => spec.ToolName.StartsWith("scene_", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                ("scene_list", "scene.list", true),
+                ("scene_activate", "scene.activate", false),
+                ("scene_save", "scene.save", false),
+                ("scene_reload", "scene.reload", false),
+                ("scene_create", "scene.create", false),
+            },
+            specs.Select(spec => (spec.ToolName, spec.BackingCommandId!, spec.ReadOnly)).ToArray());
+    }
+
+    [Fact]
+    public async Task SceneTools_DispatchBackingCommandsAndInput()
+    {
+        var requests = new ConcurrentQueue<CapturedRequest>();
+        var (pipeName, server) = StartCapturing(requests, (_, _) => "{}");
+        using var serverLifetime = server;
+        var bridge = CreateBridge(pipeName, catalog: null);
+
+        await bridge.SceneList(CancellationToken.None);
+        Assert.Equal("scene.list", Take(requests).Command);
+
+        await bridge.SceneActivate("Scenes/Level01.scene", CancellationToken.None);
+        var activate = Take(requests);
+        Assert.Equal("scene.activate", activate.Command);
+        Assert.Equal("Scenes/Level01.scene", activate.Input.GetProperty("scenePath").GetString());
+
+        await bridge.SceneSave(CancellationToken.None);
+        Assert.Equal("scene.save", Take(requests).Command);
+
+        await bridge.SceneReload(CancellationToken.None);
+        Assert.Equal("scene.reload", Take(requests).Command);
+    }
+
+    [Fact]
+    public async Task GraphTools_DispatchBackingCommandsAndInput()
+    {
+        var requests = new ConcurrentQueue<CapturedRequest>();
+        var (pipeName, server) = StartCapturing(requests, (_, _) => "{}");
+        using var serverLifetime = server;
+        var bridge = CreateBridge(pipeName, catalog: null);
+
+        await bridge.GraphList(CancellationToken.None);
+        Assert.Equal("graph.list", Take(requests).Command);
+
+        await bridge.GraphGet("Graphs/dialogue/intro.graph", CancellationToken.None);
+        var get = Take(requests);
+        Assert.Equal("graph.get", get.Command);
+        Assert.Equal("Graphs/dialogue/intro.graph", get.Input.GetProperty("path").GetString());
+
+        await bridge.GraphNodeTypes(CancellationToken.None);
+        Assert.Equal("graph.nodeTypes", Take(requests).Command);
+
+        await bridge.GraphValidate("Graphs/dialogue/intro.graph", CancellationToken.None);
+        var validate = Take(requests);
+        Assert.Equal("graph.validate", validate.Command);
+        Assert.Equal("Graphs/dialogue/intro.graph", validate.Input.GetProperty("path").GetString());
+
+        var nodes = Json.SerializeToElement(new object?[]
+        {
+            new { id = "line1", type = "dialogue.line", x = 0f, y = 0f, properties = new { dataId = "hello" } },
+            new { id = "end1", type = "dialogue.end", x = 200f, y = 0f },
+        });
+        var edges = Json.SerializeToElement(new[]
+        {
+            new { from = "line1.exec", to = "end1.exec" },
+        });
+        await bridge.GraphSave("intro", nodes, edges, databaseName: "DialogueLines", relativePath: "Graphs/dialogue/intro.graph");
+        var save = Take(requests);
+        Assert.Equal("graph.save", save.Command);
+        Assert.Equal("intro", save.Input.GetProperty("name").GetString());
+        Assert.Equal("DialogueLines", save.Input.GetProperty("databaseName").GetString());
+        Assert.Equal("Graphs/dialogue/intro.graph", save.Input.GetProperty("relativePath").GetString());
+        Assert.Equal("dialogue.line", save.Input.GetProperty("nodes")[0].GetProperty("type").GetString());
+        Assert.Equal("hello", save.Input.GetProperty("nodes")[0].GetProperty("properties").GetProperty("dataId").GetString());
+        Assert.Equal("line1.exec", save.Input.GetProperty("edges")[0].GetProperty("from").GetString());
+        Assert.Equal("end1.exec", save.Input.GetProperty("edges")[0].GetProperty("to").GetString());
+
+        await bridge.GraphSave("intro2", nodes, edges);
+        var saveNew = Take(requests);
+        Assert.Equal("graph.save", saveNew.Command);
+        Assert.Equal("intro2", saveNew.Input.GetProperty("name").GetString());
+        Assert.False(saveNew.Input.TryGetProperty("databaseName", out _));
+        Assert.False(saveNew.Input.TryGetProperty("relativePath", out _));
+    }
+
+    /// <summary>
+    /// The graph curated specs bind the exact tool names / backing command ids
+    /// the docs promise (doc 22 §6 Graphs group): the read-back trio plus
+    /// validation are read-only, and graph.save is the only writing tool.
+    /// graph_node_types is extra palette discovery beyond the minimum set.
+    /// </summary>
+    [Fact]
+    public void GraphTools_CuratedSpecsBindCommandsAndReadOnlyFlags()
+    {
+        var specs = ToolCatalog.Curated.Where(spec => spec.ToolName.StartsWith("graph_", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                ("graph_list", "graph.list", true),
+                ("graph_get", "graph.get", true),
+                ("graph_node_types", "graph.nodeTypes", true),
+                ("graph_validate", "graph.validate", true),
+                ("graph_save", "graph.save", false),
+            },
+            specs.Select(spec => (spec.ToolName, spec.BackingCommandId!, spec.ReadOnly)).ToArray());
+    }
+
+    [Fact]
+    public async Task DialogueTools_DispatchBackingCommandsAndInput()
+    {
+        var requests = new ConcurrentQueue<CapturedRequest>();
+        var (pipeName, server) = StartCapturing(requests, (_, _) => "{}");
+        using var serverLifetime = server;
+        var bridge = CreateBridge(pipeName, catalog: null);
+
+        await bridge.DialogueList(CancellationToken.None);
+        Assert.Equal("dialogue.list", Take(requests).Command);
+
+        var nodes = Json.SerializeToElement(new object?[]
+        {
+            new { id = "line1", type = "dialogue.line", x = 0f, y = 0f, properties = new { dataId = "8821a996-7f83-4762-b957-88877ca974d2" } },
+            new { id = "end1", type = "dialogue.end", x = 480f, y = 0f },
+        });
+        var edges = Json.SerializeToElement(new[]
+        {
+            new { from = "line1.choice0", to = "end1.exec" },
+        });
+        await bridge.DialogueSave("intro", "DialogueLines", nodes, edges, relativePath: "Graphs/dialogue/intro.graph");
+        var save = Take(requests);
+        Assert.Equal("dialogue.save", save.Command);
+        Assert.Equal("intro", save.Input.GetProperty("name").GetString());
+        Assert.Equal("DialogueLines", save.Input.GetProperty("databaseName").GetString());
+        Assert.Equal("Graphs/dialogue/intro.graph", save.Input.GetProperty("relativePath").GetString());
+        Assert.Equal("dialogue.line", save.Input.GetProperty("nodes")[0].GetProperty("type").GetString());
+        Assert.Equal("8821a996-7f83-4762-b957-88877ca974d2", save.Input.GetProperty("nodes")[0].GetProperty("properties").GetProperty("dataId").GetString());
+        Assert.Equal("line1.choice0", save.Input.GetProperty("edges")[0].GetProperty("from").GetString());
+        Assert.Equal("end1.exec", save.Input.GetProperty("edges")[0].GetProperty("to").GetString());
+
+        await bridge.DialogueSave("intro2", "DialogueLines", nodes, edges);
+        var saveNew = Take(requests);
+        Assert.Equal("dialogue.save", saveNew.Command);
+        Assert.Equal("intro2", saveNew.Input.GetProperty("name").GetString());
+        Assert.False(saveNew.Input.TryGetProperty("relativePath", out _));
+    }
+
+    /// <summary>
+    /// The dialogue curated specs bind the minimal hooked-surface subset
+    /// (doc 22 §6 Graphs group): the list is read-only and dialogue.save is
+    /// the only writing tool — the save path that bakes a line node's
+    /// per-choice ports so curated graph_validate can accept choice edges.
+    /// </summary>
+    [Fact]
+    public void DialogueTools_CuratedSpecsBindCommandsAndReadOnlyFlags()
+    {
+        var specs = ToolCatalog.Curated.Where(spec => spec.ToolName.StartsWith("dialogue_", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                ("dialogue_list", "dialogue.list", true),
+                ("dialogue_save", "dialogue.save", false),
+            },
+            specs.Select(spec => (spec.ToolName, spec.BackingCommandId!, spec.ReadOnly)).ToArray());
+    }
+
+    [Fact]
     public async Task ProjectTools_DispatchBackingCommandsAndInput()
     {
         var requests = new ConcurrentQueue<CapturedRequest>();

@@ -1,0 +1,179 @@
+Version: 1
+ID: 28000000-0000-4000-8000-0000000000a1
+DataType: CardDataComponent
+Name: Cards
+DataEntries:
+  Strike:
+    DisplayName: Strike
+    Title: Strike
+    CardType: Attack
+    Rarity: Basic
+    Cost: 1
+    Description: "Deal 6 damage."
+    ArtSlice: 0
+    Damage: 6
+    Hits: 1
+    AssetID: 28000000-0000-4000-8000-000000000001
+  Guard:
+    DisplayName: Guard
+    Title: Guard
+    CardType: Skill
+    Rarity: Basic
+    Cost: 1
+    Description: "Gain 5 Block."
+    ArtSlice: 1
+    Block: 5
+    AssetID: 28000000-0000-4000-8000-000000000002
+  Spark:
+    DisplayName: Spark
+    Title: Spark
+    CardType: Attack
+    Rarity: Basic
+    Cost: 0
+    Description: "Deal 3 damage."
+    ArtSlice: 9
+    Damage: 3
+    Hits: 1
+    AssetID: 28000000-0000-4000-8000-000000000003
+  TwinSlash:
+    DisplayName: TwinSlash
+    Title: Twin Slash
+    CardType: Attack
+    Rarity: Common
+    Cost: 1
+    Description: "Deal 4 damage twice."
+    ArtSlice: 4
+    Damage: 4
+    Hits: 2
+    AssetID: 28000000-0000-4000-8000-000000000004
+  Cleave:
+    DisplayName: Cleave
+    Title: Cleave
+    CardType: Attack
+    Rarity: Common
+    Cost: 1
+    Description: "Deal 7 damage."
+    ArtSlice: 5
+    Damage: 7
+    Hits: 1
+    AssetID: 28000000-0000-4000-8000-000000000005
+  Fireball:
+    DisplayName: Fireball
+    Title: Fireball
+    CardType: Attack
+    Rarity: Uncommon
+    Cost: 2
+    Description: "Deal 12 damage."
+    ArtSlice: 2
+    Damage: 12
+    Hits: 1
+    AssetID: 28000000-0000-4000-8000-000000000006
+  IronWall:
+    DisplayName: IronWall
+    Title: Iron Wall
+    CardType: Skill
+    Rarity: Common
+    Cost: 2
+    Description: "Gain 12 Block."
+    ArtSlice: 6
+    Block: 12
+    AssetID: 28000000-0000-4000-8000-000000000007
+  Focus:
+    DisplayName: Focus
+    Title: Focus
+    CardType: Skill
+    Rarity: Common
+    Cost: 0
+    Description: "Draw 2 cards."
+    ArtSlice: 7
+    Draw: 2
+    AssetID: 28000000-0000-4000-8000-000000000008
+  Mend:
+    DisplayName: Mend
+    Title: Mend
+    CardType: Skill
+    Rarity: Common
+    Cost: 1
+    Description: "Heal 6 HP."
+    ArtSlice: 8
+    Heal: 6
+    AssetID: 28000000-0000-4000-8000-000000000009
+  Surge:
+    DisplayName: Surge
+    Title: Surge
+    CardType: Skill
+    Rarity: Uncommon
+    Cost: 0
+    Description: "Gain 1 Energy. Draw 1 card."
+    ArtSlice: 12
+    EnergyGain: 1
+    Draw: 1
+    AssetID: 28000000-0000-4000-8000-00000000000a
+  PoisonDagger:
+    DisplayName: PoisonDagger
+    Title: Poison Dagger
+    CardType: Attack
+    Rarity: Uncommon
+    Cost: 1
+    Description: "Deal 3 damage and apply 3 Poison."
+    ArtSlice: 3
+    Damage: 3
+    Hits: 1
+    Poison: 3
+    AssetID: 28000000-0000-4000-8000-00000000000b
+  BattleTrance:
+    DisplayName: BattleTrance
+    Title: Battle Trance
+    CardType: Power
+    Rarity: Uncommon
+    Cost: 1
+    Description: "Gain 2 Strength for this combat."
+    ArtSlice: 11
+    Strength: 2
+    AssetID: 28000000-0000-4000-8000-00000000000c
+  ThornAura:
+    DisplayName: ThornAura
+    Title: Thorn Aura
+    CardType: Power
+    Rarity: Uncommon
+    Cost: 1
+    Description: "Gain 3 Block each turn."
+    ArtSlice: 10
+    Metallicize: 3
+    AssetID: 28000000-0000-4000-8000-00000000000d
+  LuckyStrike:
+    DisplayName: LuckyStrike
+    Title: Lucky Strike
+    CardType: Attack
+    Rarity: Common
+    Cost: 1
+    Description: "Deal 7 damage. Draw 1 card."
+    ArtSlice: 13
+    Damage: 7
+    Hits: 1
+    Draw: 1
+    AssetID: 28000000-0000-4000-8000-00000000000e
+  VoidBolt:
+    DisplayName: VoidBolt
+    Title: Void Bolt
+    CardType: Attack
+    Rarity: Rare
+    Cost: 3
+    Description: "Deal 20 damage."
+    ArtSlice: 14
+    Damage: 20
+    Hits: 1
+    AssetID: 28000000-0000-4000-8000-00000000000f
+  SoulSiphon:
+    DisplayName: SoulSiphon
+    Title: Soul Siphon
+    CardType: Attack
+    Rarity: Uncommon
+    Cost: 2
+    Description: "Deal 9 damage and heal 5 HP."
+    ArtSlice: 15
+    Damage: 9
+    Hits: 1
+    Heal: 5
+    AssetID: 28000000-0000-4000-8000-000000000010
+Tags: []

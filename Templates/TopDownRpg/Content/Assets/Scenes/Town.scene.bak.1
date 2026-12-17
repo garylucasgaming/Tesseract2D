@@ -1,0 +1,3011 @@
+Version: 1
+SceneName: Town
+Id: 093530e2-6835-432b-8abc-1bee84e9ccfe
+TileMapFiles:
+- Town_TownMap.yaml
+ActiveMapIndex: 0
+VisibleMaps:
+- TownMap
+Managers: []
+Systems:
+- Engine.Core.ECS.Systems.PlayerControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.InteractionSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PhysicsPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+Entities:
+- Version: 1
+  Name: SfxSword
+  Id: bbc973f6-bccd-4581-8e90-8613922c82d0
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_sword
+      Volume: 0.55
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxHit
+  Id: 7f4ee262-2017-4d3c-889a-1240d0b8bd70
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_hit
+      Volume: 0.5
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxSpell
+  Id: df6c34fd-49f2-497a-bc97-bdf612b2a153
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_spell
+      Volume: 0.5
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxPickup
+  Id: cee68bcf-7ddd-4c41-90ff-794486db96d2
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_pickup
+      Volume: 0.55
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: SfxQuest
+  Id: 39c45796-3fa7-4fb1-975b-32601eb59e2e
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AudioComponent:
+      SoundPath: sfx_quest
+      Volume: 0.6
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: false
+      MaxDistance: 1000
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+- Version: 1
+  Name: HUDCanvas
+  Id: a1000000-0000-4000-8000-000000000004
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 312
+      SizeY: 175
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 312
+        Y: 175
+      Scale:
+        X: 1
+        Y: 1
+    UICanvasComponent:
+      isInitialized: true
+      ChildElements:
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000051
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000052
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000063
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000064
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 44e092aa-3187-4225-8404-a51cb54463dd
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 89222a31-3669-41a3-948b-1e1bf89a58f6
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 729a0b1e-4888-4540-82f3-0506771a0bea
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000061
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000062
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 309ab362-8251-4ef6-8d34-afed0f0a0ab2
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 3c39933f-1794-4812-83d4-cc0d96b9e830
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000065
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: f2dd69e9-64cb-4703-8745-c7fc4d7a1feb
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 5924ec5c-e82d-49db-a533-ede28220ee94
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 74715954-ec07-4c72-a20c-01708142dc94
+        ComponentType: UIImageComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: e3541f6a-3a5d-4286-959c-062acc4f27eb
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: cd55bcbe-e7b0-4290-ad04-1b42a3582aff
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: aba5d6ac-2b81-499f-93ba-76ffc7af36cf
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: ff71c4ae-84dd-45b2-9848-0a852305734b
+        ComponentType: LabelComponent
+      Space: Screen
+      CanvasDrawLayer: UI
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HudStatsPanel
+  Id: b1000000-0000-4000-8000-000000000051
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 12
+      Y: 8
+      XOffset: 12
+      YOffset: 8
+      SizeX: 480
+      SizeY: 222
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 12
+        Y: 8
+      LocalPosition:
+        X: 12
+        Y: 8
+      Size:
+        X: 480
+        Y: 222
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000051
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HudQuestPanel
+  Id: b1000000-0000-4000-8000-000000000052
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 880
+      Y: 8
+      XOffset: 880
+      YOffset: 8
+      SizeX: 388
+      SizeY: 98
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 880
+        Y: 8
+      LocalPosition:
+        X: 880
+        Y: 8
+      Size:
+        X: 388
+        Y: 98
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000052
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MessagePanel
+  Id: b1000000-0000-4000-8000-000000000063
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 360
+      Y: 548
+      XOffset: 360
+      YOffset: 548
+      SizeX: 560
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 360
+        Y: 548
+      LocalPosition:
+        X: 360
+        Y: 548
+      Size:
+        X: 560
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000063
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: ControlsPanel
+  Id: b1000000-0000-4000-8000-000000000064
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 12
+      Y: 626
+      XOffset: 12
+      YOffset: 626
+      SizeX: 660
+      SizeY: 84
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 12
+        Y: 626
+      LocalPosition:
+        X: 12
+        Y: 626
+      Size:
+        X: 660
+        Y: 84
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000064
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HpLabel
+  Id: 44e092aa-3187-4225-8404-a51cb54463dd
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 24
+      Y: 14
+      XOffset: 24
+      YOffset: 14
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 24
+        Y: 14
+      LocalPosition:
+        X: 24
+        Y: 14
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: "HP: 100/100"
+      TextSize: 76
+      TextColor:
+        X: 1.0
+        Y: 0.45
+        Z: 0.45
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: ManaLabel
+  Id: 89222a31-3669-41a3-948b-1e1bf89a58f6
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 250
+      Y: 14
+      XOffset: 250
+      YOffset: 14
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 250
+        Y: 14
+      LocalPosition:
+        X: 250
+        Y: 14
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: "MP: 50/50"
+      TextSize: 76
+      TextColor:
+        X: 0.45
+        Y: 0.85
+        Z: 1.0
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: SwordLabel
+  Id: 729a0b1e-4888-4540-82f3-0506771a0bea
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 76
+      Y: 72
+      XOffset: 76
+      YOffset: 72
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 76
+        Y: 72
+      LocalPosition:
+        X: 76
+        Y: 72
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: "Sword: TravelersShortSword  [Q]"
+      TextSize: 68
+      TextColor:
+        X: 1.0
+        Y: 0.96
+        Z: 0.86
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: ArmorLabel
+  Id: b1000000-0000-4000-8000-000000000061
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 76
+      Y: 124
+      XOffset: 76
+      YOffset: 124
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 76
+        Y: 124
+      LocalPosition:
+        X: 76
+        Y: 124
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: "Armor: TravelerTunic  [R]"
+      TextSize: 68
+      TextColor:
+        X: 0.9
+        Y: 0.95
+        Z: 1.0
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: SpellLabel
+  Id: b1000000-0000-4000-8000-000000000062
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 76
+      Y: 176
+      XOffset: 76
+      YOffset: 176
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 76
+        Y: 176
+      LocalPosition:
+        X: 76
+        Y: 176
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: "Spell: FireBolt  [F]"
+      TextSize: 68
+      TextColor:
+        X: 0.88
+        Y: 1.0
+        Z: 0.9
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: MessageLabel
+  Id: 309ab362-8251-4ef6-8d34-afed0f0a0ab2
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 378
+      Y: 558
+      XOffset: 378
+      YOffset: 558
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 378
+        Y: 558
+      LocalPosition:
+        X: 378
+        Y: 558
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ""
+      TextSize: 64
+      TextColor:
+        X: 1.0
+        Y: 0.93
+        Z: 0.55
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: QuestLabel
+  Id: 3c39933f-1794-4812-83d4-cc0d96b9e830
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 896
+      Y: 22
+      XOffset: 896
+      YOffset: 22
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 896
+        Y: 22
+      LocalPosition:
+        X: 896
+        Y: 22
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: "No active quest"
+      TextSize: 60
+      TextColor:
+        X: 1.0
+        Y: 0.95
+        Z: 0.55
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: ControlsLabel
+  Id: b1000000-0000-4000-8000-000000000065
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 24
+      Y: 638
+      XOffset: 24
+      YOffset: 638
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 24
+        Y: 638
+      LocalPosition:
+        X: 24
+        Y: 638
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: "Move: WASD / Arrows   Attack: Z / J   Cast: X / K\nInteract: E / Enter   Change Gear: Q Sword  R Armor  F Spell"
+      TextSize: 60
+      TextColor:
+        X: 0.88
+        Y: 0.94
+        Z: 1.0
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: SwordIcon
+  Id: f2dd69e9-64cb-4703-8745-c7fc4d7a1feb
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 24
+      Y: 66
+      XOffset: 24
+      YOffset: 66
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 2.5
+      ScaleY: 2.5
+      Rotation: 0
+      WorldPosition:
+        X: 24
+        Y: 66
+      LocalPosition:
+        X: 24
+        Y: 66
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 2.5
+        Y: 2.5
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 103
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: f2dd69e9-64cb-4703-8745-c7fc4d7a1feb
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: ArmorIcon
+  Id: 5924ec5c-e82d-49db-a533-ede28220ee94
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 24
+      Y: 118
+      XOffset: 24
+      YOffset: 118
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 2.5
+      ScaleY: 2.5
+      Rotation: 0
+      WorldPosition:
+        X: 24
+        Y: 118
+      LocalPosition:
+        X: 24
+        Y: 118
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 2.5
+        Y: 2.5
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 65
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 5924ec5c-e82d-49db-a533-ede28220ee94
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: SpellIcon
+  Id: 74715954-ec07-4c72-a20c-01708142dc94
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 24
+      Y: 170
+      XOffset: 24
+      YOffset: 170
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 2.5
+      ScaleY: 2.5
+      Rotation: 0
+      WorldPosition:
+        X: 24
+        Y: 170
+      LocalPosition:
+        X: 24
+        Y: 170
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 2.5
+        Y: 2.5
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 127
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    UIImageComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: 74715954-ec07-4c72-a20c-01708142dc94
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: DialoguePanel
+  Id: e3541f6a-3a5d-4286-959c-062acc4f27eb
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 120
+      Y: 400
+      XOffset: 120
+      YOffset: 400
+      SizeX: 1040
+      SizeY: 310
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 120
+        Y: 400
+      LocalPosition:
+        X: 120
+        Y: 400
+      Size:
+        X: 1040
+        Y: 310
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: e3541f6a-3a5d-4286-959c-062acc4f27eb
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: DialogueSpeakerLabel
+  Id: cd55bcbe-e7b0-4290-ad04-1b42a3582aff
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 150
+      Y: 414
+      XOffset: 150
+      YOffset: 414
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 150
+        Y: 414
+      LocalPosition:
+        X: 150
+        Y: 414
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ""
+      TextSize: 80
+      TextColor:
+        X: 1.0
+        Y: 0.92
+        Z: 0.45
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: DialogueTextLabel
+  Id: aba5d6ac-2b81-499f-93ba-76ffc7af36cf
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 150
+      Y: 460
+      XOffset: 150
+      YOffset: 460
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 150
+        Y: 460
+      LocalPosition:
+        X: 150
+        Y: 460
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ""
+      TextSize: 68
+      TextColor:
+        X: 1.0
+        Y: 1.0
+        Z: 1.0
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: DialogueChoicesLabel
+  Id: ff71c4ae-84dd-45b2-9848-0a852305734b
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 150
+      Y: 548
+      XOffset: 150
+      YOffset: 548
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 150
+        Y: 548
+      LocalPosition:
+        X: 150
+        Y: 548
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ""
+      TextSize: 60
+      TextColor:
+        X: 0.8
+        Y: 0.95
+        Z: 1.0
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: WorldPromptCanvas
+  Id: b1000000-0000-4000-8000-000000000066
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    UICanvasComponent:
+      isInitialized: false
+      ChildElements:
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000067
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b4d1756e-df82-4f29-a023-ac51db36d5df
+        ComponentType: LabelComponent
+      Space: World
+      CanvasDrawLayer: UI
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: PromptPanel
+  Id: b1000000-0000-4000-8000-000000000067
+  ParentId: b1000000-0000-4000-8000-000000000066
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 120
+      SizeY: 22
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 120
+        Y: 22
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: true
+      TexturePath: ui_panel
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: b1000000-0000-4000-8000-000000000067
+        ComponentType: SpriteComponent
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-4000-8000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: PromptLabel
+  Id: b4d1756e-df82-4f29-a023-ac51db36d5df
+  ParentId: b1000000-0000-4000-8000-000000000066
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 0
+        Y: 0
+    LabelComponent:
+      ChildElements: []
+      Text: ""
+      TextSize: 36
+      TextColor:
+        X: 1.0
+        Y: 0.97
+        Z: 0.62
+      FontAssetPath: Kenney Mini
+      IsActive: true
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Player
+  Id: a1000000-0000-4000-8000-000000000002
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 328
+      Y: 200
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 328
+        Y: 200
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: hero
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    AnimationComponent:
+      SpriteSheetPath: hero
+      Frames:
+      - 0
+      Fps: 2
+      Loop: true
+      Speed: 1
+      Playing: true
+      CurrentFrame: 0
+    StateComponent:
+      States:
+      - idle_down
+      - walk_down
+      - idle_up
+      - walk_up
+      - idle_left
+      - walk_left
+      - idle_right
+      - walk_right
+      DefaultState: idle_down
+      OnStateChanged:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+    AnimTreeComponent:
+      AnimTreePath: hero
+      DefaultTrigger: ''
+      AutoPlay: true
+      DriveFromState: true
+    HeroController:
+      BaseMoveSpeed: 110
+      BaseMaxHealth: 100
+      BaseMaxMana: 50
+      ManaRegenPerSecond: 3
+      InvulnerabilityDuration: 0.8
+      EnemyHitRadius: 16
+      SpellSheetPath: dungeon_tiles
+      SfxSword:
+        $ref: Engine.Core.ECS.GameObject
+        Id: bbc973f6-bccd-4581-8e90-8613922c82d0
+      SfxHit:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 7f4ee262-2017-4d3c-889a-1240d0b8bd70
+      SfxSpell:
+        $ref: Engine.Core.ECS.GameObject
+        Id: df6c34fd-49f2-497a-bc97-bdf612b2a153
+      SfxPickup:
+        $ref: Engine.Core.ECS.GameObject
+        Id: cee68bcf-7ddd-4c41-90ff-794486db96d2
+      SfxQuest:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 39c45796-3fa7-4fb1-975b-32601eb59e2e
+      IsActive: true
+    PlayerControllerComponent:
+      HorizontalAction: MoveX
+      VerticalAction: MoveY
+      Speed: 110
+      Deadzone: 0.15
+      JumpAction: Cast
+      OnJumpPressed:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000002
+        TargetComponentTypeName: HeroController
+        MethodName: CastSpell
+      FireAction: Attack
+      OnFirePressed:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000002
+        TargetComponentTypeName: HeroController
+        MethodName: Attack
+      InteractAction: Interact
+      OnInteractPressed:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      JumpState: ''
+      FireState: ''
+      InteractState: ''
+    CharacterControllerComponent:
+      VelocityX: 0
+      VelocityY: 0
+      UseGravity: false
+      Gravity: 0
+      MaxFallSpeed: 0
+    PhysicsBodyComponent:
+      bodyType: Dynamic
+      ignoreGravity: true
+      isActive: true
+      fixedRotation: true
+      Mass: 1
+    BoxColliderComponent:
+      Size:
+        X: 10
+        Y: 10
+      Offset:
+        X: 0
+        Y: 0
+      collisionCategory: All
+      collisionMask: All
+      isTrigger: false
+      friction: 0
+      restitution: 0
+      Density: 1
+    SwordSlotComponent:
+      DatabaseName: Swords
+      RowName: TravelersShortSword
+      RowId: 00000000-0000-0000-0000-000000000000
+    ArmorSlotComponent:
+      DatabaseName: Armor
+      RowName: TravelerTunic
+      RowId: 00000000-0000-0000-0000-000000000000
+    SpellSlotComponent:
+      DatabaseName: Spells
+      RowName: FireBolt
+      RowId: 00000000-0000-0000-0000-000000000000
+- Version: 1
+  Name: Camera
+  Id: a1000000-0000-4000-8000-000000000003
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 328
+      Y: 200
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 328
+        Y: 200
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    GameCameraComponent:
+      IsPrimary: true
+      Zoom: 2
+      Rotation: 0
+      IgnoreRotation: true
+      FollowTarget:
+        $ref: Engine.Core.ECS.GameObject
+        Id: a1000000-0000-4000-8000-000000000002
+      FollowOffset:
+        X: 0
+        Y: 0
+      FollowSmoothing: 0
+      LimitEnabled: false
+      LimitLeft: 0
+      LimitTop: 0
+      LimitRight: 0
+      LimitBottom: 0
+      LimitSmoothed: false
+      DeadZone: 0
+      Offset:
+        X: 0
+        Y: 0
+      SnapToPixels: true
+      BackgroundColor:
+        X: 0.24
+        Y: 0.42
+        Z: 0.26
+        W: 1
+- Version: 1
+  Name: ElderMirelle
+  Id: a1000000-0000-4000-8000-000000000010
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 280
+      Y: 168
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 280
+        Y: 168
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 84
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    DataRowSlotComponent:
+      DatabaseName: Npcs
+      RowName: ElderMirelle
+      RowId: 00000000-0000-0000-0000-000000000000
+    DialogueRunnerComponent:
+      GraphPath: ''
+      OnNodeEntered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+    NpcActor:
+      IsActive: true
+    InteractionComponent:
+      Radius: 36
+      OneShot: false
+      InteractAction: ''
+      Prompt: Talk
+      OnInteract:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000010
+        TargetComponentTypeName: NpcActor
+        MethodName: Talk
+- Version: 1
+  Name: BlacksmithBram
+  Id: a1000000-0000-4000-8000-000000000011
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 376
+      Y: 152
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 376
+        Y: 152
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 86
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    DataRowSlotComponent:
+      DatabaseName: Npcs
+      RowName: BlacksmithBram
+      RowId: 00000000-0000-0000-0000-000000000000
+    DialogueRunnerComponent:
+      GraphPath: ''
+      OnNodeEntered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+    NpcActor:
+      IsActive: true
+    InteractionComponent:
+      Radius: 36
+      OneShot: false
+      InteractAction: ''
+      Prompt: Talk
+      OnInteract:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000011
+        TargetComponentTypeName: NpcActor
+        MethodName: Talk
+- Version: 1
+  Name: VillagerTomas
+  Id: a1000000-0000-4000-8000-000000000012
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 360
+      Y: 232
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 360
+        Y: 232
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 85
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    DataRowSlotComponent:
+      DatabaseName: Npcs
+      RowName: VillagerTomas
+      RowId: 00000000-0000-0000-0000-000000000000
+    DialogueRunnerComponent:
+      GraphPath: ''
+      OnNodeEntered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+    NpcActor:
+      IsActive: true
+    InteractionComponent:
+      Radius: 36
+      OneShot: false
+      InteractAction: ''
+      Prompt: Talk
+      OnInteract:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000012
+        TargetComponentTypeName: NpcActor
+        MethodName: Talk
+- Version: 1
+  Name: PickupSword
+  Id: a1000000-0000-4000-8000-000000000020
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 248
+      Y: 200
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 248
+        Y: 200
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 104
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    DataRowSlotComponent:
+      DatabaseName: Swords
+      RowName: IronSword
+      RowId: 00000000-0000-0000-0000-000000000000
+    PickupActor:
+      IsActive: true
+    InteractionComponent:
+      Radius: 30
+      OneShot: true
+      InteractAction: ''
+      Prompt: Take
+      OnInteract:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000020
+        TargetComponentTypeName: PickupActor
+        MethodName: Collect
+- Version: 1
+  Name: PickupArmor
+  Id: a1000000-0000-4000-8000-000000000021
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 408
+      Y: 200
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 408
+        Y: 200
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 65
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    DataRowSlotComponent:
+      DatabaseName: Armor
+      RowName: IronMail
+      RowId: 00000000-0000-0000-0000-000000000000
+    PickupActor:
+      IsActive: true
+    InteractionComponent:
+      Radius: 30
+      OneShot: true
+      InteractAction: ''
+      Prompt: Take
+      OnInteract:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000021
+        TargetComponentTypeName: PickupActor
+        MethodName: Collect
+- Version: 1
+  Name: PickupSpell
+  Id: a1000000-0000-4000-8000-000000000022
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 328
+      Y: 248
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 328
+        Y: 248
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 128
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    DataRowSlotComponent:
+      DatabaseName: Spells
+      RowName: FrostShard
+      RowId: 00000000-0000-0000-0000-000000000000
+    PickupActor:
+      IsActive: true
+    InteractionComponent:
+      Radius: 30
+      OneShot: true
+      InteractAction: ''
+      Prompt: Take
+      OnInteract:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000022
+        TargetComponentTypeName: PickupActor
+        MethodName: Collect
+- Version: 1
+  Name: DungeonGate
+  Id: a1000000-0000-4000-8000-000000000030
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 552
+      Y: 184
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 552
+        Y: 184
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: town_tiles
+      SliceIndex: 103
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    Portal:
+      TargetScene: Dungeon
+      Prompt: ''
+      IsActive: true
+    InteractionComponent:
+      Radius: 36
+      OneShot: false
+      InteractAction: ''
+      Prompt: Enter Dungeon
+      OnInteract:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a1000000-0000-4000-8000-000000000030
+        TargetComponentTypeName: Portal
+        MethodName: Enter
+- Version: 1
+  Name: Game
+  Id: a1000000-0000-4000-8000-000000000001
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    QuestTracker:
+      QuestDatabaseName: Quests
+      QuestRowName: TheSunSigil
+      CompleteSfx:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 39c45796-3fa7-4fb1-975b-32601eb59e2e
+- Version: 1
+  Name: Dialogue
+  Id: 3be17311-eca4-4cc9-86b3-43121afabe41
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    DialogueBox:
+      DialoguePanel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: e3541f6a-3a5d-4286-959c-062acc4f27eb
+      SpeakerLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: cd55bcbe-e7b0-4290-ad04-1b42a3582aff
+      TextLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: aba5d6ac-2b81-499f-93ba-76ffc7af36cf
+      ChoicesLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: ff71c4ae-84dd-45b2-9848-0a852305734b
+      IsActive: true
+- Version: 1
+  Name: Hud
+  Id: 2cfd5480-5f7d-49c0-86dc-b34c228b7a4c
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    HudController:
+      HpLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 44e092aa-3187-4225-8404-a51cb54463dd
+      ManaLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 89222a31-3669-41a3-948b-1e1bf89a58f6
+      SwordLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 729a0b1e-4888-4540-82f3-0506771a0bea
+      ArmorLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: b1000000-0000-4000-8000-000000000061
+      SpellLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: b1000000-0000-4000-8000-000000000062
+      QuestLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 3c39933f-1794-4812-83d4-cc0d96b9e830
+      MessageLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 309ab362-8251-4ef6-8d34-afed0f0a0ab2
+      MessagePanel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: b1000000-0000-4000-8000-000000000063
+      PromptLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: b4d1756e-df82-4f29-a023-ac51db36d5df
+      PromptPanel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: b1000000-0000-4000-8000-000000000067
+      ControlsLabel:
+        $ref: Engine.Core.ECS.GameObject
+        Id: b1000000-0000-4000-8000-000000000065
+      SwordIcon:
+        $ref: Engine.Core.ECS.GameObject
+        Id: f2dd69e9-64cb-4703-8745-c7fc4d7a1feb
+      ArmorIcon:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 5924ec5c-e82d-49db-a533-ede28220ee94
+      SpellIcon:
+        $ref: Engine.Core.ECS.GameObject
+        Id: 74715954-ec07-4c72-a20c-01708142dc94
+      IsActive: true
+- Version: 1
+  Name: CombatFx
+  Id: d1000000-0000-4000-8000-000000000099
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    CombatFx:
+      PoolSize: 8
+      IsActive: true
+- Version: 1
+  Name: CombatFx0
+  Id: d1000000-0000-4000-8000-000000000000
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: combat_fx
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: CombatFx1
+  Id: d1000000-0000-4000-8000-000000000001
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: combat_fx
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: CombatFx2
+  Id: d1000000-0000-4000-8000-000000000002
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: combat_fx
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: CombatFx3
+  Id: d1000000-0000-4000-8000-000000000003
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: combat_fx
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: CombatFx4
+  Id: d1000000-0000-4000-8000-000000000004
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: combat_fx
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: CombatFx5
+  Id: d1000000-0000-4000-8000-000000000005
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: combat_fx
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: CombatFx6
+  Id: d1000000-0000-4000-8000-000000000006
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: combat_fx
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: CombatFx7
+  Id: d1000000-0000-4000-8000-000000000007
+  ParentId: 00000000-0000-4000-8000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 0
+      ScaleY: 0
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 0
+        Y: 0
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: combat_fx
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0

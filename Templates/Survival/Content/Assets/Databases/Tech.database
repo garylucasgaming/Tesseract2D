@@ -1,0 +1,114 @@
+Version: 1
+ID: 60000000-0000-4000-8000-000000000006
+DataType: TechDataComponent
+Name: Tech
+DataEntries:
+  StoneTools:
+    DisplayName: StoneTools
+    Title: Stone Tools
+    Branch: Crafting
+    TechPointCost: 1
+    Prerequisites: []
+    Unlocks: [StoneAxe, StonePickaxe, StoneSword]
+    Description: Shape stone into tier-2 axes, pickaxes and swords at a Workbench.
+    AssetID: 60000000-0000-4000-8000-000000006001
+  CopperWorking:
+    DisplayName: CopperWorking
+    Title: Copper Working
+    Branch: Crafting
+    TechPointCost: 2
+    Prerequisites: [StoneTools]
+    Unlocks: [CopperIngot, CopperAxe, CopperPickaxe, CopperSword]
+    Description: Smelt cavern copper and forge tier-3 gear.
+    AssetID: 60000000-0000-4000-8000-000000006002
+  IronWorking:
+    DisplayName: IronWorking
+    Title: Iron Working
+    Branch: Crafting
+    TechPointCost: 3
+    Prerequisites: [CopperWorking]
+    Unlocks: [IronIngot, IronAxe, IronPickaxe, IronSword]
+    Description: Smelt iron and forge the tier-4 arsenal.
+    AssetID: 60000000-0000-4000-8000-000000006003
+  MasterSmith:
+    DisplayName: MasterSmith
+    Title: Master Smith
+    Branch: Crafting
+    TechPointCost: 2
+    Prerequisites: [IronWorking]
+    Unlocks: []
+    Description: Mastered smithing techniques; a prestigious endpoint.
+    AssetID: 60000000-0000-4000-8000-000000006004
+  BasicConstruction:
+    DisplayName: BasicConstruction
+    Title: Basic Construction
+    Branch: Building
+    TechPointCost: 1
+    Prerequisites: []
+    Unlocks: [Wall, Campfire]
+    Description: Unlocks wooden walls and a cooking campfire.
+    AssetID: 60000000-0000-4000-8000-000000006005
+  Smithing:
+    DisplayName: Smithing
+    Title: Smithing
+    Branch: Building
+    TechPointCost: 2
+    Prerequisites: [BasicConstruction]
+    Unlocks: [Furnace, Torch]
+    Description: Build a furnace for smelting and torches for lighting.
+    AssetID: 60000000-0000-4000-8000-000000006006
+  Fortification:
+    DisplayName: Fortification
+    Title: Fortification
+    Branch: Building
+    TechPointCost: 2
+    Prerequisites: [BasicConstruction]
+    Unlocks: [StorageCrate]
+    Description: Reinforce the camp with storage crates and sturdy structures.
+    AssetID: 60000000-0000-4000-8000-000000006007
+  StoneMasonry:
+    DisplayName: StoneMasonry
+    Title: Stone Masonry
+    Branch: Building
+    TechPointCost: 2
+    Prerequisites: [Fortification]
+    Unlocks: []
+    Description: Advanced masonry knowledge for a lasting base.
+    AssetID: 60000000-0000-4000-8000-000000006008
+  Vitality:
+    DisplayName: Vitality
+    Title: Vitality
+    Branch: Character
+    TechPointCost: 1
+    Prerequisites: []
+    Unlocks: []
+    Description: Tougher survival instincts.
+    AssetID: 60000000-0000-4000-8000-000000006009
+  Swiftness:
+    DisplayName: Swiftness
+    Title: Swiftness
+    Branch: Character
+    TechPointCost: 1
+    Prerequisites: []
+    Unlocks: []
+    Description: Faster reactions in the wild.
+    AssetID: 60000000-0000-4000-8000-00000000600a
+  GatheringPro:
+    DisplayName: GatheringPro
+    Title: Gathering Pro
+    Branch: Character
+    TechPointCost: 1
+    Prerequisites: []
+    Unlocks: []
+    Description: Keener eye for resources.
+    AssetID: 60000000-0000-4000-8000-00000000600b
+  Warrior:
+    DisplayName: Warrior
+    Title: Warrior
+    Branch: Character
+    TechPointCost: 1
+    Prerequisites: [Vitality]
+    Unlocks: []
+    Description: Combat discipline for long nights.
+    AssetID: 60000000-0000-4000-8000-00000000600c
+Tags: []

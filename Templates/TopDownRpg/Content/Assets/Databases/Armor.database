@@ -1,0 +1,318 @@
+Version: 1
+ID: ec7a4b2d-ccef-cb3a-cef8-daa74f097269
+DataType: ArmorDataComponent
+Name: Armor
+DataEntries:
+  TravelerTunic:
+    DisplayName: TravelerTunic
+    Defense: 2
+    MaxHealthBonus: 0
+    MoveSpeedMultiplier: 1
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.9
+    TintG: 0.85
+    TintB: 0.75
+    Description: Light cloth armor that never slows you down.
+    AssetID: af7f7f73-4b11-a481-6d87-5c2da3a4e6ed
+  IronMail:
+    DisplayName: IronMail
+    Defense: 5
+    MaxHealthBonus: 20
+    MoveSpeedMultiplier: 0.9
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.8
+    TintG: 0.88
+    TintB: 1
+    Description: 'Heavy iron mail: more health and defense, slightly slower steps.'
+    AssetID: e8cea5e1-9993-c406-56cb-9b0fbc45ee2e
+  LeatherVest:
+    DisplayName: LeatherVest
+    Defense: 3
+    MaxHealthBonus: 0
+    MoveSpeedMultiplier: 0.82
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 50d1a3fa-d15a-a09c-46c1-d03f56275f2a
+  ChainHauberk:
+    DisplayName: ChainHauberk
+    Defense: 4
+    MaxHealthBonus: 15
+    MoveSpeedMultiplier: 0.89
+    ElementResist: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: Armor crafted for a particular element of danger.
+    AssetID: de690c56-d2b9-f8ca-a4bd-7b25250ea4e7
+  ScaleCuirass:
+    DisplayName: ScaleCuirass
+    Defense: 5
+    MaxHealthBonus: 30
+    MoveSpeedMultiplier: 0.96
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 431f3c24-dcb2-a64b-371a-198adeecbf42
+  EmberMantle:
+    DisplayName: EmberMantle
+    Defense: 6
+    MaxHealthBonus: 45
+    MoveSpeedMultiplier: 1.03
+    ElementResist: Light
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 7e97278a-eb4b-df60-aac4-c1cc69870dff
+  FrostCloak:
+    DisplayName: FrostCloak
+    Defense: 7
+    MaxHealthBonus: 0
+    MoveSpeedMultiplier: 1.1
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 1f3a2151-a882-d982-eb11-baefb0918621
+  StormGuard:
+    DisplayName: StormGuard
+    Defense: 8
+    MaxHealthBonus: 15
+    MoveSpeedMultiplier: 0.82
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: Armor crafted for a particular element of danger.
+    AssetID: e5453876-99dd-8bd3-aceb-7c9f6b46d809
+  RadiantPlate:
+    DisplayName: RadiantPlate
+    Defense: 9
+    MaxHealthBonus: 30
+    MoveSpeedMultiplier: 0.89
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: Armor crafted for a particular element of danger.
+    AssetID: fbd853ad-2ac2-98e1-cffc-1e99431ac9a7
+  ShadowShroud:
+    DisplayName: ShadowShroud
+    Defense: 10
+    MaxHealthBonus: 45
+    MoveSpeedMultiplier: 0.96
+    ElementResist: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: Armor crafted for a particular element of danger.
+    AssetID: ba7a869d-321d-2b2e-7ff0-47c108aa82d4
+  Dragonhide:
+    DisplayName: Dragonhide
+    Defense: 3
+    MaxHealthBonus: 0
+    MoveSpeedMultiplier: 1.03
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: Armor crafted for a particular element of danger.
+    AssetID: cf0eb468-9ae0-e845-c414-c3c6644873c3
+  MithrilCoat:
+    DisplayName: MithrilCoat
+    Defense: 4
+    MaxHealthBonus: 15
+    MoveSpeedMultiplier: 1.1
+    ElementResist: Light
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: Armor crafted for a particular element of danger.
+    AssetID: ef694c89-2cd9-7cb9-653b-e87a9dfa7a21
+  RangerJerkin:
+    DisplayName: RangerJerkin
+    Defense: 5
+    MaxHealthBonus: 30
+    MoveSpeedMultiplier: 0.82
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: Armor crafted for a particular element of danger.
+    AssetID: a5d16aab-19a3-e8e8-ac32-275f3bfba884
+  BattlePlate:
+    DisplayName: BattlePlate
+    Defense: 6
+    MaxHealthBonus: 45
+    MoveSpeedMultiplier: 0.89
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: Armor crafted for a particular element of danger.
+    AssetID: afb2ba09-3002-162a-ee0b-db2dfb3e3444
+  ArcaneRobe:
+    DisplayName: ArcaneRobe
+    Defense: 7
+    MaxHealthBonus: 0
+    MoveSpeedMultiplier: 0.96
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 86ae30ef-58b2-d866-9eb2-686534868635
+  TemplarArmor:
+    DisplayName: TemplarArmor
+    Defense: 8
+    MaxHealthBonus: 15
+    MoveSpeedMultiplier: 1.03
+    ElementResist: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 7a050e9e-123c-e97d-c837-acac5b8c9c7b
+  BoneCuirass:
+    DisplayName: BoneCuirass
+    Defense: 9
+    MaxHealthBonus: 30
+    MoveSpeedMultiplier: 1.1
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: Armor crafted for a particular element of danger.
+    AssetID: f9252dae-e88b-9c38-efce-1ade39ce59b9
+  CrystalCarapace:
+    DisplayName: CrystalCarapace
+    Defense: 10
+    MaxHealthBonus: 45
+    MoveSpeedMultiplier: 0.82
+    ElementResist: Light
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 4e1b2df7-f070-2d6c-ab48-621b1abbd3bf
+  WindTunic:
+    DisplayName: WindTunic
+    Defense: 3
+    MaxHealthBonus: 0
+    MoveSpeedMultiplier: 0.89
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: Armor crafted for a particular element of danger.
+    AssetID: e5d53670-447d-5051-511f-d0e11ed4b437
+  GolemPlate:
+    DisplayName: GolemPlate
+    Defense: 4
+    MaxHealthBonus: 15
+    MoveSpeedMultiplier: 0.96
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 1cd04e34-5700-38e7-9b2c-81ed811c6f54
+  VampireCoat:
+    DisplayName: VampireCoat
+    Defense: 5
+    MaxHealthBonus: 30
+    MoveSpeedMultiplier: 1.03
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: Armor crafted for a particular element of danger.
+    AssetID: 96fd01c2-6565-f803-4307-1757dc81acf6
+  SunforgedMail:
+    DisplayName: SunforgedMail
+    Defense: 6
+    MaxHealthBonus: 45
+    MoveSpeedMultiplier: 1.1
+    ElementResist: Ice
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: Armor crafted for a particular element of danger.
+    AssetID: f78a0c18-25cc-cf5d-7c49-1ad5ecc572df
+  MoonRobes:
+    DisplayName: MoonRobes
+    Defense: 7
+    MaxHealthBonus: 0
+    MoveSpeedMultiplier: 0.82
+    ElementResist: None
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: Armor crafted for a particular element of danger.
+    AssetID: d3bc3f03-612d-a647-81c1-d1194152d973
+  RuneweaveArmor:
+    DisplayName: RuneweaveArmor
+    Defense: 8
+    MaxHealthBonus: 15
+    MoveSpeedMultiplier: 0.89
+    ElementResist: Light
+    IconSheet: dungeon_tiles
+    IconSlice: 65
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: Armor crafted for a particular element of danger.
+    AssetID: f4b91ab9-6bec-04dc-f853-6c6487461d7d
+Tags: []

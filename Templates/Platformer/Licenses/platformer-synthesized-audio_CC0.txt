@@ -1,0 +1,8 @@
+Platformer template synthesized audio (sfx_jump.wav, sfx_coin.wav,
+sfx_start.wav, sfx_win.wav, sfx_lose.wav, music_loop.wav)
+
+Dedicated to the public domain under Creative Commons Zero (CC0 1.0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+These clips were generated procedurally for the Tesseract2D Platformer
+template and may be used, modified, and redistributed without restrictions.

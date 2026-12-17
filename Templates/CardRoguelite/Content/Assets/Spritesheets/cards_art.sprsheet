@@ -1,0 +1,40 @@
+Version: 1
+Name: cards_art
+TexturePath: cards_art
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: sword
+  Index: 0
+- Name: shield
+  Index: 1
+- Name: fire
+  Index: 2
+- Name: dagger
+  Index: 3
+- Name: cross
+  Index: 4
+- Name: axe
+  Index: 5
+- Name: wall
+  Index: 6
+- Name: scroll
+  Index: 7
+- Name: heart
+  Index: 8
+- Name: spark
+  Index: 9
+- Name: herb
+  Index: 10
+- Name: ring
+  Index: 11
+- Name: orb
+  Index: 12
+- Name: key
+  Index: 13
+- Name: star
+  Index: 14
+- Name: flask
+  Index: 15

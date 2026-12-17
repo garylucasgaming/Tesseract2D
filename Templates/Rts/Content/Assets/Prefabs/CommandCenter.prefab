@@ -1,0 +1,73 @@
+Version: 1
+PrefabId: 4163889e-9d90-5e6b-a5e5-bf67dca5277e
+Name: CommandCenter
+RootId: 9703dfd6-4b5f-5190-b82d-9a4d3ce2e1b9
+Entities:
+- Name: CommandCenter
+  Version: 1
+  Id: 9703dfd6-4b5f-5190-b82d-9a4d3ce2e1b9
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 64
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 64
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: buildings
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Buildings
+      RowName: CommandCenter
+      RowId: 00000000-0000-0000-0000-000000000000
+    AudioComponent:
+      SoundPath: sfx_buildcomplete
+      Volume: 0.4
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    Producer:
+      DatabaseName: Buildings
+      FallbackRowName: CommandCenter
+      IsConstructionSite: false
+      PlacementCellX: -1
+      PlacementCellY: -1
+      IsActive: true

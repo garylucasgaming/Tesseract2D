@@ -76,6 +76,77 @@ namespace Engine.Core.Gameplay
         // to force every host back onto the per-cell paths.
         public static bool ChunkedCachingEnabled { get; set; } = true;
 
+        // Iso entity-vs-tile depth merge (doc 27 §4). When the drain flag is on,
+        // isometric cells are NOT drawn by the tile pass; they are queued with a
+        // painter's depth key (tile quad center world Y) and the sprite pass
+        // interleaves them with world sprites by the same key
+        // (SpriteRenderSystem.DrawSprites → IsoDrawMerge.BuildOrder). Square and
+        // DualGrid maps always draw directly — the merge is iso-only, so scenes
+        // without iso maps keep the exact legacy draw sequence.
+        //
+        // Per-frame handshake, driven by GameScene.Render (same order the hosts
+        // use: scene.Render → Systems.Render):
+        // 1. GameScene sets IsoMergeDrainActive = the sprite system will run.
+        // 2. Render() clears the queue, then enqueues iso cells while
+        //    IsoMergeActive holds (also: iso maps skip the chunked path — a
+        //    baked chunk quad covers a whole Y band and cannot interleave).
+        // 3. SpriteRenderSystem.DrainIsoTileMerge takes the queued cells and
+        //    draws them merged — but only if the queue's frame stamp matches
+        //    the CURRENT frame counter, so a drain can never replay a previous
+        //    frame's cells: the one-frame-late reversed-order case is
+        //    impossible (a drain without a same-frame tile pass sees an empty
+        //    list), not just bounded.
+        // If the sprite pass never drains (sprite system disabled), the flag
+        // stays off and iso maps draw directly — no tiles can vanish.
+
+        /// <summary>One queued isometric cell draw for the depth merge. <see cref="Key"/> is the tile quad's center world Y — the same painter's basis as the entity's anchored world Y (default <c>TransformOrigin</c> is TopLeft, so the component's anchor point is the sort basis; anchor a unit's sort point at the diamond center), so a sprite standing on a cell ties with its own diamond and the tile draws first (the unit paints over its own floor, the diamond one row down occludes it).</summary>
+        public readonly record struct IsoTileDraw(int Seq, float Key, Texture2D Texture, Rectangle DestRect, Rectangle SourceRect);
+
+        private readonly List<IsoTileDraw> _isoMergeQueue = new();
+        private readonly List<IsoTileDraw> _isoMergeHandoff = new();
+        private bool _isoMergeDrain;
+        private bool _isoMergeActive;
+        private int _isoMergeSeq;
+        private long _isoMergeFrameStamp;
+
+        /// <summary>Testable merge-activation decision (doc 27 §4): a sprite pass is expected AND every map in the scene is isometric. Mixed scenes (iso + square/DualGrid) deactivate the merge entirely and keep the legacy LayerOrder map-then-sprites order.</summary>
+        internal static bool ShouldActivateIsoMerge(bool drainExpected, IEnumerable<Map> maps)
+            => drainExpected && (maps?.All(m => m.GridType == MapGridType.Isometric) ?? false);
+
+        /// <summary>Testable chunked-path decision: iso maps bypass chunk baking while the depth merge is active (a baked chunk quad covers a whole Y band and cannot interleave with sprites); every other map keeps the chunked path.</summary>
+        internal static bool UseChunkedPath(bool chunkedCachingEnabled, Map map, bool isoMergeActive)
+            => chunkedCachingEnabled && !(map.GridType == MapGridType.Isometric && isoMergeActive);
+
+        /// <summary>GameScene.Render sets this each frame: true when the scene's sprite pass will run and drain the iso merge queue.</summary>
+        public void SetIsoMergeDrain(bool active) => _isoMergeDrain = active;
+
+        /// <summary>True while this frame's tile pass queued iso cells for the merge (all renderable maps were isometric and a sprite pass is expected). Read by hosts/tests; the sprite pass drains through <see cref="DrainIsoMergeQueue"/>.</summary>
+        public bool IsoMergeActive => _isoMergeActive;
+
+        /// <summary>
+        /// SpriteRenderSystem takes the queued iso cells here (once per frame, after the tile pass).
+        /// Returns an empty list when no merge ran this frame OR the queue was not stamped by this
+        /// frame's tile pass (a late drain can never replay previous-frame cells); the returned list
+        /// is a snapshot the caller may sort in place — the tile pass re-owns the cleared queue on
+        /// its next Render.
+        /// </summary>
+        public List<IsoTileDraw> DrainIsoMergeQueue()
+        {
+            if(!_isoMergeActive || _isoMergeFrameStamp != _frameCounter)
+            {
+                _isoMergeActive = false;
+                _isoMergeQueue.Clear();
+                _isoMergeHandoff.Clear();
+                return _isoMergeHandoff;
+            }
+
+            _isoMergeActive = false;
+            _isoMergeHandoff.Clear();
+            _isoMergeHandoff.AddRange(_isoMergeQueue);
+            _isoMergeQueue.Clear();
+            return _isoMergeHandoff;
+        }
+
         // One store for every rendered map's baked chunks; keys are
         // (map, chunkX, chunkY) and the byte budget is shared across maps, so
         // total GPU memory for bakes is bounded by the budget alone.
@@ -140,14 +211,26 @@ namespace Engine.Core.Gameplay
                 .OrderBy(m => m.LayerOrder)
                 .ToList();
 
+            // Depth-merge frame reset: stale cells from a previous frame are
+            // dropped (the sprite pass either drained them or never ran), then
+            // the merge activates only when a sprite pass is expected AND every
+            // map in the scene is isometric — a non-iso map would keep its
+            // legacy draw-direct position (before all sprites) while iso cells
+            // interleaved after it, breaking LayerOrder for mixed scenes.
+            // Enqueues stamp the queue with the frame counter (bumped below),
+            // and a drain only accepts a current-frame stamp.
+            _frameCounter++;
+            _isoMergeQueue.Clear();
+            _isoMergeSeq = 0;
+            _isoMergeActive = ShouldActivateIsoMerge(_isoMergeDrain, sortedMaps);
+            _isoMergeFrameStamp = _isoMergeActive ? _frameCounter : 0;
+
             if (!ChunkedCachingEnabled && _bakeDevice != null)
             {
                 // Toggle turned off: drop every device-bound bake resource so
                 // no render targets linger.
                 DisposeBakePipeline();
             }
-
-            _frameCounter++;
 
             // Maps removed from the scene must not keep baked chunks (or GPU
             // targets) alive.
@@ -208,7 +291,7 @@ namespace Engine.Core.Gameplay
                 float originX = map.Origin.X;
                 float originY = map.Origin.Y;
 
-                if (ChunkedCachingEnabled)
+                if (UseChunkedPath(ChunkedCachingEnabled, map, _isoMergeActive))
                 {
                     EnsureBakeDevice(sb.GraphicsDevice);
                     EnsureChunkState(map, ruleset, width, height, tileSize, originX, originY);
@@ -228,7 +311,8 @@ namespace Engine.Core.Gameplay
                 switch (map.GridType)
                 {
                     case MapGridType.Isometric:
-                        RenderIsometric(sb, map, ruleset, tilesetTexture, tileSize, textureColumns, width, height, originX, originY, _animationTotalSeconds);
+                        RenderIsometric(sb, map, ruleset, tilesetTexture, tileSize, textureColumns, width, height, originX, originY, _animationTotalSeconds,
+                            mergeSink: _isoMergeActive ? _isoMergeQueue : null);
                         break;
                     case MapGridType.DualGrid:
                         RenderDualGrid(sb, map, ruleset, tilesetTexture, tileSize, textureColumns, width, height, originX, originY, _animationTotalSeconds);
@@ -323,7 +407,7 @@ namespace Engine.Core.Gameplay
                     if (TryBakeChunk(sb, map, ruleset, tileset, tileSize, textureColumns, MapGridType.Square, width, height, originX, originY, animationTime, cx, cy, forceRebake: false, out var entry)
                         && entry is { Target: not null })
                     {
-                        sb.Draw(entry.Target, entry.QuadDest, Color.White);
+                        sb.Draw(entry.Target, entry.QuadDest, map.RenderColor);
                     }
                 }
             }
@@ -362,7 +446,7 @@ namespace Engine.Core.Gameplay
                     if (TryBakeChunk(sb, map, ruleset, tileset, tileSize, textureColumns, MapGridType.Isometric, width, height, originX, originY, animationTime, cx, cy, forceRebake, out var entry)
                         && entry is { Target: not null })
                     {
-                        sb.Draw(entry.Target, entry.QuadDest, Color.White);
+                        sb.Draw(entry.Target, entry.QuadDest, map.RenderColor);
                     }
                 }
             }
@@ -394,7 +478,7 @@ namespace Engine.Core.Gameplay
                     if (TryBakeChunk(sb, map, ruleset, tileset, tileSize, textureColumns, MapGridType.DualGrid, width + 1, height + 1, originX, originY, animationTime, cx, cy, forceRebake: false, out var entry)
                         && entry is { Target: not null })
                     {
-                        sb.Draw(entry.Target, entry.QuadDest, Color.White);
+                        sb.Draw(entry.Target, entry.QuadDest, map.RenderColor);
                     }
                 }
             }
@@ -434,11 +518,11 @@ namespace Engine.Core.Gameplay
                     {
                         if (type == MapGridType.DualGrid)
                         {
-                            DrawDualDisplayCell(sb, map, ruleset, tileset, tileSize, textureColumns, cell.X, cell.Y, originX, originY, animationTime, offsetX: 0, offsetY: 0, recordAnimated: null, out _);
+                            DrawDualDisplayCell(sb, map, ruleset, tileset, tileSize, textureColumns, cell.X, cell.Y, originX, originY, animationTime, offsetX: 0, offsetY: 0, recordAnimated: null, out _, map.RenderColor);
                         }
                         else
                         {
-                            DrawSquareCell(sb, map, ruleset, tileset, tileSize, textureColumns, cell.X, cell.Y, originX, originY, animationTime, offsetX: 0, offsetY: 0, recordAnimated: null, out _);
+                            DrawSquareCell(sb, map, ruleset, tileset, tileSize, textureColumns, cell.X, cell.Y, originX, originY, animationTime, offsetX: 0, offsetY: 0, recordAnimated: null, out _, map.RenderColor);
                         }
                     }
                 }
@@ -541,6 +625,10 @@ namespace Engine.Core.Gameplay
                     device.SetRenderTarget(target);
                 else
                     device.SetRenderTargets(target);
+                // Chunk targets hold only authored tiles: clear to transparent so
+                // empty cells show the scene/camera background instead of the
+                // GPU's uninitialized (black) surface.
+                device.Clear(Color.Transparent);
                 _bakeBatch!.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
                 switch (type)
                 {
@@ -549,21 +637,21 @@ namespace Engine.Core.Gameplay
                             _bakeBatch, map, ruleset, tileset, tileSize, textureColumns,
                             chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
                             originX, originY, animationTime, -destX, -destY,
-                            recordAnimated: null, out animatedFound);
+                            recordAnimated: null, out animatedFound, drawColorOverride: Color.White);
                         break;
                     case MapGridType.DualGrid:
                         drawn = DrawDualDisplayRange(
                             _bakeBatch, map, ruleset, tileset, tileSize, textureColumns,
                             chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
                             originX, originY, animationTime, -destX, -destY,
-                            overlayCells, out animatedFound);
+                            overlayCells, out animatedFound, Color.White);
                         break;
                     default:
                         drawn = DrawSquareCellRange(
                             _bakeBatch, map, ruleset, tileset, tileSize, textureColumns,
                             chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
                             originX, originY, animationTime, -destX, -destY,
-                            overlayCells, out animatedFound);
+                            overlayCells, out animatedFound, Color.White);
                         break;
                 }
 
@@ -621,17 +709,17 @@ namespace Engine.Core.Gameplay
                 case MapGridType.Isometric:
                     DrawIsometricCellRange(sb, map, ruleset, tileset, tileSize, textureColumns,
                         chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
-                        originX, originY, animationTime, 0, 0, null, out _);
+                        originX, originY, animationTime, 0, 0, null, out _, drawColorOverride: map.RenderColor);
                     break;
                 case MapGridType.DualGrid:
                     DrawDualDisplayRange(sb, map, ruleset, tileset, tileSize, textureColumns,
                         chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
-                        originX, originY, animationTime, 0, 0, null, out _);
+                        originX, originY, animationTime, 0, 0, null, out _, map.RenderColor);
                     break;
                 default:
                     DrawSquareCellRange(sb, map, ruleset, tileset, tileSize, textureColumns,
                         chunkRect.X, chunkRect.X + chunkRect.Width, chunkRect.Y, chunkRect.Y + chunkRect.Height,
-                        originX, originY, animationTime, 0, 0, null, out _);
+                        originX, originY, animationTime, 0, 0, null, out _, map.RenderColor);
                     break;
             }
         }
@@ -809,7 +897,7 @@ namespace Engine.Core.Gameplay
         {
             DrawSquareCellRange(sb, map, ruleset, tilesetTexture, tileSize, textureColumns,
                 0, width, 0, height, originX, originY, animationTime, offsetX: 0, offsetY: 0,
-                recordAnimated: null, out _);
+                recordAnimated: null, out _, map.RenderColor);
         }
 
         /// <summary>
@@ -831,11 +919,12 @@ namespace Engine.Core.Gameplay
             int height,
             float originX,
             float originY,
-            float animationTime)
+            float animationTime,
+            List<IsoTileDraw>? mergeSink = null)
         {
             DrawIsometricCellRange(sb, map, ruleset, tilesetTexture, tileSize, textureColumns,
                 0, width, 0, height, originX, originY, animationTime, offsetX: 0, offsetY: 0,
-                recordAnimated: null, out _);
+                recordAnimated: null, out _, mergeSink, map.RenderColor);
         }
 
         /// <summary>
@@ -868,7 +957,7 @@ namespace Engine.Core.Gameplay
         {
             DrawDualDisplayRange(sb, map, ruleset, tilesetTexture, tileSize, textureColumns,
                 0, width + 1, 0, height + 1, originX, originY, animationTime, offsetX: 0, offsetY: 0,
-                recordAnimated: null, out _);
+                recordAnimated: null, out _, map.RenderColor);
         }
 
         /// <summary>
@@ -899,7 +988,8 @@ namespace Engine.Core.Gameplay
             int offsetX,
             int offsetY,
             List<MapCell>? recordAnimated,
-            out bool animatedFound)
+            out bool animatedFound,
+            Color drawColor)
         {
             animatedFound = false;
             var drawn = 0;
@@ -908,7 +998,7 @@ namespace Engine.Core.Gameplay
                 for (var y = y0; y < y1; y++)
                 {
                     var drew = DrawSquareCell(batch, map, ruleset, tileset, tileSize, textureColumns,
-                        x, y, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated);
+                        x, y, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated, drawColor);
                     animatedFound |= cellAnimated;
                     if (drew)
                         drawn++;
@@ -934,10 +1024,11 @@ namespace Engine.Core.Gameplay
             int offsetX,
             int offsetY,
             List<MapCell>? recordAnimated,
-            out bool animatedFound)
+            out bool animatedFound,
+            Color drawColor)
         {
             animatedFound = false;
-            if (!TileDisplayResolver.TryResolveBaseTile(map, ruleset, map.Grid[x, y], x, y, textureColumns, out var baseTile))
+            if (!TileDisplayResolver.TryResolveBaseTile(map, ruleset, map.GetGridValue(x, y), x, y, textureColumns, out var baseTile))
                 return false;
 
             if (TileDisplayResolver.IsAnimatedTile(ruleset, baseTile))
@@ -958,13 +1049,17 @@ namespace Engine.Core.Gameplay
 
             batch.Draw(tileset, destRect,
                 TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map)),
-                Color.White);
+                drawColor);
             return true;
         }
 
         /// <summary>
         /// Isometric cells [x0,x1) × [y0,y1) in the legacy row-major order (y
-        /// outer, x inner — lower rows occlude upper rows).
+        /// outer, x inner — lower rows occlude upper rows). With a non-null
+        /// <paramref name="mergeSink"/> the cells are queued for the depth merge
+        /// instead of drawn (they sort by center world Y in the sprite pass; iso
+        /// diamonds never overlap each other, so re-keying them cannot break
+        /// tile-vs-tile occlusion).
         /// <paramref name="recordAnimated"/> stays null everywhere: iso bakes
         /// draw animated cells with the live frame (order inside the chunk must
         /// match the per-cell path exactly) and flag them via
@@ -987,8 +1082,11 @@ namespace Engine.Core.Gameplay
             int offsetX,
             int offsetY,
             List<MapCell>? recordAnimated,
-            out bool animatedFound)
+            out bool animatedFound,
+            List<IsoTileDraw>? mergeSink = null,
+            Color? drawColorOverride = null)
         {
+            var drawColor = drawColorOverride ?? map.RenderColor;
             animatedFound = false;
             var drawn = 0;
             for (var y = y0; y < y1; y++)
@@ -996,7 +1094,7 @@ namespace Engine.Core.Gameplay
                 for (var x = x0; x < x1; x++)
                 {
                     var drew = DrawIsoCell(batch, map, ruleset, tileset, tileSize, textureColumns,
-                        x, y, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated);
+                        x, y, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated, mergeSink, drawColor);
                     animatedFound |= cellAnimated;
                     if (drew)
                         drawn++;
@@ -1006,7 +1104,7 @@ namespace Engine.Core.Gameplay
             return drawn;
         }
 
-        /// <summary>Single isometric cell (inner body shared by bakes and live draws).</summary>
+        /// <summary>Single isometric cell (inner body shared by bakes and live draws). With a non-null <paramref name="mergeSink"/> the draw is queued for the depth merge instead (doc 27 §4): the key is the UNROUNDED diamond-center world Y (<c>Origin + topLeft.Y + h/2</c>) so an entity snapped to the cell center ties exactly with its own tile.</summary>
         private bool DrawIsoCell(
             SpriteBatch batch,
             Map map,
@@ -1022,10 +1120,13 @@ namespace Engine.Core.Gameplay
             int offsetX,
             int offsetY,
             List<MapCell>? recordAnimated,
-            out bool animatedFound)
+            out bool animatedFound,
+            List<IsoTileDraw>? mergeSink = null,
+            Color? drawColorOverride = null)
         {
+            var drawColor = drawColorOverride ?? map.RenderColor;
             animatedFound = false;
-            if (!TileDisplayResolver.TryResolveBaseTile(map, ruleset, map.Grid[x, y], x, y, textureColumns, out var baseTile))
+            if (!TileDisplayResolver.TryResolveBaseTile(map, ruleset, map.GetGridValue(x, y), x, y, textureColumns, out var baseTile))
                 return false;
 
             if (TileDisplayResolver.IsAnimatedTile(ruleset, baseTile))
@@ -1044,10 +1145,23 @@ namespace Engine.Core.Gameplay
                 (int)MathF.Round(originY + topLeft.Y) + offsetY,
                 tileSize,
                 tileSize);
+            var sourceRect = TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map));
 
-            batch.Draw(tileset, destRect,
-                TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, baseTile, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map)),
-                Color.White);
+            if(mergeSink != null)
+            {
+                // Depth merge (doc 27 §4): enqueue with the painter's key — the
+                // diamond center's authored world Y — and let the sprite pass
+                // interleave this with world sprites (IsoDrawMerge.BuildOrder).
+                mergeSink.Add(new IsoTileDraw(
+                    _isoMergeSeq++,
+                    IsoDrawMerge.TileKey(originY, topLeft.Y, offsetY, tileSize),
+                    tileset,
+                    destRect,
+                    sourceRect));
+                return true;
+            }
+
+            batch.Draw(tileset, destRect, sourceRect, drawColor);
             return true;
         }
 
@@ -1073,7 +1187,8 @@ namespace Engine.Core.Gameplay
             int offsetX,
             int offsetY,
             List<MapCell>? recordAnimated,
-            out bool animatedFound)
+            out bool animatedFound,
+            Color drawColor)
         {
             animatedFound = false;
             var drawn = 0;
@@ -1082,7 +1197,7 @@ namespace Engine.Core.Gameplay
                 for (var dx = dx0; dx < dx1; dx++)
                 {
                     var drew = DrawDualDisplayCell(batch, map, ruleset, tileset, tileSize, textureColumns,
-                        dx, dy, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated);
+                        dx, dy, originX, originY, animationTime, offsetX, offsetY, recordAnimated, out var cellAnimated, drawColor);
                     animatedFound |= cellAnimated;
                     if (drew)
                         drawn++;
@@ -1108,7 +1223,8 @@ namespace Engine.Core.Gameplay
             int offsetX,
             int offsetY,
             List<MapCell>? recordAnimated,
-            out bool animatedFound)
+            out bool animatedFound,
+            Color drawColor)
         {
             animatedFound = false;
             MapGridMath.DualCornerCells(dx, dy, out var tl, out var tr, out var bl, out var br);
@@ -1129,7 +1245,7 @@ namespace Engine.Core.Gameplay
 
                 batch.Draw(tileset, DualDestRect(originX, originY, dx, dy, tileSize, offsetX, offsetY),
                     TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, familyBase, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map)),
-                    Color.White);
+                    drawColor);
                 return true;
             }
 
@@ -1157,7 +1273,7 @@ namespace Engine.Core.Gameplay
 
             batch.Draw(tileset, DualDestRect(originX, originY, dx, dy, tileSize, offsetX, offsetY),
                 TileDisplayResolver.SourceRect(TileDisplayResolver.AnimatedIndex(ruleset, slot, animationTime), tileSize, textureColumns, tileset.Width, tileset.Height, GetEffectiveMetrics(map)),
-                Color.White);
+                drawColor);
             return true;
         }
 

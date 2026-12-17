@@ -1,0 +1,126 @@
+Version: 1
+ID: 20000000-0000-4000-8000-000000000002
+DataType: ResourceNodeDataComponent
+Name: Resources
+DataEntries:
+  Tree:
+    DisplayName: Tree
+    MaxHp: 4
+    RequiredToolTier: 1
+    RequiredToolKind: Axe
+    YieldItem: Wood
+    YieldCount: 2
+    RespawnSeconds: 30
+    ZLevel: 0
+    IconSheet: nodes
+    IconSlice: 0
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.85
+    AssetID: 20000000-0000-4000-8000-000000002001
+  StoneOutcrop:
+    DisplayName: StoneOutcrop
+    MaxHp: 6
+    RequiredToolTier: 1
+    RequiredToolKind: Pickaxe
+    YieldItem: Stone
+    YieldCount: 2
+    RespawnSeconds: 40
+    ZLevel: 0
+    IconSheet: nodes
+    IconSlice: 1
+    TintR: 0.9
+    TintG: 0.9
+    TintB: 1
+    AssetID: 20000000-0000-4000-8000-000000002002
+  FiberBush:
+    DisplayName: FiberBush
+    MaxHp: 2
+    RequiredToolTier: 0
+    RequiredToolKind: Any
+    YieldItem: Fiber
+    YieldCount: 2
+    RespawnSeconds: 20
+    ZLevel: 0
+    IconSheet: nodes
+    IconSlice: 2
+    TintR: 0.8
+    TintG: 1
+    TintB: 0.75
+    AssetID: 20000000-0000-4000-8000-000000002003
+  BerryBush:
+    DisplayName: BerryBush
+    MaxHp: 2
+    RequiredToolTier: 0
+    RequiredToolKind: Any
+    YieldItem: Berry
+    YieldCount: 2
+    RespawnSeconds: 25
+    ZLevel: 0
+    IconSheet: nodes
+    IconSlice: 3
+    TintR: 1
+    TintG: 0.7
+    TintB: 0.75
+    AssetID: 20000000-0000-4000-8000-000000002004
+  CopperVein:
+    DisplayName: CopperVein
+    MaxHp: 6
+    RequiredToolTier: 2
+    RequiredToolKind: Pickaxe
+    YieldItem: CopperOre
+    YieldCount: 2
+    RespawnSeconds: 45
+    ZLevel: 1
+    IconSheet: nodes
+    IconSlice: 4
+    TintR: 1
+    TintG: 0.75
+    TintB: 0.55
+    AssetID: 20000000-0000-4000-8000-000000002005
+  IronVein:
+    DisplayName: IronVein
+    MaxHp: 8
+    RequiredToolTier: 3
+    RequiredToolKind: Pickaxe
+    YieldItem: IronOre
+    YieldCount: 2
+    RespawnSeconds: 60
+    ZLevel: 1
+    IconSheet: nodes
+    IconSlice: 5
+    TintR: 0.8
+    TintG: 0.85
+    TintB: 1
+    AssetID: 20000000-0000-4000-8000-000000002006
+  Mushroom:
+    DisplayName: Mushroom
+    MaxHp: 2
+    RequiredToolTier: 0
+    RequiredToolKind: Any
+    YieldItem: Mushroom
+    YieldCount: 1
+    RespawnSeconds: 30
+    ZLevel: 1
+    IconSheet: nodes
+    IconSlice: 6
+    TintR: 1
+    TintG: 0.85
+    TintB: 0.85
+    AssetID: 20000000-0000-4000-8000-000000002007
+  RichIronVein:
+    DisplayName: RichIronVein
+    MaxHp: 12
+    RequiredToolTier: 3
+    RequiredToolKind: Pickaxe
+    YieldItem: IronOre
+    YieldCount: 4
+    RespawnSeconds: 75
+    ZLevel: 2
+    IconSheet: nodes
+    IconSlice: 5
+    TintR: 1
+    TintG: 0.65
+    TintB: 0.5
+    AssetID: 20000000-0000-4000-8000-000000002008
+Tags: []

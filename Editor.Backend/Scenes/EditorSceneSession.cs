@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Editor.Backend.Projects;
 using Editor.Backend.Serialization;
 using Editor.Backend.Session;
@@ -679,6 +680,157 @@ public sealed class EditorSceneSession
         }
     }
 
+    /// <summary>
+    /// Retires the orphaned pre-rename sidecar after a map rename persisted the
+    /// new <c>&lt;Scene&gt;_&lt;New&gt;.yaml</c>: rewrites the stale on-disk scene
+    /// file's <c>TileMapFiles</c> entry from the old derived file name to the new
+    /// one, then deletes the old <c>&lt;Scene&gt;_&lt;Old&gt;.yaml</c> file.
+    /// Best-effort by design: when the scene file is absent nothing references
+    /// the old name, so the old sidecar is retired directly; when the renamed
+    /// sidecar is not on disk (a failed command.batch flush), when the old file
+    /// name is not present exactly once as a <c>TileMapFiles</c> list entry, or
+    /// when the rewrite cannot be swapped in safely, the old sidecar is KEPT,
+    /// so a crash-reload still finds the pre-rename data (the previous
+    /// no-cleanup behavior) until the next <c>scene.save</c> normalizes the
+    /// references.
+    /// </summary>
+    public void RetireRenamedMapSidecar(string oldMapName, string newMapName)
+    {
+        EnsureProjectOpen();
+        var scene = _host?.Scene;
+        if (scene is null || string.IsNullOrWhiteSpace(_activeScenePath))
+        {
+            throw new InvalidOperationException("[SceneSession] No active scene to retire a renamed map sidecar for.");
+        }
+
+        var sceneFullPath = ResolveFullPath(_rootPath!, _activeScenePath!);
+        var sceneDir = Path.GetDirectoryName(sceneFullPath)!;
+        var oldFileName = SceneSerializer.GetMapFileName(scene.SceneName, oldMapName);
+        var newFileName = SceneSerializer.GetMapFileName(scene.SceneName, newMapName);
+        if (string.Equals(oldFileName, newFileName, StringComparison.OrdinalIgnoreCase))
+        {
+            // The derived file name did not change (e.g. "My Map" -> "My_Map").
+            return;
+        }
+
+        var oldPath = Path.Combine(sceneDir, oldFileName);
+        if (!File.Exists(oldPath))
+        {
+            return;
+        }
+
+        // M1 guard: only retire when the renamed sidecar actually reached disk.
+        // Inside a command.batch the flush is what writes it, and a failing
+        // flush is swallowed (logged) while the retires still run — deleting
+        // the old sidecar then would leave neither file on disk.
+        var newPath = Path.Combine(sceneDir, newFileName);
+        if (!File.Exists(newPath))
+        {
+            Log.Warning(
+                $"[SceneSession] Kept the pre-rename map sidecar '{oldFileName}': the renamed sidecar '{newFileName}' is not on disk (the flush may have failed). The next scene.save or map mutation retries the cleanup.",
+                source: "SceneSession",
+                category: "Scene");
+            return;
+        }
+
+        if (!TryPatchTileMapFilesEntry(sceneFullPath, oldFileName, newFileName))
+        {
+            Log.Warning(
+                $"[SceneSession] Kept the pre-rename map sidecar '{oldFileName}': the scene file does not reference it exactly once as a TileMapFiles entry. The next scene.save normalizes the references.",
+                source: "SceneSession",
+                category: "Scene");
+            return;
+        }
+
+        // Same recovery contract as SaveMapSidecar: a sidecar with a pending
+        // lenient-load recovery record is backed up as '<file>.bak' first.
+        _recoveredLoads.PrepareSave(oldPath);
+        TryDelete(oldPath);
+        Log.Info(
+            $"[SceneSession] Retired the orphaned pre-rename map sidecar '{oldFileName}' and rewrote the scene file's TileMapFiles entry to '{newFileName}'.",
+            source: "SceneSession",
+            category: "Scene");
+    }
+
+    /// <summary>
+    /// Rewrites the scene file's <c>TileMapFiles</c> list entry for
+    /// <paramref name="oldFileName"/> to <paramref name="newFileName"/>,
+    /// matching the exact quoted or unquoted list-item line only, and only
+    /// after the <c>TileMapFiles:</c> key line so a same-named string elsewhere
+    /// in the file cannot count. Line anchors never span newlines
+    /// (<c>[ \t]</c> indent + newline-lookahead tails), so blank lines and CRLF
+    /// layouts cannot merge lines. Returns false (and writes nothing) unless
+    /// the old file name appears exactly once as such a list item. The rewrite
+    /// is crash-safe: a verified temp file is swapped in atomically, mirroring
+    /// <see cref="SaveMapSidecar"/>.
+    /// </summary>
+    private static bool TryPatchTileMapFilesEntry(string sceneFullPath, string oldFileName, string newFileName)
+    {
+        if (!File.Exists(sceneFullPath))
+        {
+            // Nothing on disk references the old name (the scene was never
+            // saved): retiring the old sidecar cannot orphan a reference.
+            return true;
+        }
+
+        var text = File.ReadAllText(sceneFullPath);
+        var keyIndex = text.IndexOf("TileMapFiles:", StringComparison.Ordinal);
+        if (keyIndex < 0)
+        {
+            // Not a serializer-written scene file; do not guess.
+            return false;
+        }
+
+        var tail = text.Substring(keyIndex);
+        var quoted = new Regex(
+            @"(?m)^(?<indent>[ \t]*-[ \t]*)""" + Regex.Escape(oldFileName) + @"""[ \t]*(?=\r?\n?$)",
+            RegexOptions.CultureInvariant);
+        var unquoted = new Regex(
+            @"(?m)^(?<indent>[ \t]*-[ \t]*)" + Regex.Escape(oldFileName) + @"[ \t]*(?=\r?\n?$)",
+            RegexOptions.CultureInvariant);
+        var quotedMatches = quoted.Matches(tail);
+        var unquotedMatches = unquoted.Matches(tail);
+        if (quotedMatches.Count + unquotedMatches.Count != 1)
+        {
+            return false;
+        }
+
+        var match = quotedMatches.Count == 1 ? quotedMatches[0] : unquotedMatches[0];
+        var replacement = match.Groups["indent"].Value + "\"" + newFileName + "\"";
+        var patchIndex = keyIndex + match.Index;
+        var patched = text.Substring(0, patchIndex) + replacement + text.Substring(patchIndex + match.Length);
+
+        // Atomic swap, mirroring SaveMapSidecar: the live scene file is only
+        // replaced by a fully written temp file.
+        var tempPath = sceneFullPath + ".autosave.tmp";
+        File.WriteAllText(tempPath, patched);
+        var tempInfo = new FileInfo(tempPath);
+        if (!tempInfo.Exists || tempInfo.Length == 0)
+        {
+            TryDelete(tempPath);
+            return false;
+        }
+
+        try
+        {
+            if (File.Exists(sceneFullPath))
+            {
+                File.Replace(tempPath, sceneFullPath, destinationBackupFileName: null);
+            }
+            else
+            {
+                File.Move(tempPath, sceneFullPath);
+            }
+        }
+        catch
+        {
+            TryDelete(tempPath);
+            return false;
+        }
+
+        return true;
+    }
+
     private static void TryDelete(string path)
     {
         try
@@ -880,9 +1032,12 @@ public sealed class EditorSceneSession
                 ex);
         }
 
+        // Flip out of Play before the host swap becomes visible to the frame
+        // loop; otherwise a frame can observe the fresh host with PlayModeActive
+        // still true and run Update before Render wires the ContentManager.
+        SetSimulationMode(SimulationModes.Editor);
         Commit(_rootPath!, _project!, _catalog!, host, _activeScenePath!);
         _snapshotPath = null;
-        SetSimulationMode(SimulationModes.Editor);
         return GetSimulationState();
     }
 

@@ -1,0 +1,320 @@
+Version: 2
+Actions:
+- Name: MoveX
+  Type: Axis
+  Bindings:
+  - Device: Keyboard
+    Code: A
+    Sign: -1
+    Modifiers: []
+  - Device: Keyboard
+    Code: D
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Left
+    Sign: -1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Right
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Axis0
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadLeft
+    Sign: -1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadRight
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: MoveY
+  Type: Axis
+  Bindings:
+  - Device: Keyboard
+    Code: W
+    Sign: -1
+    Modifiers: []
+  - Device: Keyboard
+    Code: S
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Up
+    Sign: -1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Down
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Axis1
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadUp
+    Sign: -1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadDown
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Interact
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: E
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Enter
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: A
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Attack
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: J
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Z
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: X
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Inventory
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: I
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Tab
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Back
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Crafting
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: V
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: RightStick
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Craft
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: C
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: LeftShoulder
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Tech
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: T
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: RightShoulder
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Stats
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: K
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: LeftTrigger
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Build
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: B
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: RightTrigger
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Place
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: F
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Y
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: ViewZDown
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: OemComma
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadDown
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: ViewZUp
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: OemPeriod
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadUp
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: CycleRecipe
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: R
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Start
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: CycleTech
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: U
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: RightStick
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: BuyTech
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: G
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: RightShoulder
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: CycleStat
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: L
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadDown
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: SpendStat
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: H
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadUp
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Cancel
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Escape
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: B
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1

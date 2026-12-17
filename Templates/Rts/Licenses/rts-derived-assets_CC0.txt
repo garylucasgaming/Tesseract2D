@@ -1,0 +1,27 @@
+Rts template generated assets
+
+The files listed below are original works created for the Tesseract2D Rts
+template (several derived from Kenney CC0 tiles) and are dedicated to the
+public domain under Creative Commons Zero (CC0 1.0 Universal).
+
+Files:
+- Content/Assets/Textures/rts_tiles.png (12-tile 16x16 terrain sheet;
+  grass/dirt/stone from Kenney Tiny Town, water/crystal from Kenney Micro
+  Roguelike, ford/dirt_alt/structure/sand variants derived/tinted)
+- Content/Assets/Textures/units.png (8-frame 16x16 unit/resource strip
+  derived from Kenney Micro Roguelike 8x8 tiles upscaled 2x)
+- Content/Assets/Textures/buildings.png (4-frame 48x48 building strip
+  composed from Kenney Tiny Town + Micro Roguelike tiles)
+- Content/Assets/Textures/minimap_bg.png (minimap terrain thumbnail
+  generated from the skirmish map palette)
+- Content/Assets/Textures/water_overlay.png (per-cell water sparkle mask)
+- Content/Assets/Textures/ui_dim.png, ui_white.png, fx_white.png
+- Content/Assets/Textures/minimap_dot.png, minimap_frame.png
+- Content/Assets/Spritesheets/rts_tiles.sprsheet, units.sprsheet,
+  buildings.sprsheet, input_prompts.sprsheet
+- Content/Assets/Effects/crystal_pulse.fx, water_sparkle.fx, fog_of_war.fx
+- Content/Assets/Scenes/Skirmish_SkirmishMap.yaml (authored skirmish map)
+- Content/Assets/Audio/*.wav (see rts-synthesized-audio_CC0.txt)
+
+CC0 1.0 Universal summary:
+https://creativecommons.org/publicdomain/zero/1.0/

@@ -251,6 +251,7 @@ public class EditorBackendHostTests : IDisposable
             "entity.rename",
             "scene.activate",
             "scene.list",
+            "scene.reload",
             // Scene Graph tool (read-only projection + layout sidecar; the tool
             // mutates through the shared commands above, never its own).
             "scenegraph.get",
@@ -265,6 +266,7 @@ public class EditorBackendHostTests : IDisposable
             "theme.preview.set",
             "simulation.pause",
             "simulation.play",
+            "simulation.state",
             "simulation.stop",
             // Profiler tool (debug tools plan, Tool 1): polled readout + toggle.
             "profiler.stats",
@@ -306,8 +308,13 @@ public class EditorBackendHostTests : IDisposable
         // SG1: derived from the expected-ID array so a registered command
         // missing from (or extra to) the array fails the set comparison
         // below without a second hardcoded total to maintain.
-        Assert.Equal(expected.Length, host.RegisteredCommandIds.Count);
-        Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal));
+        var orderedExpected = expected.OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        var orderedActual = host.RegisteredCommandIds.OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        var missing = orderedActual.Except(orderedExpected, StringComparer.Ordinal).ToArray();
+        var extra = orderedExpected.Except(orderedActual, StringComparer.Ordinal).ToArray();
+        Assert.True(missing.Length == 0, $"Commands registered but not expected: {string.Join(", ", missing)}");
+        Assert.True(extra.Length == 0, $"Commands expected but not registered: {string.Join(", ", extra)}");
+        Assert.Equal(orderedExpected.Length, orderedActual.Length);
 
         var descriptions = await host.Catalog.DescribeAsync();
         Assert.Contains(descriptions, description => description.Id == "log.replay" && !description.Undoable && !description.MutatesScene);

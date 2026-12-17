@@ -186,3 +186,67 @@ public sealed class AiCommandHostTests : IDisposable
         }
     }
 }
+
+/// <summary>
+/// Pipe-name resolution for multi-instance editors: <c>T2D_AI_PIPE</c> overrides
+/// the default bridge pipe for hosts that do not pass one explicitly; blank
+/// values must fall back to the default. Static coverage — the full host fixture
+/// is not needed because <see cref="AiCommandHost.ResolvePipeName"/> is a pure
+/// environment read.
+/// </summary>
+public sealed class AiCommandHostPipeNameTests
+{
+    [Fact]
+    public void PipeNameEnvironmentVariable_Unset_FallsBackToDefault()
+    {
+        var previous = Environment.GetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable, null);
+
+            Assert.Equal(AiCommandHost.DefaultPipeName, AiCommandHost.ResolvePipeName());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable, previous);
+        }
+    }
+
+    [Fact]
+    public void PipeNameEnvironmentVariable_Set_IsUsedByExplicitHostConstruction()
+    {
+        var previous = Environment.GetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable);
+        var overrideName = $"t2d-ai-pipe-{Guid.NewGuid():N}";
+        try
+        {
+            Environment.SetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable, overrideName);
+
+            Assert.Equal(overrideName, AiCommandHost.ResolvePipeName());
+
+            // Mirror the host wiring: an editor instance built from the resolved
+            // name listens on the override, not the default pipe.
+            using var host = new AiCommandHost(new CommandDispatcher(new CommandCatalog(), new EventBus(), new DirtyState(new EventBus()), new UndoStack()), AiCommandHost.ResolvePipeName());
+            Assert.Equal(overrideName, host.PipeName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable, previous);
+        }
+    }
+
+    [Fact]
+    public void PipeNameEnvironmentVariable_Whitespace_FallsBackToDefault()
+    {
+        var previous = Environment.GetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable, "   ");
+
+            Assert.Equal(AiCommandHost.DefaultPipeName, AiCommandHost.ResolvePipeName());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(AiCommandHost.PipeNameEnvironmentVariable, previous);
+        }
+    }
+}

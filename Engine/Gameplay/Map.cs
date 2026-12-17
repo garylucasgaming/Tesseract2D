@@ -35,6 +35,10 @@ namespace Engine.Core.GamePlay
         private Vector2 _origin = Vector2.Zero;
         private Vector2 _scrollFactor = new Vector2(1f, 1f);
         private MapGridType _gridType = MapGridType.Square;
+        private ITileMapSource? _tileSource;
+        private int _sliceZ;
+        private Color _tint = Color.White;
+        private float _opacity = 1f;
 
 
         [YamlIgnore]
@@ -103,6 +107,52 @@ namespace Engine.Core.GamePlay
                 if(changed)
                     Version++;
             }
+        }
+
+        /// <summary>
+        /// Runtime-only procedural tile source (e.g. a multi-z generator).
+        /// Null for normal serialized maps. Not serialized; use
+        /// <see cref="SetTileSource"/> to change it with full invalidation.
+        /// </summary>
+        [Browsable(false)]
+        [DatabaseIgnore]
+        [YamlIgnore]
+        public ITileMapSource? TileSource => _tileSource;
+
+        /// <summary>Active z slice requested from <see cref="TileSource"/>. Runtime-only.</summary>
+        [Browsable(false)]
+        [DatabaseIgnore]
+        [YamlIgnore]
+        public int SliceZ => _sliceZ;
+
+        public void SetTileSource(ITileMapSource? source, int sliceZ = 0)
+        {
+            if (ReferenceEquals(_tileSource, source) && _sliceZ == sliceZ)
+                return;
+
+            _tileSource = source;
+            _sliceZ = sliceZ;
+            MarkAllChunksDirty();
+            MarkAllCellDataDirty();
+            Version++;
+        }
+
+        public void SetSliceZ(int sliceZ)
+        {
+            if (_sliceZ == sliceZ)
+                return;
+
+            _sliceZ = sliceZ;
+            MarkAllChunksDirty();
+            MarkAllCellDataDirty();
+            Version++;
+        }
+
+        public void InvalidateTileSource()
+        {
+            MarkAllChunksDirty();
+            MarkAllCellDataDirty();
+            Version++;
         }
 
         public int Width
@@ -306,6 +356,34 @@ namespace Engine.Core.GamePlay
             get => _isEnabled;
             set => _isEnabled = value;
         }
+
+        /// <summary>
+        /// Per-map color tint applied at draw time (not baked into chunk
+        /// targets and not bumping render invalidation). Serialized by
+        /// TileMapSerializer. Default white.
+        /// </summary>
+        public Color Tint
+        {
+            get => _tint;
+            set => _tint = value;
+        }
+
+        /// <summary>
+        /// Per-map opacity clamped to 0..1, applied at draw time together with
+        /// <see cref="Tint"/> (not baked, no render invalidation). Serialized by
+        /// TileMapSerializer. Default 1.
+        /// </summary>
+        public float Opacity
+        {
+            get => _opacity;
+            set => _opacity = Math.Clamp(value, 0f, 1f);
+        }
+
+        /// <summary>Effective draw color: <see cref="Tint"/> scaled by <see cref="Opacity"/>.</summary>
+        [Browsable(false)]
+        [DatabaseIgnore]
+        [YamlIgnore]
+        public Color RenderColor => Tint * Opacity;
 
         private bool _collisionEnabled = true;
 
@@ -667,7 +745,7 @@ namespace Engine.Core.GamePlay
         public int GetGridValue(int x, int y)
         {
             if(x >= 0 && x < Width && y >= 0 && y < Height)
-                return _grid[x, y];
+                return _tileSource != null ? _tileSource.GetGridValue(x, y, _sliceZ) : _grid[x, y];
             return 0;
         }
 
@@ -708,6 +786,12 @@ namespace Engine.Core.GamePlay
         {
             if(x >= 0 && x < Width && y >= 0 && y < Height)
             {
+                if (_tileSource != null)
+                {
+                    var sourceTile = _tileSource.GetTileData(x, y, _sliceZ);
+                    return sourceTile?.AssetID ?? Guid.Empty;
+                }
+
                 if(_tileDataGrid[x, y] != null)
                 {
                     return _tileDataGrid[x, y].AssetID;
@@ -737,6 +821,13 @@ namespace Engine.Core.GamePlay
 
         public DataComponent? GetTileData(int x, int y )
         {
+            if (_tileSource != null)
+            {
+                if (x >= 0 && x < Width && y >= 0 && y < Height)
+                    return _tileSource.GetTileData(x, y, _sliceZ);
+                return null;
+            }
+
             Guid dataId = GetTileDataId(x, y);
             if(dataId == Guid.Empty || TileDatabase == null)
                 return null;
@@ -918,6 +1009,9 @@ namespace Engine.Core.GamePlay
             if(x < 0 || x >= Width || y < 0 || y >= Height)
                 return false;
 
+            if (_tileSource != null)
+                return GetTileData(x, y) is TileDataComponent sourceData && sourceData.hasCollider;
+
             var grid = TileDataGrid;
             if(grid == null)
                 return false;
@@ -938,12 +1032,29 @@ namespace Engine.Core.GamePlay
             if(string.IsNullOrEmpty(tag))
                 yield break;
 
+            int w = Width;
+            int h = Height;
+            if (_tileSource != null)
+            {
+                for(int y = 0; y < h; y++)
+                {
+                    for(int x = 0; x < w; x++)
+                    {
+                        if(GetTileData(x, y) is TileDataComponent sourceData
+                           && sourceData.Tags != null
+                           && sourceData.Tags.Contains(tag, StringComparer.Ordinal))
+                        {
+                            yield return (x, y);
+                        }
+                    }
+                }
+                yield break;
+            }
+
             var grid = TileDataGrid;
             if(grid == null)
                 yield break;
 
-            int w = Width;
-            int h = Height;
             for(int y = 0; y < h; y++)
             {
                 for(int x = 0; x < w; x++)
@@ -968,12 +1079,29 @@ namespace Engine.Core.GamePlay
             if(string.IsNullOrEmpty(tag))
                 return null;
 
+            int w = Width;
+            int h = Height;
+            if (_tileSource != null)
+            {
+                for(int y = 0; y < h; y++)
+                {
+                    for(int x = 0; x < w; x++)
+                    {
+                        if(GetTileData(x, y) is TileDataComponent sourceData
+                           && sourceData.Tags != null
+                           && sourceData.Tags.Contains(tag, StringComparer.Ordinal))
+                        {
+                            return (x, y);
+                        }
+                    }
+                }
+                return null;
+            }
+
             var grid = TileDataGrid;
             if(grid == null)
                 return null;
 
-            int w = Width;
-            int h = Height;
             for(int y = 0; y < h; y++)
             {
                 for(int x = 0; x < w; x++)

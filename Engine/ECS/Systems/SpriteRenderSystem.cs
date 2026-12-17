@@ -54,6 +54,9 @@ namespace Engine.Core.ECS.Systems
         private readonly Dictionary<SpriteComponent, TransformComponent?> _transformCache = new();
         private readonly List<SpriteComponent> _unhookBuffer = new();
 
+        // Iso depth merge scratch (doc 27 §4): reused per frame, no allocation.
+        private readonly List<(bool IsTile, int Index)> _isoMergeOrder = new();
+
       
 
         public SpriteRenderSystem()
@@ -184,6 +187,17 @@ namespace Engine.Core.ECS.Systems
                 ReSortSprites();
             }
 
+            // Iso entity-vs-tile depth merge (doc 27 §4): when this frame's tile
+            // pass queued isometric cells (see TileMapRenderSystem), they are
+            // drawn interleaved with the world sprites by the shared painter key
+            // (center world Y; tiles first on ties, IsoDrawMerge.BuildOrder).
+            // An empty/absent queue — every scene without iso maps, and any
+            // scene whose tile pass never ran — keeps the legacy immediate path
+            // byte-identical.
+            var isoTiles = ContextScene?.DrainIsoTileMerge();
+            bool isoMerge = isoTiles is { Count: > 0 };
+            var mergeSprites = isoMerge ? new List<IsoMergeSprite>() : null;
+
             // Sprites WITHOUT an assigned effect keep drawing exactly as before,
             // straight into the host's already-open batch. Sprites WITH an active
             // ShaderComponent are grouped by effect asset key + parameter
@@ -195,7 +209,8 @@ namespace Engine.Core.ECS.Systems
             // non-effect sprite of this system, regardless of SortingLayer
             // interleaving; ordering between groups follows the first
             // appearance of each effect (which respects SortingLayer among
-            // effect sprites).
+            // effect sprites). The iso depth merge inherits that limitation:
+            // effect sprites draw over all merged iso tiles.
             var effectGroups = new List<EffectGroup>();
 
             // BF26: detached sprites (component removed from its entity) unhook
@@ -269,13 +284,33 @@ namespace Engine.Core.ECS.Systems
                         continue;
                     }
 
-                    // 3-5. Scale + draw (unchanged default path)
-                    DrawSprite(sb, sc, transform, texture, sourceRectangle);
+                    // 3-5. Scale + draw (unchanged default path). In iso-merge
+                    // mode the draw defers: entries join the shared painter
+                    // stream keyed by world Y, ordered after their SortingLayer
+                    // sort (Seq = list position, so equal keys keep the
+                    // SortingLayer tie-break).
+                    if(mergeSprites != null)
+                    {
+                        mergeSprites.Add(new IsoMergeSprite(
+                            transform.WorldPosition.Y,
+                            mergeSprites.Count,
+                            sc,
+                            transform,
+                            texture,
+                            sourceRectangle));
+                    }
+                    else
+                    {
+                        DrawSprite(sb, sc, transform, texture, sourceRectangle);
+                    }
                 }
             }
 
             foreach(var sc in _unhookBuffer)
                 UnhookComponent(sc);
+
+            if(mergeSprites != null)
+                DrawIsoMerged(sb, isoTiles!, mergeSprites);
 
             if(effectGroups.Count == 0)
                 return;
@@ -290,9 +325,12 @@ namespace Engine.Core.ECS.Systems
                     continue;
 
                 sb.End();
-                batchState.Begin(sb, group.Effect);
+                var effectBatchOpen = false;
                 try
                 {
+                    batchState.Begin(sb, group.Effect);
+                    effectBatchOpen = true;
+
                     // Hand-written effects may declare MatrixTransform (MonoGame
                     // never sets it for custom effects); pixel-only generated
                     // effects do not, so this is a no-op for them. Must run
@@ -303,7 +341,7 @@ namespace Engine.Core.ECS.Systems
                     // parameter-signature) group per frame, taken from the
                     // first sprite's ShaderComponent in the group. Identical
                     // parameter values share one batch; differing values (or
-                    // normal maps) split batches — SpriteComponent.Colour
+                    // normal maps) split batches - SpriteComponent.Colour
                     // remains the cheap per-sprite tint.
                     var vp = sb.GraphicsDevice.Viewport;
                     ShaderParameterBinder.Apply(
@@ -342,13 +380,38 @@ namespace Engine.Core.ECS.Systems
                 }
                 finally
                 {
-                    sb.End();
+                    if(effectBatchOpen)
+                        sb.End();
+
+                    // Re-open the host's batch without the effect before the
+                    // next effect group (and for remaining systems, host
+                    // overlays, and the host's finally-End()). The host batch
+                    // must be open at the start of every iteration because
+                    // each effect group closes it before its own Begin.
+                    batchState.Begin(sb);
                 }
             }
+        }
 
-            // Re-open the host's batch without the effect so remaining systems,
-            // the host's overlays and the host's finally-End() keep working.
-            batchState.Begin(sb);
+        /// <summary>Draw-order entry for the iso depth merge: one world sprite keyed by its transform's world Y. Seq preserves the SortingLayer-ordered hook list order for equal keys.</summary>
+        private readonly struct IsoMergeSprite
+        {
+            public IsoMergeSprite(float key, int seq, SpriteComponent sprite, TransformComponent transform, Texture2D texture, Microsoft.Xna.Framework.Rectangle? source)
+            {
+                Key = key;
+                Seq = seq;
+                Sprite = sprite;
+                Transform = transform;
+                Texture = texture;
+                Source = source;
+            }
+
+            public float Key { get; }
+            public int Seq { get; }
+            public SpriteComponent Sprite { get; }
+            public TransformComponent Transform { get; }
+            public Texture2D Texture { get; }
+            public Microsoft.Xna.Framework.Rectangle? Source { get; }
         }
 
         private static void DrawSprite(SpriteBatch sb, SpriteComponent sc, TransformComponent transform, Texture2D texture, Microsoft.Xna.Framework.Rectangle? sourceRectangle)
@@ -373,17 +436,56 @@ namespace Engine.Core.ECS.Systems
             Vector3 sv = sc.Colour;
             Color c = new Color(sv.X, sv.Y, sv.Z);
 
+            // SpriteBatch expects the origin in source-texture pixels and then
+            // scales it by draw scale; passing the Size-based world offset here
+            // double-applied scaling and shifted stretched/sheet sprites off
+            // their colliders. Convert the transform pivot into source pixels.
+            Vector2 sourceOrigin = transform.GetOriginInSourcePixels(rawDimension);
+
             sb.Draw(
                 texture,
                 transform.WorldPosition,
                 sourceRectangle,
                 c,
                 transform.Rotation,
-                transform.OriginVector,
+                sourceOrigin,
                 finalScale,
                 sc.Effects,
                 sc.LayerDepth
             );
+        }
+
+        /// <summary>
+        /// Iso entity-vs-tile depth merge flush (doc 27 §4): sorts both streams
+        /// by the shared painter key (center world Y, Seq tie-break) and draws
+        /// them as one painter's sequence — tiles first on ties, so a unit
+        /// standing on a cell paints over its own diamond while the diamond one
+        /// row down occludes it. Same single host batch; no state changes.
+        /// </summary>
+        private void DrawIsoMerged(SpriteBatch sb, List<Engine.Core.Gameplay.TileMapRenderSystem.IsoTileDraw> tiles, List<IsoMergeSprite> sprites)
+        {
+            Engine.Core.Gameplay.IsoDrawMerge.SortByDepth(tiles, static t => (t.Key, t.Seq));
+            Engine.Core.Gameplay.IsoDrawMerge.SortByDepth(sprites, static s => (s.Key, s.Seq));
+
+            _isoMergeOrder.Clear();
+            Engine.Core.Gameplay.IsoDrawMerge.BuildOrder(
+                tiles, static t => (t.Key, t.Seq),
+                sprites, static s => (s.Key, s.Seq),
+                _isoMergeOrder);
+
+            foreach(var (isTile, index) in _isoMergeOrder)
+            {
+                if(isTile)
+                {
+                    var tile = tiles[index];
+                    sb.Draw(tile.Texture, tile.DestRect, tile.SourceRect, Color.White);
+                }
+                else
+                {
+                    var sprite = sprites[index];
+                    DrawSprite(sb, sprite.Sprite, sprite.Transform, sprite.Texture, sprite.Source);
+                }
+            }
         }
 
         /// <summary>
@@ -503,9 +605,11 @@ namespace Engine.Core.ECS.Systems
                         // (content root not ready during a host swap, asset
                         // appearing later) self-heals instead of leaving the
                         // sprite invisible forever. A sprite with nothing
-                        // authored keeps the old "loaded, draws nothing" state.
-                        bool authored = !string.IsNullOrWhiteSpace(sc.SpriteSheetPath)
-                                        || sc.TexturePath != null;
+                        // authored has had its stale Texture/SourceRectangle
+                        // dropped by LoadSprite, so it draws nothing (and a
+                        // never-loaded one stays unloaded and silent).
+                        bool authored = SpriteComponent.HasAuthoredPath(sc.SpriteSheetPath)
+                                        || SpriteComponent.HasAuthoredPath(sc.TexturePath);
                         if(authored && sc.Texture == null)
                             _failedLoadBuffer.Add(sc);
                         else

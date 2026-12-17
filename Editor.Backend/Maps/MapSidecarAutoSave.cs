@@ -68,6 +68,37 @@ internal sealed class MapSidecarAutoSave
         deferral.Track(map);
     }
 
+    /// <summary>
+    /// Retires the orphaned pre-rename sidecar of a just-renamed map (scene-YAML
+    /// reference rewrite + old-file delete, see
+    /// <see cref="EditorSceneSession.RetireRenamedMapSidecar"/>). Inside a
+    /// command.batch the retire joins the same flush deferral as the sidecar
+    /// save, so the old file is only removed after the renamed sidecar is on
+    /// disk.
+    /// </summary>
+    public void Retire(string oldMapName, Map renamedMap)
+    {
+        ArgumentNullException.ThrowIfNull(renamedMap);
+        var batch = CommandBatchScope.Current;
+        if (batch is null)
+        {
+            _session.RetireRenamedMapSidecar(oldMapName, renamedMap.MapName);
+            return;
+        }
+
+        var deferral = _pendingBatch;
+        if (deferral is null)
+        {
+            deferral = new BatchDeferral(_session, () => _pendingBatch = null);
+            _pendingBatch = deferral;
+            // Key = deferral instance: unique per caller, so separate tool
+            // services (map tool, ruleset tool) each get their own deferral.
+            batch.Defer(deferral, () => deferral);
+        }
+
+        deferral.TrackRetire(oldMapName, renamedMap);
+    }
+
     /// <summary>Persists every map in the scene (list-affecting mutations like map.reorder).</summary>
     public void SaveAll(GameScene scene)
     {
@@ -90,6 +121,7 @@ internal sealed class MapSidecarAutoSave
         private readonly EditorSceneSession _session;
         private readonly Action _onFlushed;
         private readonly HashSet<Map> _maps = new();
+        private readonly List<(string OldMapName, Map RenamedMap)> _retires = new();
 
         public BatchDeferral(EditorSceneSession session, Action onFlushed)
         {
@@ -102,6 +134,14 @@ internal sealed class MapSidecarAutoSave
             if (map is not null)
             {
                 _maps.Add(map);
+            }
+        }
+
+        public void TrackRetire(string oldMapName, Map renamedMap)
+        {
+            if (renamedMap is not null)
+            {
+                _retires.Add((oldMapName, renamedMap));
             }
         }
 
@@ -121,6 +161,24 @@ internal sealed class MapSidecarAutoSave
                 {
                     Log.Warning(
                         $"command.batch map-sidecar save failed for '{map.MapName}': {ex.Message}",
+                        source: "MapSidecarAutoSave");
+                }
+            }
+
+            // Retires run AFTER the renamed sidecars are on disk, so the old
+            // file is never removed before its replacement exists.
+            var retires = _retires.ToArray();
+            _retires.Clear();
+            foreach (var (oldMapName, renamedMap) in retires)
+            {
+                try
+                {
+                    _session.RetireRenamedMapSidecar(oldMapName, renamedMap.MapName);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(
+                        $"command.batch map-sidecar retire for '{renamedMap.MapName}' failed: {ex.Message}",
                         source: "MapSidecarAutoSave");
                 }
             }

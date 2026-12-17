@@ -1,0 +1,161 @@
+Version: 1
+ID: fc4a8ed8-a40a-53a9-94a3-9b5e2420295f
+DataType: TileDataComponent
+Name: TerrainTiles
+DataEntries:
+  grass:
+    DisplayName: grass
+    TileSize: 16
+    TileType: Grass
+    hasCollider: false
+    Tags:
+    - buildable
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 3f25512f-9e7d-5d98-89d0-b93406a2261f
+  grass_alt:
+    DisplayName: grass_alt
+    TileSize: 16
+    TileType: Grass
+    hasCollider: false
+    Tags:
+    - buildable
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 53057a9a-7bc4-5d79-92a9-8a4a3b87af39
+  dirt:
+    DisplayName: dirt
+    TileSize: 16
+    TileType: Stone
+    hasCollider: false
+    Tags:
+    - buildable
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 5c2c549c-2fa0-591c-80eb-813e6d45a926
+  dirt_alt:
+    DisplayName: dirt_alt
+    TileSize: 16
+    TileType: Stone
+    hasCollider: false
+    Tags:
+    - buildable
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 40b720bb-d1f7-54d2-9795-33d0ec977a4d
+  water:
+    DisplayName: water
+    TileSize: 16
+    TileType: Water
+    hasCollider: true
+    Tags:
+    - water
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 3eab2ffc-e5de-56f7-ab88-610d1b5b6b01
+  ford:
+    DisplayName: ford
+    TileSize: 16
+    TileType: Stone
+    hasCollider: false
+    Tags:
+    - ford
+    - buildable
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 1e77d6f0-ba87-5e83-abaa-0c41a5af7819
+  rock:
+    DisplayName: rock
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    Tags:
+    - rock
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 73ba4983-f0bd-5ff0-b1d3-8d175faadb2b
+  crystal:
+    DisplayName: crystal
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    Tags:
+    - resource
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: b6935912-9a6d-5865-92b2-4dfe343053e5
+  structure:
+    DisplayName: structure
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    Tags:
+    - building
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: d8e24c62-f185-539e-bd8a-c7465b2fde6b
+  sand:
+    DisplayName: sand
+    TileSize: 16
+    TileType: Stone
+    hasCollider: false
+    Tags:
+    - buildable
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: cb60c964-f5df-54fb-a4cd-23325c2d53cc
+  ruin:
+    DisplayName: ruin
+    TileSize: 16
+    TileType: Grass
+    hasCollider: false
+    Tags:
+    - buildable
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 09fd77a2-2c2e-5b70-9abc-638655db95e4
+Tags: []

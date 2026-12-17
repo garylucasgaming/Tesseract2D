@@ -2,8 +2,11 @@ using Engine.Core.ECS.Components;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Content;
+using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.IO;
+using System.Reflection;
 using Xunit;
 
 namespace Engine.Tests;
@@ -157,5 +160,113 @@ public sealed class SpritesheetTests : IDisposable
         Assert.Null(loaded.OverrideSourceRectangle);
         Assert.Equal(3, loaded.SliceIndex);
         Assert.Equal("heroes", loaded.SpriteSheetPath);
+    }
+
+    // --- LoadSprite semantics (headless: stub ContentManager + uninitialized Texture2D) ---
+
+    /// <summary>
+    /// Texture2D needs a GraphicsDevice to construct; an uninitialized
+    /// instance (same seam as ShaderParameterTests) is enough for LoadSprite,
+    /// which only carries it and reads its grid size.
+    /// </summary>
+    private static Texture2D UninitializedTexture(int? width = null, int? height = null)
+    {
+        var texture = (Texture2D)System.Runtime.Serialization.FormatterServices
+            .GetUninitializedObject(typeof(Texture2D));
+        if (width.HasValue)
+            SetTextureField(texture, "width", "_width", width.Value);
+        if (height.HasValue)
+            SetTextureField(texture, "height", "_height", height.Value);
+        return texture;
+    }
+
+    private static void SetTextureField(Texture2D texture, string primary, string fallback, int value)
+    {
+        typeof(Texture2D)
+            .GetField(primary, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            ?.SetValue(texture, value);
+        typeof(Texture2D)
+            .GetField(fallback, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            ?.SetValue(texture, value);
+    }
+
+    /// <summary>ContentManager stand-in that serves one Texture2D instead of the pipeline.</summary>
+    private sealed class StubTextureContentManager : ContentManager
+    {
+        private readonly Texture2D _texture;
+
+        public StubTextureContentManager(IServiceProvider services, string rootDirectory, Texture2D texture)
+            : base(services, rootDirectory)
+            => _texture = texture;
+
+        public override T Load<T>(string assetName)
+        {
+            if (typeof(T) == typeof(Texture2D))
+                return (T)(object)_texture;
+            throw new NotSupportedException($"Stub only serves Texture2D (asked for {typeof(T).Name}).");
+        }
+    }
+
+    [Fact]
+    public void LoadSpriteWithNothingAuthoredDropsTheStaleSprite()
+    {
+        // A loaded sprite whose keys are then cleared must stop rendering the
+        // old cell: the nothing-authored fallthrough drops Texture/SourceRectangle.
+        var sprite = new SpriteComponent
+        {
+            Texture = UninitializedTexture(),
+            SourceRectangle = new Rectangle(0, 0, 16, 16),
+        };
+
+        sprite.LoadSprite(new ContentManager(new GameServiceContainer(), _directory));
+
+        Assert.Null(sprite.Texture);
+        Assert.Null(sprite.SourceRectangle);
+        Assert.False(sprite.isSpriteLoaded);
+    }
+
+    [Fact]
+    public void LoadSpriteDrawsTheAssignedCellAndFallsBackToTheWholeTexture()
+    {
+        Directory.CreateDirectory(Path.Combine(_directory, "Assets", "Spritesheets"));
+        SpritesheetSerializer.Save(
+            new Spritesheet { Name = "grid", TexturePath = "tiles/grid", CellWidth = 16, CellHeight = 16 },
+            Path.Combine(_directory, "Assets", "Spritesheets", "grid.sprsheet"));
+
+        // 16px cells on a 64x32 texture → 4x2 grid; the stub serves it for
+        // every Texture2D load (sheet texture + potential normal map).
+        var cm = new StubTextureContentManager(
+            new GameServiceContainer(), _directory, UninitializedTexture(64, 32));
+
+        // -1: the documented "whole texture" — no slice rectangle.
+        var whole = new SpriteComponent { SpriteSheetPath = "grid", SliceIndex = -1 };
+        whole.LoadSprite(cm);
+        Assert.True(whole.isSpriteLoaded);
+        Assert.NotNull(whole.Texture);
+        Assert.Null(whole.SourceRectangle);
+
+        // Out-of-range degrades to the whole texture (logged), never throws.
+        var outOfRange = new SpriteComponent { SpriteSheetPath = "grid", SliceIndex = 8 };
+        outOfRange.LoadSprite(cm);
+        Assert.True(outOfRange.isSpriteLoaded);
+        Assert.Null(outOfRange.SourceRectangle);
+
+        // 0..N-1 draws that cell (row-major).
+        var cell = new SpriteComponent { SpriteSheetPath = "grid", SliceIndex = 0 };
+        cell.LoadSprite(cm);
+        Assert.Equal(new Rectangle(0, 0, 16, 16), cell.SourceRectangle);
+
+        var lastCell = new SpriteComponent { SpriteSheetPath = "grid", SliceIndex = 7 };
+        lastCell.LoadSprite(cm);
+        Assert.Equal(new Rectangle(48, 16, 16, 16), lastCell.SourceRectangle);
+    }
+
+    [Fact]
+    public void HasAuthoredPathTreatsWhitespaceAsUnauthored()
+    {
+        Assert.True(SpriteComponent.HasAuthoredPath("cells"));
+        Assert.False(SpriteComponent.HasAuthoredPath(null));
+        Assert.False(SpriteComponent.HasAuthoredPath(""));
+        Assert.False(SpriteComponent.HasAuthoredPath("   "));
     }
 }

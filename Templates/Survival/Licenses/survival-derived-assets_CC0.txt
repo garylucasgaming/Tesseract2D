@@ -1,0 +1,49 @@
+﻿Survival template generated assets
+
+The files listed below are works created for the Tesseract2D Survival
+template from CC0 Kenney source tiles (recolored, scaled, or arranged
+frames) and are dedicated to the public domain under the Creative Commons
+Zero (CC0 1.0 Universal) Public Domain Dedication.
+
+Files:
+- Content/Assets/Textures/terrain_tiles.png (8x8 grid of 16x16 tiles:
+  real Kenney Tiny Town / Tiny Dungeon tiles plus recolored water, lava,
+  and ore variants derived from those tiles)
+- Content/Assets/Textures/units.png (4x2 grid of 16x16 cells: hero frames
+  from Kenney Tiny Dungeon and enemy frames from Kenney Micro Roguelike,
+  8x8 cells scaled 2x nearest-neighbor to 16x16)
+- Content/Assets/Textures/nodes.png (4x2 grid of 16x16 cells: trees,
+  bushes, rocks, ore veins, mushrooms and campfire from Kenney Tiny Town /
+  Micro Roguelike, with recolored / berry-overlaid variants)
+- Content/Assets/Textures/icons.png (8x4 grid of 16x16 icons: resources,
+  tools, buildings and props from Kenney Tiny Town / Tiny Dungeon /
+  Micro Roguelike, with recolored metal/tool/berry variants)
+- Content/Assets/Textures/ui_cursor.png (16x16 hotbar selector bracket,
+  original artwork for this template)
+- Content/Assets/Textures/ui_hud_top.png, ui_hud_controls.png,
+  ui_hud_inventory.png, ui_hud_panel_tall.png, ui_hud_panel_small.png,
+  ui_hud_panel_build.png, ui_hud_slot.png, ui_hud_recipe_ready.png,
+  ui_hud_recipe_locked.png, ui_hud_build_ready.png, ui_hud_build_locked.png
+  (modern dark-glass HUD panels, recipe buttons and build menu buttons,
+  original artwork authored for this template)
+- Content/Assets/Spritesheets/terrain_tiles.sprsheet
+- Content/Assets/Spritesheets/units.sprsheet
+- Content/Assets/Spritesheets/nodes.sprsheet
+- Content/Assets/Spritesheets/icons.sprsheet
+- Content/Assets/Spritesheets/ui_panel.sprsheet
+
+Source packs (all CC0, see their bundled License.txt copies):
+Kenney Tiny Town, Tiny Dungeon, Micro Roguelike and Pixel UI pack.
+ui_panel.png is a 48x48 panel from the Kenney Pixel UI pack 9-Slice Ancient
+brown sheet, copied unmodified.
+
+CC0 1.0 Universal summary:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these works. You can copy, modify, distribute
+and perform the works, even for commercial purposes, all without asking
+permission.
+
+
+

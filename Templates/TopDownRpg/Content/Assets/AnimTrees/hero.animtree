@@ -1,0 +1,138 @@
+Version: 1
+Name: hero
+EntryStateId: idle_down
+Animations:
+- Id: idle_down
+  SheetPath: hero
+  Frames:
+  - 0
+  Fps: 2
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 0
+  Y: 0
+  ExposeCellPorts: false
+- Id: walk_down
+  SheetPath: hero
+  Frames:
+  - 0
+  - 1
+  Fps: 8
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 240
+  Y: 0
+  ExposeCellPorts: false
+- Id: idle_up
+  SheetPath: hero
+  Frames:
+  - 2
+  Fps: 2
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 480
+  Y: 0
+  ExposeCellPorts: false
+- Id: walk_up
+  SheetPath: hero
+  Frames:
+  - 2
+  - 3
+  Fps: 8
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 720
+  Y: 0
+  ExposeCellPorts: false
+- Id: idle_left
+  SheetPath: hero
+  Frames:
+  - 4
+  Fps: 2
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 960
+  Y: 0
+  ExposeCellPorts: false
+- Id: walk_left
+  SheetPath: hero
+  Frames:
+  - 4
+  - 5
+  Fps: 8
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 1200
+  Y: 0
+  ExposeCellPorts: false
+- Id: idle_right
+  SheetPath: hero
+  Frames:
+  - 6
+  Fps: 2
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 1440
+  Y: 0
+  ExposeCellPorts: false
+- Id: walk_right
+  SheetPath: hero
+  Frames:
+  - 6
+  - 7
+  Fps: 8
+  Loop: true
+  Speed: 1
+  CellEvents: []
+  X: 1680
+  Y: 0
+  ExposeCellPorts: false
+States:
+- Id: idle_down
+  DisplayName: idle_down
+  AnimationId: idle_down
+  X: 0
+  Y: 200
+- Id: walk_down
+  DisplayName: walk_down
+  AnimationId: walk_down
+  X: 240
+  Y: 200
+- Id: idle_up
+  DisplayName: idle_up
+  AnimationId: idle_up
+  X: 480
+  Y: 200
+- Id: walk_up
+  DisplayName: walk_up
+  AnimationId: walk_up
+  X: 720
+  Y: 200
+- Id: idle_left
+  DisplayName: idle_left
+  AnimationId: idle_left
+  X: 960
+  Y: 200
+- Id: walk_left
+  DisplayName: walk_left
+  AnimationId: walk_left
+  X: 1200
+  Y: 200
+- Id: idle_right
+  DisplayName: idle_right
+  AnimationId: idle_right
+  X: 1440
+  Y: 200
+- Id: walk_right
+  DisplayName: walk_right
+  AnimationId: walk_right
+  X: 1680
+  Y: 200
+Transitions: []

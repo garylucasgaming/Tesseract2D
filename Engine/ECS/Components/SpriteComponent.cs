@@ -106,14 +106,43 @@ namespace Engine.Core.ECS.Components
         public Rectangle? SourceRectangle { get; set; } = null;
 
         [AssetRef(typeof(Spritesheet))]
-        public string ? SpriteSheetPath { get; set; }
+        public string ? SpriteSheetPath
+        {
+            get => _spriteSheetPath;
+            set
+            {
+                _spriteSheetPath = value;
+                // Load-gating (mirrors TexturePath): the sheet is authoritative
+                // over TexturePath and LoadSprite re-slices from this key, so a
+                // live sheet (re)bind must re-arm the load pass — an unchanged
+                // ContentLoadVersion would leave the old (or empty) render in
+                // the viewport until an unrelated bump.
+                isSpriteLoaded = false;
+                MarkLoadVersionDirty();
+            }
+        }
+        private string? _spriteSheetPath;
 
         /// <summary>
         /// Authored slice into the bound <see cref="SpriteSheetPath"/> sheet
-        /// (row-major, 0-based); -1 draws the whole texture.
+        /// (row-major, 0-based); <c>-1</c> (or any out-of-range index) draws
+        /// the whole sheet texture; <c>0..N-1</c> draws that cell.
         /// </summary>
         [Min(-1)]
-        public int SliceIndex { get; set; } = -1;
+        public int SliceIndex
+        {
+            get => _sliceIndex;
+            set
+            {
+                _sliceIndex = value;
+                // Load-gating: the slice picks the drawn cell, so a live change
+                // must force the next load pass to re-slice (same rule as the
+                // sheet key above).
+                isSpriteLoaded = false;
+                MarkLoadVersionDirty();
+            }
+        }
+        private int _sliceIndex = -1;
 
         /// <summary>
         /// Runtime-only push surface for the animation system: overrides win over
@@ -188,13 +217,19 @@ namespace Engine.Core.ECS.Components
 
         public Vector2 SprteOrigin { get; set; } = Vector2.Zero;
 
+        /// <summary>
+        /// Shared "is a sprite asset key authored" predicate (non-empty,
+        /// non-whitespace): LoadSprite's branches and the load-gating sweep
+        /// must agree on what counts as authored, so both call this.
+        /// </summary>
+        internal static bool HasAuthoredPath(string? path) => !string.IsNullOrWhiteSpace(path);
 
         public void LoadSprite(ContentManager cm)
         {
             // A bound sheet loads first regardless of TexturePath so a
             // sheet-only sprite (no flat texture) still renders.
             Spritesheet? sheet = null;
-            if(!string.IsNullOrWhiteSpace(SpriteSheetPath))
+            if(HasAuthoredPath(SpriteSheetPath))
             {
                 // Live scene context over the static Current (host-dependent).
                 sheet = Runtime.Spritesheet.TryLoad(cm, SpriteSheetPath, gameObject?.ContextScene?.Context);
@@ -219,21 +254,30 @@ namespace Engine.Core.ECS.Components
             if (sheet is { IsTextureLoaded: true })
             {
                 // The bound sheet is authoritative: its texture fills the
-                // sprite, and the slice cuts one cell out (-1 = first cell).
+                // sprite, and the slice cuts one cell out (-1 = whole texture).
                 Texture = sheet.Texture;
                 SourceRectangle = null;
-                try
+                if(SliceIndex >= 0)
                 {
-                    SourceRectangle = sheet.CellRectangle(Math.Max(0, SliceIndex));
-                }
-                catch(Exception exception)
-                {
-                    Log.Warning($"[SpriteComponent] Slice {SliceIndex} out of range for sheet '{SpriteSheetPath}' ({exception.Message}); rendering full texture.");
+                    try
+                    {
+                        SourceRectangle = sheet.CellRectangle(SliceIndex);
+                    }
+                    catch(Exception exception)
+                    {
+                        // Out-of-range falls back to the whole texture, same
+                        // as the documented -1 (never throws out of the pass).
+                        Log.Warning($"[SpriteComponent] Slice {SliceIndex} out of range for sheet '{SpriteSheetPath}' ({exception.Message}); rendering full texture.");
+                    }
                 }
 
                 isSpriteLoaded = true;
             }
-            else if(TexturePath != null)
+            // Empty-but-authored paths (editor cleared the key) are "nothing
+            // authored", not an asset load: ContentManager.Load("") throws
+            // straight out of the render pass and used to kill the whole live
+            // frame loop ("Value cannot be null. Parameter 'assetName'").
+            else if(HasAuthoredPath(TexturePath))
             {
                 if(sheet != null)
                 {
@@ -252,11 +296,17 @@ namespace Engine.Core.ECS.Components
                 isSpriteLoaded = true;
             }
 
-            // Sheet-only sprite whose sheet failed and no flat texture authored:
-            // isSpriteLoaded stays false on purpose — the render system's load
-            // pass retries it (see SpriteRenderSystem.LoadSprites) so a
-            // transient failure (host swap, content root not ready yet)
+            // Nothing authored (or the sheet failed with no flat fallback):
+            // drop the previous sprite so a cleared key stops rendering the
+            // old cell, and leave isSpriteLoaded false so the render system's
+            // load pass retries a sheet-authored sprite (see LoadSprites) —
+            // a transient failure (host swap, content root not ready yet)
             // self-heals instead of leaving the sprite invisible forever.
+            else
+            {
+                Texture = null;
+                SourceRectangle = null;
+            }
 
             // Tier 2: the normal map loads alongside the sprite so the
             // LightingSystem normals pass can pick it up the same frame. A

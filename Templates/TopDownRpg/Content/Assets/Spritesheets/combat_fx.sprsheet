@@ -1,0 +1,32 @@
+Version: 1
+Name: combat_fx
+TexturePath: combat_fx
+CellWidth: 32
+CellHeight: 32
+Spacing: 0
+Margin: 0
+Slices:
+- Name: slash_0
+  Index: 0
+- Name: slash_1
+  Index: 1
+- Name: slash_2
+  Index: 2
+- Name: slash_3
+  Index: 3
+- Name: bite_0
+  Index: 4
+- Name: bite_1
+  Index: 5
+- Name: bite_2
+  Index: 6
+- Name: bite_3
+  Index: 7
+- Name: hit_0
+  Index: 8
+- Name: hit_1
+  Index: 9
+- Name: hit_2
+  Index: 10
+- Name: hit_3
+  Index: 11

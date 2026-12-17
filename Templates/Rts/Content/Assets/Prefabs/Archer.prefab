@@ -1,0 +1,91 @@
+Version: 1
+PrefabId: e32322fe-930a-5b4a-97a8-700827dff2d5
+Name: Archer
+RootId: 7d688fc2-9a4f-5059-95ac-d31d6368bf6d
+Entities:
+- Name: Archer
+  Version: 1
+  Id: 7d688fc2-9a4f-5059-95ac-d31d6368bf6d
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 2
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Units
+      RowName: Archer
+      RowId: 00000000-0000-0000-0000-000000000000
+    PathfinderComponent:
+      MoveSpeed: 55
+      MovementMode: Kinematic
+      AllowDiagonals: true
+      StoppingDistance: 2
+      PathSmoothing: true
+      AllowAgentOverlap: true
+    FlowFieldComponent:
+      MoveSpeed: 55
+      StoppingDistance: 2
+      AllowDiagonals: true
+      FieldsShared: true
+      TargetCellX: 0
+      TargetCellY: 0
+    AgentAvoidanceComponent:
+      Radius: 4.5
+      Weight: 1
+    AudioComponent:
+      SoundPath: sfx_hit
+      Volume: 0.35
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    UnitController:
+      DatabaseName: Units
+      FallbackRowName: Archer
+      AggroRadius: 42
+      HarvestRange: 28
+      DepositRange: 30
+      BuildRange: 26
+      IsActive: true

@@ -1,0 +1,66 @@
+Version: 1
+PrefabId: 8818da2e-4a6c-5291-bf33-0859974323a6
+Name: CrystalNodeRich
+RootId: 619b3c98-fc1a-57b8-9055-565000dd114a
+Entities:
+- Name: CrystalNodeRich
+  Version: 1
+  Id: 619b3c98-fc1a-57b8-9055-565000dd114a
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 6
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNodeRich
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNodeRich
+      IsActive: true

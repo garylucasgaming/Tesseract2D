@@ -5,6 +5,7 @@ using Engine.Core.ECS.Managers;
 using Engine.Core.GamePlay;
 using Engine.Core.Gameplay;
 using Engine.Core.Runtime;
+using Microsoft.Xna.Framework;
 using nkast.Aether.Physics2D.Dynamics;
 using System.ComponentModel;
 using Xunit;
@@ -272,15 +273,130 @@ public class TileMapColliderSystemTests
     }
 
     [Fact]
-    public void NonSquareProjectionsAreSkipped()
+    public void DualGridProjectionsAreSkipped()
     {
         var (scene, map, row) = CreateScene();
-        map.GridType = MapGridType.Isometric;
+        map.GridType = MapGridType.DualGrid;
         PaintSolid(map, row, 0, 0);
 
         scene.TickUpdate(1f / 60f, playModeActive: true);
 
         Assert.Empty(World(scene).BodyList);
+    }
+
+    [Fact]
+    public void IsoSolidCellsGetOneDiamondFixtureEach()
+    {
+        var (scene, map, row) = CreateScene();
+        map.GridType = MapGridType.Isometric;
+        PaintSolid(map, row, 0, 0);
+        PaintSolid(map, row, 2, 2);
+
+        scene.TickUpdate(1f / 60f, playModeActive: true);
+
+        var bodies = World(scene).BodyList;
+        Assert.Single(bodies);
+        Assert.Equal(2, bodies[0].FixtureList.Count); // one diamond per solid cell
+        Assert.All(bodies[0].FixtureList, fixture => Assert.IsType<nkast.Aether.Physics2D.Collision.Shapes.PolygonShape>(fixture.Shape));
+    }
+
+    [Fact]
+    public void IsoDiamondFootprintMatchesTheRenderProjection()
+    {
+        var (scene, map, row) = CreateScene();
+        map.GridType = MapGridType.Isometric;
+        PaintSolid(map, row, 1, 0);
+
+        scene.TickUpdate(1f / 60f, playModeActive: true);
+
+        var body = World(scene).BodyList[0];
+        var shape = Assert.IsType<nkast.Aether.Physics2D.Collision.Shapes.PolygonShape>(body.FixtureList[0].Shape);
+        Assert.Equal(4, shape.Vertices.Count);
+
+        // Cell (1,0) bounding box: topLeft = ((1-0)*32/2, (1+0)*32/2) = (16,16),
+        // diamond corners at (32,16), (48,32), (32,48), (16,32) map-relative px,
+        // divided by PPM 64 (fixture coords are body-local, body at Origin 0).
+        // Aether's polygon setup may reorder/rebase the vertex list, so match
+        // the corner SET (each expected corner present within tolerance).
+        var expected = new List<(float X, float Y)>
+        {
+            (32f / 64f, 16f / 64f),
+            (48f / 64f, 32f / 64f),
+            (32f / 64f, 48f / 64f),
+            (16f / 64f, 32f / 64f),
+        };
+
+        foreach(var corner in expected)
+        {
+            Assert.Contains(shape.Vertices, v =>
+                Math.Abs(v.X - corner.X) < 0.002f && Math.Abs(v.Y - corner.Y) < 0.002f);
+        }
+    }
+
+    [Fact]
+    public void IsoPaintAndErasePatchCellFixturesIncrementally()
+    {
+        var (scene, map, row) = CreateScene();
+        map.GridType = MapGridType.Isometric;
+        PaintSolid(map, row, 0, 0);
+        PaintSolid(map, row, 1, 0);
+
+        scene.TickUpdate(1f / 60f, playModeActive: true);
+        var body = World(scene).BodyList[0];
+        Assert.Equal(2, body.FixtureList.Count);
+
+        // Cells are created in y-then-x order, so [0] is cell (0,0) — the one
+        // the erase must not touch.
+        var untouched = body.FixtureList[0];
+
+        EraseSolid(map, 1, 0);
+        scene.TickUpdate(1f / 60f, playModeActive: true);
+        Assert.Equal(1, body.FixtureList.Count);
+        Assert.Contains(untouched, body.FixtureList); // cell (0,0) kept its fixture
+
+        PaintSolid(map, row, 1, 0);
+        scene.TickUpdate(1f / 60f, playModeActive: true);
+        Assert.Equal(2, body.FixtureList.Count);
+    }
+
+    [Fact]
+    public void IsoDiamondRowHoldsAFallingBall()
+    {
+        // The winding of the hand-built diamond polygon must be correct: a
+        // dynamic ball dropped onto a row of iso diamonds lands on it (wrong
+        // winding would invert the collision normals and eject/tunnel the
+        // ball straight through). The diamond sawtooth is a 45° slope and the
+        // tile fixtures carry friction 0.2, so the ball SLIDES along the
+        // surface — the assertion window covers the riding phase only.
+        var (scene, map, row) = CreateScene();
+        map.GridType = MapGridType.Isometric;
+        map.TileSize = 32;
+        for(var x = 0; x < 10; x++)
+            PaintSolid(map, row, x, 3);
+
+        // Ball above the strip (cells (x,3) diamonds: surface at y ≈ 48..128px
+        // map-relative over the strip's X range).
+        var ball = scene.Spawn("Ball", -24f, 40f);
+        ball.AddComponent(new PhysicsBodyComponent
+        {
+            bodyType = BodyType.Dynamic,
+            fixedRotation = true,
+        });
+        ball.AddComponent(new CircleColliderComponent { Radius = 5f, friction = 2f });
+
+        // GravityMagnitude/Gravity are stored settings; the live Aether world
+        // gets the vector directly (PhysicsManager only writes it at ctor).
+        scene.Physics.PhysicsSpace.Gravity = new Vector2(0f, 12f);
+
+        for(var frame = 0; frame < 30; frame++)
+            scene.TickUpdate(1f / 60f, playModeActive: true);
+
+        // Half a second in: the ball is still on/near the strip surface —
+        // not ejected upward (Y < 40 would mean wrong-facing normals pushed
+        // it) and not tunneled below (Y > 115 would mean it fell through).
+        var transform = ball.GetComponent<TransformComponent>()!;
+        Assert.InRange(transform.WorldPosition.Y, 40f, 115f);
+        Assert.True(transform.WorldPosition.X > -24f, "ball must have slid along the surface (contact was made)");
     }
 
     [Fact]

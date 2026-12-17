@@ -43,7 +43,7 @@ internal static class ToolCatalog
     /// Scenes/SimulationCommands.cs, Scenes/LifecycleCommands.cs,
     /// Diagnostics/TestRunnerCommands.cs, Maps/TileRulesetCommands.cs,
     /// Projects/ProjectManifestCommands.cs, Audio/SongCommands.cs,
-    /// Audio/MixerCommands.cs).
+    /// Audio/MixerCommands.cs, Databases/DatabaseCommands.cs).
     /// </summary>
     public static readonly IReadOnlyList<ToolSpec> Curated =
     [
@@ -61,6 +61,9 @@ internal static class ToolCatalog
             ReadOnly: false),
         new("scene_save", nameof(ToolBridge.SceneSave), "scene.save",
             "Save the currently active scene to disk. Call after mutating edits to persist them.",
+            ReadOnly: false),
+        new("scene_reload", nameof(ToolBridge.SceneReload), "scene.reload",
+            "Hard-reload the currently active scene from disk. Discards unsaved editor state — call scene_save first if edits must be kept.",
             ReadOnly: false),
         new("hierarchy_get", nameof(ToolBridge.HierarchyGet), "hierarchy.refresh",
             "Read the active scene's entity hierarchy (entity ids, names, parents, enabled state). Read-only.",
@@ -351,6 +354,60 @@ internal static class ToolCatalog
             ReadOnly: false),
         new("map_ruleset_animation_remove", nameof(ToolBridge.MapRulesetAnimationRemove), "map.ruleset.animation.remove",
             "Remove the animation of one sheet tile index (the tile renders statically again).",
+            ReadOnly: false),
+
+        // Databases (Editor.Backend/Databases/DatabaseCommands.cs). Row
+        // mutations (add/set/remove) and create auto-save the bound .database
+        // asset, so there is deliberately no database_save tool.
+        new("database_list", nameof(ToolBridge.DatabaseList), "database.list",
+            "List the databases of the open project (names, row data-component types, row counts, asset paths) plus the discoverable row types. Read-only.",
+            ReadOnly: true),
+        new("database_get", nameof(ToolBridge.DatabaseGet), "database.describe",
+            "Read one database by name: the fields exposed by its row data-component type plus every row (AssetID, display name, field values). Use it as the field-name/value template for database_row_set. Read-only.",
+            ReadOnly: true),
+        new("database_create", nameof(ToolBridge.DatabaseCreate), "database.create",
+            "Create a new (empty) database asset: name becomes '<name>.database' under the project's database root; typeName is a DataComponent type name (database_list lists them). Auto-saves; follow with database_row_add + database_row_set.",
+            ReadOnly: false),
+        new("database_row_add", nameof(ToolBridge.DatabaseRowAdd), "database.row.add",
+            "Append a new row of the database's row type (fields get their defaults; display name starts as 'New <type> Entry' — find the new row's assetId by it; when several rows share the name, diff database_get from before the call; rows are sorted by display name). Auto-saves the bound .database asset.",
+            ReadOnly: false),
+        new("database_row_set", nameof(ToolBridge.DatabaseRowSet), "database.row.set",
+            "Set one field of one database row (assetId from database_get) to a raw serialized value as text. Auto-saves the bound .database asset.",
+            ReadOnly: false),
+        new("database_row_remove", nameof(ToolBridge.DatabaseRowRemove), "database.row.remove",
+            "Remove one database row by its AssetID. Auto-saves the bound .database asset.",
+            ReadOnly: false),
+
+        // Graphs (Editor.Backend/Graphs/GraphCommands.cs). Asset-file commands
+        // like files.*: every command is MutatesScene: false, and only
+        // graph.save writes the .graph asset (emitting ProjectFilesChanged) —
+        // there is no scene-activation or playing-state interaction.
+        new("graph_list", nameof(ToolBridge.GraphList), "graph.list",
+            "List the node graph (.graph) assets of the open project (relative paths, names, node/edge counts, parse issues). Read-only.",
+            ReadOnly: true),
+        new("graph_get", nameof(ToolBridge.GraphGet), "graph.get",
+            "Read one node graph by project-relative path (name, databaseName, nodes with properties + descriptor-stamped ports, edges as nodeId.portId keys). Use the output as the shape template for graph_save. Read-only.",
+            ReadOnly: true),
+        new("graph_node_types", nameof(ToolBridge.GraphNodeTypes), "graph.nodeTypes",
+            "List every registered node type (id, ports, properties with types/defaults) — the palette graph_save nodes come from, including dialogue.line / dialogue.end. Read-only.",
+            ReadOnly: true),
+        new("graph_validate", nameof(ToolBridge.GraphValidate), "graph.validate",
+            "Validate one .graph and return its issues (unknown node types, duplicate ids, dangling edges/ports, type mismatches). Run after graph_save. Read-only.",
+            ReadOnly: true),
+        new("graph_save", nameof(ToolBridge.GraphSave), "graph.save",
+            "Save (create or replace) a node graph: nodes [{ id, type, x, y, properties }] + edges [{ from: 'nodeId.portId', to: 'nodeId.portId' }] — ports are stamped from the node-type descriptor (graph_node_types), so don't send inputs/outputs. Optional databaseName binds a database asset (required for dialogue graphs). Writes the .graph asset file; follow with graph_validate.",
+            ReadOnly: false),
+
+        // Dialogue graphs (Editor.Backend/Dialogue/DialogueCommands.cs). The
+        // minimal hooked-surface subset: its save derives a line node's
+        // per-choice flow outputs from the bound database rows and bakes them
+        // into the file, which plain graph.save cannot do. Read-back is
+        // graph_get/graph_validate; rows are the database_* tools.
+        new("dialogue_list", nameof(ToolBridge.DialogueList), "dialogue.list",
+            "List the project's dialogue graphs (.graph assets whose nodes use dialogue.* node types) with their bound database name. Read-only.",
+            ReadOnly: true),
+        new("dialogue_save", nameof(ToolBridge.DialogueSave), "dialogue.save",
+            "Save (create or replace) a dialogue graph and bake each dialogue.line node's per-choice flow outputs (choice0..N, derived from the Choices list on its dataId row in databaseName) into the .graph file — the only save path that can author choice-branching flows; graph_validate/graph_get read it back. Writes the .graph asset file.",
             ReadOnly: false),
 
         // Project lifecycle + manifest (Editor.Backend/Projects/ProjectCommands.cs,

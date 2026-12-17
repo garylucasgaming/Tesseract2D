@@ -1,0 +1,1606 @@
+Version: 1
+ID: b71eb921-a6c9-b1ff-4ade-733b6e935923
+DataType: SwordDataComponent
+Name: Swords
+DataEntries:
+  TravelersShortSword:
+    DisplayName: TravelersShortSword
+    Damage: 12
+    AttackSpeed: 2
+    Range: 38
+    CritChance: 0.1
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A dependable short sword issued to every village adventurer.
+    AssetID: ef3dc3bc-e389-e9fd-3286-272f055127ec
+  IronSword:
+    DisplayName: IronSword
+    Damage: 18
+    AttackSpeed: 2.1
+    Range: 40
+    CritChance: 0.12
+    CritMultiplier: 1.6
+    Element: None
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.85
+    TintG: 0.9
+    TintB: 1
+    Description: A balanced iron blade. Stronger than it looks.
+    AssetID: ed26e7ee-c3ed-ca77-e92d-61d610cddbd1
+  Frostbrand:
+    DisplayName: Frostbrand
+    Damage: 21
+    AttackSpeed: 2.2
+    Range: 42
+    CritChance: 0.15
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.65
+    TintG: 0.85
+    TintB: 1
+    Description: A frost-etched blade that chills slimes and sparks alike.
+    AssetID: 1c142b05-3f48-388a-0e3d-b21cf2fc87b4
+  Dawnbreaker:
+    DisplayName: Dawnbreaker
+    Damage: 26
+    AttackSpeed: 2.4
+    Range: 44
+    CritChance: 0.2
+    CritMultiplier: 1.8
+    Element: Light
+    Rarity: Legendary
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.62
+    Description: The Sun Sigil's blessing forged into a blade of first light.
+    AssetID: e214405f-82d4-5972-5a13-f43b62712c6b
+  BronzeFang01:
+    DisplayName: BronzeFang01
+    Damage: 15
+    AttackSpeed: 2.9
+    Range: 39
+    CritChance: 0.08
+    CritMultiplier: 1.6
+    Element: Fire
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A common fire-touched blade from the forge tables.
+    AssetID: 1d16b285-f991-28b9-a89b-9a689398e5da
+  IronEdge02:
+    DisplayName: IronEdge02
+    Damage: 22
+    AttackSpeed: 2.8
+    Range: 44
+    CritChance: 0.11
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A common ice-touched blade from the forge tables.
+    AssetID: 1bed0473-7a77-5467-9f16-72877ff7ae3f
+  SteelSaber03:
+    DisplayName: SteelSaber03
+    Damage: 29
+    AttackSpeed: 2.7
+    Range: 34
+    CritChance: 0.14
+    CritMultiplier: 1.8
+    Element: Lightning
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A common lightning-touched blade from the forge tables.
+    AssetID: b687ffa5-afac-b11b-19bc-9465d71f1b7f
+  SilverClaymore04:
+    DisplayName: SilverClaymore04
+    Damage: 11
+    AttackSpeed: 2.6
+    Range: 39
+    CritChance: 0.17
+    CritMultiplier: 1.5
+    Element: Light
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A common light-touched blade from the forge tables.
+    AssetID: 1b229208-8cb0-e4d2-6a11-96ea7e48567d
+  GoldenRapier05:
+    DisplayName: GoldenRapier05
+    Damage: 18
+    AttackSpeed: 2.5
+    Range: 44
+    CritChance: 0.2
+    CritMultiplier: 1.6
+    Element: Shadow
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A common shadow-touched blade from the forge tables.
+    AssetID: c22ff5f6-e74a-4b42-2271-0699c4a69bc6
+  EmberFalchion06:
+    DisplayName: EmberFalchion06
+    Damage: 25
+    AttackSpeed: 2.4
+    Range: 34
+    CritChance: 0.23
+    CritMultiplier: 1.7
+    Element: None
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A common none-touched blade from the forge tables.
+    AssetID: 6ba7b5df-d246-92fb-54bd-29d1bad2091b
+  FrostBrand07:
+    DisplayName: FrostBrand07
+    Damage: 32
+    AttackSpeed: 2.3
+    Range: 39
+    CritChance: 0.26
+    CritMultiplier: 1.8
+    Element: Fire
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A common fire-touched blade from the forge tables.
+    AssetID: 6241285b-9a75-d63c-c78f-d80128a7ccb6
+  StormOath08:
+    DisplayName: StormOath08
+    Damage: 14
+    AttackSpeed: 2.2
+    Range: 44
+    CritChance: 0.29
+    CritMultiplier: 1.5
+    Element: Ice
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A common ice-touched blade from the forge tables.
+    AssetID: d1901980-717f-36e2-8c85-d7872e796bd2
+  DuskSpire09:
+    DisplayName: DuskSpire09
+    Damage: 21
+    AttackSpeed: 2.1
+    Range: 34
+    CritChance: 0.32
+    CritMultiplier: 1.6
+    Element: Lightning
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A common lightning-touched blade from the forge tables.
+    AssetID: da139209-f8b0-6566-07b6-8312692015fd
+  DawnBlade10:
+    DisplayName: DawnBlade10
+    Damage: 28
+    AttackSpeed: 2
+    Range: 39
+    CritChance: 0.05
+    CritMultiplier: 1.7
+    Element: Light
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A common light-touched blade from the forge tables.
+    AssetID: b8103c12-87de-b1cd-c91c-84f958028ea9
+  RunicFang11:
+    DisplayName: RunicFang11
+    Damage: 10
+    AttackSpeed: 1.9
+    Range: 44
+    CritChance: 0.08
+    CritMultiplier: 1.8
+    Element: Shadow
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A common shadow-touched blade from the forge tables.
+    AssetID: 52245aa2-f965-dd95-6b76-3ddcbe587562
+  AncientEdge12:
+    DisplayName: AncientEdge12
+    Damage: 17
+    AttackSpeed: 1.8
+    Range: 34
+    CritChance: 0.11
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A common none-touched blade from the forge tables.
+    AssetID: c2b018c1-710c-6e8e-4b76-5679d5017301
+  BronzeClaymore13:
+    DisplayName: BronzeClaymore13
+    Damage: 24
+    AttackSpeed: 1.7
+    Range: 39
+    CritChance: 0.14
+    CritMultiplier: 1.6
+    Element: Fire
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A common fire-touched blade from the forge tables.
+    AssetID: 4b5b4486-2a32-994b-fe21-e28f9748af48
+  IronRapier14:
+    DisplayName: IronRapier14
+    Damage: 31
+    AttackSpeed: 1.6
+    Range: 44
+    CritChance: 0.17
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A common ice-touched blade from the forge tables.
+    AssetID: fa7cb2c3-1f8c-1af5-b8e4-90fd3ef2ef37
+  SteelFalchion15:
+    DisplayName: SteelFalchion15
+    Damage: 13
+    AttackSpeed: 2.9
+    Range: 34
+    CritChance: 0.2
+    CritMultiplier: 1.8
+    Element: Lightning
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A common lightning-touched blade from the forge tables.
+    AssetID: aa351d61-cb06-b0d4-f20e-89afbc126ed6
+  SilverBrand16:
+    DisplayName: SilverBrand16
+    Damage: 20
+    AttackSpeed: 2.8
+    Range: 39
+    CritChance: 0.23
+    CritMultiplier: 1.5
+    Element: Light
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A common light-touched blade from the forge tables.
+    AssetID: dba68885-8dc1-9b61-a342-49ce5e2896b2
+  GoldenOath17:
+    DisplayName: GoldenOath17
+    Damage: 27
+    AttackSpeed: 2.7
+    Range: 44
+    CritChance: 0.26
+    CritMultiplier: 1.6
+    Element: Shadow
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A common shadow-touched blade from the forge tables.
+    AssetID: 1a6d5098-25e7-0398-9518-39715f834ae0
+  EmberSpire18:
+    DisplayName: EmberSpire18
+    Damage: 9
+    AttackSpeed: 2.6
+    Range: 34
+    CritChance: 0.29
+    CritMultiplier: 1.7
+    Element: None
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A common none-touched blade from the forge tables.
+    AssetID: f470248f-650e-4cbe-9ff4-26e37e66a743
+  FrostBlade19:
+    DisplayName: FrostBlade19
+    Damage: 16
+    AttackSpeed: 2.5
+    Range: 39
+    CritChance: 0.32
+    CritMultiplier: 1.8
+    Element: Fire
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A common fire-touched blade from the forge tables.
+    AssetID: 580e025b-3c41-9c39-7073-ffc1007acb43
+  StormFang20:
+    DisplayName: StormFang20
+    Damage: 23
+    AttackSpeed: 2.4
+    Range: 44
+    CritChance: 0.05
+    CritMultiplier: 1.5
+    Element: Ice
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A common ice-touched blade from the forge tables.
+    AssetID: 73f7f3fb-1796-bcc5-1949-1df2dd0bcfed
+  DuskEdge21:
+    DisplayName: DuskEdge21
+    Damage: 30
+    AttackSpeed: 2.3
+    Range: 34
+    CritChance: 0.08
+    CritMultiplier: 1.6
+    Element: Lightning
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A common lightning-touched blade from the forge tables.
+    AssetID: 0425bbb6-73ed-439d-7620-64ea21b667b0
+  DawnSaber22:
+    DisplayName: DawnSaber22
+    Damage: 12
+    AttackSpeed: 2.2
+    Range: 39
+    CritChance: 0.11
+    CritMultiplier: 1.7
+    Element: Light
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A common light-touched blade from the forge tables.
+    AssetID: f6a86ebc-e0b4-8f83-527e-5e1a3449dc30
+  RunicClaymore23:
+    DisplayName: RunicClaymore23
+    Damage: 19
+    AttackSpeed: 2.1
+    Range: 44
+    CritChance: 0.14
+    CritMultiplier: 1.8
+    Element: Shadow
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A common shadow-touched blade from the forge tables.
+    AssetID: f7a0457c-d7d3-b0c4-d6c0-bddcf8070c29
+  AncientRapier24:
+    DisplayName: AncientRapier24
+    Damage: 26
+    AttackSpeed: 2
+    Range: 34
+    CritChance: 0.17
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Common
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A common none-touched blade from the forge tables.
+    AssetID: f87e55d6-9fd6-8e54-181e-cd531631a76e
+  BronzeBrand25:
+    DisplayName: BronzeBrand25
+    Damage: 11
+    AttackSpeed: 1.9
+    Range: 39
+    CritChance: 0.2
+    CritMultiplier: 1.6
+    Element: Fire
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A uncommon fire-touched blade from the forge tables.
+    AssetID: a3adc4fd-2d3d-17f2-1ed8-d7ce803beda1
+  IronOath26:
+    DisplayName: IronOath26
+    Damage: 18
+    AttackSpeed: 1.8
+    Range: 44
+    CritChance: 0.23
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A uncommon ice-touched blade from the forge tables.
+    AssetID: cc59892c-041c-3e4f-5e07-f8ed84b0e0a5
+  SteelSpire27:
+    DisplayName: SteelSpire27
+    Damage: 25
+    AttackSpeed: 1.7
+    Range: 34
+    CritChance: 0.26
+    CritMultiplier: 1.8
+    Element: Lightning
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A uncommon lightning-touched blade from the forge tables.
+    AssetID: 829f198f-948f-0c7f-02c4-3622e24d702c
+  SilverBlade28:
+    DisplayName: SilverBlade28
+    Damage: 32
+    AttackSpeed: 1.6
+    Range: 39
+    CritChance: 0.29
+    CritMultiplier: 1.5
+    Element: Light
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A uncommon light-touched blade from the forge tables.
+    AssetID: 019e25dc-ca7c-3aba-8967-34671fd33394
+  GoldenFang29:
+    DisplayName: GoldenFang29
+    Damage: 14
+    AttackSpeed: 2.9
+    Range: 44
+    CritChance: 0.32
+    CritMultiplier: 1.6
+    Element: Shadow
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A uncommon shadow-touched blade from the forge tables.
+    AssetID: e565f8a8-054d-514b-92c4-1c0135f859d2
+  EmberEdge30:
+    DisplayName: EmberEdge30
+    Damage: 21
+    AttackSpeed: 2.8
+    Range: 34
+    CritChance: 0.05
+    CritMultiplier: 1.7
+    Element: None
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A uncommon none-touched blade from the forge tables.
+    AssetID: 54496016-aeb8-6139-6b44-6774c981d186
+  FrostSaber31:
+    DisplayName: FrostSaber31
+    Damage: 28
+    AttackSpeed: 2.7
+    Range: 39
+    CritChance: 0.08
+    CritMultiplier: 1.8
+    Element: Fire
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A uncommon fire-touched blade from the forge tables.
+    AssetID: de34acf0-c13d-1a87-a131-3fbdb0b6e25f
+  StormClaymore32:
+    DisplayName: StormClaymore32
+    Damage: 35
+    AttackSpeed: 2.6
+    Range: 44
+    CritChance: 0.11
+    CritMultiplier: 1.5
+    Element: Ice
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A uncommon ice-touched blade from the forge tables.
+    AssetID: 7b7c8127-641e-9e67-ac9f-5d4d893fb8f6
+  DuskRapier33:
+    DisplayName: DuskRapier33
+    Damage: 17
+    AttackSpeed: 2.5
+    Range: 34
+    CritChance: 0.14
+    CritMultiplier: 1.6
+    Element: Lightning
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A uncommon lightning-touched blade from the forge tables.
+    AssetID: d0360486-6778-2fc5-82aa-b40c7b8df7d5
+  DawnFalchion34:
+    DisplayName: DawnFalchion34
+    Damage: 24
+    AttackSpeed: 2.4
+    Range: 39
+    CritChance: 0.17
+    CritMultiplier: 1.7
+    Element: Light
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A uncommon light-touched blade from the forge tables.
+    AssetID: 70e5cf7f-a772-724a-392b-213d984ccd3f
+  RunicBrand35:
+    DisplayName: RunicBrand35
+    Damage: 31
+    AttackSpeed: 2.3
+    Range: 44
+    CritChance: 0.2
+    CritMultiplier: 1.8
+    Element: Shadow
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A uncommon shadow-touched blade from the forge tables.
+    AssetID: 717f5571-a7e2-2ff6-3886-31dfb64a49c7
+  AncientOath36:
+    DisplayName: AncientOath36
+    Damage: 13
+    AttackSpeed: 2.2
+    Range: 34
+    CritChance: 0.23
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A uncommon none-touched blade from the forge tables.
+    AssetID: eee6927b-2f5d-8604-f952-a16fb3d77298
+  BronzeBlade37:
+    DisplayName: BronzeBlade37
+    Damage: 20
+    AttackSpeed: 2.1
+    Range: 39
+    CritChance: 0.26
+    CritMultiplier: 1.6
+    Element: Fire
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A uncommon fire-touched blade from the forge tables.
+    AssetID: 2de86e6d-df9a-9bed-ac66-f0cb7c19b95d
+  IronFang38:
+    DisplayName: IronFang38
+    Damage: 27
+    AttackSpeed: 2
+    Range: 44
+    CritChance: 0.29
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A uncommon ice-touched blade from the forge tables.
+    AssetID: 18db3b7e-f97b-018d-e738-e46762710df3
+  SteelEdge39:
+    DisplayName: SteelEdge39
+    Damage: 34
+    AttackSpeed: 1.9
+    Range: 34
+    CritChance: 0.32
+    CritMultiplier: 1.8
+    Element: Lightning
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A uncommon lightning-touched blade from the forge tables.
+    AssetID: 4b203854-e519-d165-2528-0bc7b7139d93
+  SilverSaber40:
+    DisplayName: SilverSaber40
+    Damage: 16
+    AttackSpeed: 1.8
+    Range: 39
+    CritChance: 0.05
+    CritMultiplier: 1.5
+    Element: Light
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A uncommon light-touched blade from the forge tables.
+    AssetID: f4f65aa8-b062-abac-80bb-51e6e1dec070
+  GoldenClaymore41:
+    DisplayName: GoldenClaymore41
+    Damage: 23
+    AttackSpeed: 1.7
+    Range: 44
+    CritChance: 0.08
+    CritMultiplier: 1.6
+    Element: Shadow
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A uncommon shadow-touched blade from the forge tables.
+    AssetID: 701988e6-d7db-0319-dd5d-cc634c90aa85
+  EmberRapier42:
+    DisplayName: EmberRapier42
+    Damage: 30
+    AttackSpeed: 1.6
+    Range: 34
+    CritChance: 0.11
+    CritMultiplier: 1.7
+    Element: None
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A uncommon none-touched blade from the forge tables.
+    AssetID: 3e5f68c4-b77d-7b51-296f-d742500449a5
+  FrostFalchion43:
+    DisplayName: FrostFalchion43
+    Damage: 12
+    AttackSpeed: 2.9
+    Range: 39
+    CritChance: 0.14
+    CritMultiplier: 1.8
+    Element: Fire
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A uncommon fire-touched blade from the forge tables.
+    AssetID: 49896808-4ed5-23af-e9af-4102bcffe95f
+  StormBrand44:
+    DisplayName: StormBrand44
+    Damage: 19
+    AttackSpeed: 2.8
+    Range: 44
+    CritChance: 0.17
+    CritMultiplier: 1.5
+    Element: Ice
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A uncommon ice-touched blade from the forge tables.
+    AssetID: 817a9fad-c77d-544b-2644-53ad7bc3655d
+  DuskOath45:
+    DisplayName: DuskOath45
+    Damage: 26
+    AttackSpeed: 2.7
+    Range: 34
+    CritChance: 0.2
+    CritMultiplier: 1.6
+    Element: Lightning
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A uncommon lightning-touched blade from the forge tables.
+    AssetID: 24b39945-154b-4ce3-716e-430bda1a5fa0
+  DawnSpire46:
+    DisplayName: DawnSpire46
+    Damage: 33
+    AttackSpeed: 2.6
+    Range: 39
+    CritChance: 0.23
+    CritMultiplier: 1.7
+    Element: Light
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A uncommon light-touched blade from the forge tables.
+    AssetID: 0d597458-dfcd-0e8c-28cf-03951fb4539d
+  RunicBlade47:
+    DisplayName: RunicBlade47
+    Damage: 15
+    AttackSpeed: 2.5
+    Range: 44
+    CritChance: 0.26
+    CritMultiplier: 1.8
+    Element: Shadow
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A uncommon shadow-touched blade from the forge tables.
+    AssetID: 1f6ea9f4-fa88-a7cd-9bc1-b6e4fed20762
+  AncientFang48:
+    DisplayName: AncientFang48
+    Damage: 22
+    AttackSpeed: 2.4
+    Range: 34
+    CritChance: 0.29
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Uncommon
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A uncommon none-touched blade from the forge tables.
+    AssetID: 46c1b91e-9648-9bc3-cea3-2b80e75c6d91
+  BronzeSaber49:
+    DisplayName: BronzeSaber49
+    Damage: 32
+    AttackSpeed: 2.3
+    Range: 39
+    CritChance: 0.32
+    CritMultiplier: 1.6
+    Element: Fire
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A rare fire-touched blade from the forge tables.
+    AssetID: 7c750a8b-64c1-d384-9dea-179270d80e61
+  IronClaymore50:
+    DisplayName: IronClaymore50
+    Damage: 14
+    AttackSpeed: 2.2
+    Range: 44
+    CritChance: 0.05
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A rare ice-touched blade from the forge tables.
+    AssetID: e55f2bdf-5313-9526-2f1b-9de1fffcc3a2
+  SteelRapier51:
+    DisplayName: SteelRapier51
+    Damage: 21
+    AttackSpeed: 2.1
+    Range: 34
+    CritChance: 0.08
+    CritMultiplier: 1.8
+    Element: Lightning
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A rare lightning-touched blade from the forge tables.
+    AssetID: 12030dfc-29af-b325-1da5-fd5e50604a6d
+  SilverFalchion52:
+    DisplayName: SilverFalchion52
+    Damage: 28
+    AttackSpeed: 2
+    Range: 39
+    CritChance: 0.11
+    CritMultiplier: 1.5
+    Element: Light
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A rare light-touched blade from the forge tables.
+    AssetID: 6ca1cdd8-e7a9-3fc0-5fc9-230712c1bebd
+  GoldenBrand53:
+    DisplayName: GoldenBrand53
+    Damage: 35
+    AttackSpeed: 1.9
+    Range: 44
+    CritChance: 0.14
+    CritMultiplier: 1.6
+    Element: Shadow
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A rare shadow-touched blade from the forge tables.
+    AssetID: 6b00467b-9a0b-3111-66b2-a938ef6db25a
+  EmberOath54:
+    DisplayName: EmberOath54
+    Damage: 17
+    AttackSpeed: 1.8
+    Range: 34
+    CritChance: 0.17
+    CritMultiplier: 1.7
+    Element: None
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A rare none-touched blade from the forge tables.
+    AssetID: 2652d5b9-3809-816f-c7b6-d345c3163866
+  FrostSpire55:
+    DisplayName: FrostSpire55
+    Damage: 24
+    AttackSpeed: 1.7
+    Range: 39
+    CritChance: 0.2
+    CritMultiplier: 1.8
+    Element: Fire
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A rare fire-touched blade from the forge tables.
+    AssetID: e0ef6fcf-c586-6090-967c-163ca59f821e
+  StormBlade56:
+    DisplayName: StormBlade56
+    Damage: 31
+    AttackSpeed: 1.6
+    Range: 44
+    CritChance: 0.23
+    CritMultiplier: 1.5
+    Element: Ice
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A rare ice-touched blade from the forge tables.
+    AssetID: 01bd4041-c2f1-47ec-d2b2-b6f366b7b7ec
+  DuskFang57:
+    DisplayName: DuskFang57
+    Damage: 38
+    AttackSpeed: 2.9
+    Range: 34
+    CritChance: 0.26
+    CritMultiplier: 1.6
+    Element: Lightning
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A rare lightning-touched blade from the forge tables.
+    AssetID: 66d70d82-f05e-d905-77bd-14e1cb833e40
+  DawnEdge58:
+    DisplayName: DawnEdge58
+    Damage: 20
+    AttackSpeed: 2.8
+    Range: 39
+    CritChance: 0.29
+    CritMultiplier: 1.7
+    Element: Light
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A rare light-touched blade from the forge tables.
+    AssetID: df0bf4a8-b072-c26f-05bf-a1930e2c1923
+  RunicSaber59:
+    DisplayName: RunicSaber59
+    Damage: 27
+    AttackSpeed: 2.7
+    Range: 44
+    CritChance: 0.32
+    CritMultiplier: 1.8
+    Element: Shadow
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A rare shadow-touched blade from the forge tables.
+    AssetID: 277d2b4b-f89b-a9e8-ef38-b0325e6e7af5
+  AncientClaymore60:
+    DisplayName: AncientClaymore60
+    Damage: 34
+    AttackSpeed: 2.6
+    Range: 34
+    CritChance: 0.05
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A rare none-touched blade from the forge tables.
+    AssetID: b8d8bf79-3640-c650-f5cf-1ef7aeb50102
+  BronzeFalchion61:
+    DisplayName: BronzeFalchion61
+    Damage: 16
+    AttackSpeed: 2.5
+    Range: 39
+    CritChance: 0.08
+    CritMultiplier: 1.6
+    Element: Fire
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A rare fire-touched blade from the forge tables.
+    AssetID: 15dad7d4-b0c6-c290-71a4-b5e9cf341718
+  IronBrand62:
+    DisplayName: IronBrand62
+    Damage: 23
+    AttackSpeed: 2.4
+    Range: 44
+    CritChance: 0.11
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A rare ice-touched blade from the forge tables.
+    AssetID: dfa4de85-8ddb-07a4-70a5-8cd4b010ff10
+  SteelOath63:
+    DisplayName: SteelOath63
+    Damage: 30
+    AttackSpeed: 2.3
+    Range: 34
+    CritChance: 0.14
+    CritMultiplier: 1.8
+    Element: Lightning
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A rare lightning-touched blade from the forge tables.
+    AssetID: 182f54e5-75c2-d4f3-c441-19b4f902bb9e
+  SilverSpire64:
+    DisplayName: SilverSpire64
+    Damage: 37
+    AttackSpeed: 2.2
+    Range: 39
+    CritChance: 0.17
+    CritMultiplier: 1.5
+    Element: Light
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A rare light-touched blade from the forge tables.
+    AssetID: 93cbc6cd-4a5a-b95a-6d1a-782d13ff768c
+  GoldenBlade65:
+    DisplayName: GoldenBlade65
+    Damage: 19
+    AttackSpeed: 2.1
+    Range: 44
+    CritChance: 0.2
+    CritMultiplier: 1.6
+    Element: Shadow
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A rare shadow-touched blade from the forge tables.
+    AssetID: 0a566b61-a15d-3f7b-3ffd-62c5afce6ee3
+  EmberFang66:
+    DisplayName: EmberFang66
+    Damage: 26
+    AttackSpeed: 2
+    Range: 34
+    CritChance: 0.23
+    CritMultiplier: 1.7
+    Element: None
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A rare none-touched blade from the forge tables.
+    AssetID: 4aa8f88b-c138-c644-2a34-45a9b01047a4
+  FrostEdge67:
+    DisplayName: FrostEdge67
+    Damage: 33
+    AttackSpeed: 1.9
+    Range: 39
+    CritChance: 0.26
+    CritMultiplier: 1.8
+    Element: Fire
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A rare fire-touched blade from the forge tables.
+    AssetID: df54a52f-6f32-0d5e-e86d-e343912cf242
+  StormSaber68:
+    DisplayName: StormSaber68
+    Damage: 15
+    AttackSpeed: 1.8
+    Range: 44
+    CritChance: 0.29
+    CritMultiplier: 1.5
+    Element: Ice
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A rare ice-touched blade from the forge tables.
+    AssetID: 1fe078c4-11ac-020d-0085-89571b66513f
+  DuskClaymore69:
+    DisplayName: DuskClaymore69
+    Damage: 22
+    AttackSpeed: 1.7
+    Range: 34
+    CritChance: 0.32
+    CritMultiplier: 1.6
+    Element: Lightning
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A rare lightning-touched blade from the forge tables.
+    AssetID: f46bf92a-27d0-871a-8078-26bcc72db649
+  DawnRapier70:
+    DisplayName: DawnRapier70
+    Damage: 29
+    AttackSpeed: 1.6
+    Range: 39
+    CritChance: 0.05
+    CritMultiplier: 1.7
+    Element: Light
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A rare light-touched blade from the forge tables.
+    AssetID: d009d59b-37f8-6b79-6c13-e8f0672c73ab
+  RunicFalchion71:
+    DisplayName: RunicFalchion71
+    Damage: 36
+    AttackSpeed: 2.9
+    Range: 44
+    CritChance: 0.08
+    CritMultiplier: 1.8
+    Element: Shadow
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A rare shadow-touched blade from the forge tables.
+    AssetID: 4a7807b7-c2b2-64a1-69f2-3c50d31e9b53
+  AncientBrand72:
+    DisplayName: AncientBrand72
+    Damage: 18
+    AttackSpeed: 2.8
+    Range: 34
+    CritChance: 0.11
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Rare
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A rare none-touched blade from the forge tables.
+    AssetID: c3b1e26b-14fb-5f32-43a5-fec02c27a598
+  BronzeSpire73:
+    DisplayName: BronzeSpire73
+    Damage: 28
+    AttackSpeed: 2.7
+    Range: 39
+    CritChance: 0.14
+    CritMultiplier: 1.6
+    Element: Fire
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A epic fire-touched blade from the forge tables.
+    AssetID: efa65a41-0a9b-680b-c262-2399784b3dad
+  IronBlade74:
+    DisplayName: IronBlade74
+    Damage: 35
+    AttackSpeed: 2.6
+    Range: 44
+    CritChance: 0.17
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A epic ice-touched blade from the forge tables.
+    AssetID: 233f307f-af93-cb41-c7d8-5e817d0a27cf
+  SteelFang75:
+    DisplayName: SteelFang75
+    Damage: 17
+    AttackSpeed: 2.5
+    Range: 34
+    CritChance: 0.2
+    CritMultiplier: 1.8
+    Element: Lightning
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A epic lightning-touched blade from the forge tables.
+    AssetID: 7ac38c31-2e9b-d753-7411-63a7e9889fec
+  SilverEdge76:
+    DisplayName: SilverEdge76
+    Damage: 24
+    AttackSpeed: 2.4
+    Range: 39
+    CritChance: 0.23
+    CritMultiplier: 1.5
+    Element: Light
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A epic light-touched blade from the forge tables.
+    AssetID: 4f5071de-9e18-a61c-257c-5cc54ccdbb8d
+  GoldenSaber77:
+    DisplayName: GoldenSaber77
+    Damage: 31
+    AttackSpeed: 2.3
+    Range: 44
+    CritChance: 0.26
+    CritMultiplier: 1.6
+    Element: Shadow
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A epic shadow-touched blade from the forge tables.
+    AssetID: 47473abe-7ceb-d2e6-51d0-67da35f464ba
+  EmberClaymore78:
+    DisplayName: EmberClaymore78
+    Damage: 38
+    AttackSpeed: 2.2
+    Range: 34
+    CritChance: 0.29
+    CritMultiplier: 1.7
+    Element: None
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A epic none-touched blade from the forge tables.
+    AssetID: 677a8c7b-279f-7796-65bf-50e39e352b75
+  FrostRapier79:
+    DisplayName: FrostRapier79
+    Damage: 20
+    AttackSpeed: 2.1
+    Range: 39
+    CritChance: 0.32
+    CritMultiplier: 1.8
+    Element: Fire
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A epic fire-touched blade from the forge tables.
+    AssetID: cdea0993-0979-94b9-54b1-2ef360d7b8ff
+  StormFalchion80:
+    DisplayName: StormFalchion80
+    Damage: 27
+    AttackSpeed: 2
+    Range: 44
+    CritChance: 0.05
+    CritMultiplier: 1.5
+    Element: Ice
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A epic ice-touched blade from the forge tables.
+    AssetID: d7001e50-e7d9-dae4-128e-6031d37beec2
+  DuskBrand81:
+    DisplayName: DuskBrand81
+    Damage: 34
+    AttackSpeed: 1.9
+    Range: 34
+    CritChance: 0.08
+    CritMultiplier: 1.6
+    Element: Lightning
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A epic lightning-touched blade from the forge tables.
+    AssetID: 247b053a-8302-01b8-927d-b6411e4e6f07
+  DawnOath82:
+    DisplayName: DawnOath82
+    Damage: 41
+    AttackSpeed: 1.8
+    Range: 39
+    CritChance: 0.11
+    CritMultiplier: 1.7
+    Element: Light
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A epic light-touched blade from the forge tables.
+    AssetID: a35e502f-a3a0-f4a5-e7d0-862fbc8dcb35
+  RunicSpire83:
+    DisplayName: RunicSpire83
+    Damage: 23
+    AttackSpeed: 1.7
+    Range: 44
+    CritChance: 0.14
+    CritMultiplier: 1.8
+    Element: Shadow
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A epic shadow-touched blade from the forge tables.
+    AssetID: 98deaf82-bc9f-c724-a5ee-0a5557c260de
+  AncientBlade84:
+    DisplayName: AncientBlade84
+    Damage: 30
+    AttackSpeed: 1.6
+    Range: 34
+    CritChance: 0.17
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A epic none-touched blade from the forge tables.
+    AssetID: b3e80f9f-a727-4d3c-a92a-4ab4cba81f00
+  BronzeEdge85:
+    DisplayName: BronzeEdge85
+    Damage: 37
+    AttackSpeed: 2.9
+    Range: 39
+    CritChance: 0.2
+    CritMultiplier: 1.6
+    Element: Fire
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A epic fire-touched blade from the forge tables.
+    AssetID: eaa5682e-6a8d-6768-ac64-19a5c140fdd1
+  IronSaber86:
+    DisplayName: IronSaber86
+    Damage: 19
+    AttackSpeed: 2.8
+    Range: 44
+    CritChance: 0.23
+    CritMultiplier: 1.7
+    Element: Ice
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A epic ice-touched blade from the forge tables.
+    AssetID: c3ea790f-5a67-9468-db91-379729a6c5b4
+  SteelClaymore87:
+    DisplayName: SteelClaymore87
+    Damage: 26
+    AttackSpeed: 2.7
+    Range: 34
+    CritChance: 0.26
+    CritMultiplier: 1.8
+    Element: Lightning
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A epic lightning-touched blade from the forge tables.
+    AssetID: 1f433899-49ad-ed6f-3740-7dd38818140a
+  SilverRapier88:
+    DisplayName: SilverRapier88
+    Damage: 33
+    AttackSpeed: 2.6
+    Range: 39
+    CritChance: 0.29
+    CritMultiplier: 1.5
+    Element: Light
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A epic light-touched blade from the forge tables.
+    AssetID: 9ba80c2a-60e9-18aa-afe5-e5f2e176ee42
+  GoldenFalchion89:
+    DisplayName: GoldenFalchion89
+    Damage: 40
+    AttackSpeed: 2.5
+    Range: 44
+    CritChance: 0.32
+    CritMultiplier: 1.6
+    Element: Shadow
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A epic shadow-touched blade from the forge tables.
+    AssetID: f2621e6c-108e-80d4-eb79-055376cf2a37
+  EmberBrand90:
+    DisplayName: EmberBrand90
+    Damage: 22
+    AttackSpeed: 2.4
+    Range: 34
+    CritChance: 0.05
+    CritMultiplier: 1.7
+    Element: None
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A epic none-touched blade from the forge tables.
+    AssetID: a8006ba4-1362-74d7-4589-03401ee9d404
+  FrostOath91:
+    DisplayName: FrostOath91
+    Damage: 29
+    AttackSpeed: 2.3
+    Range: 39
+    CritChance: 0.08
+    CritMultiplier: 1.8
+    Element: Fire
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.25
+    Description: A epic fire-touched blade from the forge tables.
+    AssetID: 754cd8cc-d0d2-4eab-1c68-bce1c5e7cd46
+  StormSpire92:
+    DisplayName: StormSpire92
+    Damage: 36
+    AttackSpeed: 2.2
+    Range: 44
+    CritChance: 0.11
+    CritMultiplier: 1.5
+    Element: Ice
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 105
+    TintR: 0.55
+    TintG: 0.82
+    TintB: 1
+    Description: A epic ice-touched blade from the forge tables.
+    AssetID: 6d936fb4-1abc-4c89-c62c-7a10b2557d58
+  DuskBlade93:
+    DisplayName: DuskBlade93
+    Damage: 18
+    AttackSpeed: 2.1
+    Range: 34
+    CritChance: 0.14
+    CritMultiplier: 1.6
+    Element: Lightning
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 106
+    TintR: 1
+    TintG: 0.95
+    TintB: 0.45
+    Description: A epic lightning-touched blade from the forge tables.
+    AssetID: 9320da22-dd71-52df-cbfd-0918bc4a3ddc
+  DawnFang94:
+    DisplayName: DawnFang94
+    Damage: 25
+    AttackSpeed: 2
+    Range: 39
+    CritChance: 0.17
+    CritMultiplier: 1.7
+    Element: Light
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 107
+    TintR: 1
+    TintG: 0.92
+    TintB: 0.65
+    Description: A epic light-touched blade from the forge tables.
+    AssetID: f7ed0f6a-1ba6-9568-6d88-1cd2b5305d00
+  RunicEdge95:
+    DisplayName: RunicEdge95
+    Damage: 32
+    AttackSpeed: 1.9
+    Range: 44
+    CritChance: 0.2
+    CritMultiplier: 1.8
+    Element: Shadow
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 103
+    TintR: 0.62
+    TintG: 0.45
+    TintB: 0.85
+    Description: A epic shadow-touched blade from the forge tables.
+    AssetID: c66f68fe-80ad-ddf5-ab25-148c4ca0fba7
+  AncientSaber96:
+    DisplayName: AncientSaber96
+    Damage: 39
+    AttackSpeed: 1.8
+    Range: 34
+    CritChance: 0.23
+    CritMultiplier: 1.5
+    Element: None
+    Rarity: Epic
+    IconSheet: dungeon_tiles
+    IconSlice: 104
+    TintR: 0.92
+    TintG: 0.92
+    TintB: 0.92
+    Description: A epic none-touched blade from the forge tables.
+    AssetID: b39a7a44-5a9d-3ab2-cd30-2cb81719e9cc
+Tags: []

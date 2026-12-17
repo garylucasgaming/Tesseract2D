@@ -1,0 +1,24 @@
+Version: 1
+Name: doom_sprites
+TexturePath: doom_sprites
+CellWidth: 64
+CellHeight: 64
+Spacing: 0
+Margin: 0
+Slices:
+- Name: imp
+  Index: 0
+- Name: cultist
+  Index: 1
+- Name: brute
+  Index: 2
+- Name: medkit
+  Index: 3
+- Name: ammo
+  Index: 4
+- Name: exit_switch
+  Index: 5
+- Name: fireball
+  Index: 6
+- Name: player_shot
+  Index: 7

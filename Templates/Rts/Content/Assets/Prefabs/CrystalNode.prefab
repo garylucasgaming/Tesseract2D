@@ -1,0 +1,66 @@
+Version: 1
+PrefabId: a8ce8e43-887b-526f-9c2f-319b38d24339
+Name: CrystalNode
+RootId: 0fae0c68-d6ce-5e05-8867-04abcd0f9b8a
+Entities:
+- Name: CrystalNode
+  Version: 1
+  Id: 0fae0c68-d6ce-5e05-8867-04abcd0f9b8a
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ShaderComponent:
+      EffectPath: crystal_pulse
+      Color:
+        X: 1
+        Y: 1
+        Z: 1
+        W: 1
+      Strength: 1
+    RtsDataRowSlotComponent:
+      DatabaseName: Resources
+      RowName: CrystalNode
+      RowId: 00000000-0000-0000-0000-000000000000
+    CrystalNode:
+      DatabaseName: Resources
+      FallbackRowName: CrystalNode
+      IsActive: true

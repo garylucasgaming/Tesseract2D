@@ -204,6 +204,61 @@ public sealed class PipeClientTests
     }
 
     [Fact]
+    public void PipeNameEnvironmentVariable_Unset_FallsBackToDefault()
+    {
+        var previous = Environment.GetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable, null);
+
+            Assert.Equal(PipeClient.DefaultPipeName, PipeClient.ResolvePipeName());
+            using var client = new PipeClient();
+            Assert.Equal(PipeClient.DefaultPipeName, client.PipeName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable, previous);
+        }
+    }
+
+    [Fact]
+    public void PipeNameEnvironmentVariable_Set_IsUsedByDefaultConstructor()
+    {
+        var previous = Environment.GetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable);
+        var overrideName = $"t2d-ai-pipe-{Guid.NewGuid():N}";
+        try
+        {
+            Environment.SetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable, overrideName);
+
+            Assert.Equal(overrideName, PipeClient.ResolvePipeName());
+            using var client = new PipeClient();
+            Assert.Equal(overrideName, client.PipeName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable, previous);
+        }
+    }
+
+    [Fact]
+    public void PipeNameEnvironmentVariable_Whitespace_FallsBackToDefault()
+    {
+        var previous = Environment.GetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable, "   ");
+
+            Assert.Equal(PipeClient.DefaultPipeName, PipeClient.ResolvePipeName());
+            using var client = new PipeClient();
+            Assert.Equal(PipeClient.DefaultPipeName, client.PipeName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(PipeClient.PipeNameEnvironmentVariable, previous);
+        }
+    }
+
+    [Fact]
     public void ResponseParse_MalformedLine_ThrowsProtocolViolation()
     {
         Assert.Throws<BridgeProtocolException>(() => PipeResponse.Parse("not-json-at-all"));

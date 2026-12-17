@@ -250,7 +250,7 @@ public sealed class EditorBackendHost : IDisposable
         RegisteredCommandIds = Array.AsReadOnly(new[] { DescribeCommandId }.Concat(catalogIds).ToArray());
 
         _eventSubscription = EventBus.Subscribe(OnEditorEvent);
-        _aiBridge = new AiCommandHost(Dispatcher);
+        _aiBridge = new AiCommandHost(Dispatcher, AiCommandHost.ResolvePipeName());
         _aiBridge.Start();
     }
 

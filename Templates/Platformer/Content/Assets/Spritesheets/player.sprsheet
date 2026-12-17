@@ -1,0 +1,24 @@
+Version: 1
+Name: player
+TexturePath: player
+CellWidth: 24
+CellHeight: 24
+Spacing: 0
+Margin: 0
+Slices:
+- Name: idleA
+  Index: 0
+- Name: idleB
+  Index: 1
+- Name: runA
+  Index: 2
+- Name: runB
+  Index: 3
+- Name: runC
+  Index: 4
+- Name: runD
+  Index: 5
+- Name: jump
+  Index: 6
+- Name: fall
+  Index: 7

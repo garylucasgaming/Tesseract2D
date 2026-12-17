@@ -1,0 +1,24 @@
+Version: 1
+Name: nodes
+TexturePath: nodes
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: tree
+  Index: 0
+- Name: stone_outcrop
+  Index: 1
+- Name: fiber_bush
+  Index: 2
+- Name: berry_bush
+  Index: 3
+- Name: copper_vein
+  Index: 4
+- Name: iron_vein
+  Index: 5
+- Name: mushroom
+  Index: 6
+- Name: campfire
+  Index: 7

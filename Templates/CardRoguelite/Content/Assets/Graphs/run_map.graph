@@ -1,0 +1,141 @@
+Version: 1
+Name: run_map
+DatabaseName: ''
+Nodes:
+- Id: goblin_scout
+  Type: map.room
+  X: 0
+  Y: 0
+  Inputs:
+  - Id: in
+    Name: in
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: out
+    Name: out
+    Type: flow
+    Required: false
+  Properties:
+    title: Goblin Scout
+    kind: battle
+    encounter: GoblinScout
+    floor: 0
+    col: 1
+- Id: spore_cavern
+  Type: map.room
+  X: 240
+  Y: 120
+  Inputs:
+  - Id: in
+    Name: in
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: out
+    Name: out
+    Type: flow
+    Required: false
+  Properties:
+    title: Spore Cavern
+    kind: battle
+    encounter: Sporeling
+    floor: 1
+    col: 0
+- Id: campfire
+  Type: map.room
+  X: 240
+  Y: 120
+  Inputs:
+  - Id: in
+    Name: in
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: out
+    Name: out
+    Type: flow
+    Required: false
+  Properties:
+    title: Campfire
+    kind: rest
+    encounter: ''
+    floor: 1
+    col: 2
+- Id: bone_colosseum
+  Type: map.room
+  X: 480
+  Y: 240
+  Inputs:
+  - Id: in
+    Name: in
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: out
+    Name: out
+    Type: flow
+    Required: false
+  Properties:
+    title: Bone Colosseum
+    kind: elite
+    encounter: BoneGolem
+    floor: 2
+    col: 0
+- Id: cursed_vault
+  Type: map.room
+  X: 480
+  Y: 240
+  Inputs:
+  - Id: in
+    Name: in
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: out
+    Name: out
+    Type: flow
+    Required: false
+  Properties:
+    title: Cursed Vault
+    kind: treasure
+    encounter: ''
+    floor: 2
+    col: 2
+- Id: lich_throne
+  Type: map.room
+  X: 720
+  Y: 360
+  Inputs:
+  - Id: in
+    Name: in
+    Type: flow
+    Required: false
+  Outputs:
+  - Id: out
+    Name: out
+    Type: flow
+    Required: false
+  Properties:
+    title: Lich Throne
+    kind: boss
+    encounter: LichKing
+    floor: 3
+    col: 1
+Edges:
+- From: goblin_scout.out
+  To: spore_cavern.in
+- From: goblin_scout.out
+  To: campfire.in
+- From: spore_cavern.out
+  To: bone_colosseum.in
+- From: spore_cavern.out
+  To: cursed_vault.in
+- From: campfire.out
+  To: bone_colosseum.in
+- From: campfire.out
+  To: cursed_vault.in
+- From: bone_colosseum.out
+  To: lich_throne.in
+- From: cursed_vault.out
+  To: lich_throne.in

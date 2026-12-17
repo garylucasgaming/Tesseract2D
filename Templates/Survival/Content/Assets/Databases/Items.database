@@ -1,0 +1,397 @@
+Version: 1
+ID: 30000000-0000-4000-8000-000000000003
+DataType: ItemDataComponent
+Name: Items
+DataEntries:
+  Wood:
+    DisplayName: Wood
+    Kind: Material
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 0
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 0
+    TintR: 1
+    TintG: 0.85
+    TintB: 0.6
+    Description: Wood cut from surface trees.
+    AssetID: 30000000-0000-4000-8000-000000003001
+  Stone:
+    DisplayName: Stone
+    Kind: Material
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 0
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 1
+    TintR: 0.9
+    TintG: 0.9
+    TintB: 0.95
+    Description: Rough stone from surface outcrops.
+    AssetID: 30000000-0000-4000-8000-000000003002
+  Fiber:
+    DisplayName: Fiber
+    Kind: Material
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 0
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 2
+    TintR: 0.8
+    TintG: 1
+    TintB: 0.75
+    Description: Plant fiber for torches and bindings.
+    AssetID: 30000000-0000-4000-8000-000000003003
+  Berry:
+    DisplayName: Berry
+    Kind: Food
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 8
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 3
+    TintR: 1
+    TintG: 0.7
+    TintB: 0.75
+    Description: A quick snack from berry bushes.
+    AssetID: 30000000-0000-4000-8000-000000003004
+  CopperOre:
+    DisplayName: CopperOre
+    Kind: Material
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 0
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 4
+    TintR: 1
+    TintG: 0.75
+    TintB: 0.55
+    Description: Copper-bearing cavern ore; smelt in a furnace.
+    AssetID: 30000000-0000-4000-8000-000000003005
+  IronOre:
+    DisplayName: IronOre
+    Kind: Material
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 0
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 5
+    TintR: 0.8
+    TintG: 0.85
+    TintB: 1
+    Description: Iron-bearing ore; richest in the Magma Depths.
+    AssetID: 30000000-0000-4000-8000-000000003006
+  CopperIngot:
+    DisplayName: CopperIngot
+    Kind: Material
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 0
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 6
+    TintR: 1
+    TintG: 0.65
+    TintB: 0.4
+    Description: Smelted copper ready for tier-3 tools.
+    AssetID: 30000000-0000-4000-8000-000000003007
+  IronIngot:
+    DisplayName: IronIngot
+    Kind: Material
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 0
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 6
+    TintR: 0.85
+    TintG: 0.9
+    TintB: 1
+    Description: Smelted iron ready for tier-4 tools.
+    AssetID: 30000000-0000-4000-8000-000000003008
+  Mushroom:
+    DisplayName: Mushroom
+    Kind: Food
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 12
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 7
+    TintR: 1
+    TintG: 0.85
+    TintB: 0.85
+    Description: Cave mushroom; cook it for more value.
+    AssetID: 30000000-0000-4000-8000-000000003009
+  RoastedMushroom:
+    DisplayName: RoastedMushroom
+    Kind: Food
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 25
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 7
+    TintR: 1
+    TintG: 0.75
+    TintB: 0.5
+    Description: Campfire-roasted cave mushroom.
+    AssetID: 30000000-0000-4000-8000-00000000300a
+  CookedBerries:
+    DisplayName: CookedBerries
+    Kind: Food
+    ToolKind: ''
+    ToolTier: 0
+    GatherMultiplier: 1
+    Damage: 0
+    Durability: 0
+    FoodValue: 22
+    MaxStack: 99
+    IconSheet: icons
+    IconSlice: 3
+    TintR: 1
+    TintG: 0.55
+    TintB: 0.55
+    Description: Warm campfire berries.
+    AssetID: 30000000-0000-4000-8000-00000000300b
+  WoodAxe:
+    DisplayName: WoodAxe
+    Kind: Tool
+    ToolKind: Axe
+    ToolTier: 1
+    GatherMultiplier: 1.6
+    Damage: 3
+    Durability: 60
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 8
+    TintR: 1
+    TintG: 0.8
+    TintB: 0.55
+    Description: Tier-1 axe; chops trees.
+    AssetID: 30000000-0000-4000-8000-00000000300c
+  WoodPickaxe:
+    DisplayName: WoodPickaxe
+    Kind: Tool
+    ToolKind: Pickaxe
+    ToolTier: 1
+    GatherMultiplier: 1.6
+    Damage: 3
+    Durability: 60
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 9
+    TintR: 1
+    TintG: 0.8
+    TintB: 0.55
+    Description: Tier-1 pickaxe; mines surface stone.
+    AssetID: 30000000-0000-4000-8000-00000000300d
+  WoodSword:
+    DisplayName: WoodSword
+    Kind: Weapon
+    ToolKind: ''
+    ToolTier: 1
+    GatherMultiplier: 1
+    Damage: 5
+    Durability: 50
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 10
+    TintR: 1
+    TintG: 0.8
+    TintB: 0.55
+    Description: Tier-1 training sword.
+    AssetID: 30000000-0000-4000-8000-00000000300e
+  StoneAxe:
+    DisplayName: StoneAxe
+    Kind: Tool
+    ToolKind: Axe
+    ToolTier: 2
+    GatherMultiplier: 2.2
+    Damage: 5
+    Durability: 120
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 8
+    TintR: 0.9
+    TintG: 0.9
+    TintB: 0.95
+    Description: Tier-2 axe for sturdier trees.
+    AssetID: 30000000-0000-4000-8000-00000000300f
+  StonePickaxe:
+    DisplayName: StonePickaxe
+    Kind: Tool
+    ToolKind: Pickaxe
+    ToolTier: 2
+    GatherMultiplier: 2.2
+    Damage: 5
+    Durability: 120
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 9
+    TintR: 0.9
+    TintG: 0.9
+    TintB: 0.95
+    Description: Tier-2 pickaxe; unlocks cavern copper.
+    AssetID: 30000000-0000-4000-8000-000000003010
+  StoneSword:
+    DisplayName: StoneSword
+    Kind: Weapon
+    ToolKind: ''
+    ToolTier: 2
+    GatherMultiplier: 1
+    Damage: 8
+    Durability: 100
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 10
+    TintR: 0.9
+    TintG: 0.9
+    TintB: 0.95
+    Description: Tier-2 blade.
+    AssetID: 30000000-0000-4000-8000-000000003011
+  CopperAxe:
+    DisplayName: CopperAxe
+    Kind: Tool
+    ToolKind: Axe
+    ToolTier: 3
+    GatherMultiplier: 3
+    Damage: 7
+    Durability: 180
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 11
+    TintR: 1
+    TintG: 0.65
+    TintB: 0.4
+    Description: Tier-3 axe.
+    AssetID: 30000000-0000-4000-8000-000000003012
+  CopperPickaxe:
+    DisplayName: CopperPickaxe
+    Kind: Tool
+    ToolKind: Pickaxe
+    ToolTier: 3
+    GatherMultiplier: 3
+    Damage: 7
+    Durability: 180
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 12
+    TintR: 1
+    TintG: 0.65
+    TintB: 0.4
+    Description: Tier-3 pickaxe; unlocks cavern iron.
+    AssetID: 30000000-0000-4000-8000-000000003013
+  CopperSword:
+    DisplayName: CopperSword
+    Kind: Weapon
+    ToolKind: ''
+    ToolTier: 3
+    GatherMultiplier: 1
+    Damage: 12
+    Durability: 160
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 13
+    TintR: 1
+    TintG: 0.65
+    TintB: 0.4
+    Description: Tier-3 blade.
+    AssetID: 30000000-0000-4000-8000-000000003014
+  IronAxe:
+    DisplayName: IronAxe
+    Kind: Tool
+    ToolKind: Axe
+    ToolTier: 4
+    GatherMultiplier: 4
+    Damage: 10
+    Durability: 260
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 14
+    TintR: 0.85
+    TintG: 0.9
+    TintB: 1
+    Description: Tier-4 axe.
+    AssetID: 30000000-0000-4000-8000-000000003015
+  IronPickaxe:
+    DisplayName: IronPickaxe
+    Kind: Tool
+    ToolKind: Pickaxe
+    ToolTier: 4
+    GatherMultiplier: 4
+    Damage: 10
+    Durability: 260
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 15
+    TintR: 0.85
+    TintG: 0.9
+    TintB: 1
+    Description: Tier-4 pickaxe; mines magma iron.
+    AssetID: 30000000-0000-4000-8000-000000003016
+  IronSword:
+    DisplayName: IronSword
+    Kind: Weapon
+    ToolKind: ''
+    ToolTier: 4
+    GatherMultiplier: 1
+    Damage: 18
+    Durability: 240
+    FoodValue: 0
+    MaxStack: 1
+    IconSheet: icons
+    IconSlice: 16
+    TintR: 0.85
+    TintG: 0.9
+    TintB: 1
+    Description: Tier-4 blade.
+    AssetID: 30000000-0000-4000-8000-000000003017
+Tags: []

@@ -1,0 +1,46 @@
+Version: 1
+ID: 1c4746ef-d76c-5770-862f-6eade909d5b3
+DataType: RtsWaveDataComponent
+Name: Waves
+DataEntries:
+  Wave1:
+    DisplayName: Wave1
+    DelayBeforeStart: 45
+    SpawnInterval: 1.1
+    UnitNames:
+    - Raider
+    UnitCounts:
+    - 3
+    SpawnCellX: 54
+    SpawnCellY: 12
+    Description: Three Raiders probe the southern ford.
+    AssetID: 60b4814e-bc28-5e3d-b69d-56b2cb41662b
+  Wave2:
+    DisplayName: Wave2
+    DelayBeforeStart: 65
+    SpawnInterval: 0.9
+    UnitNames:
+    - Raider
+    - Brute
+    UnitCounts:
+    - 4
+    - 1
+    SpawnCellX: 54
+    SpawnCellY: 12
+    Description: Four Raiders and a Brute probe both fords.
+    AssetID: 4dce330a-e0ae-52fc-ab58-4d62cfc5ffbb
+  Wave3:
+    DisplayName: Wave3
+    DelayBeforeStart: 65
+    SpawnInterval: 0.8
+    UnitNames:
+    - Raider
+    - Brute
+    UnitCounts:
+    - 6
+    - 2
+    SpawnCellX: 54
+    SpawnCellY: 12
+    Description: 'Final assault: six Raiders and two Brutes push the fords.'
+    AssetID: 2196e7fd-e876-5e88-9743-cd173ad7b95c
+Tags: []

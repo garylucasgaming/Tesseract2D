@@ -1,0 +1,14 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Core", "..\..\Engine\Engine.Core.csproj", "{b0d4d5c2-721e-4561-b8c6-ff8f515c0b2f}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Content", "..\..\Engine.Content\Engine.Content.csproj", "{ff779635-38f6-4f59-9b41-eb1d905b3ac0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Platformer.Gameplay", "Source\Platformer.Gameplay\Platformer.Gameplay.csproj", "{28809680-8f48-4949-9274-d34fa20df563}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Desktop.Host", "..\..\Engine.Desktop.Host\Engine.Desktop.Host.csproj", "{5547b902-8efa-4f68-b4f5-64be70bc269c}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Platformer.Desktop", "Source\Platformer.Desktop\Platformer.Desktop.csproj", "{e7b3dffb-ae6d-489a-bb52-cd988bde0adc}"
+EndProject

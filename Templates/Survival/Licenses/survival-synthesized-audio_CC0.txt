@@ -1,0 +1,14 @@
+﻿Survival template audio (sfx_chop.wav, sfx_mine.wav, sfx_craft.wav,
+sfx_build.wav, sfx_levelup.wav, sfx_combat.wav, sfx_hurt.wav,
+sfx_pickup.wav, music_world.wav)
+
+Dedicated to the public domain under Creative Commons Zero (CC0 1.0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+The Survival template audio set and any template-authored synthesized or
+processed audio derivatives are released under CC0 and may be used,
+modified, and redistributed without restrictions. The nine shipped audio
+files are unmodified CC0 imports from the Chequered Ink "400 Sounds Pack"
+and Clement Panchout "Free Music Pack (1-50)"; see
+Licenses/audio-packs_CC0.txt and CREDITS.md for the exact source files.
+

@@ -20,6 +20,12 @@ public sealed class PipeClient : IDisposable
     public const string DefaultPipeName = "t2d-editor-ai-bridge";
 
     /// <summary>
+    /// Optional per-instance pipe-name override read by <see cref="ResolvePipeName"/>
+    /// (the editor's <c>AiCommandHost</c> twin reads the same variable on its side).
+    /// </summary>
+    public const string PipeNameEnvironmentVariable = "T2D_AI_PIPE";
+
+    /// <summary>
     /// Matches the editor's MaxLineBytes: a request line longer than this is
     /// rejected locally before it ever touches the pipe.
     /// </summary>
@@ -41,7 +47,7 @@ public sealed class PipeClient : IDisposable
 
     /// <summary>Creates a client for the standard bridge pipe with the default connect timeout.</summary>
     public PipeClient()
-        : this(DefaultPipeName, DefaultConnectTimeoutMs)
+        : this(ResolvePipeName(), DefaultConnectTimeoutMs)
     {
     }
 
@@ -55,6 +61,18 @@ public sealed class PipeClient : IDisposable
 
         _pipeName = pipeName;
         _connectTimeoutMs = connectTimeoutMs;
+    }
+
+    /// <summary>
+    /// Resolves the pipe name the default constructor connects to:
+    /// <see cref="PipeNameEnvironmentVariable"/> when set to a non-blank value
+    /// (so CLI verbs can address a specific editor instance), otherwise
+    /// <see cref="DefaultPipeName"/> (the <c>AiCommandHost</c> twin).
+    /// </summary>
+    public static string ResolvePipeName()
+    {
+        var fromEnvironment = Environment.GetEnvironmentVariable(PipeNameEnvironmentVariable);
+        return string.IsNullOrWhiteSpace(fromEnvironment) ? DefaultPipeName : fromEnvironment!;
     }
 
     /// <summary>The pipe this client connects to.</summary>

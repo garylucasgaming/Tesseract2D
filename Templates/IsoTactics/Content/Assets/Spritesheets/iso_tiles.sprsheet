@@ -1,0 +1,50 @@
+Version: 1
+Name: iso_tiles
+TexturePath: iso_tiles
+CellWidth: 96
+CellHeight: 96
+Spacing: 0
+Margin: 0
+Slices:
+- Name: blank
+  Index: 0
+- Name: grass_plain
+  Index: 1
+- Name: grass_alt
+  Index: 2
+- Name: grass_flower
+  Index: 3
+- Name: grass_tuft
+  Index: 4
+- Name: grass_moss
+  Index: 5
+- Name: path_a
+  Index: 6
+- Name: path_b
+  Index: 7
+- Name: path_c
+  Index: 8
+- Name: stone_a
+  Index: 9
+- Name: stone_b
+  Index: 10
+- Name: stone_rubble
+  Index: 11
+- Name: water_a
+  Index: 12
+- Name: water_b
+  Index: 13
+- Name: water_deep
+  Index: 14
+- Name: bridge_a
+  Index: 15
+- Name: bridge_b
+  Index: 16
+- Name: thicket
+  Index: 17
+- Name: cliffs
+  Index: 18
+- Name: dais
+  Index: 19
+- Name: sand_bank
+  Index: 20

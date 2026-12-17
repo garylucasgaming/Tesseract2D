@@ -1,0 +1,39 @@
+Version: 1
+ID: 24b9f39c-7265-9661-2e2d-1ffc8717c3d0
+DataType: NpcDataComponent
+Name: Npcs
+DataEntries:
+  ElderMirelle:
+    DisplayName: ElderMirelle
+    Role: Village Elder
+    IconSheet: dungeon_tiles
+    IconSlice: 84
+    DialogueGraph: Dialogue/elder_mirelle
+    TintR: 0.9
+    TintG: 0.85
+    TintB: 1
+    Description: Keeper of the village's stories and the one who lost the Sun Sigil.
+    AssetID: 1e9c3fdd-2ea7-0b52-80d8-fc1658495e3c
+  BlacksmithBram:
+    DisplayName: BlacksmithBram
+    Role: Blacksmith
+    IconSheet: dungeon_tiles
+    IconSlice: 86
+    DialogueGraph: Dialogue/blacksmith_bram
+    TintR: 1
+    TintG: 0.85
+    TintB: 0.75
+    Description: Village smith with opinions on swords, armor and spells.
+    AssetID: 32af5187-afec-68ec-c462-6cf6d10ee059
+  VillagerTomas:
+    DisplayName: VillagerTomas
+    Role: Villager
+    IconSheet: dungeon_tiles
+    IconSlice: 85
+    DialogueGraph: Dialogue/villager_tomas
+    TintR: 1
+    TintG: 1
+    TintB: 1
+    Description: A curious villager who has heard rumors about the old dungeon.
+    AssetID: 2fe139ab-d11e-ba2f-1e8b-175505fed7fe
+Tags: []

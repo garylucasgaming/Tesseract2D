@@ -1,0 +1,11 @@
+﻿Version: 1
+Name: ui
+TexturePath: ui_pack
+CellWidth: 16
+CellHeight: 16
+Spacing: 2
+Margin: 0
+Slices:
+- Name: panel
+  Index: 0
+

@@ -244,6 +244,93 @@ public class ManifestSceneLoadingTests
     }
 
     [Fact]
+    public void RequestSceneChangeSwitchesActiveSceneAndReloadsTargetFresh()
+    {
+        var root = NewProjectRoot("scene-change");
+        try
+        {
+            WriteScene(root, "First");
+            WriteScene(root, "Second");
+            var manifest = new ProjectManifest
+            {
+                RegisteredScenes = new List<string>
+                {
+                    "Content/Assets/Scenes/First.scene",
+                    "Content/Assets/Scenes/Second.scene"
+                },
+                StartupScene = "First"
+            };
+            var host = NewHost(root);
+            host.LoadManifestScenes(manifest, root);
+
+            var firstBefore = host.Scene!;
+            var secondBefore = host.Scenes.GetRegisteredScenes()
+                .Single(scene => scene.SceneName == "Second");
+
+            Assert.True(firstBefore.RequestSceneChange("Second"));
+            host.RunFrames(1, 1f / 60f);
+
+            Assert.Equal("Second", host.Scene!.SceneName);
+            Assert.NotSame(secondBefore, host.Scene);
+            Assert.False(host.Scenes.IsActive("First"));
+            Assert.True(host.Scenes.IsActive("Second"));
+            Assert.Equal(1, host.Scenes.GetLoadOrder("Second"));
+
+            // Cycling back also reloads the target rather than reusing stale state.
+            Assert.True(host.Scene.RequestSceneChange("First"));
+            host.RunFrames(1, 1f / 60f);
+
+            Assert.Equal("First", host.Scene!.SceneName);
+            Assert.NotSame(firstBefore, host.Scene);
+            Assert.True(host.Scenes.IsActive("First"));
+            Assert.False(host.Scenes.IsActive("Second"));
+            host.Shutdown();
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RequestSceneChangeLoadsManifestSceneWhenOnlyOneSceneIsRegistered()
+    {
+        var root = NewProjectRoot("scene-change-manifest-fallback");
+        try
+        {
+            WriteScene(root, "First");
+            WriteScene(root, "Second");
+            var manifest = new ProjectManifest
+            {
+                RegisteredScenes = new List<string>
+                {
+                    "Content/Assets/Scenes/First.scene",
+                    "Content/Assets/Scenes/Second.scene"
+                },
+                StartupScene = "First"
+            };
+            var host = NewHost(root);
+            host.Context.CurrentProjectManifest = manifest;
+            host.LoadScene(Path.Combine(root, "Content", "Assets", "Scenes", "First.scene"));
+
+            Assert.True(host.Scene!.RequestSceneChange("Second"));
+            host.RunFrames(1, 1f / 60f);
+
+            Assert.Equal("Second", host.Scene!.SceneName);
+            Assert.True(host.Scenes.IsActive("Second"));
+            Assert.False(host.Scenes.IsActive("First"));
+
+            Assert.False(host.TrySwitchScene("MissingScene"));
+            Assert.Equal("Second", host.Scene.SceneName);
+            host.Shutdown();
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void LoadManifestScenesReadsManifestFromProjectRootWhenOmitted()
     {
         var root = NewProjectRoot("manifest-from-disk");

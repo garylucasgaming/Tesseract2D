@@ -1,0 +1,72 @@
+Version: 1
+Name: icons
+TexturePath: icons
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: wood
+  Index: 0
+- Name: stone
+  Index: 1
+- Name: fiber
+  Index: 2
+- Name: berry
+  Index: 3
+- Name: copper_ore
+  Index: 4
+- Name: iron_ore
+  Index: 5
+- Name: ingot
+  Index: 6
+- Name: mushroom
+  Index: 7
+- Name: axe_stone
+  Index: 8
+- Name: pickaxe_stone
+  Index: 9
+- Name: sword_stone
+  Index: 10
+- Name: axe_copper
+  Index: 11
+- Name: pickaxe_copper
+  Index: 12
+- Name: sword_copper
+  Index: 13
+- Name: axe_iron
+  Index: 14
+- Name: pickaxe_iron
+  Index: 15
+- Name: sword_iron
+  Index: 16
+- Name: wall
+  Index: 17
+- Name: workbench
+  Index: 18
+- Name: furnace
+  Index: 19
+- Name: campfire
+  Index: 20
+- Name: torch
+  Index: 21
+- Name: plank
+  Index: 22
+- Name: stone_brick
+  Index: 23
+- Name: chest
+  Index: 24
+- Name: ladder
+  Index: 25
+- Name: key
+  Index: 26
+- Name: potion_health
+  Index: 27
+- Name: potion_stamina
+  Index: 28
+- Name: lantern
+  Index: 29
+- Name: door
+  Index: 30
+- Name: banner
+  Index: 31

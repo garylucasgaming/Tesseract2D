@@ -25,11 +25,14 @@ public sealed record ViewportScreenshotResultDto(
     string? ThumbnailBase64 = null);
 
 /// <summary>
-/// Optional input of <c>viewport.screenshot</c>. Both fields are optional;
+/// Optional input of <c>viewport.screenshot</c>. All fields are optional;
 /// omitted values keep the original behavior (full-res scratch file, no
-/// thumbnail in the result).
+/// thumbnail in the result, capture of the next drawn frame).
 /// </summary>
-internal sealed record ViewportScreenshotInput(double? Scale, bool IncludeThumbnail);
+internal sealed record ViewportScreenshotInput(
+    double? Scale,
+    bool IncludeThumbnail,
+    bool WaitForFirstFrame = false);
 
 /// <summary>
 /// Registers the AI bridge's scene-view screenshot command. The capture reuses
@@ -69,10 +72,14 @@ public static class ViewportScreenshotCommands
     };
 
     public static void Register(CommandCatalog catalog, ShaderPreviewService preview)
-        => Register(catalog, () => preview.CaptureSceneView());
+        => Register(catalog, waitForFirstFrame => preview.CaptureSceneView(waitForFirstFrame));
 
-    /// <summary>Injection overload: same command contract with the capture replaced, so tests can drive it without a live GL viewport.</summary>
-    public static void Register(CommandCatalog catalog, Func<ViewportScreenshotDto> capture)
+    /// <summary>
+    /// Injection overload: same command contract with the capture replaced, so
+    /// tests can drive it without a live GL viewport. The argument is the
+    /// parsed <c>waitForFirstFrame</c> flag.
+    /// </summary>
+    public static void Register(CommandCatalog catalog, Func<bool, ViewportScreenshotDto> capture)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(capture);
@@ -98,6 +105,11 @@ public static class ViewportScreenshotCommands
                             type = "boolean",
                             description = $"When true the result additionally carries a base64 PNG thumbnail (≤{MaxThumbnailSide}px long side, ~1 MB budget). Default: false.",
                         },
+                        waitForFirstFrame = new
+                        {
+                            type = "boolean",
+                            description = "When true the capture is held until the first frame drawn while the simulation is playing — call right after simulation.play for a deterministic gameplay frame instead of possibly the last editor frame. Times out with a first-frame-timeout issue when no playing frame is drawn. Editor overlays remain part of the capture. Default: false.",
+                        },
                     },
                 }),
                 OutputShape: JsonSerializer.SerializeToElement(new { type = "object" }),
@@ -108,13 +120,13 @@ public static class ViewportScreenshotCommands
                 RunsOnWorker: true),
             (input, _) =>
             {
-                var (scale, includeThumbnail, inputIssue) = ParseInput(input);
+                var (scale, includeThumbnail, waitForFirstFrame, inputIssue) = ParseInput(input);
                 if (inputIssue is not null)
                 {
                     return Result(new ViewportScreenshotResultDto(false, null, 0, 0, 0, inputIssue));
                 }
 
-                var snapshot = capture();
+                var snapshot = capture(waitForFirstFrame);
                 if (snapshot.Issue is not null || snapshot.PngBytes.Length == 0)
                 {
                     return Result(new ViewportScreenshotResultDto(
@@ -178,14 +190,15 @@ public static class ViewportScreenshotCommands
 
     /// <summary>
     /// Parses the optional command input. A missing or empty object keeps the
-    /// default behavior (scale 1.0, no thumbnail); out-of-range or malformed
-    /// values fail with a structured issue instead of a partial result.
+    /// default behavior (scale 1.0, no thumbnail, capture the next drawn
+    /// frame); out-of-range or malformed values fail with a structured issue
+    /// instead of a partial result.
     /// </summary>
-    internal static (double Scale, bool IncludeThumbnail, string? Issue) ParseInput(JsonElement input)
+    internal static (double Scale, bool IncludeThumbnail, bool WaitForFirstFrame, string? Issue) ParseInput(JsonElement input)
     {
         if (input.ValueKind != JsonValueKind.Object)
         {
-            return (MaxScale, false, null);
+            return (MaxScale, false, false, null);
         }
 
         ViewportScreenshotInput? options;
@@ -195,20 +208,20 @@ public static class ViewportScreenshotCommands
         }
         catch (JsonException)
         {
-            return (MaxScale, false, "invalid-input");
+            return (MaxScale, false, false, "invalid-input");
         }
 
         if (options is null)
         {
-            return (MaxScale, false, null);
+            return (MaxScale, false, false, null);
         }
 
         if (options.Scale is < MinScale or > MaxScale)
         {
-            return (MaxScale, false, "scale-out-of-range");
+            return (MaxScale, false, false, "scale-out-of-range");
         }
 
-        return (options.Scale ?? MaxScale, options.IncludeThumbnail, null);
+        return (options.Scale ?? MaxScale, options.IncludeThumbnail, options.WaitForFirstFrame, null);
     }
 
     private static JsonElement Result(ViewportScreenshotResultDto result)

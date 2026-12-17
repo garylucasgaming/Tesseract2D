@@ -1,0 +1,48 @@
+Version: 1
+ID: 9b000000-0000-4000-8000-000000000001
+DataType: TileDataComponent
+Name: DoomTiles
+DataEntries:
+  DoomTile_Brick:
+    DisplayName: DoomTile_Brick
+    TileSize: 64
+    TileType: Stone
+    hasCollider: true
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000001
+  DoomTile_Stone:
+    DisplayName: DoomTile_Stone
+    TileSize: 64
+    TileType: Stone
+    hasCollider: true
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000002
+  DoomTile_Metal:
+    DisplayName: DoomTile_Metal
+    TileSize: 64
+    TileType: Stone
+    hasCollider: true
+    Tags:
+    - solid
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000003
+Tags: []

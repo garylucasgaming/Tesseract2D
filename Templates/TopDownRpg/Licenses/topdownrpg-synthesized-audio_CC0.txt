@@ -1,0 +1,8 @@
+TopDownRpg template synthesized audio (sfx_sword.wav, sfx_hit.wav,
+sfx_spell.wav, sfx_pickup.wav, sfx_quest.wav, sfx_talk.wav)
+
+Dedicated to the public domain under Creative Commons Zero (CC0 1.0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+These clips were generated procedurally for the Tesseract2D TopDownRpg
+template and may be used, modified, and redistributed without restrictions.

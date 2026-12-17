@@ -20,11 +20,18 @@ namespace Editor.Backend.Ai;
 ///
 /// Trust boundary (honest limitation): the pipe is local-machine only, but any
 /// process on the machine may connect. Set T2D_DISABLE_AI_BRIDGE=1 to opt out;
-/// scene-mutating commands additionally respect the editor-mode guard.
+/// scene-mutating commands additionally respect the editor-mode guard. Set
+/// T2D_AI_PIPE to run several editor instances at once, each on its own pipe.
 /// </summary>
 public sealed class AiCommandHost : IDisposable
 {
     public const string DefaultPipeName = "t2d-editor-ai-bridge";
+
+    /// <summary>
+    /// Optional per-instance pipe-name override read by <see cref="ResolvePipeName"/>
+    /// (the T2D.Cli <c>PipeClient</c> twin reads the same variable on its side).
+    /// </summary>
+    public const string PipeNameEnvironmentVariable = "T2D_AI_PIPE";
     private const int MaxLineBytes = 2 * 1024 * 1024;
 
     private static readonly JsonSerializerOptions RequestOptions = new()
@@ -48,6 +55,18 @@ public sealed class AiCommandHost : IDisposable
     {
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _pipeName = string.IsNullOrWhiteSpace(pipeName) ? DefaultPipeName : pipeName!;
+    }
+
+    /// <summary>
+    /// Resolves the pipe name for hosts that do not pass one explicitly:
+    /// <see cref="PipeNameEnvironmentVariable"/> when set to a non-blank value
+    /// (so multiple editor instances can each own a pipe), otherwise
+    /// <see cref="DefaultPipeName"/> (the T2D.Cli <c>PipeClient</c> twin).
+    /// </summary>
+    public static string ResolvePipeName()
+    {
+        var fromEnvironment = Environment.GetEnvironmentVariable(PipeNameEnvironmentVariable);
+        return string.IsNullOrWhiteSpace(fromEnvironment) ? DefaultPipeName : fromEnvironment!;
     }
 
     /// <summary>The pipe name clients connect to (also used by tests).</summary>

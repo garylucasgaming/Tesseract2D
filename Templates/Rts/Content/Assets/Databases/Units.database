@@ -1,0 +1,131 @@
+Version: 1
+ID: d9be08f8-f66b-5ff1-8786-94add29cfeb2
+DataType: RtsUnitDataComponent
+Name: Units
+DataEntries:
+  Worker:
+    DisplayName: Worker
+    Role: Worker
+    Faction: Blue
+    MaxHp: 60
+    Damage: 4
+    AttackRange: 14
+    AttackCooldown: 1.1
+    MoveSpeed: 68
+    HarvestRate: 8
+    CarryCapacity: 10
+    BuildRate: 12
+    Cost: 50
+    TrainTime: 4
+    IconSheet: units
+    IconSlice: 0
+    TintR: 1
+    TintG: 1
+    TintB: 1
+    SpriteSheet: units
+    SpriteSlice: 0
+    AttackSound: SfxHit
+    VisionRange: 5
+    Description: Mines crystal, carries it to the Command Center and constructs buildings.
+    AssetID: 54c358b3-91f8-569b-8bdb-d17ceb7c8cf0
+  Soldier:
+    DisplayName: Soldier
+    Role: Soldier
+    Faction: Blue
+    MaxHp: 100
+    Damage: 12
+    AttackRange: 16
+    AttackCooldown: 1
+    MoveSpeed: 58
+    HarvestRate: 0
+    CarryCapacity: 0
+    BuildRate: 0
+    Cost: 60
+    TrainTime: 5
+    IconSheet: units
+    IconSlice: 1
+    TintR: 1
+    TintG: 1
+    TintB: 1
+    SpriteSheet: units
+    SpriteSlice: 1
+    AttackSound: SfxHit
+    VisionRange: 5
+    Description: Melee infantry trained at the Barracks.
+    AssetID: c3193909-ee14-59cd-910f-88c6004ff51b
+  Archer:
+    DisplayName: Archer
+    Role: Archer
+    Faction: Blue
+    MaxHp: 70
+    Damage: 10
+    AttackRange: 64
+    AttackCooldown: 1.25
+    MoveSpeed: 55
+    HarvestRate: 0
+    CarryCapacity: 0
+    BuildRate: 0
+    Cost: 70
+    TrainTime: 5.5
+    IconSheet: units
+    IconSlice: 2
+    TintR: 1
+    TintG: 1
+    TintB: 1
+    SpriteSheet: units
+    SpriteSlice: 2
+    AttackSound: SfxHit
+    VisionRange: 6
+    Description: Ranged skirmisher with long reach.
+    AssetID: a03c99cc-6493-5fb7-96cb-454590c3f364
+  Raider:
+    DisplayName: Raider
+    Role: Raider
+    Faction: Red
+    MaxHp: 70
+    Damage: 8
+    AttackRange: 14
+    AttackCooldown: 0.85
+    MoveSpeed: 74
+    HarvestRate: 0
+    CarryCapacity: 0
+    BuildRate: 0
+    Cost: 0
+    TrainTime: 0
+    IconSheet: units
+    IconSlice: 3
+    TintR: 1.0
+    TintG: 0.72
+    TintB: 0.68
+    SpriteSheet: units
+    SpriteSlice: 3
+    AttackSound: SfxHit
+    VisionRange: 4
+    Description: Fast enemy melee wave unit.
+    AssetID: e9381b3d-8c3a-590f-97d8-1d00e821b8a9
+  Brute:
+    DisplayName: Brute
+    Role: Brute
+    Faction: Red
+    MaxHp: 220
+    Damage: 18
+    AttackRange: 16
+    AttackCooldown: 1.4
+    MoveSpeed: 42
+    HarvestRate: 0
+    CarryCapacity: 0
+    BuildRate: 0
+    Cost: 0
+    TrainTime: 0
+    IconSheet: units
+    IconSlice: 4
+    TintR: 1.0
+    TintG: 0.65
+    TintB: 0.6
+    SpriteSheet: units
+    SpriteSlice: 4
+    AttackSound: SfxHit
+    VisionRange: 4
+    Description: Slow, tanky enemy that streams through the fords in wave 3.
+    AssetID: 7616344a-9165-5591-9eb2-4777d82568e6
+Tags: []

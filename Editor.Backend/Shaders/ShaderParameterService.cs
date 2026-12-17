@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 
 namespace Editor.Backend.Shaders;
 
@@ -245,6 +246,7 @@ public sealed class ShaderParameterService
     {
         var kind = ShaderParamKindNames.ToEngine(kindName);
         var parameter = new ShaderParameterValue { Name = name, Kind = kind };
+        value = UnwrapJson(value);
 
         switch (kind)
         {
@@ -273,8 +275,36 @@ public sealed class ShaderParameterService
         return parameter;
     }
 
+    /// <summary>
+    /// Converts a <see cref="JsonElement"/> (as produced when the transport
+    /// deserializes <see cref="ShaderParamValueDto.Value"/>) into the plain CLR
+    /// value the coercion helpers already understand. Number/string/true/false
+    /// elements map to double/string/bool exactly like the string-payload path;
+    /// arrays unwrap each entry so vector coercion keeps working.
+    /// </summary>
+    private static object? UnwrapJson(object? value)
+    {
+        if (value is not JsonElement element)
+        {
+            return value;
+        }
+
+        return element.ValueKind switch
+        {
+            JsonValueKind.Number => element.GetDouble(),
+            JsonValueKind.String => element.GetString(),
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Array => element.EnumerateArray()
+                .Select(entry => (object?)UnwrapJson(entry))
+                .ToList(),
+            _ => null,
+        };
+    }
+
     private static float ToNumber(object? value, float fallback)
     {
+        value = UnwrapJson(value);
         return value switch
         {
             null => fallback,
@@ -293,6 +323,7 @@ public sealed class ShaderParameterService
     /// </summary>
     private static Microsoft.Xna.Framework.Vector4 ToVector(object? value)
     {
+        value = UnwrapJson(value);
         if (value is string text)
         {
             return ParseHex(text);

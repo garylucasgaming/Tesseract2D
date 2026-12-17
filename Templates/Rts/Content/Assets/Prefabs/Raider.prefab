@@ -1,0 +1,91 @@
+Version: 1
+PrefabId: dc0d271a-e6fa-5351-8859-dbdc01bc79a7
+Name: Raider
+RootId: d542e5c3-06ad-5558-aef5-b3894bb981c8
+Entities:
+- Name: Raider
+  Version: 1
+  Id: d542e5c3-06ad-5558-aef5-b3894bb981c8
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: units
+      SliceIndex: 3
+      Colour:
+        X: 255
+        Y: 184
+        Z: 173
+      SortingLayer: Default
+      LayerDepth: 0.0
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    RtsDataRowSlotComponent:
+      DatabaseName: Units
+      RowName: Raider
+      RowId: 00000000-0000-0000-0000-000000000000
+    PathfinderComponent:
+      MoveSpeed: 74
+      MovementMode: Kinematic
+      AllowDiagonals: true
+      StoppingDistance: 2
+      PathSmoothing: true
+      AllowAgentOverlap: true
+    FlowFieldComponent:
+      MoveSpeed: 74
+      StoppingDistance: 2
+      AllowDiagonals: true
+      FieldsShared: true
+      TargetCellX: 0
+      TargetCellY: 0
+    AgentAvoidanceComponent:
+      Radius: 4.5
+      Weight: 1
+    AudioComponent:
+      SoundPath: sfx_hit
+      Volume: 0.35
+      Pitch: 0
+      IsLooping: false
+      PlayOnStart: false
+      SpatialEnabled: true
+      MaxDistance: 900
+      RolloffExponent: 1
+      DopplerLevel: 0
+      Bus: Master
+      EffectSlots: []
+    UnitController:
+      DatabaseName: Units
+      FallbackRowName: Raider
+      AggroRadius: 42
+      HarvestRange: 28
+      DepositRange: 30
+      BuildRange: 26
+      IsActive: true

@@ -1,0 +1,102 @@
+Version: 1
+ID: cf426f41-aa93-5989-a944-dfde54bb71a4
+DataType: UnitDataComponent
+Name: Units
+DataEntries:
+  Warden:
+    DisplayName: 'Warden'
+    ClassName: 'Knight-Commander'
+    Team: 'Player'
+    MaxHp: 30
+    Attack: 8
+    Defense: 4
+    MoveRange: 4
+    AttackRangeMin: 1
+    AttackRangeMax: 1
+    Initiative: 8
+    VisionRange: 5
+    AttackSound: 'Slash'
+    Description: 'Shield vanguard. Holds the bridge.'
+    PortraitIndex: 0
+    AssetID: 8e50580e-ac52-59d9-a118-e80eb52b03f6
+  Ranger:
+    DisplayName: 'Ranger'
+    ClassName: 'Longbow Scout'
+    Team: 'Player'
+    MaxHp: 20
+    Attack: 7
+    Defense: 1
+    MoveRange: 5
+    AttackRangeMin: 2
+    AttackRangeMax: 3
+    Initiative: 11
+    VisionRange: 5
+    AttackSound: 'Arrow'
+    Description: 'Longbow striker, fragile up close.'
+    PortraitIndex: 1
+    AssetID: 68c8ab10-589a-59b4-964b-0f4234da9820
+  Pyromancer:
+    DisplayName: 'Pyromancer'
+    ClassName: 'Ember Adept'
+    Team: 'Player'
+    MaxHp: 18
+    Attack: 9
+    Defense: 2
+    MoveRange: 4
+    AttackRangeMin: 1
+    AttackRangeMax: 2
+    Initiative: 7
+    VisionRange: 5
+    AttackSound: 'Fire'
+    Description: 'Hurls embers from 1-2 tiles away.'
+    PortraitIndex: 2
+    AssetID: 00c8ba19-5e38-53e3-b249-9313b4bb8066
+  Raider:
+    DisplayName: 'Raider'
+    ClassName: 'Bridge Raider'
+    Team: 'Enemy'
+    MaxHp: 14
+    Attack: 5
+    Defense: 1
+    MoveRange: 4
+    AttackRangeMin: 1
+    AttackRangeMax: 1
+    Initiative: 9
+    VisionRange: 4
+    AttackSound: 'Slash'
+    Description: 'Reckless axe hand. Rushes in.'
+    PortraitIndex: 3
+    AssetID: 616d71f3-469e-510b-8b27-feec0270356e
+  Hexbow:
+    DisplayName: 'Hexbow'
+    ClassName: 'Hexbow Marksman'
+    Team: 'Enemy'
+    MaxHp: 12
+    Attack: 5
+    Defense: 1
+    MoveRange: 3
+    AttackRangeMin: 2
+    AttackRangeMax: 3
+    Initiative: 6
+    VisionRange: 4
+    AttackSound: 'Arrow'
+    Description: 'Cursed archer covering the ford.'
+    PortraitIndex: 4
+    AssetID: 244e045e-e878-5b2e-9db9-ac62186ad8e3
+  Brute:
+    DisplayName: 'Brute'
+    ClassName: 'Warband Brute'
+    Team: 'Enemy'
+    MaxHp: 24
+    Attack: 7
+    Defense: 2
+    MoveRange: 3
+    AttackRangeMin: 1
+    AttackRangeMax: 1
+    Initiative: 4
+    VisionRange: 4
+    AttackSound: 'Slash'
+    Description: 'Slow, armoured warband champion.'
+    PortraitIndex: 5
+    AssetID: cb047e01-099e-50ef-a534-def402a708a4
+Tags: []

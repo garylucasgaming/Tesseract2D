@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Source", "Source", "{96026094-9305-4DA5-849E-BACD72DB5D03}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TopDownRpg.Gameplay", "Source\TopDownRpg.Gameplay\TopDownRpg.Gameplay.csproj", "{65ECC9E2-F3C5-460B-B7B5-57C3D08E7D0E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TopDownRpg.Desktop", "Source\TopDownRpg.Desktop\TopDownRpg.Desktop.csproj", "{97C6A013-4E05-446F-9171-AFD37206CD7F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{65ECC9E2-F3C5-460B-B7B5-57C3D08E7D0E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{65ECC9E2-F3C5-460B-B7B5-57C3D08E7D0E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{65ECC9E2-F3C5-460B-B7B5-57C3D08E7D0E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{65ECC9E2-F3C5-460B-B7B5-57C3D08E7D0E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{97C6A013-4E05-446F-9171-AFD37206CD7F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{97C6A013-4E05-446F-9171-AFD37206CD7F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{97C6A013-4E05-446F-9171-AFD37206CD7F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{97C6A013-4E05-446F-9171-AFD37206CD7F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{65ECC9E2-F3C5-460B-B7B5-57C3D08E7D0E} = {96026094-9305-4DA5-849E-BACD72DB5D03}
+		{97C6A013-4E05-446F-9171-AFD37206CD7F} = {96026094-9305-4DA5-849E-BACD72DB5D03}
+	EndGlobalSection
+EndGlobal

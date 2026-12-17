@@ -94,6 +94,29 @@ namespace Engine.Core.Runtime
                 Unload(name);
         }
 
+        /// <summary>Deactivates every active scene, shutting down its managers once.</summary>
+        public void DeactivateAll()
+        {
+            foreach(var registration in _registrations.Values.Where(r => r.IsActive).ToList())
+                Deactivate(registration.Name);
+        }
+
+        /// <summary>Returns the canonical registered name for a case-insensitive lookup, or null.</summary>
+        public string? FindRegisteredName(string name)
+        {
+            return _registrations.TryGetValue(name, out var registration)
+                ? registration.Name
+                : null;
+        }
+
+        /// <summary>Returns a load order greater than every registered scene's order.</summary>
+        public int GetNextLoadOrder()
+        {
+            return _registrations.Count == 0
+                ? 0
+                : _registrations.Values.Max(registration => registration.LoadOrder) + 1;
+        }
+
         public bool IsActive(string name)
         {
             return _registrations.TryGetValue(name, out var registration) && registration.IsActive;

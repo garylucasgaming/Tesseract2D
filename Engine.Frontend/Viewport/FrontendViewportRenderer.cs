@@ -94,15 +94,23 @@ public sealed class FrontendViewportRenderer : IDisposable
 
         try
         {
+            // Raycast-override play frames draw in viewport pixel space rather
+            // than through a scene/editor camera matrix.
+            var raycastPlay = frame.PlayModeActive && scene.Systems.RaycastRenderOverrideActive;
+
             _spriteBatch.Begin();
             try
             {
             // Play mode paints the authored camera's background color; editor
             // mode keeps the theme canvas chrome. Alpha composites over the
             // black-cleared back buffer, matching the desktop host's fill.
+            // Raycast-override play frames use an opaque black fill when the
+            // scene authors no camera.
             var playBackground = frame.PlayModeActive && scene.HasActiveCamera
                 ? scene.ActiveCamera.BackgroundColor
-                : (Vector4?)null;
+                : raycastPlay
+                    ? new Vector4(0f, 0f, 0f, 1f)
+                    : (Vector4?)null;
             DrawGameAreaChrome(gameViewport, frame.PlayModeActive, playBackground);
             }
             finally
@@ -116,6 +124,11 @@ public sealed class FrontendViewportRenderer : IDisposable
                 ? scene.ActiveCamera
                 : session.EditorCamera;
             var viewMatrix = camera.GetViewMatrix(gameViewport);
+            // RaycastRenderSystem projects its columns/billboards directly in
+            // gameViewport pixel coordinates, so an active raycast play frame
+            // must not inherit the editor camera (or a scene camera) matrix.
+            if (raycastPlay)
+                viewMatrix = Matrix.Identity;
             // Snapshot for system-owned sub-batches: SpriteRenderSystem re-opens
             // this batch with the same state plus an effect for shader sprites.
             var cameraBatchState = new SpriteBatchState { TransformMatrix = viewMatrix };
@@ -375,7 +388,13 @@ public sealed class FrontendViewportRenderer : IDisposable
         private readonly Texture2D _pixel;
         private readonly FrontendThemeState _theme;
         private readonly FrontendViewportRenderer _owner;
-        private readonly Dictionary<string, Texture2D> _textureCache = new(StringComparer.OrdinalIgnoreCase);
+        // Ghost tileset texture cache. A failed load is remembered with the
+        // built XNB's stamp at failure time, not as a permanent miss: after a
+        // content pass (re)builds the asset (newer LastWriteTimeUtc) the next
+        // attempt re-arms the load instead of serving the stale failure.
+        private readonly Dictionary<string, TilesetCacheEntry> _textureCache = new(StringComparer.OrdinalIgnoreCase);
+
+        private readonly record struct TilesetCacheEntry(Texture2D? Texture, long StampUtcTicks);
 
         public TilemapOverlayDrawTarget(
             SpriteBatch spriteBatch,
@@ -442,24 +461,60 @@ public sealed class FrontendViewportRenderer : IDisposable
             if (string.IsNullOrWhiteSpace(tileSetPath))
                 return null;
 
-            if (_textureCache.TryGetValue(tileSetPath, out var cached))
-                return cached is { IsDisposed: false } ? cached : null;
+            // Same content lookup the runtime TileMapRenderSystem uses.
+            var relativePath = AssetManager.GetContentRelativePath(
+                Path.GetFileNameWithoutExtension(tileSetPath),
+                AssetType.Texture);
 
+            if (_textureCache.TryGetValue(tileSetPath, out var cached))
+            {
+                if (cached.Texture is { IsDisposed: false })
+                    return cached.Texture;
+
+                // Stale entry. A previous failure (null texture) retries only
+                // when the built XNB is newer than the failed attempt — a
+                // content pass rebuilding the asset re-arms the load, while an
+                // unchanged stamp keeps serving the miss so a broken asset
+                // cannot trigger a per-frame reload loop. A disposed texture
+                // retries unconditionally: the current manager can produce a
+                // fresh one, so the retry ends once it is cached again.
+                if (cached.Texture is null && XnbStampUtcTicks(relativePath) <= cached.StampUtcTicks)
+                    return null;
+            }
+
+            var stamp = XnbStampUtcTicks(relativePath);
             try
             {
-                // Same content lookup the runtime TileMapRenderSystem uses.
-                var relativePath = AssetManager.GetContentRelativePath(
-                    Path.GetFileNameWithoutExtension(tileSetPath),
-                    AssetType.Texture);
                 var texture = _owner._content.Load<Texture2D>(relativePath);
-                _textureCache[tileSetPath] = texture;
+                _textureCache[tileSetPath] = new TilesetCacheEntry(texture, stamp);
                 return texture;
             }
             catch (Exception exception)
             {
                 Log.Warning($"[TilemapOverlay] tilesheet '{tileSetPath}' unavailable for ghost: {exception.Message}");
-                _textureCache[tileSetPath] = null!;
+                _textureCache[tileSetPath] = new TilesetCacheEntry(null, stamp);
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// LastWriteTimeUtc ticks of the .xnb the ContentManager would load for
+        /// a tilesheet key, or 0 when it is not built yet. MonoGame combines
+        /// RootDirectory with the asset path and appends ".xnb"; probing that
+        /// exact file keeps the not-built-yet miss cheap (one stat per failed
+        /// entry per frame, no ContentManager exception) and lets a later
+        /// content pass pick up the newly built asset on the next frame.
+        /// </summary>
+        private long XnbStampUtcTicks(string relativePath)
+        {
+            try
+            {
+                var xnbPath = Path.Combine(_owner._content.RootDirectory, relativePath + ".xnb");
+                return File.Exists(xnbPath) ? File.GetLastWriteTimeUtc(xnbPath).Ticks : 0L;
+            }
+            catch
+            {
+                return 0L;
             }
         }
     }
