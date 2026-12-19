@@ -1,6 +1,6 @@
 # 24 — Release Workflow
 
-**Status:** `Working` — used to produce the first GitHub release, [v0.1.0-beta.1](https://github.com/garylucasgaming/Tesseract2D/releases/tag/v0.1.0-beta.1) (2026-12-14). Manual, agent-assisted process; no CI release automation exists (`scripts/build.ps1` + `.github/workflows/ci.yml` cover build/test only).
+**Status:** `Working` — used to produce [v0.1.0-beta.1](https://github.com/garylucasgaming/Tesseract2D/releases/tag/v0.1.0-beta.1) (2026-12-14) and [v0.1.0-beta.2](https://github.com/garylucasgaming/Tesseract2D/releases/tag/v0.1.0-beta.2) (2026-12-18). Manual, agent-assisted process; no CI release automation exists (`scripts/build.ps1` + `.github/workflows/ci.yml` cover build/test only).
 
 ## 1. What a release ships
 
@@ -27,7 +27,7 @@ Keep the bundled SDK exe **out of git** (~213 MB): download once to a local fold
 ### Step 1 — Verify
 
 1. `./scripts/build.ps1` — all 9 maintained projects green, tests pass (`artifacts/test-results/*.trx`).
-2. End-to-end smoke (A41-style), driven by the AI bridge so the editor stays scriptable ([22-agent-mcp-tools.md](22-agent-mcp-tools.md)): launch `Engine.Frontend` (Debug), `T2D.Cli doctor` → `project.create` (parent + name, outside the repo) → `build.jobs.start { kind: "package", target: "desktopgl" }` → `build.jobs.status` until `success: true` → run the produced `<Name>.Desktop.exe` from `<project>/Build/desktopgl/` outside the editor and confirm it survives ~10 s.
+2. End-to-end smoke (A41-style), driven by the AI bridge so the editor stays scriptable ([22-agent-mcp-tools.md](22-agent-mcp-tools.md)): launch `Engine.Frontend` (Debug), `T2D.Cli doctor` → `project.create { parentDirectory, projectName }` (paths in the input schema; create outside the repo) → `build.jobs.start { kind: "package", target: "desktopgl" }` → `build.jobs.status` until `success: true` → run the produced `<Name>.Desktop.exe` from `<project>/Build/desktopgl/` outside the editor and confirm it survives ~10 s. The exact input keys for every verb come from `T2D.Cli manifest` (`inputSchema`), not this doc.
 
 ### Step 2 — Publish the editor
 
@@ -70,7 +70,7 @@ gh release create v<version> --draft --title "Tesseract2D Editor — <name>" --n
 
 ## 4. Versioning & notes conventions
 
-- Tags are semver pre-release: `v0.1.0-beta.1` (next: `v0.1.0-beta.2`); `AppVersion` in the installer matches the tag without the `v`.
+- Tags are semver pre-release: `v0.1.0-beta.1`, `v0.1.0-beta.2` (next: `v0.1.0-beta.3`); `AppVersion` in the installer matches the tag without the `v`.
 - Release notes include: what the editor is, install steps (UAC + bundled SDK explained), honest status caveats (Windows/DesktopGL only; partial subsystems), known issues from [10-known-issues.md](10-known-issues.md) that testers should not report, and a feedback channel with expected report shape.
 - Sample/demo projects are planned for the release **after** beta 1.
 
