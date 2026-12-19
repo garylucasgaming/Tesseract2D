@@ -62,7 +62,7 @@ public sealed class PixelArtBundleTests
         ".pixel-art-tool .pixel-art-context-overlay",
         ".pixel-art-tool .pixel-art-context-menu",
         ".pixel-art-tool .pixel-art-context-item",
-        ".pixel-art-tool .pixel-art-stamp-armed",
+        ".pixel-art-tool .pixel-art-thumb.pixel-art-stamp-armed",
         ".pixel-art-tool .pixel-art-stamp-cursor",
     };
 
@@ -675,10 +675,16 @@ public sealed class PixelArtBundleTests
             Assert.Contains(selector, block, StringComparison.Ordinal);
         }
 
-        // Every rule in the block must be scoped under the stable tool id.
+        // Every rule in the block must be scoped under the stable tool id —
+        // either the tool root itself (`.pixel-art-tool`, `.pixel-art-tool.foo`,
+        // `.pixel-art-tool:hover`) or a descendant (`.pixel-art-tool .x`).
         var unscoped = Regex.Matches(block, @"(?m)^\s*(\.[a-z][^\{,]*)\s*[,{]")
             .Select(match => match.Groups[1].Value.Trim())
-            .Where(selector => !selector.StartsWith(".pixel-art-tool ", StringComparison.Ordinal))
+            .Where(selector =>
+                !selector.StartsWith(".pixel-art-tool ", StringComparison.Ordinal) &&
+                !selector.StartsWith(".pixel-art-tool.", StringComparison.Ordinal) &&
+                !selector.StartsWith(".pixel-art-tool:", StringComparison.Ordinal) &&
+                !selector.Equals(".pixel-art-tool", StringComparison.Ordinal))
             .ToArray();
         Assert.Empty(unscoped);
     }
