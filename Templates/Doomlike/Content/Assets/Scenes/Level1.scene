@@ -13,6 +13,7 @@ Systems:
 - Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -20,6 +21,7 @@ Systems:
 - Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.FlowFieldPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.AgentAvoidanceSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleUpdateSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.CurveTweenSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -53,12 +55,6 @@ Entities:
       Scale:
         X: 1
         Y: 1
-    RaycastViewComponent:
-      ViewDistance: 960
-      ViewYawRadians: 0
-      DistanceShading: 0.8
-      FovDegrees: 66
-      ResolutionScale: 1
     DoomPlayer:
       MoveSpeed: 210
       TurnSpeed: 2.4
@@ -72,6 +68,81 @@ Entities:
       FireCooldown: 0.28
       RestartDelay: 0.4
       IsActive: true
+    SpotLight2D:
+      Color:
+        X: 0.7843
+        Y: 0.8549
+        Z: 0.9961
+      Intensity: 1.4
+      Radius: 1252
+      FalloffPower: 4.2
+      ConeAngle: 60
+      ConeFalloff: 1.45
+      Static: false
+      BlendMode: Additive
+      CastShadows: false
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: PlayerCamera
+  Id: d0000000-0000-4000-8000-000000000002
+  ParentId: d0000000-0000-4000-8000-000000000001
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 224
+      Y: 160
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 224
+        Y: 160
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    RaycastCameraComponent:
+      FovDegrees: 66
+      ViewDistance: 960
+      ResolutionScale: 1
+      ViewYawRadians: 0
+      DistanceShading: 0.8
+      EnableLighting: true
+      IsPrimary: false
+      Zoom: 1
+      Rotation: 0
+      IgnoreRotation: true
+      FollowOffset:
+        X: 0
+        Y: 0
+      FollowSmoothing: 0
+      LimitEnabled: false
+      LimitLeft: 0
+      LimitTop: 0
+      LimitRight: 0
+      LimitBottom: 0
+      LimitSmoothed: false
+      DeadZone: 0
+      Offset:
+        X: 0
+        Y: 0
+      SnapToPixels: false
+      BackgroundColor:
+        X: 0
+        Y: 0
+        Z: 0
+        W: 1
 - Version: 1
   Name: Imp1
   Id: d1000000-0000-4000-8000-000000000001
@@ -113,6 +184,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -132,6 +208,8 @@ Entities:
       AggroRadius: 460
       PreferredRange: 320
       ProjectileSpeed: 380
+      PathRepathInterval: 0.45
+      PathStoppingDistance: 10
       BreathAmplitude: 0.025
       HitStretchAmplitude: 0.35
       HitSquashAmplitude: 0.24
@@ -247,6 +325,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -266,6 +349,8 @@ Entities:
       AggroRadius: 460
       PreferredRange: 320
       ProjectileSpeed: 380
+      PathRepathInterval: 0.45
+      PathStoppingDistance: 10
       BreathAmplitude: 0.025
       HitStretchAmplitude: 0.35
       HitSquashAmplitude: 0.24
@@ -381,6 +466,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -400,6 +490,8 @@ Entities:
       AggroRadius: 460
       PreferredRange: 320
       ProjectileSpeed: 380
+      PathRepathInterval: 0.45
+      PathStoppingDistance: 10
       BreathAmplitude: 0.025
       HitStretchAmplitude: 0.35
       HitSquashAmplitude: 0.24
@@ -515,6 +607,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -534,6 +631,8 @@ Entities:
       AggroRadius: 520
       PreferredRange: 320
       ProjectileSpeed: 380
+      PathRepathInterval: 0.45
+      PathStoppingDistance: 10
       BreathAmplitude: 0.025
       HitStretchAmplitude: 0.35
       HitSquashAmplitude: 0.24
@@ -649,6 +748,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -668,6 +772,8 @@ Entities:
       AggroRadius: 520
       PreferredRange: 320
       ProjectileSpeed: 380
+      PathRepathInterval: 0.45
+      PathStoppingDistance: 10
       BreathAmplitude: 0.025
       HitStretchAmplitude: 0.35
       HitSquashAmplitude: 0.24
@@ -783,6 +889,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -802,6 +913,8 @@ Entities:
       AggroRadius: 500
       PreferredRange: 320
       ProjectileSpeed: 380
+      PathRepathInterval: 0.45
+      PathStoppingDistance: 10
       BreathAmplitude: 0.025
       HitStretchAmplitude: 0.35
       HitSquashAmplitude: 0.24
@@ -917,6 +1030,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -966,6 +1084,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1015,6 +1138,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1064,6 +1192,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1113,6 +1246,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1162,6 +1300,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1211,6 +1354,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1287,7 +1435,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxHit
@@ -1328,7 +1476,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxEnemyDie
@@ -1369,7 +1517,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxPlayerHurt
@@ -1410,7 +1558,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxPickup
@@ -1451,7 +1599,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxExit
@@ -1492,7 +1640,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxDenied
@@ -1533,7 +1681,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxWin
@@ -1574,7 +1722,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxLose
@@ -1615,7 +1763,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxEnemyAlert
@@ -1656,7 +1804,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxFireball
@@ -1697,7 +1845,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: MusicAmbient
@@ -1738,8 +1886,472 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: Music
       EffectSlots: []
+- Version: 1
+  Name: FloorAmbient
+  Id: c1000000-0000-4000-8000-000000000010
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    AmbientLight2D:
+      Color:
+        X: 0.12
+        Y: 0.11
+        Z: 0.16
+      Intensity: 1
+      Radius: 256
+      FalloffPower: 2
+      Static: true
+      BlendMode: Additive
+      CastShadows: false
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchStart
+  Id: c1000000-0000-4000-8000-000000000001
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 96
+      Y: 160
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 96
+        Y: 160
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 1
+      Radius: 224
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchNortheast
+  Id: c1000000-0000-4000-8000-000000000002
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 1120
+      Y: 160
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1120
+        Y: 160
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 1
+      Radius: 224
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchWestRoom
+  Id: c1000000-0000-4000-8000-000000000003
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 160
+      Y: 416
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 160
+        Y: 416
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 1
+      Radius: 192
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchCentralHall
+  Id: c1000000-0000-4000-8000-000000000004
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 608
+      Y: 608
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 608
+        Y: 608
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 1.1
+      Radius: 256
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchSouthCorridor
+  Id: c1000000-0000-4000-8000-000000000005
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 864
+      Y: 928
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 864
+        Y: 928
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 1
+      Radius: 224
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchEastRoom
+  Id: c1000000-0000-4000-8000-000000000006
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 1440
+      Y: 672
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1440
+        Y: 672
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 0.35
+      Radius: 169
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchSouthwest
+  Id: c1000000-0000-4000-8000-000000000007
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 96
+      Y: 1184
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 96
+        Y: 1184
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 1
+      Radius: 224
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchSoutheast
+  Id: c1000000-0000-4000-8000-000000000008
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 1440
+      Y: 1248
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 1440
+        Y: 1248
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 1
+      Radius: 224
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: TorchSouthHall
+  Id: c1000000-0000-4000-8000-000000000009
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 544
+      Y: 1184
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 544
+        Y: 1184
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    PointLight2D:
+      Color:
+        X: 1
+        Y: 0.72
+        Z: 0.4
+      Intensity: 1
+      Radius: 224
+      FalloffPower: 1.8
+      Static: true
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
+- Version: 1
+  Name: Flashlight
+  Id: c2000000-0000-4000-8000-000000000001
+  ParentId: d0000000-0000-4000-8000-000000000002
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 224
+      Y: 160
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 224
+        Y: 160
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    SpotLight2D:
+      Color:
+        X: 1
+        Y: 0.9569
+        Z: 0.8392
+      Intensity: 1.2
+      Radius: 640
+      FalloffPower: 2
+      ConeAngle: 60
+      ConeFalloff: 1.5
+      Static: false
+      BlendMode: Additive
+      CastShadows: true
+      ModulationCurve: ''
+      ModulationMode: Intensity
 - Version: 1
   Name: HUDCanvas
   Id: a2000000-0000-4000-8000-000000000001
@@ -1752,8 +2364,8 @@ Entities:
       Y: 0
       XOffset: 0
       YOffset: 0
-      SizeX: 312
-      SizeY: 175
+      SizeX: 190
+      SizeY: 107
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1764,8 +2376,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 312
-        Y: 175
+        X: 190
+        Y: 107
       Scale:
         X: 1
         Y: 1
@@ -1835,9 +2447,32 @@ Entities:
       - $ref: Engine.Core.ECS.GameComponent
         GameObjectId: b2000000-0000-4000-8000-000000000021
         ComponentType: LabelComponent
+      FocusNavigationEnabled: false
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
       Space: Screen
+      AspectMode: None
+      DesignResolutionX: 0
+      DesignResolutionY: 0
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
       CanvasDrawLayer: UI
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1901,6 +2536,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1912,6 +2552,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000001
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1975,6 +2616,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1986,6 +2632,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000002
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2040,6 +2687,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: OBJECTIVE
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 80
       TextColor:
         X: 1
@@ -2047,6 +2697,7 @@ Entities:
         Z: 0.25
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2101,6 +2752,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Destroy all demons, then activate the exit switch.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -2108,6 +2762,7 @@ Entities:
         Z: 0.98
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2171,6 +2826,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2182,6 +2842,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000005
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2243,6 +2904,9 @@ Entities:
         LMB / SPACE / F  Fire
 
         E / ENTER  Use   R  Restart
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 50
       TextColor:
         X: 0.78
@@ -2250,6 +2914,7 @@ Entities:
         Z: 0.94
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2313,6 +2978,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2324,6 +2994,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000007
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2387,6 +3058,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2398,6 +3074,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000008
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2461,6 +3138,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2472,6 +3154,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000009
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2526,6 +3209,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: HEALTH 100
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 86
       TextColor:
         X: 0.5
@@ -2533,6 +3219,7 @@ Entities:
         Z: 0.56
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2587,6 +3274,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: AMMO 24
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 86
       TextColor:
         X: 1
@@ -2594,6 +3284,7 @@ Entities:
         Z: 0.4
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2648,6 +3339,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: DEMONS 0/6
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 86
       TextColor:
         X: 1
@@ -2655,6 +3349,7 @@ Entities:
         Z: 0.5
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2718,6 +3413,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0.9
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2729,6 +3429,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000013
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2792,6 +3493,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2803,6 +3509,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000014
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2857,6 +3564,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 54
       TextColor:
         X: 1
@@ -2864,6 +3574,7 @@ Entities:
         Z: 0.35
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2927,6 +3638,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2938,6 +3654,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000016
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2992,6 +3709,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 54
       TextColor:
         X: 1
@@ -2999,6 +3719,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3062,6 +3783,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3073,6 +3799,7 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000018
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3127,6 +3854,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: FOUNDRY CLEARED
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 140
       TextColor:
         X: 1
@@ -3134,6 +3864,7 @@ Entities:
         Z: 0.3
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3188,6 +3919,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: All demons purged. The Foundry is sealed.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 60
       TextColor:
         X: 0.92
@@ -3195,6 +3929,7 @@ Entities:
         Z: 0.96
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3249,6 +3984,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Press R or Enter to restart
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 54
       TextColor:
         X: 0.72
@@ -3256,6 +3994,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:

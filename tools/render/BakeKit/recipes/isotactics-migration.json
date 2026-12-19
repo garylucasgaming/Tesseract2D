@@ -1,0 +1,169 @@
+{
+  // Plan 34 Phase 3 — IsoTactics full migration bake (docs/34 §3.7, §6 Phase 3).
+  // Completes the Phase 1/2 pilot bake with the fixes from the pilot assessment:
+  //   - straight/junction road tiles (square_forest_roadB..E replace the roadA stub),
+  //   - tile pitch decision: NATIVE re-bake — tiles render at near-plan pitch (89°)
+  //     so each ground square projects to a full-cell 1:1 diamond that fills the
+  //     engine's square isometric cell (96x96) directly, no post-scale recomposition,
+  //   - sixth character for Hexbow: Rogue.glb + crossbow_2handed on handslot.r,
+  //   - portrait crops widened per character (no helmet/hair clipping).
+  // Units/props keep the shared 30° pilot recipe (same camera, light, shadow,
+  // outline, palette, 8 directions x idle_a/attack_a/b/c/idle_b procedural frames).
+  "packsRoot": "D:\\Temp\\opencode\\plan34-packs",
+  "outputDir": "D:\\Temp\\opencode\\plan34-packs\\baked\\isotactics-migration",
+
+  "pitchDegrees": 30,
+  "cameraYawDegrees": 45,
+  "supersample": 2,
+
+  "lightViewSpace": [-0.45, 0.62, 0.40],
+  "ambient": 0.62,
+  "diffuse": 0.55,
+  "shadowAlpha": 0.30,
+  "shadowMaxDistance": 1.6,
+
+  "posterizeLevels": 6,
+  "paletteColors": 48,
+  "outlineColor": "#241d2b",
+  "outlineWidth": 1,
+
+  "directionYawOffsetDegrees": 0,
+
+  "units": [
+    {
+      "name": "warden",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] },
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/shield_round_color.gltf", "slotNode": "handslot.l", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "ranger",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "pyromancer",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "hexbow",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/crossbow_2handed.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "brute",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.85,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/axe_2handed.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "raider",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    }
+  ],
+
+  "props": [
+    { "name": "prop_arch",     "model": "extracted/medieval-builder/Models/objects/gltf/wall_gate.gltf.glb" },
+    { "name": "prop_trees_n",  "model": "extracted/medieval-builder/Models/objects/gltf/detail_forestA.gltf.glb" },
+    { "name": "prop_trees_nw", "model": "extracted/medieval-builder/Models/objects/gltf/detail_forestB.gltf.glb" },
+    { "name": "prop_trees_s",  "model": "extracted/medieval-builder/Models/objects/gltf/detail_forestA.gltf.glb", "yawDegrees": 90 },
+    { "name": "prop_tree_w",   "model": "extracted/medieval-builder/Models/objects/gltf/detail_treeA.gltf.glb" },
+    { "name": "prop_tree_e",   "model": "extracted/medieval-builder/Models/objects/gltf/detail_treeB.gltf.glb" },
+    { "name": "prop_tree_se",  "model": "extracted/medieval-builder/Models/objects/gltf/detail_treeC.gltf.glb" },
+    { "name": "prop_rocks_sw", "model": "extracted/medieval-builder/Models/objects/gltf/detail_rocks.gltf.glb" },
+    { "name": "prop_rocks_s",  "model": "extracted/medieval-builder/Models/objects/gltf/detail_rocks_small.gltf.glb" },
+    { "name": "prop_rocks_e",  "model": "extracted/medieval-builder/Models/objects/gltf/detail_rocks.gltf.glb", "yawDegrees": 90 },
+    { "name": "prop_wall_n",   "model": "extracted/medieval-builder/Models/objects/gltf/wall_straight.gltf.glb" },
+    { "name": "prop_wall_e",   "model": "extracted/medieval-builder/Models/objects/gltf/wall_straight.gltf.glb", "yawDegrees": 90 },
+    { "name": "prop_tower_ne", "model": "extracted/medieval-builder/Models/objects/gltf/watchtower.gltf.glb" }
+  ],
+
+  "tiles": [
+    // slice 0 stays blank/transparent in the composed atlas (engine empty-cell convention).
+    // All tiles bake at near-plan pitch so the ground face is a full-cell 1:1 diamond.
+    { "name": "grass_plain",  "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "grass_alt",    "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_detail.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "grass_flower", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": 9 },
+    { "name": "grass_tuft",   "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": -7 },
+    { "name": "grass_moss",   "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_detail.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": -14 },
+    { "name": "path_a",       "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_roadB.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "path_b",       "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_roadC.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "path_c",       "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_roadD.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "stone_a",      "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "stone_b",      "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock_detail.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "stone_rubble", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": -10 },
+    { "name": "water_a",      "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "water_b",      "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water_detail.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "water_deep",   "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": -12 },
+    { "name": "bridge_a",     "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock_roadB.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 },
+    { "name": "bridge_b",     "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock_roadB.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": -6 },
+    { "name": "thicket",      "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_detail.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": -20 },
+    { "name": "cliffs",       "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": -16 },
+    { "name": "dais",         "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96, "hueShiftDegrees": 12 },
+    { "name": "sand_bank",    "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_sand.obj", "pitchDegrees": 89, "scaleY": 1, "cellSize": 96 }
+  ],
+
+  "portraits": [
+    { "name": "warden",   "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.60, "headCenterBelowTop": 0.55 },
+    { "name": "ranger",   "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.58, "headCenterBelowTop": 0.54 },
+    { "name": "pyromancer", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.60, "headCenterBelowTop": 0.60 },
+    { "name": "hexbow",   "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.58, "headCenterBelowTop": 0.54 },
+    { "name": "brute",    "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.62, "headCenterBelowTop": 0.60 },
+    { "name": "raider",   "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.56, "headCenterBelowTop": 0.53 }
+  ]
+}

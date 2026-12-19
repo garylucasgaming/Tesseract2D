@@ -63,8 +63,8 @@ DataEntries:
     Branch: Building
     TechPointCost: 2
     Prerequisites: [BasicConstruction]
-    Unlocks: [StorageCrate]
-    Description: Reinforce the camp with storage crates and sturdy structures.
+    Unlocks: []
+    Description: Reinforced building know-how; endpoint of the Building branch.
     AssetID: 60000000-0000-4000-8000-000000006007
   StoneMasonry:
     DisplayName: StoneMasonry
@@ -75,40 +75,4 @@ DataEntries:
     Unlocks: []
     Description: Advanced masonry knowledge for a lasting base.
     AssetID: 60000000-0000-4000-8000-000000006008
-  Vitality:
-    DisplayName: Vitality
-    Title: Vitality
-    Branch: Character
-    TechPointCost: 1
-    Prerequisites: []
-    Unlocks: []
-    Description: Tougher survival instincts.
-    AssetID: 60000000-0000-4000-8000-000000006009
-  Swiftness:
-    DisplayName: Swiftness
-    Title: Swiftness
-    Branch: Character
-    TechPointCost: 1
-    Prerequisites: []
-    Unlocks: []
-    Description: Faster reactions in the wild.
-    AssetID: 60000000-0000-4000-8000-00000000600a
-  GatheringPro:
-    DisplayName: GatheringPro
-    Title: Gathering Pro
-    Branch: Character
-    TechPointCost: 1
-    Prerequisites: []
-    Unlocks: []
-    Description: Keener eye for resources.
-    AssetID: 60000000-0000-4000-8000-00000000600b
-  Warrior:
-    DisplayName: Warrior
-    Title: Warrior
-    Branch: Character
-    TechPointCost: 1
-    Prerequisites: [Vitality]
-    Unlocks: []
-    Description: Combat discipline for long nights.
-    AssetID: 60000000-0000-4000-8000-00000000600c
 Tags: []

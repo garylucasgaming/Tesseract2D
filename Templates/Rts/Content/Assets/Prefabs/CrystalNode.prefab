@@ -56,10 +56,10 @@ Entities:
         Z: 1
         W: 1
       Strength: 1
-    RtsDataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Resources
       RowName: CrystalNode
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     CrystalNode:
       DatabaseName: Resources
       FallbackRowName: CrystalNode

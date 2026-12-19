@@ -26,4 +26,12 @@ public sealed record ToolWindowDto(
     public int MinWidth { get; init; }
 
     public int MinHeight { get; init; }
+
+    /// <summary>
+    /// True when the tool is rendered as a panel inside the editor shell DOM
+    /// instead of owning a native Photino window.
+    /// </summary>
+    public bool IsDocked { get; init; }
+
+    public bool IsDockable { get; init; } = true;
 }

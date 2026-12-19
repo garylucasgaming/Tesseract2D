@@ -63,6 +63,11 @@ public class ZLevelController : ScriptComponent
         if(!_started)
             Start();
 
+        // Professional shell (plan doc 35 §8): slice switching is gameplay
+        // input, which the pause context disables.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
+            return;
+
         // Raw comma/period keys are the source of truth (with action fallback
         // for custom rebinds); never let both paths double-step one press.
         if(Input.WasPressed(Keys.OemComma))

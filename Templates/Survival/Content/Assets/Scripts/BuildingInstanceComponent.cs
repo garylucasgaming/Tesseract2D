@@ -1,6 +1,7 @@
 #nullable enable
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
+using System.Collections.Generic;
 
 /// <summary>
 /// Runtime state for a placed building entity (spawned by
@@ -25,4 +26,11 @@ public class BuildingInstanceComponent : GameComponent
     public float MaxHp = 1f;
 
     public string Station = string.Empty;
+
+    /// <summary>
+    /// Terrain row names (row-major over the footprint) recorded at placement
+    /// time so teardown (<see cref="SurvivalRuntimeUtil.DestroyBuilding"/>) can
+    /// restore the original cells; empty when a cell had no terrain.
+    /// </summary>
+    public List<string> OriginalTileRows = new();
 }

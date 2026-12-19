@@ -25,7 +25,7 @@ public class Crafter : ScriptComponent
     public bool IsCrafting => _pendingRow != null;
     public int CraftedCount { get; private set; }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private RecipeDataComponent? _pendingRow;
     private float _pendingTotal;
     private bool _started;
@@ -150,6 +150,11 @@ public class Crafter : ScriptComponent
         if(scene?.Context?.PlayState != true)
             return;
         EnsureStarted();
+
+        // Professional shell (plan doc 35 §8): craft progress freezes while
+        // the pause overlay owns gameplay.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
+            return;
 
         if(_pendingRow == null)
             return;

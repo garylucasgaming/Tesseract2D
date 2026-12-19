@@ -16,6 +16,11 @@ using Microsoft.Xna.Framework;
 /// with <see cref="TileDataComponent.IsSlope"/> (set during worldgen), so the
 /// player's real z changes only while walking a slope, never when the view z
 /// changes via <see cref="ZLevelController"/>.
+/// <para>
+/// UI pointer capture (doc 35 §2.5): a press edge that landed inside an
+/// interactive UI element is consumed by <c>UIInputSystem</c> and ignored here,
+/// so clicking the HUD never also moves the player.
+/// </para>
 /// </summary>
 public class ClickMoveController : ScriptComponent
 {
@@ -33,10 +38,11 @@ public class ClickMoveController : ScriptComponent
     public int PathCellCount => CurrentPath.Count;
     public int PathIndex => _pathIndex;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private bool _started;
     private List<LayeredCell> _path = new();
     private int _pathIndex;
+    private StatsController? _statsController;
 
     public override void Start()
     {
@@ -51,10 +57,18 @@ public class ClickMoveController : ScriptComponent
         var scene = gameObject?.ContextScene;
         if(scene?.Context?.PlayState != true)
             return;
+
+        // Professional shell (plan doc 35 §8): no move orders or movement
+        // while the pause overlay owns gameplay.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
+            return;
         if(!_started)
             Start();
 
-        if(Input.WasPressed(MouseButton.Left))
+        // A press edge consumed by UI hit-testing (Input.WasPointerConsumedByUI,
+        // doc 35 §2.5) never reaches the world: clicking a HUD element must not
+        // also issue a move order.
+        if(Input.WasPressed(MouseButton.Left) && !Input.WasPointerConsumedByUI(MouseButton.Left))
             HandleClickAtMouse();
 
         StepMovement(FrameDt);
@@ -216,7 +230,19 @@ public class ClickMoveController : ScriptComponent
         }
 
         var logical = zLevel.LogicalPosition;
-        var remaining = MathF.Max(0f, MoveSpeed) * deltaTime;
+        // doc 35 §6.4: purchased MoveSpeed stat drives effective movement.
+        // The stat is an absolute px/s value (Stats.database MoveSpeed starts
+        // at 120, matching the authored fallback); the cached StatsController
+        // avoids a per-frame scene scan.
+        var stats = _statsController;
+        if(stats == null || stats.gameObject == null || stats.gameObject._isDestroyed)
+        {
+            stats = SurvivalRuntimeUtil.FindComponent<StatsController>(scene);
+            _statsController = stats;
+        }
+        var statSpeed = stats?.MoveSpeed ?? 0f;
+        var speed = statSpeed > 0f ? statSpeed : MathF.Max(0f, MoveSpeed);
+        var remaining = speed * deltaTime;
         while(remaining > 0f && _pathIndex < _path.Count)
         {
             var waypoint = _path[_pathIndex];

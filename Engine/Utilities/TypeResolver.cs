@@ -11,13 +11,88 @@ namespace Engine.Core.Utilities
         private static readonly object _cacheLock = new();
         private static Assembly? _preferredAssembly;
 
-        public static Type? FindType(string typeName, Type? requiredBaseType = null)
+        // Per-project context assemblies: maps a project root to the gameplay
+        // assembly built for it. A process can host several projects at once
+        // (combined template suites, the editor), and two of them may define
+        // the same short type name in the global namespace — the legacy
+        // AppDomain-wide scan cannot tell those apart and would report the
+        // name ambiguous. The file being loaded pins the project, so the
+        // serializers pass its path through FindContextAssemblyForPath and
+        // the matching project's assembly wins before any wide scan.
+        private static readonly List<(string Root, Assembly Assembly)> _contextAssemblies = new();
+
+        /// <summary>
+        /// Registers <paramref name="assembly"/> as the gameplay assembly of
+        /// <paramref name="projectRoot"/>. Later registrations for the same
+        /// root replace earlier ones; registrations accumulate across roots.
+        /// </summary>
+        public static void RegisterContextAssembly(string projectRoot, Assembly assembly)
+        {
+            if(string.IsNullOrWhiteSpace(projectRoot) || assembly == null)
+                return;
+
+            lock(_cacheLock)
+            {
+                string root = NormalizeRoot(projectRoot);
+                _contextAssemblies.RemoveAll(entry => string.Equals(entry.Root, root, StringComparison.OrdinalIgnoreCase));
+                _contextAssemblies.Add((root, assembly));
+            }
+        }
+
+        /// <summary>
+        /// Returns the registered context assembly whose project root is the
+        /// closest ancestor directory of <paramref name="path"/> (a file or
+        /// directory inside the project), or null when no root matches.
+        /// </summary>
+        public static Assembly? FindContextAssemblyForPath(string? path)
+        {
+            if(string.IsNullOrWhiteSpace(path))
+                return null;
+
+            string candidate;
+            try
+            {
+                candidate = NormalizeRoot(path);
+            }
+            catch
+            {
+                return null;
+            }
+
+            lock(_cacheLock)
+            {
+                (string Root, Assembly Assembly)? best = null;
+                foreach(var entry in _contextAssemblies)
+                {
+                    bool isPrefix = candidate.Equals(entry.Root, StringComparison.OrdinalIgnoreCase) ||
+                                    candidate.StartsWith(entry.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+                    if(!isPrefix)
+                        continue;
+                    if(best == null || entry.Root.Length > best.Value.Root.Length)
+                        best = entry;
+                }
+
+                return best?.Assembly;
+            }
+        }
+
+        private static string NormalizeRoot(string path)
+        {
+            string full = Path.GetFullPath(path);
+            return Path.TrimEndingDirectorySeparator(full).ToString();
+        }
+
+        public static Type? FindType(string typeName, Type? requiredBaseType = null, Assembly? contextAssembly = null)
         {
             if(string.IsNullOrEmpty(typeName))
                 return null;
 
-            // Include base type in cache key to prevent collisions if same name exists under different bases
+            // Include base type in cache key to prevent collisions if same name exists under different bases.
+            // The context assembly is part of the identity too: the same name
+            // must resolve to a different type per owning project.
             string cacheKey = requiredBaseType != null ? $"{typeName}_{requiredBaseType.FullName}" : typeName;
+            if(contextAssembly != null)
+                cacheKey += $"|{contextAssembly.FullName ?? contextAssembly.Location}";
 
             lock(_cacheLock)
             {
@@ -68,6 +143,21 @@ namespace Engine.Core.Utilities
 
                 var exactMatches = new List<Type>();
                 var shortNameMatches = new List<Type>();
+
+                // The context assembly (the gameplay assembly of the project
+                // the loaded file belongs to) wins before any wide scan: two
+                // projects can define the same type name in the global
+                // namespace, and only the file's own project can pick the
+                // right one.
+                if(contextAssembly != null)
+                {
+                    Type? contextType = FindInAssembly(contextAssembly, lookupName, requiredBaseType);
+                    if(contextType != null)
+                    {
+                        _typeCache[cacheKey] = contextType;
+                        return contextType;
+                    }
+                }
 
                 // On-miss scan scope: when a gameplay assembly has been
                 // injected (SetPreferredAssembly), only that assembly is
@@ -125,7 +215,10 @@ namespace Engine.Core.Utilities
 
                 if(exactMatches.Count > 1)
                 {
-                    Log.Warning($"[TypeResolver] Ambiguous full name '{typeName}'; skipping resolution.");
+                    Log.Error(
+                        $"[TypeResolver] Ambiguous full name '{typeName}' across assemblies " +
+                        $"[{DescribeAssemblies(exactMatches)}]; resolution rejected. Register a context " +
+                        "assembly (TypeResolver.RegisterContextAssembly) for the project the loaded file belongs to.");
                     return null;
                 }
 
@@ -134,7 +227,10 @@ namespace Engine.Core.Utilities
 
                 if(shortNameMatches.Count > 1)
                 {
-                    Log.Warning($"[TypeResolver] Ambiguous short name '{typeName}'; skipping resolution.");
+                    Log.Error(
+                        $"[TypeResolver] Ambiguous short name '{typeName}' across assemblies " +
+                        $"[{DescribeAssemblies(shortNameMatches)}]; resolution rejected. Register a context " +
+                        "assembly (TypeResolver.RegisterContextAssembly) for the project the loaded file belongs to.");
                     return null;
                 }
 
@@ -177,6 +273,18 @@ namespace Engine.Core.Utilities
 
             foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
                 yield return assembly;
+        }
+
+        /// <summary>
+        /// Clears every registered context assembly (test hygiene; hosts
+        /// normally register once per loaded project).
+        /// </summary>
+        public static void ClearContextAssemblies()
+        {
+            lock(_cacheLock)
+            {
+                _contextAssemblies.Clear();
+            }
         }
 
         /// <summary>
@@ -296,5 +404,44 @@ namespace Engine.Core.Utilities
 
         private static bool IsCompatible(Type? type, Type? requiredBaseType) =>
             type != null && (requiredBaseType == null || requiredBaseType.IsAssignableFrom(type));
+
+        /// <summary>
+        /// Exact full-name match inside one assembly, then a short-name scan
+        /// of that assembly only. Used for context-assembly resolution.
+        /// </summary>
+        private static Type? FindInAssembly(Assembly assembly, string typeName, Type? requiredBaseType)
+        {
+            Type? type;
+            try
+            {
+                type = assembly.GetType(typeName, false, true);
+            }
+            catch
+            {
+                type = null;
+            }
+
+            if(IsCompatible(type, requiredBaseType))
+                return type;
+
+            try
+            {
+                var matches = assembly.GetTypes()
+                    .Where(t => t.Name.Equals(typeName, StringComparison.OrdinalIgnoreCase) &&
+                                IsCompatible(t, requiredBaseType))
+                    .Distinct()
+                    .ToList();
+                return matches.Count == 1 ? matches[0] : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string DescribeAssemblies(List<Type> matches) =>
+            string.Join(", ", matches
+                .Select(match => match.Assembly.GetName().Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase));
     }
 }

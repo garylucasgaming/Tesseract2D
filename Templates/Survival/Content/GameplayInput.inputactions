@@ -23,14 +23,6 @@ Actions:
     Code: Axis0
     Sign: 1
     Modifiers: []
-  - Device: Gamepad
-    Code: DPadLeft
-    Sign: -1
-    Modifiers: []
-  - Device: Gamepad
-    Code: DPadRight
-    Sign: 1
-    Modifiers: []
   Deadzone: 0.2
   Invert: false
   Sensitivity: 1
@@ -55,14 +47,6 @@ Actions:
     Modifiers: []
   - Device: Gamepad
     Code: Axis1
-    Sign: 1
-    Modifiers: []
-  - Device: Gamepad
-    Code: DPadUp
-    Sign: -1
-    Modifiers: []
-  - Device: Gamepad
-    Code: DPadDown
     Sign: 1
     Modifiers: []
   Deadzone: 0.2
@@ -213,10 +197,6 @@ Actions:
     Code: OemComma
     Sign: 1
     Modifiers: []
-  - Device: Gamepad
-    Code: DPadDown
-    Sign: 1
-    Modifiers: []
   Deadzone: 0.2
   Invert: false
   Sensitivity: 1
@@ -225,10 +205,6 @@ Actions:
   Bindings:
   - Device: Keyboard
     Code: OemPeriod
-    Sign: 1
-    Modifiers: []
-  - Device: Gamepad
-    Code: DPadUp
     Sign: 1
     Modifiers: []
   Deadzone: 0.2
@@ -242,7 +218,7 @@ Actions:
     Sign: 1
     Modifiers: []
   - Device: Gamepad
-    Code: Start
+    Code: DPadRight
     Sign: 1
     Modifiers: []
   Deadzone: 0.2
@@ -256,7 +232,7 @@ Actions:
     Sign: 1
     Modifiers: []
   - Device: Gamepad
-    Code: RightStick
+    Code: LeftStick
     Sign: 1
     Modifiers: []
   Deadzone: 0.2
@@ -270,7 +246,7 @@ Actions:
     Sign: 1
     Modifiers: []
   - Device: Gamepad
-    Code: RightShoulder
+    Code: DPadLeft
     Sign: 1
     Modifiers: []
   Deadzone: 0.2
@@ -313,6 +289,20 @@ Actions:
     Modifiers: []
   - Device: Gamepad
     Code: B
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Menu
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Escape
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Start
     Sign: 1
     Modifiers: []
   Deadzone: 0.2

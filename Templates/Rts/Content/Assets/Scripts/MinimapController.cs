@@ -15,8 +15,6 @@ using Microsoft.Xna.Framework;
 /// </summary>
 public class MinimapController : ScriptComponent
 {
-    public static MinimapController? Active { get; internal set; }
-
     public int ThumbnailWidth { get; private set; }
     public int ThumbnailHeight { get; private set; }
     public int MinimapScreenX = 1064;
@@ -24,14 +22,21 @@ public class MinimapController : ScriptComponent
     public int MinimapPixelWidth = 192;
     public int MinimapPixelHeight = 144;
     public int DotPoolSize = 24;
+    /// <summary>Minimum seconds between stale-terrain thumbnail rebuilds.</summary>
+    public float ThumbnailRebuildInterval = 0.25f;
 
     public Rectangle ScreenRect => new(MinimapScreenX, MinimapScreenY, MinimapPixelWidth, MinimapPixelHeight);
     public Vector2? LastPanTarget { get; private set; }
     public int VisibleDotCount { get; private set; }
+    /// <summary>Markers that had no pooled dot left this frame (pool is finite; structures/resources are drawn first).</summary>
+    public int DroppedMarkerCount { get; private set; }
+    public int ThumbnailRebuildCount { get; private set; }
     public string ThumbnailSheet => _thumbnailSheet;
 
     private Color[] _thumbnail = Array.Empty<Color>();
     private Map? _map;
+    private int _thumbnailVersion;
+    private float _thumbnailCheckTimer;
     private GameObject? _bg;
     private TransformComponent? _bgTransform;
     private TransformComponent? _frameTransform;
@@ -46,8 +51,7 @@ public class MinimapController : ScriptComponent
     {
         if (!IsActive) IsActive = true;
         var scene = gameObject?.ContextScene;
-        RtsRuntime.EnsureScene(scene);
-        Active = this;
+        RtsRuntime.Ensure(scene);
         _map = RtsRuntimeUtil.GetActiveMap(scene);
         BuildThumbnail(_map);
         _bg = RtsRuntimeUtil.FindEntity(scene, "MinimapBg");
@@ -65,16 +69,6 @@ public class MinimapController : ScriptComponent
             }
         }
         ResolveCamera(scene);
-    }
-
-    public override void OnDisable()
-    {
-        if (ReferenceEquals(Active, this)) Active = null;
-    }
-
-    public override void OnDestroy()
-    {
-        if (ReferenceEquals(Active, this)) Active = null;
     }
 
     private void ResolveCamera(GameScene? scene)
@@ -114,6 +108,30 @@ public class MinimapController : ScriptComponent
                 _thumbnail[y * ThumbnailWidth + x] = TileColor(grid, data);
             }
         }
+        // Track the map stamp the thumbnail was built from so footprint
+        // writes (building registration, depletion restore) refresh it.
+        _thumbnailVersion = map.Version;
+        ThumbnailRebuildCount++;
+    }
+
+    /// <summary>
+    /// Terrain colors go stale the moment a footprint changes cells (building
+    /// registered/destroyed, crystal depleted). The engine bumps
+    /// <see cref="Map.Version"/> on every real cell write; when the stamp
+    /// drifts from the thumbnail's stamp, rebuild (throttled — several
+    /// mutations can land within a few frames).
+    /// </summary>
+    private void RefreshThumbnailIfStale(GameScene? scene, float deltaTime)
+    {
+        var map = _map ?? RtsRuntimeUtil.GetActiveMap(scene);
+        if (map == null) return;
+        if (map.Version == _thumbnailVersion) return;
+
+        _thumbnailCheckTimer += deltaTime;
+        if (_thumbnailCheckTimer < ThumbnailRebuildInterval) return;
+        _thumbnailCheckTimer = 0f;
+        _map = map;
+        BuildThumbnail(map);
     }
 
     private static Color TileColor(int gridValue, TileDataComponent? data)
@@ -163,9 +181,12 @@ public class MinimapController : ScriptComponent
         if (_cameraComponent == null) ResolveCamera(scene);
         if (_cameraTransform == null) return;
 
+        RefreshThumbnailIfStale(scene, FrameDt);
         UpdateWorldLayout(scene);
         HandleClickToPan(scene);
     }
+
+    private float FrameDt => DeltaTime;
 
     private void UpdateWorldLayout(GameScene scene)
     {
@@ -212,54 +233,73 @@ public class MinimapController : ScriptComponent
             _frameTransform.ScaleY = 1f;
         }
 
-        // Unit/building dots.
+        // Unit/building dots. The dot pool is finite, so markers are drawn in
+        // priority order — buildings and resource nodes first, then units —
+        // instead of stopping at the first pooled-out entity (which silently
+        // starved structures depending on scan order).
         var mapTile = MathF.Max(1f, _map!.TileSize);
         var mapWidth = _map.Width * mapTile;
         var mapHeight = _map.Height * mapTile;
         var dotIndex = 0;
+        DroppedMarkerCount = 0;
         if (scene.Entities != null)
         {
-            foreach (var entity in scene.Entities.GetSerializableEntities())
+            var entities = scene.Entities.GetSerializableEntities();
+            for (var pass = 0; pass < 2; pass++)
             {
-                if (dotIndex >= _dots.Count) break;
-                if (entity == null || !entity.isActive || entity._isDestroyed) continue;
-                var transform = entity.GetComponent<TransformComponent>();
-                if (transform == null) continue;
+                foreach (var entity in entities)
+                {
+                    if (dotIndex >= _dots.Count) break;
+                    if (entity == null || !entity.isActive || entity._isDestroyed) continue;
+                    var transform = entity.GetComponent<TransformComponent>();
+                    if (transform == null) continue;
 
-                Color tint;
-                float sizeWorld;
-                var unitComp = entity.GetComponent<UnitController>();
-                if (unitComp != null && !unitComp.IsDead)
-                {
-                    tint = unitComp.IsPlayer ? new Color(96, 170, 255) : new Color(255, 104, 96);
-                    sizeWorld = 4f * unit;
-                }
-                else if (entity.GetComponent<Producer>() is { IsDestroyed: false } producer && !producer.UnderConstruction)
-                {
-                    tint = producer.IsPlayer ? new Color(250, 204, 108) : new Color(255, 118, 96);
-                    sizeWorld = 6f * unit;
-                }
-                else if (entity.GetComponent<CrystalNode>() is { IsDepleted: false })
-                {
-                    tint = new Color(120, 230, 235);
-                    sizeWorld = 3f * unit;
-                }
-                else
-                {
-                    continue;
-                }
+                    Color tint;
+                    float sizeWorld;
+                    bool isPriorityMarker;
+                    var unitComp = entity.GetComponent<UnitController>();
+                    if (unitComp != null && !unitComp.IsDead)
+                    {
+                        isPriorityMarker = false;
+                        tint = unitComp.IsPlayer ? new Color(96, 170, 255) : new Color(255, 104, 96);
+                        sizeWorld = 4f * unit;
+                    }
+                    else if (entity.GetComponent<Producer>() is { IsDestroyed: false } producer && !producer.UnderConstruction)
+                    {
+                        isPriorityMarker = true;
+                        tint = producer.IsPlayer ? new Color(250, 204, 108) : new Color(255, 118, 96);
+                        sizeWorld = 6f * unit;
+                    }
+                    else if (entity.GetComponent<CrystalNode>() is { IsDepleted: false })
+                    {
+                        isPriorityMarker = true;
+                        tint = new Color(120, 230, 235);
+                        sizeWorld = 3f * unit;
+                    }
+                    else
+                    {
+                        continue;
+                    }
 
-                var fx = Math.Clamp(transform.WorldPosition.X / mapWidth, 0f, 1f);
-                var fy = Math.Clamp(transform.WorldPosition.Y / mapHeight, 0f, 1f);
-                var dotTransform = _dots[dotIndex];
-                dotTransform.Origin = TransformComponent.TransformOrigin.Center;
-                dotTransform.WorldPosition = bgTopLeft + new Vector2(fx * bgSize.X, fy * bgSize.Y);
-                dotTransform.SizeX = sizeWorld;
-                dotTransform.SizeY = sizeWorld;
-                dotTransform.ScaleX = 1f;
-                dotTransform.ScaleY = 1f;
-                _dotSprites[dotIndex].Colour = new Vector3(tint.R, tint.G, tint.B);
-                dotIndex++;
+                    if (isPriorityMarker != (pass == 0)) continue;
+                    if (dotIndex >= _dots.Count)
+                    {
+                        DroppedMarkerCount++;
+                        continue;
+                    }
+
+                    var fx = Math.Clamp(transform.WorldPosition.X / mapWidth, 0f, 1f);
+                    var fy = Math.Clamp(transform.WorldPosition.Y / mapHeight, 0f, 1f);
+                    var dotTransform = _dots[dotIndex];
+                    dotTransform.Origin = TransformComponent.TransformOrigin.Center;
+                    dotTransform.WorldPosition = bgTopLeft + new Vector2(fx * bgSize.X, fy * bgSize.Y);
+                    dotTransform.SizeX = sizeWorld;
+                    dotTransform.SizeY = sizeWorld;
+                    dotTransform.ScaleX = 1f;
+                    dotTransform.ScaleY = 1f;
+                    _dotSprites[dotIndex].Colour = new Vector3(tint.R, tint.G, tint.B);
+                    dotIndex++;
+                }
             }
         }
         for (var i = dotIndex; i < _dots.Count; i++)
@@ -274,10 +314,10 @@ public class MinimapController : ScriptComponent
     {
         var input = Input.Current;
         if (input == null) return;
-        if (!RtsRuntimeUtil.LeftPressedEdge()) return;
+        if (!RtsRuntimeUtil.SelectPressedEdge()) return;
         var mouse = input.MousePosition;
         if (!ContainsScreenPoint(mouse)) return;
-        if (RtsRuntime.Phase != RtsPhase.Playing) return;
+        if (RtsRuntime.Ensure(scene)!.Phase != RtsPhase.Playing) return;
         var placer = RtsRuntimeUtil.FindComponent<RtsBuildPlacer>(scene);
         if (placer != null && placer.IsPlacing) return;
 

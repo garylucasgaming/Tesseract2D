@@ -18,6 +18,9 @@ public enum WindowControlAction
     ResizeStart,
     ResizeMove,
     ResizeEnd,
+    MoveStart,
+    MoveMove,
+    MoveEnd,
     QueryState,
 }
 
@@ -85,6 +88,9 @@ public readonly record struct WindowControlMessage(
                 case "resize":
                     return TryParseResize(root, out message);
 
+                case "move-drag":
+                    return TryParseMoveDrag(root, out message);
+
                 default:
                     return false;
             }
@@ -131,6 +137,46 @@ public readonly record struct WindowControlMessage(
 
             case "end":
                 message = new WindowControlMessage(WindowControlAction.ResizeEnd);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private static bool TryParseMoveDrag(JsonElement root, out WindowControlMessage message)
+    {
+        message = default;
+
+        if (!TryGetString(root, "phase", out var phase))
+            return false;
+
+        switch (phase.ToLowerInvariant())
+        {
+            case "start":
+                if (!TryGetInt32(root, "x", out var startX) ||
+                    !TryGetInt32(root, "y", out var startY))
+                {
+                    return false;
+                }
+
+                message = new WindowControlMessage(WindowControlAction.MoveStart, 0, startX, startY);
+                return true;
+
+            case "move":
+                if (!TryGetInt32(root, "x", out var moveX) ||
+                    !TryGetInt32(root, "y", out var moveY))
+                {
+                    return false;
+                }
+
+                message = new WindowControlMessage(WindowControlAction.MoveMove, 0, moveX, moveY);
+                return true;
+
+            case "end":
+                _ = TryGetInt32(root, "x", out var endX);
+                _ = TryGetInt32(root, "y", out var endY);
+                message = new WindowControlMessage(WindowControlAction.MoveEnd, 0, endX, endY);
                 return true;
 
             default:

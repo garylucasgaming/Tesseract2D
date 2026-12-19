@@ -29,44 +29,33 @@ internal static class RogueliteUi
     public static readonly Vector3 TextOnButton = new(0.97f, 0.98f, 1.00f);
 
     /// <summary>
-    /// Applies the readable tracking fix to every loaded label font. The content
-    /// pipeline's glyph advances are tighter than the TTF metrics (spaces collapse
-    /// to a few pixels), so a small native-pixel Spacing keeps letters and words
-    /// legible at every TextSize. Called each frame because fonts load lazily and
-    /// runtime cards create new labels.
+    /// Applies the readable tracking fix to a label (doc 35 sec. 3.3). The
+    /// content pipeline's glyph advances are tighter than the TTF metrics
+    /// (spaces collapse to a few pixels), so a small native-pixel spacing
+    /// keeps letters and words legible at every TextSize.
+    ///
+    /// This is config-time, not per-frame: the engine applies label font
+    /// metrics to the loaded SpriteFont once at font-load time
+    /// (UICanvasComponent.LoadSprites -> LabelComponent.ApplyFontMetrics), so
+    /// the old per-frame TuneFonts hierarchy walk is gone.
     /// </summary>
-    public static void TuneFonts(GameScene? scene, float spacing = TrackingSpacing)
+    public static void ApplyTracking(LabelComponent? label, float spacing = TrackingSpacing)
     {
-        if (scene?.Entities == null)
+        if (label == null)
             return;
-
-        foreach (var entity in scene.Entities.GetSerializableEntities())
-        {
-            if (entity == null)
-                continue;
-            TuneEntityFont(entity, spacing);
-            foreach (var child in entity.GetAllChildren())
-            {
-                if (child != null)
-                    TuneEntityFont(child, spacing);
-            }
-        }
+        if (Math.Abs(label.FontSpacing - spacing) > 0.0001f)
+            label.FontSpacing = spacing;
     }
 
     public static void SetLabelFont(GameScene? scene, string name, string fontPath)
     {
         var label = FindLabel(scene, name);
-        if (label != null && !string.Equals(label.FontAssetPath, fontPath, StringComparison.Ordinal))
-            label.FontAssetPath = fontPath;
-    }
-
-    private static void TuneEntityFont(GameObject entity, float spacing)
-    {
-        var font = entity.GetComponent<LabelComponent>()?.Font;
-        if (font == null)
-            return;
-        if (Math.Abs(font.Spacing - spacing) > 0.0001f)
-            font.Spacing = spacing;
+        if (label != null)
+        {
+            if (!string.Equals(label.FontAssetPath, fontPath, StringComparison.Ordinal))
+                label.FontAssetPath = fontPath;
+            ApplyTracking(label);
+        }
     }
 
     public static void SetLabelStyle(GameScene? scene, string name, float size, Vector3 color)
@@ -140,10 +129,16 @@ internal static class RogueliteUi
     }
 
     /// <summary>
-    /// Shows/hides a screen subtree. The UI canvas does not honour
-    /// <see cref="UIElementComponent.IsActive"/> when rendering and draws every
-    /// descendant at its own transform, so each UI-only descendant is hidden via
-    /// scale zero plus disabled input, and restored to unit scale.
+    /// Shows/hides a screen subtree via element state. The UI canvas render and
+    /// the hit-test both honour <see cref="UIElementComponent.IsActive"/>
+    /// (including ancestor state - doc 35 sec.3.1), so setting the flag on each
+    /// UI element is enough; no scale-zero workaround. isEnabled is left
+    /// untouched on purpose: the template deliberately disables
+    /// presentation-only elements (labels, card art) to keep them off the
+    /// pointer, and re-showing a screen must not re-enable those. An invisible
+    /// parent hides its children, so a subtree rooted on a UI element could be
+    /// toggled with a single flag, but screen roots here are plain transforms,
+    /// so each descendant is flagged.
     /// </summary>
     public static void SetUiTreeVisible(GameScene? scene, string rootName, bool visible)
     {
@@ -165,10 +160,7 @@ internal static class RogueliteUi
         if (ui == null)
             return;
 
-        var transform = entity.GetComponent<TransformComponent>();
-        if (transform != null)
-            transform.Scale = visible ? Vector2.One : Vector2.Zero;
-        ui.isEnabled = visible;
+        ui.IsActive = visible;
     }
 
     /// <summary>Recursively show/hide a runtime-created UI subtree (cards, button icons).</summary>
@@ -186,12 +178,7 @@ internal static class RogueliteUi
     {
         var ui = entity.GetComponent<UIElementComponent>();
         if (ui != null)
-        {
-            var transform = entity.GetComponent<TransformComponent>();
-            if (transform != null)
-                transform.Scale = visible ? Vector2.One : Vector2.Zero;
-            ui.isEnabled = visible;
-        }
+            ui.IsActive = visible;
     }
 
     public static void PlaySfx(GameScene? scene, string entityName)

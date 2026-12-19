@@ -194,9 +194,9 @@ public sealed class EditorShellController
     /// <summary>
     /// Consumes a webview message carrying
     /// <c>{"type":"viewport-occlusion","occluded":bool}</c>. The editor shell sends
-    /// it while a webview overlay (the ALL TOOLS palette) covers the viewport slot:
-    /// the native viewport is an owned top-level window, so CSS z-index can never
-    /// raise webview content above it, and the shell must hide the HWND instead.
+    /// it while a webview overlay covers the viewport slot: the viewport is a
+    /// native child window painted above the WebView2 surface, so CSS z-index
+    /// cannot raise webview content above it and the shell must hide the HWND.
     /// The bool is forwarded to <see cref="ViewportWindowCoordinator.SetOccluded"/>.
     /// </summary>
     public bool TryHandleViewportOcclusion(string message)

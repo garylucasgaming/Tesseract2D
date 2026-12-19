@@ -21,8 +21,6 @@ public class BuildingDataComponent : DataComponent
 
     public List<int> CostCounts { get; set; } = new();
 
-    public float BuildSeconds { get; set; } = 0.5f;
-
     /// <summary>Tech.database row required; empty = available from the start.</summary>
     public string RequiredTech { get; set; } = string.Empty;
 

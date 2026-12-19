@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework;
 
 /// <summary>
 /// Player controller/presenter for the top-down RPG template. Reads the
-/// three typed <see cref="DataRowSlotComponent"/> subclasses (sword/armor/spell)
+/// three typed <see cref="DataLinkComponent"/> subclasses (sword/armor/spell)
 /// to derive movement speed, max health, attack/cast behaviour and HUD
 /// equipment icons; mirrors health/mana/loadout into <see cref="RpgRunState"/>
 /// so a scene change preserves progress.
@@ -42,8 +42,9 @@ public class HeroController : ScriptComponent
     public float SpellCooldownRemaining => _spellCooldownRemaining;
     public bool IsDialogueOpen => RpgRuntimeUtil.IsDialogueOpen(gameObject?.ContextScene);
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private const string IconSheetPath = "dungeon_tiles";
+    private const string SpellPrefabName = "SpellProjectile";
 
     private TransformComponent? _transform;
     private PlayerControllerComponent? _controller;
@@ -128,14 +129,15 @@ public class HeroController : ScriptComponent
         _invulnerabilityTimer = 0f;
         _manaRegenAccumulator = 0f;
 
-        bool restored = RpgRunState.Initialized;
+        var run = RpgRunState.For(gameObject?.ContextScene);
+        bool restored = run.Initialized;
         if (restored)
         {
-            ApplySavedRow(_swordSlot, RpgRunState.SwordRow);
-            ApplySavedRow(_armorSlot, RpgRunState.ArmorRow);
-            ApplySavedRow(_spellSlot, RpgRunState.SpellRow);
-            _health = RpgRunState.Health;
-            _mana = RpgRunState.Mana;
+            ApplySavedRow(_swordSlot, run.SwordRow);
+            ApplySavedRow(_armorSlot, run.ArmorRow);
+            ApplySavedRow(_spellSlot, run.SpellRow);
+            _health = run.Health;
+            _mana = run.Mana;
         }
         else
         {
@@ -150,7 +152,7 @@ public class HeroController : ScriptComponent
         {
             _health = _maxHealth;
             _mana = _maxMana;
-            RpgRunState.Initialized = true;
+            run.Initialized = true;
         }
 
         _health = Math.Clamp(_health, 0, Math.Max(0, _maxHealth));
@@ -202,6 +204,11 @@ public class HeroController : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true)
+            return;
+
+        // Doc 35 §8: the shell pause menu freezes the whole simulation, not
+        // just the player motor.
+        if (RpgRuntimeUtil.IsPaused(scene))
             return;
 
         EnsureReferences();
@@ -273,7 +280,7 @@ public class HeroController : ScriptComponent
         }
 
         ApplyLoadout();
-        RpgRunState.Initialized = true;
+        RpgRunState.For(gameObject?.ContextScene).Initialized = true;
         SaveRunState();
         return true;
     }
@@ -295,7 +302,7 @@ public class HeroController : ScriptComponent
         }
 
         ApplyLoadout();
-        RpgRunState.Initialized = true;
+        RpgRunState.For(gameObject?.ContextScene).Initialized = true;
         SaveRunState();
         return true;
     }
@@ -317,7 +324,7 @@ public class HeroController : ScriptComponent
         }
 
         ApplyLoadout();
-        RpgRunState.Initialized = true;
+        RpgRunState.For(gameObject?.ContextScene).Initialized = true;
         SaveRunState();
         return true;
     }
@@ -329,7 +336,7 @@ public class HeroController : ScriptComponent
         ResolveSlots();
         RefreshIfSlotsChanged();
         string current = _swordSlot?.RowName ?? _sword?.DisplayName ?? string.Empty;
-        string? next = NextOwned(RpgRunState.OwnedSwords, current);
+        string? next = NextOwned(RpgRunState.For(gameObject?.ContextScene).OwnedSwords, current);
         if (next == null || string.Equals(next, current, StringComparison.OrdinalIgnoreCase))
         {
             ShowMessage("No other swords owned");
@@ -349,7 +356,7 @@ public class HeroController : ScriptComponent
         ResolveSlots();
         RefreshIfSlotsChanged();
         string current = _armorSlot?.RowName ?? _armor?.DisplayName ?? string.Empty;
-        string? next = NextOwned(RpgRunState.OwnedArmor, current);
+        string? next = NextOwned(RpgRunState.For(gameObject?.ContextScene).OwnedArmor, current);
         if (next == null || string.Equals(next, current, StringComparison.OrdinalIgnoreCase))
         {
             ShowMessage("No other armor owned");
@@ -369,7 +376,7 @@ public class HeroController : ScriptComponent
         ResolveSlots();
         RefreshIfSlotsChanged();
         string current = _spellSlot?.RowName ?? _spell?.DisplayName ?? string.Empty;
-        string? next = NextOwned(RpgRunState.OwnedSpells, current);
+        string? next = NextOwned(RpgRunState.For(gameObject?.ContextScene).OwnedSpells, current);
         if (next == null || string.Equals(next, current, StringComparison.OrdinalIgnoreCase))
         {
             ShowMessage("No other spells owned");
@@ -465,6 +472,10 @@ public class HeroController : ScriptComponent
                 if (!inFront)
                     continue;
 
+                // Solid-tile occlusion: no hits through walls.
+                if (RpgRuntimeUtil.SegmentCrossesSolid(scene, origin, enemyTransform.WorldPosition))
+                    continue;
+
                 enemy.TakeDamage(damage, element);
             }
         }
@@ -497,27 +508,33 @@ public class HeroController : ScriptComponent
             Vector2 spawnPosition = origin + direction * 10f;
             string sheetPath = string.IsNullOrWhiteSpace(spell.IconSheet) ? SpellSheetPath : spell.IconSheet;
 
-            var projectileGo = scene.Spawn("SpellProjectile", true);
-            var transform = projectileGo.GetComponent<TransformComponent>() ??
-                            projectileGo.AddComponent<TransformComponent>();
-            transform.Size = new Vector2(16f, 16f);
-            transform.Scale = Vector2.One;
-            transform.WorldPosition = spawnPosition;
-            transform.Origin = TransformComponent.TransformOrigin.Center;
+            // Authored prefab (doc 35 §7): presentation/layout lives in
+            // Content/Assets/Prefabs/SpellProjectile.prefab; the spell row and
+            // facing direction are applied to the spawned script component.
+            var projectileGo = RpgRuntimeUtil.SpawnPrefab(scene, SpellPrefabName, spawnPosition);
+            if (projectileGo == null)
+            {
+                // Missing prefab: refund the cast so mana is not lost to a
+                // broken content install.
+                _mana = Math.Min(_maxMana, _mana + spell.ManaCost);
+                return;
+            }
 
-            var sprite = projectileGo.AddComponent<SpriteComponent>();
-            sprite.isUI = false;
-            sprite.SpriteSheetPath = sheetPath;
-            sprite.SliceIndex = spell.IconSlice;
-            sprite.Colour = RpgRuntimeUtil.ToSpriteColour(spell.TintR, spell.TintG, spell.TintB);
-            sprite.SortingLayer = DrawLayer.Default;
-            sprite.LayerDepth = 0.2f;
+            var sprite = projectileGo.GetComponent<SpriteComponent>();
+            if (sprite != null)
+            {
+                sprite.isUI = false;
+                sprite.SpriteSheetPath = sheetPath;
+                sprite.SliceIndex = spell.IconSlice;
+                sprite.Colour = RpgRuntimeUtil.ToSpriteColour(spell.TintR, spell.TintG, spell.TintB);
+            }
 
-            var projectile = new SpellProjectile();
+            var projectile = projectileGo.GetComponent<SpellProjectile>() ??
+                             projectileGo.AddComponent<SpellProjectile>();
             projectile.Configure(spell, direction);
             projectile.SheetPath = sheetPath;
-            projectileGo.AddComponent(projectile);
-            projectile.IsActive = true;
+            if (!projectile.IsActive)
+                projectile.IsActive = true;
         }
 
         RpgRuntimeUtil.PlayNamedSfx(scene, SfxSpell, "SfxSpell");
@@ -598,7 +615,7 @@ public class HeroController : ScriptComponent
     /// <summary>Called by a dying enemy; bumps the kill counter and informs the active quest.</summary>
     public void NotifyEnemyDefeated(ChaseEnemy enemy)
     {
-        RpgRunState.Kills++;
+        RpgRunState.For(gameObject?.ContextScene).Kills++;
         var scene = gameObject?.ContextScene;
         string enemyName = enemy?.Row?.DisplayName ?? enemy?.gameObject?.Name ?? string.Empty;
         if (string.IsNullOrWhiteSpace(enemyName))
@@ -609,19 +626,19 @@ public class HeroController : ScriptComponent
 
     /// <summary>Adds a sword row name to the session's owned-swords list (deduplicated).</summary>
     public void AddOwnedSword(string rowName)
-        => RpgRuntimeUtil.AddUnique(RpgRunState.OwnedSwords, rowName);
+        => RpgRunState.For(gameObject?.ContextScene).AddOwnedSword(rowName);
 
     /// <summary>Adds an armor row name to the session's owned-armor list (deduplicated).</summary>
     public void AddOwnedArmor(string rowName)
-        => RpgRuntimeUtil.AddUnique(RpgRunState.OwnedArmor, rowName);
+        => RpgRunState.For(gameObject?.ContextScene).AddOwnedArmor(rowName);
 
     /// <summary>Adds a spell row name to the session's owned-spells list (deduplicated).</summary>
     public void AddOwnedSpell(string rowName)
-        => RpgRuntimeUtil.AddUnique(RpgRunState.OwnedSpells, rowName);
+        => RpgRunState.For(gameObject?.ContextScene).AddOwnedSpell(rowName);
 
     /// <summary>Adds a relic row name to the session's owned-relics list (deduplicated).</summary>
     public void AddOwnedRelic(string rowName)
-        => RpgRuntimeUtil.AddUnique(RpgRunState.OwnedRelics, rowName);
+        => RpgRunState.For(gameObject?.ContextScene).AddOwnedRelic(rowName);
 
     public void AddOwned(SwordDataComponent? sword) => AddOwnedSword(sword?.DisplayName ?? string.Empty);
     public void AddOwned(ArmorDataComponent? armor) => AddOwnedArmor(armor?.DisplayName ?? string.Empty);
@@ -675,16 +692,17 @@ public class HeroController : ScriptComponent
 
     private void SaveRunState()
     {
-        RpgRunState.SwordRow = _sword?.DisplayName ?? _swordSlot?.RowName ?? string.Empty;
-        RpgRunState.ArmorRow = _armor?.DisplayName ?? _armorSlot?.RowName ?? string.Empty;
-        RpgRunState.SpellRow = _spell?.DisplayName ?? _spellSlot?.RowName ?? string.Empty;
-        RpgRuntimeUtil.AddUnique(RpgRunState.OwnedSwords, RpgRunState.SwordRow);
-        RpgRuntimeUtil.AddUnique(RpgRunState.OwnedArmor, RpgRunState.ArmorRow);
-        RpgRuntimeUtil.AddUnique(RpgRunState.OwnedSpells, RpgRunState.SpellRow);
-        RpgRunState.Health = _health;
-        RpgRunState.MaxHealth = _maxHealth;
-        RpgRunState.Mana = _mana;
-        RpgRunState.MaxMana = _maxMana;
+        var run = RpgRunState.For(gameObject?.ContextScene);
+        run.SwordRow = _sword?.DisplayName ?? _swordSlot?.RowName ?? string.Empty;
+        run.ArmorRow = _armor?.DisplayName ?? _armorSlot?.RowName ?? string.Empty;
+        run.SpellRow = _spell?.DisplayName ?? _spellSlot?.RowName ?? string.Empty;
+        run.AddOwnedSword(run.SwordRow);
+        run.AddOwnedArmor(run.ArmorRow);
+        run.AddOwnedSpell(run.SpellRow);
+        run.Health = _health;
+        run.MaxHealth = _maxHealth;
+        run.Mana = _mana;
+        run.MaxMana = _maxMana;
     }
 
     private void UpdateHud()
@@ -737,7 +755,7 @@ public class HeroController : ScriptComponent
         };
     }
 
-    private static void ApplySavedRow(DataRowSlotComponent? slot, string savedRow)
+    private static void ApplySavedRow(DataLinkComponent? slot, string savedRow)
     {
         if (slot == null || string.IsNullOrWhiteSpace(savedRow))
             return;
@@ -750,7 +768,7 @@ public class HeroController : ScriptComponent
         RestoreSlot(slot, previousName, previousId);
     }
 
-    private static void RestoreSlot(DataRowSlotComponent slot, string previousName, Guid previousId)
+    private static void RestoreSlot(DataLinkComponent slot, string previousName, Guid previousId)
     {
         if (previousId != Guid.Empty)
             slot.SelectRowById(previousId);

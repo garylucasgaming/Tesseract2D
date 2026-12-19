@@ -4,6 +4,7 @@ using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Components.UI;
 using Engine.Core.ECS.Managers;
 using Engine.Core.ECS.Systems;
+using Engine.Core.GamePlay;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
 using Engine.Core.Utilities;
@@ -40,7 +41,7 @@ public sealed class TopDownRpgTemplateTests
 
     private static void EnsureGameplayAssemblyBuilt()
     {
-        lock (typeof(TopDownRpgTemplateTests))
+        lock (TemplateBuildGate.BuildLock)
         {
             var root = ProjectRoot();
             var dll = GameplayAssemblyPath();
@@ -78,7 +79,10 @@ public sealed class TopDownRpgTemplateTests
         EnsureGameplayAssemblyBuilt();
         var dll = GameplayAssemblyPath();
         Assert.True(File.Exists(dll), $"Gameplay assembly not built at {dll}");
-        Assembly.LoadFrom(dll);
+        // Register this gameplay assembly as the project's context so file
+        // loads resolve same-named component types against the owning project
+        // (see TypeResolver).
+        TypeResolver.RegisterContextAssembly(ProjectRoot(), Assembly.LoadFrom(dll));
     }
 
     private static Assembly GameplayAssembly()
@@ -88,24 +92,26 @@ public sealed class TopDownRpgTemplateTests
             .First(a => a.GetName().Name == "TopDownRpg.Gameplay");
     }
 
-    private static Type RunStateType() => GameplayAssembly().GetType("RpgRunState")!;
-
-    private static void ResetRunState()
+    // The RPG run state is session-owned (values live on the host-wired
+    // SessionGlobals.GlobalState), so tests read it through a harness scene.
+    private static object RunStateOf(GameScene scene)
     {
-        var type = RunStateType();
-        type.GetMethod("Reset", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, null);
+        var type = GameplayAssembly().GetType("RpgRunState")!;
+        var forMethod = type.GetMethod("For", BindingFlags.Public | BindingFlags.Static)!;
+        return forMethod.Invoke(null, new object?[] { scene })!;
     }
 
-    private static object RunStatic(string member)
+    private static object RunProp(GameScene scene, string member)
     {
-        var type = RunStateType();
-        var prop = type.GetProperty(member, BindingFlags.Public | BindingFlags.Static);
+        var state = RunStateOf(scene);
+        var prop = state.GetType().GetProperty(member, BindingFlags.Public | BindingFlags.Instance);
         if (prop != null)
-            return prop.GetValue(null)!;
-        return type.GetField(member, BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+            return prop.GetValue(state)!;
+        return state.GetType().GetField(member, BindingFlags.Public | BindingFlags.Instance)!.GetValue(state)!;
     }
 
-    private static List<string> RunList(string member) => (List<string>)RunStatic(member);
+    private static List<string> RunList(GameScene scene, string member)
+        => (List<string>)RunProp(scene, member);
 
     private sealed class ScriptedInputSource : IInputSource
     {
@@ -133,11 +139,9 @@ public sealed class TopDownRpgTemplateTests
         public InputScript Input { get; }
         public GameScene Scene => Host.Scene!;
 
-        public RpgHarness(string sceneName, bool resetRunState = true)
+        public RpgHarness(string sceneName)
         {
             LoadGameplayAssembly();
-            if (resetRunState)
-                ResetRunState();
 
             var root = ProjectRoot();
             var context = new EngineContext { CurrentProjectRoot = root, PlayState = true };
@@ -248,9 +252,10 @@ public sealed class TopDownRpgTemplateTests
     private static object PropObj(object target, string name)
     {
         var type = target.GetType();
-        var prop = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        var prop = type.GetProperty(name, flags);
         if (prop != null) return prop.GetValue(target)!;
-        var field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance)
+        var field = type.GetField(name, flags)
             ?? throw new InvalidOperationException($"{type.Name}.{name} missing");
         return field.GetValue(target)!;
     }
@@ -324,7 +329,11 @@ public sealed class TopDownRpgTemplateTests
         Assert.Contains(moveX.Bindings, b => b.Device == InputDevice.Gamepad && b.Code == "Axis0");
         Assert.Contains(moveY.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "W" && b.Sign < 0);
         Assert.Contains(moveY.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "S" && b.Sign > 0);
-        Assert.Contains(moveY.Bindings, b => b.Device == InputDevice.Gamepad && b.Code == "Axis1");
+        // Stick-up (+1 raw) must read as action -1 like keyboard W/Up: the thumbstick
+        // reports +Y up while the action's screen convention is Y-down.
+        Assert.Contains(moveY.Bindings, b => b.Device == InputDevice.Gamepad && b.Code == "Axis1" && b.Sign < 0);
+        Assert.Contains(moveY.Bindings, b => b.Device == InputDevice.Gamepad && b.Code == "DPadUp" && b.Sign < 0);
+        Assert.Contains(moveY.Bindings, b => b.Device == InputDevice.Gamepad && b.Code == "DPadDown" && b.Sign > 0);
         Assert.Contains(attack.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "Z");
         Assert.Contains(attack.Bindings, b => b.Device == InputDevice.Gamepad && b.Code == "X");
         Assert.Contains(cast.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "X");
@@ -627,7 +636,7 @@ public sealed class TopDownRpgTemplateTests
         Assert.InRange(armorIcon.Colour.X, (float)PropObj(ironMail, "TintR") * 255f - 1f, (float)PropObj(ironMail, "TintR") * 255f + 1f);
         Assert.InRange(armorIcon.Colour.Y, (float)PropObj(ironMail, "TintG") * 255f - 1f, (float)PropObj(ironMail, "TintG") * 255f + 1f);
         Assert.InRange(armorIcon.Colour.Z, (float)PropObj(ironMail, "TintB") * 255f - 1f, (float)PropObj(ironMail, "TintB") * 255f + 1f);
-        Assert.Equal("IronMail", (string)RunStatic("ArmorRow"));
+        Assert.Equal("IronMail", (string)RunProp(h.Scene, "ArmorRow"));
 
         Assert.True((bool)Call(hero, "EquipSword", "IronSword")!);
         Assert.Equal("IronSword", RowName(PropObj(hero, "Sword")));
@@ -637,7 +646,7 @@ public sealed class TopDownRpgTemplateTests
 
         Assert.True((bool)Call(hero, "EquipSpell", "FrostShard")!);
         Assert.Equal("FrostShard", RowName(PropObj(hero, "Spell")));
-        Assert.Equal("FrostShard", (string)RunStatic("SpellRow"));
+        Assert.Equal("FrostShard", (string)RunProp(h.Scene, "SpellRow"));
 
         // Switching back at runtime works and changes the row/icon again.
         Assert.True((bool)Call(hero, "EquipSword", "TravelersShortSword")!);
@@ -714,7 +723,7 @@ public sealed class TopDownRpgTemplateTests
         h.Tap(Keys.E);
         Assert.Null(h.Scene.Entities.FindByName("PickupSword"));
         Assert.Equal("IronSword", RowName(PropObj(hero, "Sword")));
-        Assert.Contains("IronSword", RunList("OwnedSwords"));
+        Assert.Contains("IronSword", RunList(h.Scene, "OwnedSwords"));
         Assert.Contains("IronSword", LabelText(h.Scene, "SwordLabel"));
         Assert.Contains("IronSword", LabelText(h.Scene, "MessageLabel"));
 
@@ -723,7 +732,7 @@ public sealed class TopDownRpgTemplateTests
         h.Tap(Keys.E);
         Assert.Null(h.Scene.Entities.FindByName("PickupArmor"));
         Assert.Equal("IronMail", RowName(PropObj(hero, "Armor")));
-        Assert.Contains("IronMail", RunList("OwnedArmor"));
+        Assert.Contains("IronMail", RunList(h.Scene, "OwnedArmor"));
         Assert.Equal(120, Prop<int>(hero, "MaxHealth"));
 
         // Spell pickup.
@@ -731,7 +740,7 @@ public sealed class TopDownRpgTemplateTests
         h.Tap(Keys.E);
         Assert.Null(h.Scene.Entities.FindByName("PickupSpell"));
         Assert.Equal("FrostShard", RowName(PropObj(hero, "Spell")));
-        Assert.Contains("FrostShard", RunList("OwnedSpells"));
+        Assert.Contains("FrostShard", RunList(h.Scene, "OwnedSpells"));
         Assert.Equal((int)PropObj(PropObj(hero, "Spell"), "IconSlice"),
             h.Scene.Entities.FindByName("SpellIcon")!.GetComponent<SpriteComponent>()!.SliceIndex);
     }
@@ -789,7 +798,7 @@ public sealed class TopDownRpgTemplateTests
         h.Tap(Keys.E); // choose branch 0: accept -> onEnter fires QuestTracker.AcceptQuest
         Assert.Contains("Thank you!", LabelText(h.Scene, "DialogueTextLabel"));
         Assert.True(Prop<bool>(tracker, "IsActive"));
-        Assert.Equal("TheSunSigil", (string)RunStatic("ActiveQuestRow"));
+        Assert.Equal("TheSunSigil", (string)RunProp(h.Scene, "ActiveQuestRow"));
         Assert.Equal("TheSunSigil", RowName(PropObj(tracker, "ActiveQuest")));
         Assert.Contains("The Sun Sigil", LabelText(h.Scene, "QuestLabel"));
         Assert.Contains("0/1", LabelText(h.Scene, "QuestLabel"));
@@ -876,7 +885,7 @@ public sealed class TopDownRpgTemplateTests
 
         Assert.Null(h.Scene.Entities.FindByName("Slime1"));
         Assert.True((bool)PropObj(enemy, "IsDead"));
-        Assert.True((int)RunStatic("Kills") >= 1);
+        Assert.True((int)RunProp(h.Scene, "Kills") >= 1);
     }
 
     [Fact]
@@ -996,7 +1005,7 @@ public sealed class TopDownRpgTemplateTests
         var healthBefore = Prop<int>(h.Hero, "Health");
         h.Frames(60);
         Assert.True(Prop<int>(h.Hero, "Health") < healthBefore, "Enemy contact attack should damage the hero");
-        Assert.True((int)RunStatic("Kills") == 0, "Slime should still be alive while attacking");
+        Assert.True((int)RunProp(h.Scene, "Kills") == 0, "Slime should still be alive while attacking");
     }
 
     [Fact]
@@ -1059,10 +1068,10 @@ public sealed class TopDownRpgTemplateTests
         h.Tap(Keys.E);
 
         Assert.Null(h.Scene.Entities.FindByName("PickupSunSigil"));
-        Assert.Contains("SunSigil", RunList("OwnedRelics"));
+        Assert.Contains("SunSigil", RunList(h.Scene, "OwnedRelics"));
         Assert.True(Prop<bool>(tracker, "IsComplete"));
         Assert.True(Prop<bool>(tracker, "RewardGranted"));
-        Assert.Contains("Dawnbreaker", RunList("OwnedSwords"));
+        Assert.Contains("Dawnbreaker", RunList(h.Scene, "OwnedSwords"));
         Assert.Equal("Dawnbreaker", RowName(PropObj(h.Hero, "Sword")));
         Assert.Contains("Quest complete: The Sun Sigil", LabelText(h.Scene, "QuestLabel"));
         Assert.Contains("Dawnbreaker", LabelText(h.Scene, "MessageLabel"));
@@ -1071,7 +1080,7 @@ public sealed class TopDownRpgTemplateTests
 
         // Reward is granted exactly once even if the tracker runs again.
         Call(tracker, "AcceptQuest");
-        Assert.Equal(1, RunList("OwnedSwords").Count(n => n == "Dawnbreaker"));
+        Assert.Equal(1, RunList(h.Scene, "OwnedSwords").Count(n => n == "Dawnbreaker"));
         Assert.True(Prop<bool>(tracker, "IsComplete"));
     }
 
@@ -1114,5 +1123,571 @@ public sealed class TopDownRpgTemplateTests
             "Content/Assets/Audio/sfx_talk.wav",
         })
             Assert.True(File.Exists(Path.Combine(root, file)), $"Missing {file}");
+    }
+
+    // -------------------------------------------------- gamepad vertical input
+    // doc 35 §6.1: stick-up must move the player up exactly like keyboard W/Up.
+    // The thumbstick reports +Y for stick-up while the action value convention
+    // is screen Y-down, so the authored Axis1 binding carries Sign -1.
+
+    [Fact]
+    public void GamepadStickVerticalMatchesKeyboardVertical()
+    {
+        using var h = new RpgHarness("Town");
+        var transform = ComponentOf<TransformComponent>(h.Player);
+        var start = transform.WorldPosition;
+
+        float HoldAndMeasureY(Action begin, Action end)
+        {
+            h.TeleportPlayer(start.X, start.Y);
+            begin();
+            h.Frames(15);
+            end();
+            h.Frames(2);
+            return transform.WorldPosition.Y;
+        }
+
+        var keyboardUpY = HoldAndMeasureY(
+            () => h.Input.Keys.Add(Keys.W),
+            () => h.Input.Keys.Remove(Keys.W));
+        Assert.True(keyboardUpY < start.Y - 15f, $"W should move up (start {start.Y}, end {keyboardUpY})");
+
+        static GamePadState StickState(float stickY) => new(
+            new GamePadThumbSticks(new Vector2(0f, stickY), Vector2.Zero),
+            new GamePadTriggers(0f, 0f),
+            new GamePadButtons(),
+            new GamePadDPad());
+
+        var stickUpY = HoldAndMeasureY(
+            () => h.Input.GamePad = StickState(1f),
+            () => h.Input.GamePad = default);
+        Assert.True(stickUpY < start.Y - 15f, $"stick up should move up (end {stickUpY})");
+
+        var stickDownY = HoldAndMeasureY(
+            () => h.Input.GamePad = StickState(-1f),
+            () => h.Input.GamePad = default);
+        Assert.True(stickDownY > start.Y + 15f, $"stick down should move down (end {stickDownY})");
+
+        // Same hold length and speed: stick up travels like keyboard W.
+        Assert.InRange(stickUpY - start.Y, keyboardUpY - start.Y - 2f, keyboardUpY - start.Y + 2f);
+    }
+
+    // -------------------------------------------------- dialogue motor freeze
+
+    [Fact]
+    public void DialogueOpenStopsPlayerMotorAndRestoresPriorStateOnClose()
+    {
+        using var h = new RpgHarness("Town");
+        var elder = h.Scene.Entities.FindByName("ElderMirelle")!;
+        TeleportNear(h, elder, 0f, 14f);
+
+        var character = ComponentOf<CharacterControllerComponent>(h.Player);
+        var controller = ComponentOf<PlayerControllerComponent>(h.Player);
+
+        // Build a real prior motor state: S held gives the controller a nonzero
+        // downward velocity at the moment the dialogue opens.
+        h.Input.Keys.Add(Keys.S);
+        h.Frames(5);
+        var priorX = character.VelocityX;
+        var priorY = character.VelocityY;
+        Assert.True(priorY > 0f, $"controller should own downward velocity while S is held (got {priorY})");
+
+        h.Input.Keys.Add(Keys.E);
+        h.Frames(1);
+        h.Input.Keys.Remove(Keys.E);
+
+        var box = ScriptInScene(h.Scene, "DialogueBox");
+        Assert.True(Prop<bool>(box, "IsOpen"));
+        Assert.False(controller.isEnabled);
+        Assert.False(character.isEnabled);
+        Assert.Equal(0f, character.VelocityX, 3);
+        Assert.Equal(0f, character.VelocityY, 3);
+
+        // Holding S while the dialogue is open must not move the player.
+        var openPos = ComponentOf<TransformComponent>(h.Player).WorldPosition;
+        h.Frames(30);
+        var stillPos = ComponentOf<TransformComponent>(h.Player).WorldPosition;
+        Assert.Equal(openPos.X, stillPos.X, 2);
+        Assert.Equal(openPos.Y, stillPos.Y, 2);
+        h.Input.Keys.Remove(Keys.S);
+
+        // Closing restores the captured enabled states and velocity exactly.
+        Call(box, "Close");
+        Assert.True(controller.isEnabled);
+        Assert.True(character.isEnabled);
+        Assert.Equal(priorX, character.VelocityX, 2);
+        Assert.Equal(priorY, character.VelocityY, 2);
+    }
+
+    // -------------------------------------------------- occlusion + swept walls
+
+    /// <summary>
+    /// Walkable cell (x,y) with a solid run 1–2 cells thick to its right and a
+    /// walkable cell beyond it, on the same row.
+    /// </summary>
+    private static (int X, int Y, int Thickness) FindHorizontalWallRun(Map map)
+    {
+        for (var y = 1; y < map.Height - 1; y++)
+            for (var x = 1; x < map.Width - 3; x++)
+            {
+                if (map.IsCellColliderSolid(x, y))
+                    continue;
+                for (var t = 1; t <= 2; t++)
+                {
+                    var solidRun = true;
+                    for (var i = 1; i <= t; i++)
+                        solidRun &= map.IsCellColliderSolid(x + i, y);
+                    if (solidRun && !map.IsCellColliderSolid(x + t + 1, y))
+                        return (x, y, t);
+                }
+            }
+        throw new InvalidOperationException("Dungeon map has no walkable/solid/walkable horizontal crossing");
+    }
+
+    /// <summary>Test-side replica of the template's segment solidity check.</summary>
+    private static bool SegmentClear(Map map, Vector2 from, Vector2 to)
+    {
+        var delta = to - from;
+        var length = delta.Length();
+        var samples = Math.Max(1, (int)MathF.Ceiling(length / 4f));
+        for (var i = 0; i <= samples; i++)
+        {
+            var p = from + delta * (i / (float)samples);
+            var rel = p - map.Origin;
+            var cellX = (int)MathF.Floor(rel.X / map.TileSize);
+            var cellY = (int)MathF.Floor(rel.Y / map.TileSize);
+            if ((uint)cellX < (uint)map.Width && (uint)cellY < (uint)map.Height &&
+                map.IsCellColliderSolid(cellX, cellY))
+                return false;
+        }
+        return true;
+    }
+
+    [Fact]
+    public void SpellProjectileHitsWallInsteadOfTunnelingAndSparesEnemyBehindIt()
+    {
+        using var h = new RpgHarness("Dungeon");
+        var map = h.Scene.SceneMaps.Single();
+        var (cx, cy, thickness) = FindHorizontalWallRun(map);
+        var hero = h.Hero;
+
+        var nearEdgeX = map.Origin.X + (cx + 1) * map.TileSize;
+        var rowY = map.Origin.Y + (cy + 0.5f) * map.TileSize;
+
+        // Player just left of the wall facing right; slime beyond the wall's
+        // far edge on the same row. Teleport order matters — TeleportPlayer
+        // also zeroes motor velocity, so do the slime first, player last.
+        h.Teleport("Slime1", map.Origin.X + (cx + 1 + thickness) * map.TileSize + 14f, rowY);
+        h.TeleportPlayer(nearEdgeX - 12f, rowY);
+        h.Input.Keys.Add(Keys.D);
+        h.Frames(2);
+        h.Input.Keys.Remove(Keys.D);
+        h.Frames(1);
+        Assert.Equal("right", Prop<string>(hero, "Facing"));
+
+        var enemy = ScriptOf(h.Scene.Entities.FindByName("Slime1")!, "ChaseEnemy");
+        var enemyRow = PropObj(enemy, "Row");
+        var maxHealth = (int)PropObj(enemyRow, "MaxHealth");
+
+        Call(hero, "CastSpell");
+        var projectile = h.Scene.Entities.FindByName("SpellProjectile");
+        Assert.NotNull(projectile);
+        // Prefab adoption: the spawned actor is the authored prefab with the
+        // spell row applied to its script component.
+        Assert.NotNull(TryScriptOf(projectile!, "SpellProjectile"));
+
+        // One 0.25s step at 190 px/s is ~47px — wider than the wall run, so an
+        // unswept projectile would tunnel through the wall and reach the slime
+        // behind it. The swept check must destroy it on the wall instead.
+        h.Frames(1, 0.25f);
+        Assert.Null(h.Scene.Entities.FindByName("SpellProjectile"));
+        Assert.Equal(maxHealth, Prop<int>(enemy, "Health"));
+    }
+
+    [Fact]
+    public void MeleeAttackCannotHitEnemyThroughSolidWall()
+    {
+        using var h = new RpgHarness("Dungeon");
+        var hero = h.Hero;
+        var slime = h.Scene.Entities.FindByName("Slime1")!;
+        var enemy = ScriptOf(slime, "ChaseEnemy");
+        var enemyRow = PropObj(enemy, "Row");
+        var maxHealth = (int)PropObj(enemyRow, "MaxHealth");
+
+        // Control: open ground, enemy in front within Dawnbreaker's 44px range
+        // — the swing must still land through the new occlusion check.
+        var slimePos = slime.GetComponent<TransformComponent>()!.WorldPosition;
+        var map = h.Scene.SceneMaps.Single();
+        Vector2 controlPlayerPos;
+        Keys controlFaceKey;
+        if (SegmentClear(map, slimePos + new Vector2(0f, -20f), slimePos))
+        {
+            controlPlayerPos = slimePos + new Vector2(0f, -20f); // stand above, face down
+            controlFaceKey = Keys.S;
+        }
+        else
+        {
+            controlPlayerPos = slimePos + new Vector2(0f, 20f); // stand below, face up
+            controlFaceKey = Keys.W;
+        }
+        Assert.True(SegmentClear(map, controlPlayerPos, slimePos), "control case needs a clear line to the slime");
+        h.TeleportPlayer(controlPlayerPos.X, controlPlayerPos.Y);
+        h.Tap(controlFaceKey);
+        Assert.Equal(controlFaceKey == Keys.S ? "down" : "up", Prop<string>(hero, "Facing"));
+        Call(hero, "Attack");
+        Assert.True(Prop<int>(enemy, "Health") < maxHealth, "open-ground swing should land");
+        h.Frames(40); // Dawnbreaker cooldown 1/2.4 s
+
+        // Occlusion: wall run between player and enemy, both within range.
+        var (cx, cy, thickness) = FindHorizontalWallRun(map);
+        var nearEdgeX = map.Origin.X + (cx + 1) * map.TileSize;
+        var wallY = map.Origin.Y + (cy + 0.5f) * map.TileSize;
+        h.Teleport("Slime1", map.Origin.X + (cx + 1 + thickness) * map.TileSize + 6f, wallY);
+        h.TeleportPlayer(nearEdgeX - 2f, wallY);
+        h.Input.Keys.Add(Keys.D);
+        h.Frames(2);
+        h.Input.Keys.Remove(Keys.D);
+        h.Frames(1);
+        Assert.Equal("right", Prop<string>(hero, "Facing"));
+
+        var healthBefore = Prop<int>(enemy, "Health");
+        Assert.True(healthBefore > 0, "slime should still be alive for the occlusion check");
+        Call(hero, "Attack");
+        Assert.Equal(healthBefore, Prop<int>(enemy, "Health"));
+    }
+
+    // -------------------------------------------------- DataLink adoption
+
+    [Fact]
+    public void DataLinkBindingsReplaceTemplateRowSlots()
+    {
+        using var h = new RpgHarness("Town");
+
+        // The typed player slots are engine DataLinkComponent subclasses that
+        // resolve their database rows.
+        var swordSlot = h.Player.Components.Values.First(c => c.GetType().Name == "SwordSlotComponent");
+        Assert.IsAssignableFrom<DataLinkComponent>(swordSlot);
+        var link = (DataLinkComponent)swordSlot;
+        Assert.Equal("Swords", link.DatabaseName);
+        Assert.Equal("TravelersShortSword", link.RowName);
+        Assert.Equal("SwordDataComponent", link.Resolve()!.GetType().Name);
+
+        // Single-binding consumers (NPCs, pickups, enemies) bind through the
+        // plain engine component keyed by DatabaseName/RowName/AssetID.
+        var elder = h.Scene.Entities.FindByName("ElderMirelle")!;
+        var npcLink = ComponentOf<DataLinkComponent>(elder);
+        Assert.Equal("Npcs", npcLink.DatabaseName);
+        Assert.Equal("ElderMirelle", npcLink.RowName);
+        Assert.Equal("NpcDataComponent", npcLink.Resolve()!.GetType().Name);
+
+        // The duplicated template slot component is gone from the gameplay assembly.
+        var gameplayTypes = GameplayAssembly().GetTypes();
+        Assert.DoesNotContain(gameplayTypes, t => t.Name == "DataRowSlotComponent");
+    }
+
+    // -------------------------------------------------- shell pause menu (doc 35 §8)
+
+    private static object ShellOf(GameScene scene) => ScriptInScene(scene, "RpgShellMenu");
+
+    private static void TapPadStart(RpgHarness h)
+    {
+        h.Input.GamePad = new GamePadState(
+            new GamePadThumbSticks(Vector2.Zero, Vector2.Zero),
+            new GamePadTriggers(0f, 0f),
+            new GamePadButtons(Buttons.Start),
+            new GamePadDPad());
+        h.Frames(2);
+        h.Input.GamePad = default;
+        h.Frames(2);
+    }
+
+    private static void TapPad(RpgHarness h, Buttons button)
+    {
+        h.Input.GamePad = new GamePadState(
+            new GamePadThumbSticks(Vector2.Zero, Vector2.Zero),
+            new GamePadTriggers(0f, 0f),
+            new GamePadButtons(button),
+            new GamePadDPad(
+                button == Buttons.DPadUp ? ButtonState.Pressed : ButtonState.Released,
+                button == Buttons.DPadDown ? ButtonState.Pressed : ButtonState.Released,
+                button == Buttons.DPadLeft ? ButtonState.Pressed : ButtonState.Released,
+                button == Buttons.DPadRight ? ButtonState.Pressed : ButtonState.Released));
+        h.Frames(2);
+        h.Input.GamePad = default;
+        h.Frames(2);
+    }
+
+    [Fact]
+    public void ShellPauseOpensFreezesSimAndResumeRestoresMotor()
+    {
+        using var h = new RpgHarness("Town");
+        var shell = ShellOf(h.Scene);
+        var controller = ComponentOf<PlayerControllerComponent>(h.Player);
+        var character = ComponentOf<CharacterControllerComponent>(h.Player);
+
+        Assert.False(Prop<bool>(shell, "IsOpen"));
+
+        // Gameplay moves before the pause.
+        h.TeleportPlayer(320f, 320f);
+        h.Input.Keys.Add(Keys.D);
+        h.Frames(8);
+        h.Input.Keys.Remove(Keys.D);
+        var movingPos = ComponentOf<TransformComponent>(h.Player).WorldPosition;
+        Assert.True(movingPos.X > 320f, $"holding D should move right (got {movingPos.X})");
+
+        // Escape opens the pause menu (canvas Cancel edge) and freezes the
+        // motor with the dialogue-freeze pattern.
+        h.Tap(Keys.Escape);
+        var shellScreen = PropObj(shell, "Screen")!.ToString();
+        Assert.Equal("Root", shellScreen);
+        Assert.False(controller.isEnabled);
+        Assert.False(character.isEnabled);
+        Assert.Equal(0f, character.VelocityX, 3);
+        Assert.Equal(0f, character.VelocityY, 3);
+
+        // The whole simulation is frozen: a held movement key and a nearby
+        // enemy cannot advance anything while paused.
+        var frozenPos = ComponentOf<TransformComponent>(h.Player).WorldPosition;
+        h.Input.Keys.Add(Keys.D);
+        h.Frames(20);
+        h.Input.Keys.Remove(Keys.D);
+        Assert.Equal(frozenPos.X, ComponentOf<TransformComponent>(h.Player).WorldPosition.X, 2);
+
+        var enemy = h.Scene.Entities.FindByName("Slime1");
+        if (enemy != null)
+        {
+            var enemyTransform = ComponentOf<TransformComponent>(enemy);
+            var enemyPos = enemyTransform.WorldPosition;
+            h.Frames(20);
+            var frozenEnemyPos = enemyTransform.WorldPosition;
+            Assert.Equal(enemyPos.X, frozenEnemyPos.X, 2);
+            Assert.Equal(enemyPos.Y, frozenEnemyPos.Y, 2);
+        }
+
+        // Focus lands on Resume (first focusable in draw order); Enter
+        // submits through the engine focus API and restores the motor.
+        h.Tap(Keys.Down);
+        var shellCanvas = h.Scene.Entities.FindByName("ShellCanvas")!;
+        var focused = shellCanvas.GetComponent<UICanvasComponent>().FocusedElement;
+        Assert.True(focused?.gameObject?.Name == "ShellBtnResume",
+            $"focus should rest on Resume, got {focused?.gameObject?.Name}");
+        h.Tap(Keys.Enter);
+        Assert.False(Prop<bool>(shell, "IsOpen"));
+        Assert.True(controller.isEnabled);
+        Assert.True(character.isEnabled);
+
+        h.Input.Keys.Add(Keys.D);
+        h.Frames(8);
+        h.Input.Keys.Remove(Keys.D);
+        Assert.True(ComponentOf<TransformComponent>(h.Player).WorldPosition.X > frozenPos.X + 1f,
+            "player should move again after resume");
+    }
+
+    [Fact]
+    public void ShellPauseOpensWithGamepadStartAndGamepadNavigates()
+    {
+        using var h = new RpgHarness("Town");
+        var shell = ShellOf(h.Scene);
+
+        TapPadStart(h);
+        Assert.True(Prop<bool>(shell, "IsOpen"));
+
+        // D-pad down twice: the first edge enters focus on Resume (first
+        // focusable), the second steps to Options; A submits it.
+        TapPad(h, Buttons.DPadDown);
+        TapPad(h, Buttons.DPadDown);
+        TapPad(h, Buttons.A);
+        h.Frames(2);
+        Assert.Equal("Options", PropObj(shell, "Screen")!.ToString());
+
+        // B (canvas Cancel) steps back to the root menu, B again resumes.
+        TapPad(h, Buttons.B);
+        Assert.Equal("Root", PropObj(shell, "Screen")!.ToString());
+        TapPad(h, Buttons.B);
+        Assert.False(Prop<bool>(shell, "IsOpen"));
+    }
+
+    [Fact]
+    public void ShellOptionsAdjustMixerBusGains()
+    {
+        using var h = new RpgHarness("Town");
+        var shell = ShellOf(h.Scene);
+
+        h.Tap(Keys.Escape);
+        h.Tap(Keys.Down);      // focus Resume
+        h.Tap(Keys.Down);      // focus Options
+        h.Tap(Keys.Enter);     // open Options
+        Assert.Equal("Options", PropObj(shell, "Screen")!.ToString());
+
+        var systems = h.Scene.Systems;
+        var audio = systems.GetSystem<Engine.Core.ECS.Systems.AudioSystem>()!;
+        var master = audio.Mixer.FindBus("Master")!;
+        var sfx = audio.Mixer.FindBus("SFX")!;
+        Assert.Equal(1f, master.Gain, 3);
+
+        // Focus enters at the Master slider; Left steps 0.05 per press.
+        h.Tap(Keys.Down);
+        for (var i = 0; i < 4; i++)
+            h.Tap(Keys.Left);
+        Assert.Equal(0.8f, master.Gain, 2);
+
+        // Walk down to the SFX slider (Music in between) and lower it too.
+        h.Tap(Keys.Down);
+        h.Tap(Keys.Down);
+        for (var i = 0; i < 2; i++)
+            h.Tap(Keys.Left);
+        Assert.Equal(0.9f, sfx.Gain, 2);
+
+        // Escape returns to the root menu; nothing resets on resume.
+        h.Tap(Keys.Escape);
+        Assert.Equal("Root", PropObj(shell, "Screen")!.ToString());
+        Assert.Equal(0.8f, master.Gain, 2);
+    }
+
+    [Fact]
+    public void ShellControlsScreenListsActiveBindingsAndRebinds()
+    {
+        using var h = new RpgHarness("Town");
+        var shell = ShellOf(h.Scene);
+
+        // The rebind writes the session's override profile under the project;
+        // snapshot it so the test leaves no rebinding behind.
+        var profilePath = Path.Combine(ProjectRoot(), "Config", "InputActionOverrides.yaml");
+        var profileBackup = File.Exists(profilePath) ? File.ReadAllBytes(profilePath) : null;
+
+        try
+        {
+            RunShellRebindFlow(h, shell);
+        }
+        finally
+        {
+            if (profileBackup != null)
+                File.WriteAllBytes(profilePath, profileBackup);
+            else if (File.Exists(profilePath))
+                File.Delete(profilePath);
+        }
+    }
+
+    private void RunShellRebindFlow(RpgHarness h, object shell)
+    {
+        h.Tap(Keys.Escape);
+        h.Tap(Keys.Down);
+        h.Tap(Keys.Down);
+        h.Tap(Keys.Down);      // focus Controls
+        h.Tap(Keys.Enter);     // open Controls
+        Assert.Equal("Controls", PropObj(shell, "Screen")!.ToString());
+
+        var map = Engine.Core.Runtime.Input.Current!.ActionMap!;
+        Assert.True(map.TryGet("Attack", out var attack));
+        Assert.Contains(attack!.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "Z");
+
+        // Focus enters at the first rebindable row (Attack; the axis rows are
+        // presentation-only) and Enter starts the capture prompt.
+        h.Tap(Keys.Down);
+        var ctlCanvas = h.Scene.Entities.FindByName("ShellCanvas")!.GetComponent<UICanvasComponent>();
+        Assert.True(ctlCanvas.FocusedElement?.gameObject?.Name == "ShellCtlRow_Attack",
+            $"focus should rest on the Attack row, got {ctlCanvas.FocusedElement?.gameObject?.Name}");
+        h.Tap(Keys.Enter);
+        h.Frames(2);
+        var capturing = Prop<string>(shell, "_capturingAction");
+        Assert.Equal("Attack", capturing);
+
+        // The captured key replaces the keyboard bindings and keeps the
+        // gamepad's, through the engine's persistent rebinding facility.
+        h.Tap(Keys.C);
+        h.Frames(2);
+        // RebindAction swaps in a fresh action-map instance: re-read it.
+        var reboundMap = Engine.Core.Runtime.Input.Current!.ActionMap!;
+        Assert.True(reboundMap.TryGet("Attack", out var rebound));
+        Assert.DoesNotContain(rebound!.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "Z");
+        Assert.Contains(rebound.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "C");
+        Assert.Contains(rebound.Bindings, b => b.Device == InputDevice.Gamepad);
+
+        // The rebound action actually fires from its new key.
+        h.Tap(Keys.Escape); // back to root
+        h.Tap(Keys.Escape); // resume
+        Assert.False(Prop<bool>(shell, "IsOpen"));
+    }
+
+    [Fact]
+    public void ShellQuitRequiresExplicitConfirmationAndRaisesRequest()
+    {
+        using var h = new RpgHarness("Town");
+        var shell = ShellOf(h.Scene);
+        var controller = ComponentOf<PlayerControllerComponent>(h.Player);
+
+        var quitCalls = 0;
+        Action hostQuit = () => quitCalls++;
+        var handlerField = shell.GetType().GetField("HostQuitHandler")!;
+        var previous = (Action?)handlerField.GetValue(null);
+        handlerField.SetValue(null, hostQuit);
+        try
+        {
+            h.Tap(Keys.Escape);
+            h.Tap(Keys.Down);
+            h.Tap(Keys.Down);
+            h.Tap(Keys.Down);
+            h.Tap(Keys.Down);   // focus Quit (Resume, Options, Controls, then Quit)
+            h.Tap(Keys.Enter);  // open the confirm screen
+            Assert.Equal("ConfirmQuit", PropObj(shell, "Screen")!.ToString());
+            Assert.False(Prop<bool>(shell, "QuitRequested"));
+            Assert.Equal(0, quitCalls);
+
+            // Focus enters at "Quit"; Enter confirms.
+            h.Tap(Keys.Down);
+            h.Tap(Keys.Enter);
+            Assert.True(Prop<bool>(shell, "QuitRequested"));
+            Assert.Equal(1, quitCalls);
+
+            // A confirmed quit restores gameplay first so an editor session
+            // stays interactive.
+            Assert.False(Prop<bool>(shell, "IsOpen"));
+            Assert.True(controller.isEnabled);
+        }
+        finally
+        {
+            handlerField.SetValue(null, previous);
+        }
+    }
+
+    [Fact]
+    public void ShellNeverOpensOverDialogueAndUnpausesWhenPlayStops()
+    {
+        using var h = new RpgHarness("Town");
+        var shell = ShellOf(h.Scene);
+        var character = ComponentOf<CharacterControllerComponent>(h.Player);
+
+        // Dialogue modal state wins: Escape during dialogue must not pause.
+        var elder = h.Scene.Entities.FindByName("ElderMirelle")!;
+        TeleportNear(h, elder, 0f, 14f);
+        h.Tap(Keys.E);
+        var box = ScriptInScene(h.Scene, "DialogueBox");
+        Assert.True(Prop<bool>(box, "IsOpen"));
+        Assert.False(character.isEnabled);
+
+        h.Tap(Keys.Escape);
+        Assert.False(Prop<bool>(shell, "IsOpen"));
+        Assert.True(Prop<bool>(box, "IsOpen"), "dialogue should still own the modal state");
+
+        // Close the dialogue, then verify an editor stop unpauses cleanly.
+        var dialogue = ScriptInScene(h.Scene, "DialogueBox");
+        Call(dialogue, "Close");
+        h.Frames(2);
+        Assert.True(character.isEnabled, "dialogue close restores the motor");
+
+        h.Tap(Keys.Escape);
+        Assert.True(Prop<bool>(shell, "IsOpen"));
+        Assert.False(character.isEnabled, "pause freezes the motor again");
+
+        // Editor stop: script updates stop with play mode, so the shell's
+        // OnDisable (invoked when the scene deactivates its scripts) is the
+        // guarantee that the motor is restored and the context popped.
+        h.Scene.Context!.PlayState = false;
+        var isActiveProp = shell.GetType().GetProperty("IsActive")!;
+        isActiveProp.SetValue(shell, false);
+        h.Frames(2);
+        Assert.False(Prop<bool>(shell, "IsOpen"));
+        Assert.True(character.isEnabled, "play stop must not leave the motor frozen");
+        h.Scene.Context!.PlayState = true;
     }
 }

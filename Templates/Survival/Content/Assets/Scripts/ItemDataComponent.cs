@@ -10,7 +10,7 @@ public class ItemDataComponent : DataComponent
 {
     public override string DisplayName { get; set; } = "New Item";
 
-    /// <summary>Material, Tool or Weapon (Food is Kind=Food with FoodValue).</summary>
+    /// <summary>Material, Tool, Weapon or Food (no hunger/eating system in this slice).</summary>
     public string Kind { get; set; } = "Material";
 
     /// <summary>Axe / Pickaxe for tools; empty for other items.</summary>
@@ -24,12 +24,6 @@ public class ItemDataComponent : DataComponent
 
     /// <summary>Melee damage for weapons.</summary>
     public int Damage { get; set; }
-
-    public int Durability { get; set; }
-
-    public int FoodValue { get; set; }
-
-    public int MaxStack { get; set; } = 99;
 
     public string IconSheet { get; set; } = "icons";
 

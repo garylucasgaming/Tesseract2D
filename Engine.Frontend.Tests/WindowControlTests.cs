@@ -129,6 +129,56 @@ public class WindowControlTests
             reply: null));
     }
 
+    // Shell rect 1000x800: the outer 15% strips are x <= 150 (left), x >= 850
+    // (right) and y >= 680 (bottom). Mirrors dockZoneForPoint in dockLayout.js.
+    [Theory]
+    [InlineData(140, 400, "left")]
+    [InlineData(150, 400, "left")]
+    [InlineData(860, 400, "right")]
+    [InlineData(999, 400, "right")]
+    [InlineData(500, 680, "bottom")]
+    [InlineData(500, 799, "bottom")]
+    [InlineData(140, 790, "bottom")] // bottom-left corner resolves to bottom
+    [InlineData(880, 690, "bottom")] // bottom-right corner resolves to bottom
+    [InlineData(500, 400, null)] // viewport center floats
+    [InlineData(500, 679, null)] // just above the bottom strip floats
+    [InlineData(400, 400, null)]
+    [InlineData(-1, 400, null)] // outside the shell rect floats
+    [InlineData(1000, 400, null)]
+    [InlineData(500, -1, null)]
+    [InlineData(500, 800, null)]
+    [InlineData(-1, -1, null)]
+    public void ComputeDockEdgeAcceptsOnlyOuterStrips(int relativeX, int relativeY, string? expected)
+    {
+        Assert.Equal(expected, WindowControl.ComputeDockEdge(relativeX, relativeY, 1000, 800));
+    }
+
+    [Fact]
+    public void ComputeDockEdgeRejectsEmptyShellRect()
+    {
+        Assert.Null(WindowControl.ComputeDockEdge(0, 0, 0, 800));
+        Assert.Null(WindowControl.ComputeDockEdge(0, 0, 1000, 0));
+    }
+
+    [Fact]
+    public void BuildDragPreviewMessageIgnoresNonMoveGestures()
+    {
+        // Previews only ride the move-drag move/end phases; every other
+        // gesture (and a handle with no native window) must stay silent.
+        Assert.Null(WindowControl.BuildDragPreviewMessage(
+            """{"type":"window-control","action":"move-drag","phase":"start","x":1,"y":1}""",
+            new IntPtr(1)));
+        Assert.Null(WindowControl.BuildDragPreviewMessage(
+            """{"type":"window-control","action":"minimize"}""",
+            new IntPtr(1)));
+        Assert.Null(WindowControl.BuildDragPreviewMessage(
+            """{"type":"command","id":"tools.list","input":{}}""",
+            new IntPtr(1)));
+        Assert.Null(WindowControl.BuildDragPreviewMessage(
+            """{"type":"window-control","action":"move-drag","phase":"move","x":1,"y":1}""",
+            IntPtr.Zero));
+    }
+
     [Fact]
     public void ToolSurfacesConsumeWindowGesturesAndForwardCommands()
     {

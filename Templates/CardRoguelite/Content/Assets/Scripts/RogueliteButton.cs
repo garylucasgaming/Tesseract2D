@@ -10,24 +10,36 @@ using Microsoft.Xna.Framework;
 /// Attached to every authored button; its serialized <see cref="Action"/> is
 /// routed to the scene's <see cref="CardRogueliteGame"/>. Clicked GameEvents in
 /// the scene YAML target <see cref="OnClicked"/> on this component.
+/// Visual hover/press/disabled presentation is the built-in
+/// <see cref="ButtonComponent"/> state machine (doc 35 sec.3.1): the script only
+/// seeds the hover tint once at start and routes clicks.
 /// </summary>
 public class RogueliteButton : ScriptComponent
 {
     public string Action { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Hover brighten multiplier handed to the built-in button state machine.
+    /// HoverColor is a 0-1 RGB multiplier over the sprite's live base tint (the
+    /// controller-assigned map-node tint), so the button brightens around
+    /// whatever tint the controller assigned, without the script touching
+    /// SpriteComponent.Colour per frame anymore.
+    /// </summary>
+    private const float HoverBrighten = 1.18f;
+
     [HideInInspector]
     public CardRogueliteGame? Controller { get; set; }
-
-    /// <summary>Per-button tint (0..1, matching the UI canvas colour space); hover brightens around it.</summary>
-    [HideInInspector]
-    public Vector3 BaseTint { get; set; } = Vector3.One;
-
-    private float _t;
 
     public override void Start()
     {
         IsActive = true;
         Controller ??= gameObject?.ContextScene?.Entities.FindByName("Game")?.GetComponent<CardRogueliteGame>();
+
+        // Seed the built-in button's hover feedback once; the input system
+        // applies (and un-applies) it per frame from here.
+        var ui = gameObject?.GetComponent<ButtonComponent>();
+        if (ui != null && ui.HoverColor == Vector3.Zero)
+            ui.HoverColor = new Vector3(HoverBrighten);
     }
 
     public void OnClicked()
@@ -35,23 +47,5 @@ public class RogueliteButton : ScriptComponent
         Controller ??= gameObject?.ContextScene?.Entities.FindByName("Game")?.GetComponent<CardRogueliteGame>();
         RogueliteUi.PlaySfx(gameObject?.ContextScene, "SfxClick");
         Controller?.OnUiAction(Action);
-    }
-
-    public override void Update()
-    {
-        _t += 1f / 60f;
-        var sprite = gameObject?.GetComponent<SpriteComponent>();
-        var ui = gameObject?.GetComponent<ButtonComponent>();
-        if (sprite == null || ui == null)
-            return;
-
-        // Hover feedback: brighten toward white around the controller-assigned
-        // base tint (map nodes carry locked/visited/current state tints).
-        // UI canvas reads SpriteComponent.Colour in 0..1 space.
-        float pulse = ui.isHovered ? 1.18f + 0.03f * (float)System.Math.Sin(_t * 8f) : 1f;
-        sprite.Colour = new Vector3(
-            System.Math.Min(1f, BaseTint.X * pulse),
-            System.Math.Min(1f, BaseTint.Y * pulse),
-            System.Math.Min(1f, BaseTint.Z * pulse));
     }
 }

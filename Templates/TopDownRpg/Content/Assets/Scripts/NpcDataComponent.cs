@@ -4,7 +4,7 @@ using Engine.Core.ECS.Components;
 /// <summary>
 /// Database row describing an NPC: display name, role, dialogue graph key and
 /// sprite slice/tint. Rows live in <c>Npcs.database</c> and are bound to NPC
-/// entities via <see cref="DataRowSlotComponent"/>.
+/// entities via <see cref="DataLinkComponent"/>.
 /// </summary>
 public class NpcDataComponent : DataComponent
 {

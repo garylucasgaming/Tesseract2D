@@ -213,6 +213,7 @@ public sealed class UserSettingsService
         settings.WindowGeometryById = NormalizeBuiltInMap(settings.WindowGeometryById);
         settings.VisibilityById = NormalizeBuiltInMap(settings.VisibilityById);
         settings.DockStateById ??= new Dictionary<string, string>();
+        settings.DockLayoutJson ??= string.Empty;
         settings.ThemeColors = NormalizeThemeColors(settings.ThemeColors);
         settings.ThemeFx = NormalizeThemeFx(settings.ThemeFx);
         settings.RecentProjects = NormalizeRecent(settings.RecentProjects);

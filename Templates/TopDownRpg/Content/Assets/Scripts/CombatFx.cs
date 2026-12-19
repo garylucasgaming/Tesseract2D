@@ -32,7 +32,7 @@ public class CombatFx : ScriptComponent
     public float LastDuration { get; private set; }
     public Vector2 LastPosition { get; private set; }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
     private sealed class FxSlot
     {
@@ -136,6 +136,10 @@ public class CombatFx : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true)
+            return;
+
+        // Doc 35 §8: frozen while the shell pause menu owns the scene.
+        if (RpgRuntimeUtil.IsPaused(scene))
             return;
 
         EnsurePool();

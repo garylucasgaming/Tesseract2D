@@ -54,7 +54,7 @@ public class RtsOverlaySystem : GameSystem
 
         // Selection: crisp 1px outline + small corner brackets around the
         // sprite/footprint. No filled ring or bright disc over the unit.
-        var selection = RtsRuntimeUtil.FindComponent<SelectionManager>(scene) ?? SelectionManager.Active;
+        var selection = RtsRuntimeUtil.FindComponent<SelectionManager>(scene);
         if (selection != null)
         {
             var pulse = 0.78f + 0.18f * MathF.Sin(_time * 6f);
@@ -97,7 +97,7 @@ public class RtsOverlaySystem : GameSystem
             HealthBarsDrawnLastFrame++;
         }
 
-        if (!RtsRuntime.ShowDebugOverlay) return;
+        if (RtsRuntime.Ensure(scene)!.ShowDebugOverlay != true) return;
 
         // Debug: separation rings around kinematic avoidance agents.
         foreach (var entity in scene.Entities.GetSerializableEntities())

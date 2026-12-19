@@ -12,6 +12,7 @@ using Engine.Frontend.Shell;
 using Engine.Frontend.Theme;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using XnaViewport = Microsoft.Xna.Framework.Graphics.Viewport;
 
 namespace Engine.Frontend.Viewport;
@@ -38,14 +39,25 @@ public sealed class FrontendGame : Game
     private ViewportCameraController _cameraController;
     private ViewportGizmoController _gizmoController = new();
     private readonly TilemapOverlayState? _tilemapOverlayState;
+    private readonly Action? _simulationStopRequest;
     private InputManager? _activeInput;
     private float _physicsAccumulator;
     private (int X, int Y)? _lastPaintedCell;
+    // Slot rectangle relative to the shell client origin. Keeping it relative
+    // means a shell move needs no viewport work: Windows moves the child window
+    // with its parent, and the target rectangle follows the current shell origin.
     private ViewportPlacement? _desiredPlacement;
+    private ViewportPlacement? _desiredRelativePlacement;
     private ViewportPlacement? _lastAppliedPlacement;
     private ViewportPlacement? _lastClampedPlacement;
     private int _geometryRetryFrames;
     private bool _win32HandleResolved;
+    private IntPtr _attachedShellHandle;
+    private IntPtr _attachFailureLoggedShell;
+    private long _lastCompositorFrameTick;
+    private bool _compositorErrorLogged;
+    private MouseState _lastMouseState;
+    private bool _lastCtrlPDown;
 
     public FrontendGame(
         IEditorViewportFrameSource frameSource,
@@ -58,9 +70,9 @@ public sealed class FrontendGame : Game
         IViewportCameraInput? cameraInput = null,
         ViewportToolModeState? viewportToolModeState = null,
         Action<ViewportGizmoEditRequest>? gizmoDispatcher = null,
-        Action? viewportActivated = null,
         ShaderPreviewService? shaderPreview = null,
-        TilemapOverlayState? tilemapOverlayState = null)
+        TilemapOverlayState? tilemapOverlayState = null,
+        Action? simulationStopRequest = null)
     {
         _frameSource = frameSource ?? throw new ArgumentNullException(nameof(frameSource));
         _state = state;
@@ -71,9 +83,9 @@ public sealed class FrontendGame : Game
         _viewportToolModeState = viewportToolModeState ?? ViewportToolModeState.Shared;
         _gizmoDispatcher = gizmoDispatcher;
         _theme = theme ?? new FrontendThemeState();
-        _viewportActivated = viewportActivated;
         _shaderPreview = shaderPreview;
         _tilemapOverlayState = tilemapOverlayState;
+        _simulationStopRequest = simulationStopRequest;
         // Do not pin a back-buffer size: the shell-owned slot drives the window size.
         _graphics = new GraphicsDeviceManager(this);
         // DesktopGL wipes the default framebuffer the moment any render target
@@ -93,17 +105,11 @@ public sealed class FrontendGame : Game
         _cameraController = new ViewportCameraController(cameraInput ?? new SessionViewportCameraInput(() => _activeInput));
     }
 
-    private readonly Action? _viewportActivated;
-
     protected override void Initialize()
     {
         base.Initialize();
 
         Window.Title = "Tesseract2D — Scene Viewport";
-
-        // Every activation of the viewport tells the shell to re-assert tool
-        // windows above it; a viewport click must never bury the tool windows.
-        Activated += (_, _) => _viewportActivated?.Invoke();
 
         try
         {
@@ -115,7 +121,10 @@ public sealed class FrontendGame : Game
             if (_win32Handle == IntPtr.Zero)
                 Console.WriteLine("[Frontend] Could not resolve a Win32 handle for the MonoGame viewport.");
             else
+            {
                 _viewportHandleReady(_win32Handle);
+                EnsureViewportAttached();
+            }
         }
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
         {
@@ -147,16 +156,61 @@ public sealed class FrontendGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        if (_coordinator.ApplyPending() is { } applied)
-            _desiredPlacement = applied;
+        EnsureViewportAttached();
 
-        // A38: the shell slot is the source of truth, but the viewport is an
-        // owned top-level window: nothing in Win32 keeps it inside the editor.
-        // Re-assert the last placement every frame (self-healing against a
-        // dropped SDL/back-buffer resize) and clamp it to the shell's client
-        // rectangle so a stale slot report can never paint outside the window.
-        if (_desiredPlacement is { } desired)
+        if (_coordinator.ApplyPending() is { } applied)
+        {
+            _desiredPlacement = applied;
+            _desiredRelativePlacement = ToShellClientPlacement(applied);
+        }
+
+        // The slot report is relative to the shell client area; the viewport is
+        // a child window, so Windows moves it with the shell during drags. Only
+        // slot changes (layout/resize) need placement work; keep the placement
+        // clamped to the shell client rectangle so a stale slot report can never
+        // paint outside the editor.
+        if (_desiredPlacement is not null && _desiredRelativePlacement is { } desired)
             EnsureViewportGeometry(desired);
+
+        // SDL/MonoGame can show its window again during device/resize changes;
+        // re-assert the shell's requested visibility (hidden while composited or
+        // occluded) every frame so a re-show cannot cover the DOM viewport.
+        var viewportHandle = ResolveViewportHandle();
+        if (viewportHandle != IntPtr.Zero)
+        {
+            var targetHidden = _coordinator.TargetHidden;
+            var visible = Win32Window.IsVisible(viewportHandle);
+            if (targetHidden && visible)
+                Win32Window.Hide(viewportHandle);
+            else if (!targetHidden && !visible)
+                Win32Window.Show(viewportHandle);
+        }
+
+        // A click in the native viewport child does not activate the top-level
+        // shell, so focus the SDL window explicitly for keyboard input.
+        var mouseState = Mouse.GetState();
+        var pressed = mouseState.LeftButton == ButtonState.Pressed ||
+            mouseState.RightButton == ButtonState.Pressed ||
+            mouseState.MiddleButton == ButtonState.Pressed;
+        var wasPressed = _lastMouseState.LeftButton == ButtonState.Pressed ||
+            _lastMouseState.RightButton == ButtonState.Pressed ||
+            _lastMouseState.MiddleButton == ButtonState.Pressed;
+        if (pressed && !wasPressed && Win32Window.IsCursorOverWindow(ResolveViewportHandle()))
+            Win32Window.Focus(ResolveViewportHandle());
+        _lastMouseState = mouseState;
+
+        // Unity-style Ctrl+P stop chord for the native viewport fallback: while
+        // the viewport owns keyboard focus there is no React key stream to
+        // intercept it, so detect the edge here and route the stop through the
+        // command dispatcher. Gated on native view because in composited mode
+        // React intercepts Ctrl+P (double-stop guard).
+        var keyboardState = Keyboard.GetState();
+        var ctrlP = _simulationState.PlayModeActive &&
+            keyboardState.IsKeyDown(Keys.P) &&
+            (keyboardState.IsKeyDown(Keys.LeftControl) || keyboardState.IsKeyDown(Keys.RightControl));
+        if (ctrlP && !_lastCtrlPDown && !_coordinator.IsComposited)
+            _simulationStopRequest?.Invoke();
+        _lastCtrlPDown = ctrlP;
 
         if (_state.ShutdownRequested)
         {
@@ -241,54 +295,141 @@ public sealed class FrontendGame : Game
         }
         catch (Exception exception)
         {
+            // A play-mode frame that throws once will rethrow every frame (the
+            // loop keeps rendering a live-but-dead simulation), so the log entry
+            // must carry enough detail to name the failing site without a
+            // debugger attached.
             Log.Error(
                 $"[Viewport] Live update failed: {exception.Message}",
                 source: "FrontendGame",
-                category: "Viewport");
+                category: "Viewport",
+                data: new Dictionary<string, object?>
+                {
+                    ["exceptionType"] = exception.GetType().FullName,
+                    ["stackTrace"] = exception.StackTrace,
+                    ["innerException"] = exception.InnerException?.Message,
+                });
         }
 
         base.Update(gameTime);
     }
 
     /// <summary>
-    /// Keeps the native viewport window on the shell-owned slot. The window is
-    /// owned, not a child, so Win32 does not clip or resize it with the editor:
-    /// this re-asserts the target rectangle whenever the live client rectangle
-    /// drifts (a dropped resize, a DPI event, or a back-buffer reset) and clamps
-    /// it to the shell client rect first, so a stale slot report cannot leave the
-    /// viewport painting over the desktop.
+    /// Converts a screen-space placement from the shell slot report into a slot
+    /// rectangle relative to the shell client origin.
     /// </summary>
-    private void EnsureViewportGeometry(ViewportPlacement desired)
+    private ViewportPlacement ToShellClientPlacement(ViewportPlacement placement)
+    {
+        if (_coordinator.TryGetShellHandle(out var shellHandle) &&
+            Win32Window.TryGetClientRect(shellHandle, out var shellX, out var shellY, out _, out _))
+        {
+            return new ViewportPlacement(
+                placement.X - shellX,
+                placement.Y - shellY,
+                placement.Width,
+                placement.Height);
+        }
+
+        return placement;
+    }
+
+    /// <summary>
+    /// Reparents the viewport window under the shell window once both handles
+    /// exist. The shell handle can arrive after the viewport starts, so this is
+    /// retried from Update until it succeeds.
+    /// </summary>
+    private void EnsureViewportAttached()
+    {
+        var viewportHandle = ResolveViewportHandle();
+        if (viewportHandle == IntPtr.Zero ||
+            !_coordinator.TryGetShellHandle(out var shellHandle))
+        {
+            return;
+        }
+
+        if (_attachedShellHandle == shellHandle &&
+            Win32Window.GetParentWindow(viewportHandle) == shellHandle)
+        {
+            return;
+        }
+
+        if (_attachedShellHandle == shellHandle)
+            _attachedShellHandle = IntPtr.Zero;
+
+        if (!Win32Window.TryAttachAsChild(viewportHandle, shellHandle, out var failure))
+        {
+            if (_attachFailureLoggedShell != shellHandle)
+            {
+                _attachFailureLoggedShell = shellHandle;
+                Log.Warning(
+                    $"[Viewport] Could not attach the viewport as a shell child "
+                    + $"(viewport=0x{viewportHandle.ToInt64():X}, shell=0x{shellHandle.ToInt64():X}): {failure}. "
+                    + "Falling back to tracking the slot from the game loop.",
+                    source: "ViewportResize",
+                    category: "Viewport");
+            }
+
+            return;
+        }
+
+        _attachedShellHandle = shellHandle;
+        Log.Info(
+            "[Viewport] Attached the native viewport window as a shell child window.",
+            source: "ViewportResize",
+            category: "Viewport");
+    }
+
+    /// <summary>
+    /// Keeps the native viewport window on the shell-owned slot. When the child
+    /// attach succeeded, Windows moves and clips it with the editor and this
+    /// only applies slot changes. If attaching failed, it falls back to the old
+    /// top-level tracking path so the viewport still follows (with drag lag).
+    /// </summary>
+    private void EnsureViewportGeometry(ViewportPlacement desiredSlot)
     {
         var viewportHandle = ResolveViewportHandle();
         if (viewportHandle == IntPtr.Zero)
             return;
 
-        var target = desired;
-        if (_coordinator.TryGetShellHandle(out var shellHandle) &&
-            Win32Window.TryGetClientRect(shellHandle, out var shellX, out var shellY, out var shellWidth, out var shellHeight))
+        if (!_coordinator.TryGetShellHandle(out var shellHandle) ||
+            !Win32Window.TryGetClientRect(shellHandle, out var shellX, out var shellY, out var shellWidth, out var shellHeight))
         {
-            var shell = new System.Drawing.Rectangle(shellX, shellY, shellWidth, shellHeight);
-            target = desired.ClampTo(shell);
-            if (target != desired && target != _lastClampedPlacement)
-            {
-                _lastClampedPlacement = target;
-                Log.Info(
-                    $"[ViewportResize] clamped slot {desired.Width}x{desired.Height} at {desired.X},{desired.Y} "
-                    + $"to the shell client {shellWidth}x{shellHeight} at {shellX},{shellY} "
-                    + $"(now {target.Width}x{target.Height} at {target.X},{target.Y})",
-                    source: "ViewportResize",
-                    category: "Viewport",
-                    data: new Dictionary<string, object?>
-                    {
-                        ["desiredWidth"] = desired.Width,
-                        ["desiredHeight"] = desired.Height,
-                        ["shellWidth"] = shellWidth,
-                        ["shellHeight"] = shellHeight,
-                        ["appliedWidth"] = target.Width,
-                        ["appliedHeight"] = target.Height,
-                    });
-            }
+            return;
+        }
+
+        var isChild = _attachedShellHandle == shellHandle &&
+            Win32Window.GetParentWindow(viewportHandle) == shellHandle;
+        var desired = isChild
+            ? new ViewportPlacement(
+                shellX + desiredSlot.X,
+                shellY + desiredSlot.Y,
+                desiredSlot.Width,
+                desiredSlot.Height)
+            : _desiredPlacement ?? new ViewportPlacement(
+                shellX + desiredSlot.X,
+                shellY + desiredSlot.Y,
+                desiredSlot.Width,
+                desiredSlot.Height);
+        var shell = new System.Drawing.Rectangle(shellX, shellY, shellWidth, shellHeight);
+        var target = desired.ClampTo(shell);
+        if (target != desired && target != _lastClampedPlacement)
+        {
+            _lastClampedPlacement = target;
+            Log.Info(
+                $"[ViewportResize] clamped slot {desired.Width}x{desired.Height} at {desired.X},{desired.Y} "
+                + $"to the shell client {shellWidth}x{shellHeight} at {shellX},{shellY} "
+                + $"(now {target.Width}x{target.Height} at {target.X},{target.Y})",
+                source: "ViewportResize",
+                category: "Viewport",
+                data: new Dictionary<string, object?>
+                {
+                    ["desiredWidth"] = desired.Width,
+                    ["desiredHeight"] = desired.Height,
+                    ["shellWidth"] = shellWidth,
+                    ["shellHeight"] = shellHeight,
+                    ["appliedWidth"] = target.Width,
+                    ["appliedHeight"] = target.Height,
+                });
         }
 
         var clientMatches = Win32Window.TryGetClientRect(viewportHandle, out var actualX, out var actualY, out var actualWidth, out var actualHeight) &&
@@ -317,15 +458,26 @@ public sealed class FrontendGame : Game
         if (!clientMatches)
         {
             SdlWindow.SetSize(Window.Handle, target.Width, target.Height);
-            Win32Window.MoveClientTo(viewportHandle, target.X, target.Y, target.Width, target.Height);
+            if (isChild)
+            {
+                Win32Window.MoveChildClientTo(
+                    viewportHandle,
+                    target.X - shellX,
+                    target.Y - shellY,
+                    target.Width,
+                    target.Height);
+            }
+            else
+            {
+                Win32Window.MoveClientTo(viewportHandle, target.X, target.Y, target.Width, target.Height);
+            }
         }
 
         if (_lastAppliedPlacement == target)
             return;
 
-        // Applied placement is not logged: the target is screen-space, so it
-        // changes every frame while the editor window is being moved and the
-        // log fired per-frame (user request, 2026-12-10).
+        // Applied placement is not logged: the target is in shell client space
+        // and can change every frame while the editor is being resized.
         _lastAppliedPlacement = target;
     }
 
@@ -584,7 +736,51 @@ public sealed class FrontendGame : Game
             }
         }
 
+        PublishCompositorFrame();
+
         base.Draw(gameTime);
+    }
+
+    /// <summary>
+    /// Feeds the WebView frame hub (MJPEG compositor stream and occlusion
+    /// snapshots) with the back buffer just rendered. Frames are only encoded
+    /// while a stream/snapshot consumer is waiting, throttled to ~25 fps for the
+    /// stream; snapshot requests bypass the throttle.
+    /// </summary>
+    private void PublishCompositorFrame()
+    {
+        var hub = _coordinator.FrameHub;
+        if (hub is null)
+            return;
+
+        var wantsSnapshot = hub.WantsFrame(out var snapshot);
+        if (!wantsSnapshot)
+            return;
+
+        var now = Environment.TickCount64;
+        if (!snapshot && now - _lastCompositorFrameTick < 40)
+            return;
+
+        try
+        {
+            var jpeg = ViewportFrameHub.CaptureBackBufferJpeg(GraphicsDevice);
+            if (jpeg is { Length: > 0 })
+            {
+                hub.Publish(jpeg, snapshot);
+                _lastCompositorFrameTick = now;
+            }
+        }
+        catch (Exception exception)
+        {
+            if (!_compositorErrorLogged)
+            {
+                _compositorErrorLogged = true;
+                Log.Warning(
+                    $"[Viewport] Frame hub capture failed: {exception.Message}",
+                    source: "FrontendGame",
+                    category: "Viewport");
+            }
+        }
     }
 
     /// <summary>

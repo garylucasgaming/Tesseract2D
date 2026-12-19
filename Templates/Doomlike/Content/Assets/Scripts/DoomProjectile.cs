@@ -31,7 +31,7 @@ public class DoomProjectile : ScriptComponent
     public float RemainingLifetime => _lifetime;
     public float Traveled => _traveled;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private const float MaxSubStep = 8f;
 
     private bool _initialized;
@@ -147,6 +147,9 @@ public class DoomProjectile : ScriptComponent
         if (scene?.Context?.PlayState != true)
             return;
 
+        if (DoomRuntimeUtil.IsPaused(scene))
+            return;
+
         var transform = gameObject.GetComponent<TransformComponent>();
         if (transform == null)
             return;
@@ -188,7 +191,7 @@ public class DoomProjectile : ScriptComponent
             if (DoomRuntimeUtil.IsSolidAt(scene, next))
             {
                 _hitWall = true;
-                DoomRuntimeUtil.PlayNamedSfx(scene, "SfxHit");
+                DoomRuntimeUtil.PlaySpatialSfx(scene, "SfxHit", next);
                 gameObject.Destroy();
                 return;
             }
@@ -204,7 +207,7 @@ public class DoomProjectile : ScriptComponent
                 {
                     _hasHitPlayer = true;
                     player.TakeDamage(Damage);
-                    DoomRuntimeUtil.PlayNamedSfx(scene, "SfxHit");
+                    DoomRuntimeUtil.PlaySpatialSfx(scene, "SfxHit", position);
                     gameObject.Destroy();
                     return;
                 }

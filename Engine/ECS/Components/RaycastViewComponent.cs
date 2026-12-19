@@ -6,7 +6,10 @@ namespace Engine.Core.ECS.Components
     /// <summary>
     /// Raycast view parameters for the doom-like template (doc 29 §3): turns
     /// the owning entity's camera into a first-person column caster over the
-    /// scene's square <c>Map</c>. Place on the same GameObject as the primary
+    /// scene's square <c>Map</c>. Preferred form: use
+    /// <see cref="RaycastCameraComponent"/> (camera + view in one component on
+    /// the camera GameObject). This legacy descriptor stays supported — place
+    /// it on the same GameObject as the primary
     /// <see cref="GameCameraComponent"/> — the eye position is
     /// <c>GameScene.ActiveCamera.Position</c> (CameraSystem-driven) while it
     /// plays, falling back to this entity's transform plus the camera's
@@ -19,10 +22,11 @@ namespace Engine.Core.ECS.Components
     /// (edit mode keeps the normal 2D viewport — doc 29 §8).
     /// </para>
     /// </summary>
-    public class RaycastViewComponent : GameComponent
+    public class RaycastViewComponent : GameComponent, IRaycastView
     {
         private float _fovDegrees = 66f;
         private float _resolutionScale = 1f;
+        private float _viewDistance = 1024f;
 
         [Header("Projection")]
         /// <summary>Horizontal field of view in degrees (Wolf3D uses 66).</summary>
@@ -38,7 +42,11 @@ namespace Engine.Core.ECS.Components
         [Min(0)]
         [Step(16)]
         [Unit("px")]
-        public float ViewDistance = 1024f;
+        public float ViewDistance
+        {
+            get => _viewDistance;
+            set => _viewDistance = value;
+        }
 
         /// <summary>Column-count multiplier over the viewport width: 1 = one strip per pixel, 0.5 = 2px strips (cheaper, chunkier).</summary>
         [Range(0.1f, 4f, 0.05f)]
@@ -52,12 +60,22 @@ namespace Engine.Core.ECS.Components
         [Header("View")]
         /// <summary>Facing yaw in radians (screen-space: +yaw turns right). Mouse-look scripts mutate this each frame.</summary>
         [Angle(radians: true)]
-        public float ViewYawRadians;
+        public float ViewYawRadians { get; set; }
 
         [Header("Atmosphere")]
         /// <summary>0 = unshaded walls/sprites; 1 = linear falloff to black at <see cref="ViewDistance"/> (side-facing walls darken further for the classic doom read).</summary>
         [Range(0f, 1f, 0.05f)]
         [Precision(2)]
-        public float DistanceShading = 0.85f;
+        public float DistanceShading { get; set; } = 0.85f;
+
+        [Header("Lighting")]
+        /// <summary>
+        /// Enables the per-column raycast lighting pass: scene lights shade
+        /// wall strips and billboards in world space, occluded by the wall
+        /// grid. With no lights in the scene the frame renders unlit-black —
+        /// add an <see cref="AmbientLight2D"/> for a floor level. False keeps
+        /// the plain distance-shading look.
+        /// </summary>
+        public bool EnableLighting { get; set; }
     }
 }

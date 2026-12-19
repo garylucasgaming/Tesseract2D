@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 
 /// <summary>
 /// World pickup driven by any item row (Sword/Armor/Spell/Relic) bound through
-/// its sibling <see cref="DataRowSlotComponent"/>. Applies the row's icon
+/// its sibling <see cref="DataLinkComponent"/>. Applies the row's icon
 /// slice/tint to its sprite and, on <see cref="Collect"/> (wired from
 /// InteractionComponent.OnInteract), records ownership, equips gear or
 /// notifies the quest tracker for relics, then destroys itself.
@@ -43,7 +43,7 @@ public class PickupActor : ScriptComponent
         if (gameObject == null)
             return;
 
-        var slot = gameObject.GetComponent<DataRowSlotComponent>();
+        var slot = gameObject.GetComponent<DataLinkComponent>();
         _row = slot?.Resolve() ?? slot?.GetRow<DataComponent>();
         if (_row == null)
             return;
@@ -94,7 +94,7 @@ public class PickupActor : ScriptComponent
         EnsureInitialized();
         _collected = true;
 
-        var row = _row ?? gameObject?.GetComponent<DataRowSlotComponent>()?.Resolve();
+        var row = _row ?? gameObject?.GetComponent<DataLinkComponent>()?.Resolve();
         _row = row;
 
         var scene = gameObject?.ContextScene;
@@ -103,28 +103,28 @@ public class PickupActor : ScriptComponent
         switch (row)
         {
             case SwordDataComponent sword:
-                RpgRuntimeUtil.AddUnique(RpgRunState.OwnedSwords, sword.DisplayName);
+                RpgRunState.For(scene).AddOwnedSword(sword.DisplayName);
                 hero?.EquipSword(sword.DisplayName);
                 hero?.ShowMessage($"Found {sword.DisplayName}!");
                 RpgRuntimeUtil.PlayNamedSfx(scene, hero?.SfxPickup, "SfxPickup");
                 break;
 
             case ArmorDataComponent armor:
-                RpgRuntimeUtil.AddUnique(RpgRunState.OwnedArmor, armor.DisplayName);
+                RpgRunState.For(scene).AddOwnedArmor(armor.DisplayName);
                 hero?.EquipArmor(armor.DisplayName);
                 hero?.ShowMessage($"Found {armor.DisplayName}!");
                 RpgRuntimeUtil.PlayNamedSfx(scene, hero?.SfxPickup, "SfxPickup");
                 break;
 
             case SpellDataComponent spell:
-                RpgRuntimeUtil.AddUnique(RpgRunState.OwnedSpells, spell.DisplayName);
+                RpgRunState.For(scene).AddOwnedSpell(spell.DisplayName);
                 hero?.EquipSpell(spell.DisplayName);
                 hero?.ShowMessage($"Found {spell.DisplayName}!");
                 RpgRuntimeUtil.PlayNamedSfx(scene, hero?.SfxPickup, "SfxPickup");
                 break;
 
             case RelicDataComponent relic:
-                RpgRuntimeUtil.AddUnique(RpgRunState.OwnedRelics, relic.DisplayName);
+                RpgRunState.For(scene).AddOwnedRelic(relic.DisplayName);
                 hero?.ShowMessage($"Found {relic.DisplayName}!");
                 var tracker = RpgRuntimeUtil.FindEntity(scene, "Game")?.GetComponent<QuestTracker>()
                               ?? RpgRuntimeUtil.FindComponent<QuestTracker>(scene);

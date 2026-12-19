@@ -36,7 +36,7 @@ public class PlatformerPlayer : ScriptComponent
     internal bool IsTeleportGraceActive => _teleportGraceFrames > 0;
 
     // ScriptComponent.Update has no deltaTime parameter; coyote/buffer timers use the fixed tick step.
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private const float GroundNormalYThreshold = -0.5f; // world normal other->self points up (Y grows down)
 
     private TransformComponent? _transform;
@@ -136,6 +136,12 @@ public class PlatformerPlayer : ScriptComponent
         {
             _coyoteTimer = Math.Max(0f, _coyoteTimer - FrameDt);
         }
+
+        // The body is frozen whenever LevelFlow disables movement (title card,
+        // completion screens and the pause shell): gravity cannot accumulate
+        // while gated, so pausing mid-air resumes from the frozen position.
+        if (!MovementEnabled)
+            _controller.VelocityY = 0f;
 
         if (MovementEnabled && PlatformerInput.JumpPressed)
             _jumpBufferTimer = Math.Max(0f, JumpBuffer);

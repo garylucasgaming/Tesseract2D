@@ -271,6 +271,7 @@ Entities:
       TechPointsPerLevel: 1
       LastMessage: ''
       SelectedStat: MaxHealth
+      Deaths: 0
       IsActive: true
 - Version: 1
   Name: ZLevels
@@ -484,6 +485,9 @@ Entities:
         X: 1
         Y: 1
     SurvivalHud:
+      ControllerScans: 0
+      CachedControllerHits: 0
+      PanelRefreshCount: 0
       LastMessage: ''
       IsActive: true
 - Version: 1
@@ -528,6 +532,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1140,9 +1149,32 @@ Entities:
       - $ref: Engine.Core.ECS.GameComponent
         GameObjectId: c1000000-0000-4000-8000-000000000081
         ComponentType: LabelComponent
+      FocusNavigationEnabled: false
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
       Space: Screen
+      AspectMode: None
+      DesignResolutionX: 0
+      DesignResolutionY: 0
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
       CanvasDrawLayer: UI
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1206,6 +1238,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1217,6 +1254,7 @@ Entities:
         GameObjectId: c1000000-0000-4000-8000-000000000031
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1271,6 +1309,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: HP 100/100   Lv 1   XP 0/20
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 72
       TextColor:
         X: 0.93
@@ -1278,6 +1319,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1332,6 +1374,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Tech Points: 0   Stat Points: 0'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 52
       TextColor:
         X: 1
@@ -1339,6 +1384,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1393,6 +1439,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Day 1 06:00 DAY   Surface z0
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 52
       TextColor:
         X: 0.4
@@ -1400,6 +1449,7 @@ Entities:
         Z: 0.83
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1454,6 +1504,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 56
       TextColor:
         X: 1
@@ -1461,6 +1514,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1524,6 +1578,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1535,6 +1594,7 @@ Entities:
         GameObjectId: c1000000-0000-4000-8000-000000000036
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1589,6 +1649,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: WASD Move   E Interact   Z Attack   I Inventory   B Build   T Tech   K Stats
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.72
@@ -1596,6 +1659,7 @@ Entities:
         Z: 0.9
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1659,6 +1723,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1670,6 +1739,7 @@ Entities:
         GameObjectId: c1000000-0000-4000-8000-000000000040
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1724,6 +1794,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: INVENTORY & CRAFTING [I]
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 64
       TextColor:
         X: 1
@@ -1731,6 +1804,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1785,6 +1859,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Inventory: WoodAxe x1'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 44
       TextColor:
         X: 0.93
@@ -1792,6 +1869,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future Narrow
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1855,6 +1933,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1866,6 +1949,7 @@ Entities:
         GameObjectId: c1000000-0000-4000-8000-000000000060
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1920,6 +2004,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: TECH TREE [T]
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 72
       TextColor:
         X: 1
@@ -1927,6 +2014,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1981,6 +2069,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Tech Points: 0'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 52
       TextColor:
         X: 0.93
@@ -1988,6 +2079,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future Narrow
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2051,6 +2143,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2062,6 +2159,7 @@ Entities:
         GameObjectId: c1000000-0000-4000-8000-000000000070
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2116,6 +2214,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: CHARACTER STATS [K]
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 72
       TextColor:
         X: 1
@@ -2123,6 +2224,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2177,6 +2279,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Unspent Stat Points: 0'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 52
       TextColor:
         X: 0.93
@@ -2184,6 +2289,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future Narrow
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2247,6 +2353,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2258,6 +2369,7 @@ Entities:
         GameObjectId: c1000000-0000-4000-8000-000000000080
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2312,6 +2424,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: BUILD MENU [B]
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 64
       TextColor:
         X: 1
@@ -2319,6 +2434,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:

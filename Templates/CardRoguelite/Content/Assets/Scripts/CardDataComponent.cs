@@ -20,8 +20,15 @@ public class CardDataComponent : DataComponent
 
     public string Description { get; set; } = string.Empty;
 
-    /// <summary>Cell index in the <c>cards_art</c> spritesheet.</summary>
+    /// <summary>Cell index in the <c>cards_art</c> spritesheet (legacy fallback).</summary>
     public int ArtSlice { get; set; }
+
+    /// <summary>
+    /// Legacy icon key (the HEAD-era art set has no <c>Textures/Icons/</c>
+    /// textures); unused for rendering - card art always renders from the
+    /// <c>cards_art</c> spritesheet <see cref="ArtSlice"/>.
+    /// </summary>
+    public string Icon { get; set; } = string.Empty;
 
     public int Damage { get; set; }
 

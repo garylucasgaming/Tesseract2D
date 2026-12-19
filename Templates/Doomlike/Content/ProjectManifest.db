@@ -29,7 +29,7 @@
                              "Content/Assets/Scenes/Level1.scene"
                          ],
     "StartupScene":  "Content/Assets/Scenes/Level1.scene",
-    "AudioMixer":  "",
+    "AudioMixer":  "Content/Assets/Audio/DoomMixer.mixer",
     "AudioSoftwareMixing":  false,
     "Content":  {
                     "ContentRoot":  "Content",

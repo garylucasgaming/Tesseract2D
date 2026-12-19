@@ -3,23 +3,225 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
 using Engine.Core.Collections;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Components.UI;
+using Engine.Core.ECS.Systems;
 using Engine.Core.GamePlay;
 using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using GameComponent = Engine.Core.ECS.GameComponent;
 
 /// <summary>
 /// Shared null-safe helpers for the Survival template scripts: entity lookup
 /// (including HUD canvas descendants), database row lookup, logical/display
 /// position conversion for the multi-z slice stack, sprite tint conversion,
-/// label helpers and runtime entity spawning.
+/// label helpers and runtime entity spawning. Also owns the template-local
+/// per-scene shell runtime (pause flag, plan doc 35 §8) and the binding-derived
+/// prompt/controls text built from the ACTIVE action map (§7: adopt rebinding).
 /// </summary>
 internal static class SurvivalRuntimeUtil
 {
+    private static readonly ConditionalWeakTable<GameScene, SurvivalSceneRuntime> SceneRuntimes = new();
+
+    /// <summary>
+    /// Per-scene template runtime state (Doomlike's DoomSceneRuntime pattern,
+    /// template-local): the pause flag consulted by every world-simulation
+    /// script, plus the authored component-volume baselines captured at first
+    /// shell-audio apply so volume settings scale the authored mix instead of
+    /// overwriting it. Keyed by scene instance, so a scene restart starts from
+    /// a clean slate with no explicit reset.
+    /// </summary>
+    internal sealed class SurvivalSceneRuntime
+    {
+        public bool Paused;
+        public readonly Dictionary<AudioComponent, float> BaseVoiceVolumes = new();
+    }
+
+    private static SurvivalSceneRuntime Runtime(GameScene? scene)
+    {
+        if(scene == null)
+            return new SurvivalSceneRuntime(); // Null-scene scratch state; never cached.
+
+        return SceneRuntimes.GetOrCreateValue(scene);
+    }
+
+    /// <summary>True while the scene's pause/menu overlay owns gameplay (doc 35 §8).</summary>
+    public static bool IsPaused(GameScene? scene) => Runtime(scene).Paused;
+
+    /// <summary>Sets the scene pause flag; called by <see cref="SurvivalHud"/>'s pause handling.</summary>
+    public static void SetPaused(GameScene? scene, bool paused) => Runtime(scene).Paused = paused;
+
+    // ------------------------------------------------------------------
+    // Prompts / controls text from ACTIVE bindings (plan doc 35 §7/§8)
+    // ------------------------------------------------------------------
+
+    /// <summary>Display name of an action's first binding ("E", "Mouse Left", ...) or empty when the map/action is missing.</summary>
+    public static string ActionDisplay(string actionName)
+    {
+        var map = Input.Current?.ActionMap;
+        if(map != null && map.TryGet(actionName, out var action))
+        {
+            foreach(var binding in action.Bindings)
+            {
+                string display = binding.GetDisplayName();
+                if(!string.IsNullOrWhiteSpace(display))
+                    return display;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>Keyboard/mouse display names of an action joined with " / " (controls screen).</summary>
+    public static string ActionKeyList(string actionName)
+        => ActionDeviceList(actionName, device => device is InputDevice.Keyboard or InputDevice.Mouse);
+
+    /// <summary>Gamepad display names of an action joined with " / " (controls screen).</summary>
+    public static string ActionPadList(string actionName)
+        => ActionDeviceList(actionName, device => device == InputDevice.Gamepad);
+
+    private static string ActionDeviceList(string actionName, Func<InputDevice, bool> deviceFilter)
+    {
+        var map = Input.Current?.ActionMap;
+        if(map == null || !map.TryGet(actionName, out var action))
+            return string.Empty;
+
+        var builder = new StringBuilder();
+        foreach(var binding in action.Bindings)
+        {
+            if(!deviceFilter(binding.Device))
+                continue;
+
+            string display = binding.GetDisplayName();
+            if(string.IsNullOrWhiteSpace(display))
+                continue;
+
+            if(builder.Length > 0)
+                builder.Append(" / ");
+            builder.Append(display);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// "[E]"-style prompt prefix derived from the action's ACTIVE bindings,
+    /// falling back to the action name when nothing is bound.
+    /// </summary>
+    public static string PromptPrefix(string actionName, string fallbackLabel)
+    {
+        string display = ActionDisplay(actionName);
+        if(!string.IsNullOrWhiteSpace(display))
+            return "[" + display + "]";
+
+        string label = string.IsNullOrWhiteSpace(fallbackLabel) ? actionName : fallbackLabel;
+        return "[" + label.Trim().ToUpperInvariant() + "]";
+    }
+
+    /// <summary>
+    /// Controls-screen text generated from the ACTIVE bindings of every shell
+    /// action (plan doc 35 §8.4: "controls screen generated from active
+    /// bindings"). Empty string when no action map is loaded.
+    /// </summary>
+    public static string BuildControlsText()
+    {
+        var map = Input.Current?.ActionMap;
+        if(map == null)
+            return string.Empty;
+
+        var lines = new List<string>();
+        AppendControlLine(lines, "Move", "MoveX", "MoveY");
+        AppendControlLine(lines, "Interact", "Interact");
+        AppendControlLine(lines, "Attack", "Attack");
+        AppendControlLine(lines, "Inventory", "Inventory");
+        AppendControlLine(lines, "Crafting", "Crafting");
+        AppendControlLine(lines, "Craft", "Craft");
+        AppendControlLine(lines, "Tech", "Tech");
+        AppendControlLine(lines, "Stats", "Stats");
+        AppendControlLine(lines, "Build", "Build");
+        AppendControlLine(lines, "Place", "Place");
+        AppendControlLine(lines, "View Z down", "ViewZDown");
+        AppendControlLine(lines, "View Z up", "ViewZUp");
+        AppendControlLine(lines, "Cycle recipe", "CycleRecipe");
+        AppendControlLine(lines, "Cycle tech", "CycleTech");
+        AppendControlLine(lines, "Buy tech", "BuyTech");
+        AppendControlLine(lines, "Cycle stat", "CycleStat");
+        AppendControlLine(lines, "Spend stat", "SpendStat");
+        AppendControlLine(lines, "Close / back", "Cancel");
+        AppendControlLine(lines, "Menu / pause", "Menu");
+        return string.Join("\n", lines);
+    }
+
+    private static void AppendControlLine(List<string> lines, string label, params string[] actionNames)
+    {
+        var keys = actionNames.Select(ActionKeyList).Where(k => !string.IsNullOrWhiteSpace(k)).ToList();
+        if(keys.Count == 0)
+            return;
+
+        var pad = actionNames.Select(ActionPadList).FirstOrDefault(p => !string.IsNullOrWhiteSpace(p));
+        var line = $"{label}: {string.Join(" / ", keys)}";
+        if(!string.IsNullOrWhiteSpace(pad))
+            line += $"   Pad: {pad}";
+        lines.Add(line);
+    }
+
+    // ------------------------------------------------------------------
+    // Shell audio application (plan doc 35 §7: adopt the existing mixing)
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Pushes <see cref="SurvivalShellSettings"/> into the EXISTING audio
+    /// facilities: the project mixer's Master bus gain when the project
+    /// authors one, and the MusicWorld ambience / Sfx* one-shot component
+    /// volumes as a multiplier over each voice's AUTHORED volume (captured at
+    /// first apply, so the authored mix is scaled, never destroyed — Survival
+    /// has no authored SFX/Music bus split; every voice routes to Master).
+    /// Config-time frequency (called on settings changes and when the pause
+    /// overlay opens), never per frame.
+    /// </summary>
+    public static void ApplyShellAudioSettings(GameScene? scene)
+    {
+        var mixer = scene?.Systems?.GetSystem<AudioSystem>()?.Mixer;
+        var master = mixer?.FindBus(AudioMixer.MasterBusName);
+        if(master != null)
+            master.Gain = SurvivalShellSettings.MasterVolume;
+
+        if(scene?.Entities == null)
+            return;
+        var runtime = Runtime(scene);
+        var musicVolume = SurvivalShellSettings.MusicVolume;
+        var sfxVolume = SurvivalShellSettings.SfxVolume;
+        foreach(var entity in scene.Entities.GetSerializableEntities())
+        {
+            if(entity == null || entity._isDestroyed)
+                continue;
+
+            var isMusic = string.Equals(entity.Name, "MusicWorld", StringComparison.OrdinalIgnoreCase);
+            var isSfx = !isMusic && entity.Name.StartsWith("Sfx", StringComparison.OrdinalIgnoreCase);
+            if(!isMusic && !isSfx)
+                continue;
+
+            foreach(var component in entity.Components.Values)
+            {
+                if(component is not AudioComponent voice)
+                    continue;
+
+                if(!runtime.BaseVoiceVolumes.TryGetValue(voice, out var authored))
+                {
+                    authored = voice.Volume;
+                    runtime.BaseVoiceVolumes[voice] = authored;
+                }
+
+                voice.Volume = authored * (isMusic ? musicVolume : sfxVolume);
+            }
+        }
+    }
+
     public static GameObject? FindEntity(GameScene? scene, string name)
     {
         if(scene?.Entities == null || string.IsNullOrEmpty(name))
@@ -341,10 +543,53 @@ internal static class SurvivalRuntimeUtil
         }
     }
 
+    /// <summary>
+    /// Destroys a placed building (doc 35 §6.4: buildings are destructible,
+    /// not repairable): each footprint cell is repainted with the terrain row
+    /// recorded at placement time, the cached nav grid and displayed maps are
+    /// invalidated and the entity is removed. Dropped materials are not
+    /// refunded.
+    /// </summary>
+    public static void DestroyBuilding(GameScene? scene, BuildingInstanceComponent? building)
+    {
+        if(scene == null || building == null)
+            return;
+        var owner = building.gameObject;
+        if(owner == null || owner._isDestroyed)
+            return;
+
+        var source = GetWorldSource(scene);
+        if(source != null)
+        {
+            var w = Math.Max(1, building.FootprintW);
+            var h = Math.Max(1, building.FootprintH);
+            for(var dy = 0; dy < h; dy++)
+            {
+                for(var dx = 0; dx < w; dx++)
+                {
+                    var index = dy * w + dx;
+                    var tileName = building.OriginalTileRows != null && index < building.OriginalTileRows.Count
+                        ? building.OriginalTileRows[index]
+                        : string.Empty;
+                    if(string.IsNullOrWhiteSpace(tileName))
+                        continue;
+                    var row = FindRow<TileDataComponent>(scene, "TerrainTiles", tileName);
+                    if(row == null)
+                        continue;
+                    source.SetCell(
+                        building.CellX + dx, building.CellY + dy, building.Z,
+                        WorldGen.VisualSliceFor(tileName), row);
+                }
+            }
+            NotifyWorldCellsChanged(scene, building.Z);
+        }
+
+        owner.Destroy();
+    }
+
     /// <summary>Invalidates every displayed map currently showing logical layer z.</summary>
     public static void NotifyWorldCellsChanged(GameScene? scene, int z)
-    {
-        if(scene?.SceneMaps == null)
+    {        if(scene?.SceneMaps == null)
             return;
         var source = GetWorldSource(scene);
         if(source == null)
@@ -432,13 +677,18 @@ internal static class SurvivalRuntimeUtil
             Math.Clamp(g, 0f, 1f) * 255f,
             Math.Clamp(b, 0f, 1f) * 255f);
 
+    /// <summary>
+    /// doc 35 sec. 3.3: config-time, not per-frame -- records the spacing on
+    /// the label (LabelComponent.FontSpacing); the engine applies it to the
+    /// loaded SpriteFont once at font-load time (UICanvasComponent.LoadSprites).
+    /// Idempotent, never writes the font directly.
+    /// </summary>
     public static void TuneReadableFont(LabelComponent? label, float spacing = 2f)
     {
-        var font = label?.Font;
-        if(font == null)
+        if(label == null)
             return;
-        if(Math.Abs(font.Spacing - spacing) > 0.0001f)
-            font.Spacing = spacing;
+        if(Math.Abs(label.FontSpacing - spacing) > 0.0001f)
+            label.FontSpacing = spacing;
     }
 
     public static void SetLabelText(GameScene? scene, string entityName, string text)

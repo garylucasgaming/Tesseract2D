@@ -217,6 +217,25 @@ public class EditorBackendHostTests : IDisposable
             "spritesheet.previewTexture",
             "spritesheet.save",
             "spritesheet.textures",
+            // Pixel art editor (Phase 1): pixelgrid.v1 documents + PNG export.
+            "pixelart.list",
+            "pixelart.get",
+            "pixelart.create",
+            "pixelart.save",
+            "pixelart.validate",
+            "pixelart.exportPng",
+            // Pixel art Phase 5: agent-facing summary/patch/preview helpers.
+            "pixelart.info",
+            "pixelart.patchCell",
+            "pixelart.patchTile",
+            "pixelart.patchAnimation",
+            "pixelart.patchPalette",
+            "pixelart.renderPreview",
+            "pixelart.validateFile",
+            // Pixel art palette import/export (Lospec-style).
+            "pixelart.importPalette",
+            "pixelart.listPalettes",
+            "pixelart.savePalette",
             "shader.reloadEffects",
             // JuiceFX tool (P2): graph CRUD + in-memory preview compile.
             "juicefx.list",
@@ -230,6 +249,18 @@ public class EditorBackendHostTests : IDisposable
             "shader.params.describe",
             "shader.params.get",
             "shader.params.set",
+            // Particles tool (T2): typed burst list get/set (collections are
+            // not editable through the token-based property.set).
+            "particles.bursts.get",
+            "particles.bursts.set",
+            // Particles tool (T3): preview playback controls + scrub seek
+            // (editor-mode-only runtime flags, never serialized scene state).
+            "particles.playback",
+            "particles.scrub",
+            // Particles tool (T5): starter preset library (bundle-folder JSON,
+            // applied to the selected GameObject; creates the emitter when absent).
+            "particles.preset.list",
+            "particles.applyPreset",
             "hierarchy.refresh",
             "input.action.add",
             "input.action.remove",
@@ -280,6 +311,7 @@ public class EditorBackendHostTests : IDisposable
             "testrunner.status",
             "tools.close",
             "tools.create",
+            "tools.host.set",
             "tools.list",
             "tools.open",
             "tools.reload",

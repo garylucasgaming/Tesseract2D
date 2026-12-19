@@ -119,6 +119,27 @@ public sealed class ProjectSettingsCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task RenderingSetPersistsShowCursorInPlayAndOmitKeepsAuthoredValue()
+    {
+        var setFalse = await Dispatch("project.rendering.set", new { targetWidth = 1280, targetHeight = 720, showCursorInPlay = false });
+        Assert.True(setFalse.Success);
+        Assert.False(setFalse.Output.GetProperty("showCursorInPlay").GetBoolean());
+        Assert.False(ProjectManifestSerializer.Load(_manifestPath).Rendering.ShowCursorInPlay);
+        Assert.False(_session.RequireProjectManifest().Rendering.ShowCursorInPlay);
+
+        // Omitted field: resolution updates, the play cursor setting is untouched.
+        var omit = await Dispatch("project.rendering.set", new { targetWidth = 800, targetHeight = 600 });
+        Assert.True(omit.Success);
+        Assert.False(omit.Output.GetProperty("showCursorInPlay").GetBoolean());
+        var saved = ProjectManifestSerializer.Load(_manifestPath);
+        Assert.Equal(800, saved.Rendering.TargetWidth);
+        Assert.False(saved.Rendering.ShowCursorInPlay);
+
+        var get = await Dispatch("project.rendering.get", new { });
+        Assert.False(get.Output.GetProperty("showCursorInPlay").GetBoolean());
+    }
+
+    [Fact]
     public async Task RenderingSetRejectsInvalidDimensionsWithoutWriting()
     {
         var before = File.ReadAllText(_manifestPath);

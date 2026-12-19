@@ -44,6 +44,7 @@ public class EnemyBrain : GameComponent
     private bool _forcedTargetActive;
     private Vector2 _forcedTarget;
     private int _forcedTargetZ;
+    private bool _playerPathFailed;
     private List<LayeredCell> _path = new();
     private int _pathIndex;
 
@@ -97,6 +98,11 @@ public class EnemyBrain : GameComponent
         var scene = gameObject?.ContextScene;
         if(scene?.Context?.PlayState != true)
             return;
+
+        // Professional shell (plan doc 35 §8): the pause overlay stops raids
+        // and enemy brains through the template-local scene runtime flag.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
+            return;
         EnsureConfigured();
         if(_dead || _row == null || gameObject == null)
             return;
@@ -122,6 +128,7 @@ public class EnemyBrain : GameComponent
         var targetZ = myZ;
         var hasTarget = false;
         var targetIsPlayer = false;
+        var attackRange = _row.AttackRange > 0f ? _row.AttackRange : 22f;
 
         if(_forcedTargetActive)
         {
@@ -129,13 +136,13 @@ public class EnemyBrain : GameComponent
             targetZ = _forcedTargetZ;
             hasTarget = true;
         }
-        else if(playerZ != null && playerZ.Z == myZ)
+        else if(playerZ != null && playerZ.Z == myZ && !_playerPathFailed)
         {
             var distance = Vector2.Distance(logical, playerZ.LogicalPosition);
-            var attackRange = _row.AttackRange > 0f ? _row.AttackRange : 22f;
             if(distance <= attackRange)
             {
                 ClearPath();
+                _playerPathFailed = false;
                 if(_attackTimer <= 0f)
                 {
                     stats?.TakeDamage(_row.Damage);
@@ -156,6 +163,19 @@ public class EnemyBrain : GameComponent
             targetLogical = playerZ.LogicalPosition;
             targetZ = myZ;
             targetIsPlayer = true;
+            hasTarget = true;
+        }
+        else if(NightRaid && TryAttackOrTargetNearestBuilding(scene, myZ, logical, attackRange, out var buildingTarget, out var attacked))
+        {
+            // doc 35 §6.4 raid rule: with the player unreachable on this
+            // layer (on another layer, or pathing to them failed), a night
+            // raider attacks the nearest placed building on its layer instead
+            // of idling at a slope entrance. Natural fauna never attacks
+            // buildings.
+            if(attacked)
+                return;
+            targetLogical = buildingTarget;
+            targetZ = myZ;
             hasTarget = true;
         }
         else if(NightRaid)
@@ -212,8 +232,12 @@ public class EnemyBrain : GameComponent
             {
                 ClearPath();
                 _repathTimer = 0.5f;
+                if(targetIsPlayer)
+                    _playerPathFailed = true;
                 return;
             }
+            if(targetIsPlayer)
+                _playerPathFailed = false;
             _path = path;
             CurrentPath = new List<LayeredCell>(path);
             _pathIndex = 0;
@@ -223,6 +247,81 @@ public class EnemyBrain : GameComponent
         StepMovement(scene, source, zLevel, deltaTime);
         if(targetIsPlayer && Vector2.Distance(zLevel.LogicalPosition, targetLogical) <= 20f)
             ClearPath();
+    }
+
+    /// <summary>
+    /// doc 35 §6.4 raid rule for <c>NightRaid</c> brains: finds the nearest
+    /// placed building on layer <paramref name="z"/>. Within attack range it
+    /// lands one hit on the shared attack cooldown (same damage as against
+    /// the player) and reports <paramref name="attacked"/>; the building is
+    /// destroyed at 0 HP and its footprint reverts to the original terrain.
+    /// Beyond attack range but within aggro radius the raider pursues the
+    /// building (<paramref name="target"/> = building center). Returns false
+    /// when no building is in play.
+    /// </summary>
+    private bool TryAttackOrTargetNearestBuilding(
+        GameScene scene,
+        int z,
+        Vector2 logical,
+        float attackRange,
+        out Vector2 target,
+        out bool attacked)
+    {
+        target = logical;
+        attacked = false;
+        if(gameObject == null)
+            return false;
+
+        BuildingInstanceComponent? best = null;
+        var bestDistance = float.MaxValue;
+        foreach(var entity in scene.Entities.GetSerializableEntities())
+        {
+            if(entity == null || entity._isDestroyed)
+                continue;
+            var building = entity.GetComponent<BuildingInstanceComponent>();
+            if(building == null || building.Z != z)
+                continue;
+            var distance = Vector2.DistanceSquared(logical, SurvivalRuntimeUtil.GetEntityLogicalPosition(entity));
+            if(distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = building;
+            }
+        }
+        if(best == null)
+            return false;
+
+        var distanceToBuilding = MathF.Sqrt(bestDistance);
+        if(distanceToBuilding <= attackRange)
+        {
+            attacked = true;
+            AttackBuilding(best);
+            return true;
+        }
+
+        var aggroRadius = _row != null && _row.AggroRadius > 0f ? _row.AggroRadius : 180f;
+        if(distanceToBuilding > aggroRadius)
+            return false;
+
+        target = SurvivalRuntimeUtil.GetEntityLogicalPosition(best.gameObject);
+        return true;
+    }
+
+    private void AttackBuilding(BuildingInstanceComponent building)
+    {
+        var scene = gameObject?.ContextScene;
+        if(scene == null || _row == null)
+            return;
+        if(_attackTimer > 0f)
+            return;
+        _attackTimer = MathF.Max(0.1f, _row.AttackCooldown);
+        building.CurrentHp = MathF.Max(0f, building.CurrentHp - _row.Damage);
+        LastMessage = building.CurrentHp > 0f
+            ? $"Damaged {building.RowName} ({building.CurrentHp:0}/{building.MaxHp:0})"
+            : $"Destroyed {building.RowName}";
+        SurvivalRuntimeUtil.FindEntity(scene, "SfxCombat")?.GetComponent<AudioComponent>()?.Play();
+        if(building.CurrentHp <= 0f)
+            SurvivalRuntimeUtil.DestroyBuilding(scene, building);
     }
 
     private void StepMovement(

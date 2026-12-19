@@ -70,3 +70,17 @@ Actions:
   Deadzone: 0.2
   Invert: false
   Sensitivity: 1
+- Name: Menu
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Escape
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Back
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1

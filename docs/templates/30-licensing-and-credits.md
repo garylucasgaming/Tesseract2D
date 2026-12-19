@@ -26,9 +26,9 @@ Add every `PackageReference` that ends up in a shipped template's binaries â€
 
 | Pack | Author | License | Source | Used in |
 |---|---|---|---|---|
-| kenney_pixel-platformer | Kenney | CC0 | kenney.nl | 25 Platformer |
-| kenney_pixel-ui-pack | Kenney | CC0 | kenney.nl | 25, 28, 32 RTS, 33 Survival |
-| kenney_input-prompts-pixel-1-bit | Kenney | CC0 | kenney.nl | 25, 32 RTS |
+| kenney_pixel-platformer | Kenney | CC0 | kenney.nl | ~~25 Platformer~~ (removed 2026-12-17 — Plan 34 migration replaced the art; see SunnyLand/GothicVania rows below) |
+| kenney_pixel-ui-pack | Kenney | CC0 | kenney.nl | 28, 32 RTS, 33 Survival (~~25~~ removed 2026-12-17) |
+| kenney_input-prompts-pixel-1-bit | Kenney | CC0 | kenney.nl | 32 RTS (~~25~~ removed 2026-12-17) |
 | kenney_kenney-fonts | Kenney | CC0 | kenney.nl | all |
 | kenney_tiny-town | Kenney | CC0 | kenney.nl | 26 RPG, 32 RTS, 33 Survival |
 | kenney_tiny-dungeon | Kenney | CC0 | kenney.nl | 26 RPG, 29 Doom-like, 33 Survival |
@@ -37,13 +37,13 @@ Add every `PackageReference` that ends up in a shipped template's binaries â€
 | kenney_sketch-town | Kenney | CC0 | kenney.nl | 27 Iso Tactical |
 | IsoTactics generated art (tiles, unit sprites, portraits, UI, FX, shader sources) | Tesseract2D template | CC0 | template-authored (original artwork; prop crops derived from Kenney Sketch Town) | 27 Iso Tactical |
 | 400 Sounds Pack | Chequered Ink | CC0 â€” **verify at import** | local `D:\GameDevelopment\MyAssets\free assets\audio\` | all |
-| Free Music Pack (1-50) | Clement Panchout | CC0 â€” **verify at import** | local `D:\GameDevelopment\MyAssets\free assets\audio\` | all |
+| ~~Free Music Pack (1-50)~~ | Clement Panchout | **NOT CC0** — CC BY 4.0; excluded, must not ship | local `D:\GameDevelopment\MyAssets\free assets\audio\` | none (removed from Survival 2026-12-17) |
 | TopDownRpg hero animation strip | Tesseract2D template | CC0 | template-authored (derived from Kenney Tiny Dungeon cell 88) | 26 RPG |
 | TopDownRpg combat FX strip (`combat_fx.png`) | Tesseract2D template | CC0 | template-authored (original artwork) | 26 RPG |
 | TopDownRpg UI panel (`ui_panel.png`) | Tesseract2D template | CC0 | template-authored (original artwork) | 26 RPG |
 | TopDownRpg synthesized audio (`sfx_*.wav`) | Tesseract2D template | CC0 | template-authored (synthesized) | 26 RPG |
 | IsoTactics synthesized audio (`music_loop.wav`, `sfx_*.wav`) | Tesseract2D template | CC0 | template-authored (synthesized) | 27 Iso Tactical |
-| Doomlike wall atlas and billboard sheet (`doom_walls.png`, `doom_sprites.png`, `doom_sprites.sprsheet`) | Tesseract2D template | CC0 | template-authored (derived from Kenney Tiny Dungeon CC0 tiles; fireball/player_shot slices original) | 29 Doom-like |
+| Doomlike wall atlas and billboard sheet (`doom_walls.png`, `doom_sprites.png`, `doom_sprites.sprsheet`) | Kaylousberg (KayKit) + Tesseract2D template | CC0 | KayKit Dungeon 1.1 / Skeletons 1.1 / Character Animations 1.1 CC0 packs, offline BakeKit face-on bake (plan 34 §3.3; atlas cells 0-2 of the sprite sheet and all wall cells; per-sprite mapping in `Templates/Doomlike/Licenses/kaykit-baked-assets_license.md`); atlas assembly, `.sprsheet` metadata, fireball/player_shot slices, and the remaining medkit/ammo/exit_switch billboard slices template-authored / Kenney Tiny Dungeon CC0 | 29 Doom-like |
 | Doomlike UI panel, accent, crosshair, and blaster overlay (`ui_panel.png`, `ui_accent.png`, `crosshair.png`, `weapon_blaster.png`) | Tesseract2D template | CC0 | template-authored (original artwork) | 29 Doom-like |
 | Doomlike synthesized audio (`sfx_*.wav`, `music_engine_loop.wav`) | Tesseract2D template | CC0 | template-authored (synthesized) | 29 Doom-like |
 | CardRoguelite actors/card-art strips (`actors.png`, `cards_art.png`) | Tesseract2D template | CC0 | template-authored (derived from Kenney Micro Roguelike tiles) | 28 Card |
@@ -52,11 +52,17 @@ Add every `PackageReference` that ends up in a shipped template's binaries â€
 | Survival derived atlas sheets (`terrain_tiles.png`, `units.png`, `nodes.png`, `icons.png` and `.sprsheet` metadata) | Tesseract2D template | CC0 | template-authored (derived from Kenney Tiny Town / Tiny Dungeon / Micro Roguelike tiles; enemy cells scaled 2x; recolored variants) | 33 Survival |
 | Survival UI cursor (`ui_cursor.png`) | Tesseract2D template | CC0 | template-authored (original artwork) | 33 Survival |
 | Survival modern HUD panel textures (`ui_hud_*.png`) | Tesseract2D template | CC0 | template-authored (original artwork) | 33 Survival |
-| Survival audio imports (`sfx_*.wav`, `music_world.wav`) | Chequered Ink / Clement Panchout | CC0 | copied from local `400 Sounds Pack` / `Free Music Pack (1-50)` (no bundled license file; provenance in `Templates/Survival/Licenses/audio-packs_CC0.txt`) | 33 Survival |
+| Survival audio imports (`sfx_*.wav`, `music_world.wav`) | Chequered Ink (SFX) / Cleyton Kauffman "Exploration Theme" (music) | CC0 (verified against official publisher pages 2026-12-17) | SFX from `400 Sounds Pack` (evidence: chequered.ink/400-sounds-pack); music replaced 2026-12-17 — old Panchout track was CC BY 4.0, mislabeled CC0, no longer ships; provenance + hashes in `Templates/Survival/Licenses/audio-packs_CC0.txt` | 33 Survival |
 | Rts derived assets (`rts_tiles.png`, `units.png`, `buildings.png`, `minimap_bg.png`, `water_overlay.png`, UI/minimap helper textures, `.sprsheet`s, `.fx` effects) | Tesseract2D template | CC0 | template-authored / derived from Kenney Tiny Town + Micro Roguelike CC0 tiles | 32 RTS |
 | Rts synthesized audio (`sfx_*.wav`, `music_loop.wav`) | Tesseract2D template | CC0 | template-authored (synthesized; third-party audio packs not imported because local copies carry no license file) | 32 RTS |
+| SunnyLand Forest (ansimuz) | Ansimuz | CC0 v1.0 Universal (itch "Asset license" field; embedded `public-license.pdf` = CC0; verified at import 2026-12-17) | https://ansimuz.itch.io/sunnyland-forest | 25 Platformer — levels 1–2 art family |
+| GothicVania Cemetery (ansimuz) | Ansimuz | CC0 v1.0 Universal (itch "Asset license" field; embedded `public-license.pdf` = CC0; verified at import 2026-12-17). ⚠ A ~6-year-old dev comment on the page said "USe in commercial projects, don't redistribute or sell the assets"; the current formal declarations (itch metadata field + the CC0 `public-license.pdf` shipped inside the current archive) supersede it. Shipping inside templates is redistribution, so both statements are recorded here and in `Templates/Platformer/Licenses/plan34-migration_PROVENANCE.md` §2. | https://ansimuz.itch.io/gothicvania-cemetery | 25 Platformer — dark third-level art family |
+| Platformer derived sheets (repainted `tilemap_packed.png`, `characters_packed.png`, `player.png`, `gothicplayer.png`, `gothic_enemies.png`, `platform_2..5.png`, `water_shimmer.png`, `ui_panel*.png` + `.sprsheet`/`.animtree` metadata) | Tesseract2D template | CC0 | template-authored derivations from the SunnyLand Forest + GothicVania Cemetery CC0 sources above (16→18 px tile resample, 24 px actor cells, full mapping in `Templates/Platformer/Licenses/plan34-migration_PROVENANCE.md` §3) | 25 Platformer |
+| Platformer prop copies (`sunny_tree.png`, `sunny_rock.png`, `sunny_mushroom_*.png`, `sunny_plant.png`, `gothic_statue.png`, `gothic_tree2.png`, `gothic_bush_large.png`, `gothic_stone1.png`) | Ansimuz | CC0 (same packs as above) | as above | 25 Platformer |
 
 Local library root: `D:\GameDevelopment\MyAssets\free assets\` (kenney\, audio\). Keep imported copies inside each template's `Content/Assets/` â€” templates must be self-contained.
+
+Plan-34 asset provenance (per-pack source URLs, CC0 statements, retrieval dates, archive SHA-256 hashes, and per-template role mapping): [34-asset-provenance.md](34-asset-provenance.md). Per-template derivation and file-mapping records live in each template's `Licenses/` directory.
 
 ## 4. Where credits ship
 

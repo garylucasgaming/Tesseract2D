@@ -16,9 +16,11 @@ namespace Engine.Core.ECS.Systems
 {
     /// <summary>
     /// Doom-like column caster (doc 29 §3): while the simulation plays and a
-    /// scene carries an enabled <see cref="RaycastViewComponent"/> (on a
-    /// camera entity), this system renders the scene's square <see cref="Map"/>
-    /// as first-person wall strips instead of the flat 2D tile pass.
+    /// scene carries an enabled raycast view — an integrated
+    /// <see cref="RaycastCameraComponent"/> or a legacy
+    /// <see cref="RaycastViewComponent"/> — this system renders the scene's
+    /// square <see cref="Map"/> as first-person wall strips instead of the
+    /// flat 2D tile pass.
     /// <para>
     /// Frame takeover is opt-in and conditional: <see cref="IsFrameOverrideActive"/>
     /// (checked by <c>GameScene.Render</c> and <c>SystemsManager.Render</c>)
@@ -63,6 +65,13 @@ namespace Engine.Core.ECS.Systems
         private readonly List<Billboard> _billboards = new();
         private readonly Dictionary<string, Texture2D> _textureCache = new();
         private readonly Dictionary<string, (DateTime Stamp, TileRuleset? Ruleset)> _rulesetCache = new();
+
+        // Cached per-light 1D angular shadow maps (per-bin unoccluded depth
+        // over the wall grid). Reused whenever a light's grid-relevant
+        // snapshot (map, position, radius, tile size) is unchanged — static
+        // and dynamic lights alike; a moving light simply misses the cache
+        // and rebuilds, so the ILight2D.Static flag stays inert here.
+        private readonly Dictionary<GameComponent, CachedShadowMap> _shadowCache = new();
 
         public RaycastRenderSystem()
         {
@@ -109,21 +118,30 @@ namespace Engine.Core.ECS.Systems
         }
 
         /// <summary>
-        /// First enabled <see cref="RaycastViewComponent"/> in the scene's
-        /// insertion-ordered camera-entity bucket (deterministic, mirrors
-        /// CameraSystem's "first camera wins" selection).
+        /// First enabled raycast view in the scene's insertion-ordered
+        /// component buckets (deterministic, mirrors CameraSystem's "first
+        /// camera wins" selection): an integrated
+        /// <see cref="RaycastCameraComponent"/> wins over a legacy
+        /// <see cref="RaycastViewComponent"/>.
         /// </summary>
-        public RaycastViewComponent? FindActiveView(GameScene scene)
+        public IRaycastView? FindActiveView(GameScene scene)
         {
             if (scene.Entities == null)
                 return null;
 
-            foreach (var entity in scene.Entities.GetEntitiesWithComponent(typeof(RaycastViewComponent)))
+            return (IRaycastView?)FindEnabledView<RaycastCameraComponent>(scene)
+                   ?? FindEnabledView<RaycastViewComponent>(scene);
+        }
+
+        private static T? FindEnabledView<T>(GameScene scene)
+            where T : GameComponent, IRaycastView
+        {
+            foreach (var entity in scene.Entities!.GetEntitiesWithComponent(typeof(T)))
             {
                 if (!entity.isActive)
                     continue;
 
-                var view = entity.GetComponent<RaycastViewComponent>();
+                var view = entity.GetComponent<T>();
                 if (view is null || !view.isEnabled)
                     continue;
 
@@ -167,9 +185,11 @@ namespace Engine.Core.ECS.Systems
             if (scene?.Context.PlayState != true)
                 return;
 
-            var view = FindActiveView(scene);
-            if (view == null)
+            var viewComponent = FindActiveView(scene);
+            if (viewComponent == null)
                 return;
+
+            IRaycastView view = viewComponent;
 
             var map = ResolveRaycastMap(scene);
             if (map == null)
@@ -184,7 +204,7 @@ namespace Engine.Core.ECS.Systems
             int vpW = Math.Max(1, viewport.Width);
             int vpH = Math.Max(1, viewport.Height);
 
-            var eye = ResolveEye(scene, view);
+            var eye = ResolveEye(scene, (GameComponent)viewComponent);
             int tileSize = map.TileSize > 0 ? map.TileSize : 32;
 
             // Camera basis: dir from the yaw, plane = perpendicular scaled by
@@ -221,6 +241,13 @@ namespace Engine.Core.ECS.Systems
             // top in call order.
             CastColumns(map.Width, map.Height, map.IsCellColliderSolid, fx, fy, dirX, dirY, planeX, planeY, columns, tileSize, view.ViewDistance, viewDistCells, _depthColumns, _columnHits);
 
+            // Per-column raycast lighting: scene lights shade the wall strips
+            // in world space (occluded by the wall grid itself). Null when the
+            // view opts out or the scene has no lights — the strips then keep
+            // the plain distance-shading look, bit-identical to the pre-
+            // lighting pass.
+            var lighting = view.EnableLighting ? BuildLighting(scene, map, tileSize) : null;
+
             for (int col = 0; col < columns; col++)
             {
                 var hit = _columnHits[col];
@@ -250,11 +277,24 @@ namespace Engine.Core.ECS.Systems
                 float lineHeight = focal / perp;
                 float top = centerY - lineHeight * 0.5f;
 
+                var stripTint = WallShade(view, distPx, hit.Side);
+                if (lighting != null)
+                {
+                    // World-space hit point for the lighting sample: the
+                    // unnormalized per-column ray direction is dir + plane·cameraX,
+                    // and the camera-axis distance in px is distPx (perp × tileSize),
+                    // so hit = eye + rayDir·distPx.
+                    float cameraX = (col + 0.5f) / columns * 2f - 1f;
+                    var hitPx = new Vector2(eye.X + (dirX + planeX * cameraX) * distPx, eye.Y + (dirY + planeY * cameraX) * distPx);
+                    var lit = stripTint.ToVector3() * lighting.Sample(hitPx);
+                    stripTint = new Color(new Vector4(lit, 1f));
+                }
+
                 spriteBatch.Draw(
                     tileset,
                     new Vector2(col * stripW, top),
                     slice,
-                    WallShade(view, distPx, hit.Side),
+                    stripTint,
                     0f,
                     Vector2.Zero,
                     new Vector2(stripW, lineHeight / cellRect.Height),
@@ -262,7 +302,7 @@ namespace Engine.Core.ECS.Systems
                     0f);
             }
 
-            DrawBillboards(scene, spriteBatch, eye, dirX, dirY, planeX, planeY, focal, vpW, vpH, view, columns, stripW, centerY);
+            DrawBillboards(scene, spriteBatch, eye, dirX, dirY, planeX, planeY, focal, vpW, vpH, view, columns, stripW, centerY, lighting);
         }
 
         /// <summary>
@@ -272,9 +312,9 @@ namespace Engine.Core.ECS.Systems
         /// camera still resolves deterministically) — then the
         /// CameraSystem-driven <c>ActiveCamera</c>, then the bare transform.
         /// </summary>
-        internal static Vector2 ResolveEye(GameScene scene, RaycastViewComponent view)
+        internal static Vector2 ResolveEye(GameScene scene, GameComponent viewComponent)
         {
-            var owner = view.gameObject;
+            var owner = viewComponent.gameObject;
             var ownCamera = owner?.GetComponent<GameCameraComponent>();
             if (ownCamera != null)
             {
@@ -290,7 +330,7 @@ namespace Engine.Core.ECS.Systems
         }
 
         /// <summary>Linear distance shading to black at <see cref="RaycastViewComponent.ViewDistance"/>; side-facing (N/S) walls darken further for the classic depth read.</summary>
-        private static Color WallShade(RaycastViewComponent view, float distPx, int side)
+        private static Color WallShade(IRaycastView view, float distPx, int side)
         {
             float t = view.ViewDistance > 0f ? Math.Clamp(distPx / view.ViewDistance, 0f, 1f) : 0f;
             float shade = (1f - view.DistanceShading * t) * (side == 1 ? 0.75f : 1f);
@@ -314,12 +354,19 @@ namespace Engine.Core.ECS.Systems
             return Math.Clamp(texX, 0, faceTexelWidth - 1);
         }
 
-        /// <summary>Sprite tint scaled by the same distance shading (no side darkening — sprites have no wall orientation).</summary>
-        private static Color BillboardShade(RaycastViewComponent view, Vector3 tint, float distPx)
+        /// <summary>Sprite tint scaled by the same distance shading (no side darkening — sprites have no wall orientation), then by the raycast lighting sample at the sprite's world position.</summary>
+        internal static Color BillboardShade(IRaycastView view, Vector3 tint, float distPx, RaycastLighting? lighting, Vector2 worldPos)
         {
             float t = view.ViewDistance > 0f ? Math.Clamp(distPx / view.ViewDistance, 0f, 1f) : 0f;
             float shade = 1f - view.DistanceShading * t;
-            return new Color(tint.X * shade, tint.Y * shade, tint.Z * shade, 1f);
+            // SpriteComponent.Colour arrives in the 0–255 byte contract. The
+            // float Color ctor expects 0–1 and clamps before ×255, so any
+            // byte-scale product ≥ 1 saturates to white. Normalize the tint
+            // first, then shade and light in normalized space (alpha stays
+            // full, as before).
+            var rgb = tint / 255f;
+            var mult = lighting?.Sample(worldPos) ?? Vector3.One;
+            return new Color(new Vector4(rgb * shade * mult, 1f));
         }
 
         private void EnsureDepthCapacity(int columns)
@@ -366,6 +413,7 @@ namespace Engine.Core.ECS.Systems
             public Texture2D Texture = null!;
             public Rectangle? Source;
             public Vector3 Tint;
+            public Vector2 WorldPos;
             public float DepthPx;
             public float ScreenX;
             public float ScreenW;
@@ -393,10 +441,11 @@ namespace Engine.Core.ECS.Systems
             float focal,
             float vpW,
             float vpH,
-            RaycastViewComponent view,
+            IRaycastView view,
             int columns,
             float stripW,
-            float centerY)
+            float centerY,
+            RaycastLighting? lighting)
         {
             var spriteSystem = scene.Systems?.spriteRenderSystem;
             if (spriteSystem == null)
@@ -449,6 +498,7 @@ namespace Engine.Core.ECS.Systems
                 slot.Texture = texture;
                 slot.Source = sprite.OverrideSourceRectangle ?? sprite.SourceRectangle;
                 slot.Tint = sprite.Colour;
+                slot.WorldPos = transform.WorldPosition;
                 slot.DepthPx = transformY;
                 slot.ScreenX = vpW * 0.5f * (1f + transformX / transformY);
                 slot.ScreenW = focal * worldW / transformY;
@@ -480,7 +530,7 @@ namespace Engine.Core.ECS.Systems
                 if (colEnd < colStart)
                     continue;
 
-                var color = BillboardShade(view, billboard.Tint, billboard.DepthPx);
+                var color = BillboardShade(view, billboard.Tint, billboard.DepthPx, lighting, billboard.WorldPos);
 
                 for (int col = colStart; col <= colEnd; col++)
                 {
@@ -505,6 +555,284 @@ namespace Engine.Core.ECS.Systems
                         0f);
                 }
             }
+        }
+
+        // ------------------------------------------------------------------
+        // Per-column raycast lighting: scene lights evaluated in world space
+        // at each wall hit / billboard position. All occlusion comes from the
+        // wall grid itself (no LightOccluder2D entities needed); a light's
+        // visibility is a 1D radial shadow map — per-bin unoccluded depth
+        // marched from the light — looked up O(1) per sample.
+        // ------------------------------------------------------------------
+
+        /// <summary>Bins per angular shadow map (≈2.8° resolution).</summary>
+        internal const int ShadowBinCount = 128;
+
+        internal sealed class LightSource
+        {
+            public Vector2 Position;
+            public Vector3 Color;
+            public float Intensity;
+            public float Radius;
+            public float FalloffPower;
+            public LightBlendMode BlendMode;
+            public bool IsSpot;
+            public float ConeHalfRadians;
+            public float ConeFalloff;
+            public Vector2 ConeDir;
+            public float[]? Bins;   // per-bin unoccluded depth, cell units
+            public float BinStep;
+        }
+
+        internal sealed class CachedShadowMap
+        {
+            public Map Map = null!;
+            public int TileSize;
+            public Vector2 Position;
+            public float Radius;
+            public float[] Bins = null!;
+        }
+
+        /// <summary>
+        /// The frame's lighting state: the ambient floor (additive/multiplicative)
+        /// plus the projected lights. <see cref="Sample"/> folds a world-space
+        /// point's contributions into one RGB multiplier for the strip/sprite tint.
+        /// </summary>
+        internal sealed class RaycastLighting
+        {
+            public Vector3 AmbientFloor;
+            public Vector3 AmbientMult = Vector3.One;
+            public readonly List<LightSource> Lights = new();
+            public int TileSize;
+
+            public Vector3 Sample(Vector2 point)
+            {
+                // Additive accumulation clamps at white before the
+                // multiplicative region tints apply (the flat pipeline's
+                // lightmap is 8-bit between passes, so clamp-then-multiply).
+                var additive = AmbientFloor;
+                var multiplicative = AmbientMult;
+
+                for (int i = 0; i < Lights.Count; i++)
+                {
+                    var light = Lights[i];
+                    float dx = point.X - light.Position.X;
+                    float dy = point.Y - light.Position.Y;
+                    float d = MathF.Sqrt(dx * dx + dy * dy);
+                    if (d >= light.Radius)
+                        continue;
+
+                    float atten = Attenuation(d, light.Radius, light.FalloffPower) * light.Intensity;
+                    if (light.IsSpot)
+                        atten *= ConeFactor(light.Position, light.ConeDir, light.ConeHalfRadians, light.ConeFalloff, point);
+                    if (atten <= 0f)
+                        continue;
+
+                    if (light.Bins != null && !IsPointLit(light.Bins, light.BinStep, light.Position, point, TileSize))
+                        continue;
+
+                    var contribution = light.Color * atten;
+                    if (light.BlendMode == LightBlendMode.Additive)
+                        additive += contribution;
+                    else
+                        multiplicative *= Vector3.Clamp(contribution, Vector3.Zero, Vector3.One);
+                }
+
+                return Vector3.Clamp(additive, Vector3.Zero, Vector3.One) * multiplicative;
+            }
+        }
+
+        internal RaycastLighting BuildLighting(GameScene scene, Map map, int tileSize)
+        {
+            var lighting = new RaycastLighting { TileSize = tileSize };
+            var entities = scene.Entities;
+            if (entities == null)
+                return lighting;
+
+            // Ambient: scene-wide fill, no occlusion (mirrors the flat pipeline).
+            foreach (var entity in entities.GetEntitiesWithComponent(typeof(AmbientLight2D)))
+            {
+                if (!entity.isActive)
+                    continue;
+
+                var light = entity.GetComponent<AmbientLight2D>();
+                if (light is null || !light.isEnabled)
+                    continue;
+
+                var fill = Vector3.Clamp(light.Color * light.Intensity, Vector3.Zero, Vector3.One);
+                if (light.BlendMode == LightBlendMode.Additive)
+                    lighting.AmbientFloor += fill;
+                else
+                    lighting.AmbientMult *= fill;
+            }
+
+            var seen = new HashSet<GameComponent>();
+            GatherProjectedLights<PointLight2D>(lighting, scene, map, tileSize, seen, static _ => (false, 0f, 0f));
+            GatherProjectedLights<SpotLight2D>(lighting, scene, map, tileSize, seen, static l => (true, l.ConeAngle * MathF.PI / 360f, l.ConeFalloff));
+
+            // Drop cached shadow maps for lights that no longer exist.
+            if (_shadowCache.Count > 0)
+            {
+                List<GameComponent>? stale = null;
+                foreach (var key in _shadowCache.Keys)
+                {
+                    if (!seen.Contains(key))
+                        (stale ??= new List<GameComponent>()).Add(key);
+                }
+
+                if (stale != null)
+                {
+                    foreach (var key in stale)
+                        _shadowCache.Remove(key);
+                }
+            }
+
+            return lighting;
+        }
+
+        private void GatherProjectedLights<T>(
+            RaycastLighting lighting,
+            GameScene scene,
+            Map map,
+            int tileSize,
+            HashSet<GameComponent> seen,
+            Func<T, (bool IsSpot, float ConeHalfRadians, float ConeFalloff)> coneOf)
+            where T : GameComponent, ILight2D
+        {
+            foreach (var entity in scene.Entities!.GetEntitiesWithComponent(typeof(T)))
+            {
+                if (!entity.isActive)
+                    continue;
+
+                var light = entity.GetComponent<T>();
+                if (light is null || !light.isEnabled)
+                    continue;
+
+                var transform = entity.GetComponent<TransformComponent>();
+                if (transform is null)
+                    continue;
+
+                var position = transform.WorldPosition;
+                float radius = MathF.Max(1f, light.Radius);
+                var (isSpot, coneHalf, coneFalloff) = coneOf(light);
+
+                var source = new LightSource
+                {
+                    Position = position,
+                    Color = light.Color,
+                    Intensity = light.Intensity,
+                    Radius = radius,
+                    FalloffPower = MathF.Max(0.05f, light.FalloffPower),
+                    BlendMode = light.BlendMode,
+                    IsSpot = isSpot,
+                    ConeHalfRadians = coneHalf,
+                    ConeFalloff = MathF.Max(0.05f, coneFalloff),
+                    ConeDir = new Vector2(MathF.Cos(transform.Rotation), MathF.Sin(transform.Rotation)),
+                };
+
+                if (light.CastShadows)
+                    source.Bins = AcquireShadowBins(light, map, position, radius, tileSize);
+
+                if (source.Bins != null)
+                    source.BinStep = MathF.PI * 2f / source.Bins.Length;
+
+                lighting.Lights.Add(source);
+                seen.Add(light);
+            }
+        }
+
+        internal float[] AcquireShadowBins(GameComponent light, Map map, Vector2 position, float radius, int tileSize)
+        {
+            if (_shadowCache.TryGetValue(light, out var cached)
+                && cached.Map == map
+                && cached.TileSize == tileSize
+                && Vector2.DistanceSquared(cached.Position, position) < 0.01f
+                && MathF.Abs(cached.Radius - radius) < 0.01f)
+                return cached.Bins;
+
+            // Build: 1D radial shadow map — per-bin DDA march from the light
+            // through the wall grid, recording the unoccluded depth in cell
+            // units. The light's own cell never occludes (a torch may sit
+            // flush against a wall face).
+            float lightFx = (position.X - map.Origin.X) / tileSize;
+            float lightFy = (position.Y - map.Origin.Y) / tileSize;
+            int lightCellX = (int)MathF.Floor(lightFx);
+            int lightCellY = (int)MathF.Floor(lightFy);
+            float radiusCells = radius / tileSize;
+            float binStep = MathF.PI * 2f / ShadowBinCount;
+
+            bool IgnoreOwnCell(int x, int y) => x == lightCellX && y == lightCellY ? false : map.IsCellColliderSolid(x, y);
+
+            var bins = new float[ShadowBinCount];
+            for (int i = 0; i < ShadowBinCount; i++)
+            {
+                float angle = (i + 0.5f) * binStep;
+                var hit = CastRay(map.Width, map.Height, IgnoreOwnCell, lightFx, lightFy, MathF.Cos(angle), MathF.Sin(angle), radiusCells);
+                bins[i] = hit.Hit ? hit.PerpCells : radiusCells;
+            }
+
+            _shadowCache[light] = new CachedShadowMap
+            {
+                Map = map,
+                TileSize = tileSize,
+                Position = position,
+                Radius = radius,
+                Bins = bins,
+            };
+            return bins;
+        }
+
+        /// <summary>Radial falloff curve shared with the flat pipeline's gradient shapes (1 = linear, 2 = smooth quadratic).</summary>
+        internal static float Attenuation(float distPx, float radiusPx, float falloffPower)
+        {
+            float t = 1f - Math.Clamp(distPx / radiusPx, 0f, 1f);
+            return MathF.Pow(t, falloffPower);
+        }
+
+        /// <summary>Spot cone shape: 1 on the axis, 0 past the half-angle edge, ConeFalloff-sharp in between. A ≥360° cone lights everywhere.</summary>
+        internal static float ConeFactor(Vector2 lightPos, Vector2 lightDir, float coneHalfRadians, float coneFalloff, Vector2 point)
+        {
+            if (coneHalfRadians >= MathF.PI)
+                return 1f;
+
+            float dx = point.X - lightPos.X;
+            float dy = point.Y - lightPos.Y;
+            float len = MathF.Sqrt(dx * dx + dy * dy);
+            if (len < 1e-6f)
+                return 1f; // at the light's origin the axis applies
+
+            float dot = (dx / len) * lightDir.X + (dy / len) * lightDir.Y;
+            float angle = MathF.Acos(Math.Clamp(dot, -1f, 1f));
+            if (angle >= coneHalfRadians)
+                return 0f;
+
+            return MathF.Pow(1f - angle / coneHalfRadians, coneFalloff);
+        }
+
+        /// <summary>
+        /// Occlusion lookup against a light's angular shadow map: the sample
+        /// direction picks a bin, and the point is lit when it is no farther
+        /// than that bin's unoccluded depth. The bin ray quantizes depth, so
+        /// the test allows a margin proportional to the bin width — this errs
+        /// toward lit (light spilling around convex corners) rather than
+        /// self-shadowing walls the light legitimately reaches.
+        /// </summary>
+        internal static bool IsPointLit(float[] bins, float binStep, Vector2 lightPos, Vector2 point, int tileSize)
+        {
+            float dx = point.X - lightPos.X;
+            float dy = point.Y - lightPos.Y;
+            float d = MathF.Sqrt(dx * dx + dy * dy);
+            if (d < 1e-6f)
+                return true;
+
+            float angle = MathF.Atan2(dy, dx);
+            if (angle < 0f)
+                angle += MathF.PI * 2f;
+            int bin = (int)(angle / binStep) % bins.Length;
+
+            float binDist = bins[bin] * tileSize;
+            float margin = MathF.Max(2f, d * binStep);
+            return d <= binDist + margin;
         }
 
         // ------------------------------------------------------------------

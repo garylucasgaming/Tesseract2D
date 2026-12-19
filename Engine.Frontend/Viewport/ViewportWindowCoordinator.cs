@@ -5,24 +5,33 @@ namespace Engine.Frontend.Viewport;
 
 /// <summary>
 /// Hands viewport visibility requests from the shell thread to the MonoGame
-/// thread. Win32 owner/show/hide calls are made on the viewport thread so they
-/// never block Photino's native message loop. Placement and back-buffer size
-/// are applied by <see cref="FrontendGame"/> from the returned placement.
+/// thread. The viewport is a child window of the shell, so Win32 moves and clips
+/// it with the editor; show/hide calls are still made on the viewport thread so
+/// they never block Photino's native message loop.
 /// </summary>
 public sealed class ViewportWindowCoordinator
 {
     private readonly ViewportRenderState _state;
     private readonly object _gate = new();
     private ViewportPlacement? _latestPlacement;
-    private bool _attached;
     private bool _hidden;
     private bool _occluded;
+    private bool _composited;
     private bool _dirty = true;
 
-    public ViewportWindowCoordinator(ViewportRenderState state)
+    public ViewportWindowCoordinator(
+        ViewportRenderState state,
+        ViewportFrameHub? frameHub = null,
+        ViewportInputForwarder? inputForwarder = null)
     {
         _state = state;
+        FrameHub = frameHub;
+        InputForwarder = inputForwarder;
     }
+
+    public ViewportFrameHub? FrameHub { get; }
+
+    public ViewportInputForwarder? InputForwarder { get; }
 
     public void SetShellHandle(IntPtr handle)
     {
@@ -70,6 +79,39 @@ public sealed class ViewportWindowCoordinator
         MarkDirty();
     }
 
+    /// <summary>
+    /// When true the native viewport HWND stays hidden while frames are
+    /// presented inside the main editor webview by <see cref="FrameHub"/>.
+    /// </summary>
+    public void SetComposited(bool composited)
+    {
+        lock (_gate)
+            _composited = composited;
+
+        FrameHub?.SetStreaming(composited);
+        InputForwarder?.SetActive(composited);
+        MarkDirty();
+    }
+
+    /// <summary>Whether the shell's current state wants the native viewport HWND hidden.</summary>
+    public bool TargetHidden
+    {
+        get
+        {
+            lock (_gate)
+                return _hidden || _occluded || _composited;
+        }
+    }
+
+    public bool IsComposited
+    {
+        get
+        {
+            lock (_gate)
+                return _composited;
+        }
+    }
+
     public void CloseViewport()
     {
         lock (_gate)
@@ -99,27 +141,21 @@ public sealed class ViewportWindowCoordinator
         IntPtr viewportHandle;
         ViewportPlacement? placement;
         bool hidden;
-        bool needsOwner;
 
         lock (_gate)
         {
-            if (!_dirty || !_state.TryGetWindowHandles(out var shellHandle, out viewportHandle))
+            if (!_dirty || !_state.TryGetWindowHandles(out _, out viewportHandle))
                 return null;
 
-            needsOwner = !_attached;
             placement = _latestPlacement;
-            hidden = _hidden || _occluded;
+            hidden = _hidden || _occluded || _composited;
             _dirty = false;
-            _attached = true;
-
-            if (needsOwner)
-                Win32Window.SetOwner(viewportHandle, shellHandle);
         }
 
         if (hidden)
         {
             Win32Window.Hide(viewportHandle);
-            return null;
+            return placement;
         }
 
         Win32Window.Show(viewportHandle);

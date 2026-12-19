@@ -5,6 +5,7 @@ namespace Engine.Frontend.Interop;
 internal static class Win32Window
 {
     private const int GWLP_HWNDPARENT = -8;
+    private const int GWL_STYLE = -16;
     private const int SW_HIDE = 0;
     private const int SW_SHOW = 5;
     private const int SW_MINIMIZE = 6;
@@ -12,6 +13,13 @@ internal static class Win32Window
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_APPWINDOW = 0x00040000;
+    private const long WS_CHILD = 0x40000000L;
+    private const long WS_POPUP = 0x80000000L;
+    private const long WS_CAPTION = 0x00C00000L;
+    private const long WS_THICKFRAME = 0x00040000L;
+    private const long WS_BORDER = 0x00800000L;
+    private const long WS_DLGFRAME = 0x00400000L;
+    private const long WS_CLIPSIBLINGS = 0x04000000L;
     private const int WM_CLOSE = 0x0010;
     private const int WM_NCLBUTTONDOWN = 0x00A1;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
@@ -28,6 +36,7 @@ internal static class Win32Window
     private static readonly object FrameGate = new();
     private static readonly Dictionary<IntPtr, WindowBounds> MaximizedRestore = new();
     private static readonly Dictionary<IntPtr, ResizeSession> ResizeSessions = new();
+    private static readonly Dictionary<IntPtr, MoveSession> MoveSessions = new();
 
     public static bool IsWindow(IntPtr handle) => handle != IntPtr.Zero && IsWindowNative(handle);
 
@@ -37,6 +46,241 @@ internal static class Win32Window
             return;
 
         _ = SetWindowLongPtr(window, GWLP_HWNDPARENT, owner);
+    }
+
+    /// <summary>
+    /// Reparents a borderless top-level window (the MonoGame DesktopGL window)
+    /// as a child of the shell window. Once attached, Windows moves and clips the
+    /// child synchronously with the shell in the native move loop, so the
+    /// viewport never trails behind a window drag.
+    /// </summary>
+    public static bool AttachAsChild(IntPtr child, IntPtr parent)
+        => TryAttachAsChild(child, parent, out _);
+
+    /// <summary>
+    /// Diagnostic variant of <see cref="AttachAsChild"/>: on failure
+    /// <paramref name="failure"/> describes the Win32 step and error code.
+    /// </summary>
+    public static bool TryAttachAsChild(IntPtr child, IntPtr parent, out string? failure)
+    {
+        failure = null;
+        if (!IsWindow(child))
+        {
+            failure = $"child handle 0x{child.ToInt64():X} is not a window";
+            return false;
+        }
+
+        if (!IsWindow(parent))
+        {
+            failure = $"parent handle 0x{parent.ToInt64():X} is not a window";
+            return false;
+        }
+
+        var style = GetWindowLongPtr(child, GWL_STYLE).ToInt64();
+        var updated = (style & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_BORDER | WS_DLGFRAME))
+            | WS_CHILD | WS_CLIPSIBLINGS;
+        if (updated != style)
+        {
+            _ = SetWindowLongPtr(child, GWL_STYLE, new IntPtr(updated));
+        }
+
+        Marshal.SetLastPInvokeError(0);
+        var previous = SetParentImpl(child, parent);
+        var parentError = Marshal.GetLastPInvokeError();
+        var actualParent = GetParentImpl(child);
+        if (actualParent != parent)
+        {
+            failure = $"SetParent returned 0x{previous.ToInt64():X} error={parentError}, "
+                + $"GetParent=0x{actualParent.ToInt64():X}, style=0x{GetWindowLongPtr(child, GWL_STYLE).ToInt64():X}";
+            return false;
+        }
+
+        // Bring the child above sibling webview surfaces and apply the style
+        // change without moving, resizing, or activating it.
+        const uint SWP_NOSIZE = 0x0001;
+        const uint SWP_NOMOVE = 0x0002;
+        const uint SWP_NOACTIVATE = 0x0010;
+        const uint SWP_FRAMECHANGED = 0x0020;
+        _ = SetWindowPos(
+            child,
+            IntPtr.Zero,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        return true;
+    }
+
+    /// <summary>Current Win32 parent of <paramref name="window"/>, or zero.</summary>
+    public static IntPtr GetParentWindow(IntPtr window)
+        => IsWindow(window) ? GetParentImpl(window) : IntPtr.Zero;
+
+    /// <summary>
+    /// Aligns the calling thread's DPI awareness context with the window
+    /// <paramref name="referenceWindow"/> so a later window created on this
+    /// thread can be reparented under it. Windows 10 1703+ rejects in-process
+    /// SetParent with ERROR_INVALID_STATE when the two windows run in different
+    /// DPI awareness modes. Returns the previous thread context, or zero when
+    /// the APIs are unavailable or the call failed.
+    /// </summary>
+    public static IntPtr AlignThreadDpiAwarenessToWindow(IntPtr referenceWindow)
+    {
+        if (!OperatingSystem.IsWindows() || !IsWindow(referenceWindow))
+            return IntPtr.Zero;
+
+        try
+        {
+            var context = GetWindowDpiAwarenessContextImpl(referenceWindow);
+            if (context == IntPtr.Zero)
+                return IntPtr.Zero;
+
+            return SetThreadDpiAwarenessContextImpl(context);
+        }
+        catch (DllNotFoundException)
+        {
+            return IntPtr.Zero;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return IntPtr.Zero;
+        }
+    }
+
+    /// <summary>Restores a thread DPI awareness context returned by <see cref="AlignThreadDpiAwarenessToWindow"/>.</summary>
+    public static void RestoreThreadDpiAwareness(IntPtr previousContext)
+    {
+        if (previousContext == IntPtr.Zero || !OperatingSystem.IsWindows())
+            return;
+
+        try
+        {
+            _ = SetThreadDpiAwarenessContextImpl(previousContext);
+        }
+        catch (DllNotFoundException)
+        {
+        }
+        catch (EntryPointNotFoundException)
+        {
+        }
+    }
+
+    /// <summary>Current DPI awareness context of <paramref name="window"/>, or zero.</summary>
+    public static IntPtr GetWindowDpiAwareness(IntPtr window)
+    {
+        if (!OperatingSystem.IsWindows() || !IsWindow(window))
+            return IntPtr.Zero;
+
+        try
+        {
+            return GetWindowDpiAwarenessContextImpl(window);
+        }
+        catch (DllNotFoundException)
+        {
+            return IntPtr.Zero;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return IntPtr.Zero;
+        }
+    }
+
+    /// <summary>Whether two DPI awareness context handles are equivalent.</summary>
+    public static bool AreDpiAwarenessContextsEqual(IntPtr first, IntPtr second)
+    {
+        if (first == IntPtr.Zero || second == IntPtr.Zero)
+            return false;
+
+        try
+        {
+            return AreDpiAwarenessContextsEqualImpl(first, second);
+        }
+        catch (DllNotFoundException)
+        {
+            return false;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Places a borderless child window by its client rectangle in the parent's
+    /// client coordinates.
+    /// </summary>
+    public static bool MoveChildClientTo(IntPtr child, int clientX, int clientY, int width, int height)
+    {
+        if (!IsWindow(child))
+            return false;
+
+        return MoveWindow(child, clientX, clientY, Math.Max(1, width), Math.Max(1, height), true);
+    }
+
+    /// <summary>
+    /// Gives a child window keyboard focus (used when a click lands in it). The
+    /// viewport runs on its own thread, so its queue is attached to the root
+    /// window's thread while focusing; Win32 otherwise rejects the request.
+    /// </summary>
+    public static void Focus(IntPtr window)
+    {
+        if (!IsWindow(window))
+            return;
+
+        var root = GetAncestorImpl(window, 2 /* GA_ROOT */);
+        if (root == IntPtr.Zero)
+            root = window;
+
+        var currentThread = GetCurrentThreadIdImpl();
+        var rootThread = GetWindowThreadProcessIdImpl(root, IntPtr.Zero);
+        if (rootThread == 0 || rootThread == currentThread)
+        {
+            _ = SetFocusImpl(window);
+            return;
+        }
+
+        _ = AttachThreadInputImpl(currentThread, rootThread, true);
+        try
+        {
+            _ = SetFocusImpl(window);
+        }
+        finally
+        {
+            _ = AttachThreadInputImpl(currentThread, rootThread, false);
+        }
+    }
+
+    /// <summary>Whether the current cursor position is inside the window client area.</summary>
+    public static bool IsCursorInsideClient(IntPtr window)
+    {
+        if (!IsWindow(window) ||
+            !GetCursorPos(out var point) ||
+            !TryGetClientRect(window, out var x, out var y, out var width, out var height))
+        {
+            return false;
+        }
+
+        return point.X >= x && point.X < x + width && point.Y >= y && point.Y < y + height;
+    }
+
+    /// <summary>
+    /// Whether the cursor is over <paramref name="window"/> itself (not merely
+    /// inside its geometric rectangle while another window, such as a tool
+    /// window, sits on top of it).
+    /// </summary>
+    public static bool IsCursorOverWindow(IntPtr window)
+    {
+        if (!IsWindow(window) || !GetCursorPos(out var point))
+            return false;
+
+        var hit = WindowFromPointImpl(new CursorPoint { X = point.X, Y = point.Y });
+        for (var current = hit; current != IntPtr.Zero; current = GetParentImpl(current))
+        {
+            if (current == window)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -129,8 +373,7 @@ internal static class Win32Window
 
     /// <summary>
     /// Reads the window's client rectangle in screen coordinates (origin plus
-    /// size). The viewport is an owned top-level window, so this is the shell
-    /// rectangle it must never paint outside of.
+    /// size).
     /// </summary>
     public static bool TryGetClientRect(IntPtr window, out int x, out int y, out int width, out int height)
     {
@@ -161,6 +404,10 @@ internal static class Win32Window
         origin = new System.Drawing.Point(nativeOrigin.X, nativeOrigin.Y);
         return true;
     }
+
+    /// <summary>Whether the window is currently shown (Win32 WS_VISIBLE chain).</summary>
+    public static bool IsVisible(IntPtr window)
+        => IsWindow(window) && IsWindowVisibleImpl(window);
 
     public static void Show(IntPtr window)
     {
@@ -372,6 +619,69 @@ internal static class Win32Window
     }
 
     /// <summary>
+    /// Starts a pointer-captured window move driven by the tool webview. Unlike
+    /// <see cref="BeginMove"/> (the OS HTCAPTION loop), the page keeps receiving
+    /// pointer events across windows so it can detect a drop over the editor
+    /// shell and switch the tool into its docked DOM host.
+    /// </summary>
+    public static bool BeginMoveDrag(IntPtr window, int screenX, int screenY)
+    {
+        if (!IsWindow(window))
+            return false;
+
+        lock (FrameGate)
+        {
+            if (MaximizedRestore.Remove(window, out var restore))
+                MoveWindow(window, restore.X, restore.Y, restore.Width, restore.Height, true);
+        }
+
+        if (!TryGetWindowRect(window, out var x, out var y, out var width, out var height))
+            return false;
+
+        lock (FrameGate)
+        {
+            MoveSessions[window] = new MoveSession(
+                new WindowBounds(x, y, width, height),
+                screenX,
+                screenY);
+        }
+
+        return true;
+    }
+
+    public static bool UpdateMoveDrag(IntPtr window, int screenX, int screenY)
+    {
+        if (!IsWindow(window))
+            return false;
+
+        MoveSession? session;
+        lock (FrameGate)
+        {
+            if (!MoveSessions.TryGetValue(window, out session))
+                return false;
+        }
+
+        if (session is null)
+            return false;
+
+        var dx = screenX - session.PointerX;
+        var dy = screenY - session.PointerY;
+        return MoveWindow(
+            window,
+            session.Start.X + dx,
+            session.Start.Y + dy,
+            session.Start.Width,
+            session.Start.Height,
+            true);
+    }
+
+    public static void EndMoveDrag(IntPtr window)
+    {
+        lock (FrameGate)
+            MoveSessions.Remove(window);
+    }
+
+    /// <summary>
     /// Drops the per-window frame state once geometry has been captured during
     /// teardown, so a recycled HWND cannot inherit a stale maximize/restore rect.
     /// </summary>
@@ -381,6 +691,7 @@ internal static class Win32Window
         {
             MaximizedRestore.Remove(window);
             ResizeSessions.Remove(window);
+            MoveSessions.Remove(window);
         }
     }
 
@@ -475,6 +786,10 @@ internal static class Win32Window
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowNative(IntPtr hWnd);
 
+    [DllImport("user32.dll", EntryPoint = "IsWindowVisible", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisibleImpl(IntPtr hWnd);
+
     [DllImport("user32.dll", EntryPoint = "IsZoomed", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsZoomedNative(IntPtr hWnd);
@@ -509,6 +824,52 @@ internal static class Win32Window
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll", EntryPoint = "SetParent", SetLastError = true)]
+    private static extern IntPtr SetParentImpl(IntPtr hWndChild, IntPtr hWndNewParent);
+
+    [DllImport("user32.dll", EntryPoint = "GetParent", SetLastError = true)]
+    private static extern IntPtr GetParentImpl(IntPtr hWnd);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowDpiAwarenessContext", SetLastError = true)]
+    private static extern IntPtr GetWindowDpiAwarenessContextImpl(IntPtr hWnd);
+
+    [DllImport("user32.dll", EntryPoint = "SetThreadDpiAwarenessContext", SetLastError = true)]
+    private static extern IntPtr SetThreadDpiAwarenessContextImpl(IntPtr context);
+
+    [DllImport("user32.dll", EntryPoint = "AreDpiAwarenessContextsEqual", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AreDpiAwarenessContextsEqualImpl(IntPtr first, IntPtr second);
+
+    [DllImport("user32.dll", EntryPoint = "SetFocus", SetLastError = true)]
+    private static extern IntPtr SetFocusImpl(IntPtr hWnd);
+
+    [DllImport("user32.dll", EntryPoint = "GetAncestor", SetLastError = true)]
+    private static extern IntPtr GetAncestorImpl(IntPtr hWnd, uint flags);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetCurrentThreadId")]
+    private static extern uint GetCurrentThreadIdImpl();
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId", SetLastError = true)]
+    private static extern uint GetWindowThreadProcessIdImpl(IntPtr hWnd, IntPtr processId);
+
+    [DllImport("user32.dll", EntryPoint = "AttachThreadInput", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachThreadInputImpl(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool attach);
+
+    [DllImport("user32.dll", EntryPoint = "GetCursorPos", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out CursorPoint point);
+
+    [DllImport("user32.dll", EntryPoint = "WindowFromPoint", SetLastError = true)]
+    private static extern IntPtr WindowFromPointImpl(CursorPoint point);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorPoint
+    {
+        public int X;
+        public int Y;
+    }
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -564,4 +925,9 @@ internal static class Win32Window
         int PointerY,
         int MinWidth,
         int MinHeight);
+
+    private sealed record MoveSession(
+        WindowBounds Start,
+        int PointerX,
+        int PointerY);
 }

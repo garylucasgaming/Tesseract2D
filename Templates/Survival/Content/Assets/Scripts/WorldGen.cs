@@ -40,7 +40,7 @@ public class WorldGen : ScriptComponent
     public SurvivalWorldSource? Source { get; private set; }
     public string LastMessage { get; private set; } = string.Empty;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private const float SeedOffsetX = 13.37f;
     private const float SeedOffsetY = 7.91f;
 
@@ -63,6 +63,19 @@ public class WorldGen : ScriptComponent
         ["Wall"] = 21,        // wall_stone
     };
 
+    /// <summary>
+    /// Visual slice index for a terrain row name, shared with building
+    /// teardown (<see cref="SurvivalRuntimeUtil.DestroyBuilding"/>) so restored
+    /// cells render like worldgen-painted cells. Grid value 0 is the
+    /// renderer's empty-cell sentinel, so grass (and any unmapped row) uses a
+    /// nonzero fallback.
+    /// </summary>
+    public static int VisualSliceFor(string tileName)
+    {
+        var slice = TerrainVisualSlices.TryGetValue(tileName, out var index) ? index : 1;
+        return slice <= 0 ? 1 : slice;
+    }
+
     public override void Start()
     {
         if(!IsActive)
@@ -75,6 +88,11 @@ public class WorldGen : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if(scene?.Context?.PlayState != true)
+            return;
+
+        // Professional shell (plan doc 35 §8): worldgen/respawn ticks and the
+        // enemy-brain sweep freeze while the pause overlay owns gameplay.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
             return;
 
         // EnemyBrain is a plain GameComponent ticked here instead of living
@@ -402,9 +420,7 @@ public class WorldGen : ScriptComponent
     {
         if(!rows.TryGetValue(tileName, out var row) || row == null)
             return;
-        var slice = TerrainVisualSlices.TryGetValue(tileName, out var index) ? index : 1;
-        if(slice <= 0)
-            slice = 1;
+        var slice = VisualSliceFor(tileName);
         source.SetCell(x, y, z, slice, row);
     }
 

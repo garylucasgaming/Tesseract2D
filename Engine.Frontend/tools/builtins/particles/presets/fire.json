@@ -1,0 +1,46 @@
+{
+  "id": "fire",
+  "title": "Fire",
+  "description": "Flickering additive flame plume rising from the emitter origin.",
+  "emission": {
+    "rateOverTime": 40,
+    "bursts": [{ "time": 0, "count": 12 }],
+    "emissionShape": "Circle",
+    "shapeExtents": { "x": 0.3, "y": 0 },
+    "maxParticles": 300
+  },
+  "start": {
+    "startLifetime": 1.1,
+    "startSpeed": 2.4,
+    "startSize": 0.9,
+    "startRotation": 0,
+    "startColor": { "r": 1, "g": 0.55, "b": 0.15, "a": 0.9 }
+  },
+  "randomness": {
+    "startLifetimeRandomness": 0.35,
+    "startSpeedRandomness": 0.3,
+    "startSizeRandomness": 0.4,
+    "startRotationRandomness": 0,
+    "startColorRandomness": 0.2
+  },
+  "overLifetime": {
+    "sizeCurvePath": "",
+    "speedCurvePath": "",
+    "rotationCurvePath": "",
+    "colorCurvePath": "",
+    "gravityCurvePath": ""
+  },
+  "behavior": {
+    "looping": true,
+    "playOnAwake": true,
+    "simulationSpace": "Local",
+    "gravityModifier": -0.6,
+    "turbulenceStrength": 0.8,
+    "blendMode": "Additive"
+  },
+  "renderer": {
+    "texturePath": "",
+    "sortingLayer": "Default",
+    "layerDepth": 0.5
+  }
+}

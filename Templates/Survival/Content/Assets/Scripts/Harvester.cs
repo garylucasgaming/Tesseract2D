@@ -27,7 +27,7 @@ public class Harvester : ScriptComponent
     public int GatherFailureCount { get; private set; }
     public int AttacksPerformed { get; private set; }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private float _attackCooldown;
     private bool _started;
 
@@ -50,6 +50,11 @@ public class Harvester : ScriptComponent
         if(scene?.Context?.PlayState != true)
             return;
         EnsureStarted();
+
+        // Professional shell (plan doc 35 §8): gathering and respawn timers
+        // freeze while the pause overlay owns gameplay.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
+            return;
 
         TickRespawns(scene);
 

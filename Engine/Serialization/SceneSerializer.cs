@@ -91,7 +91,12 @@ namespace Engine.Core.Serialization
             typeof(AudioSystem),
             typeof(CameraSystem),
             typeof(AnimationSystem),
-            typeof(InputActionSystem)
+            typeof(InputActionSystem),
+            // Doc 35 §4 shared gameplay primitives: no per-scene config; the
+            // SystemsManager constructor recreates them on load.
+            typeof(GridFootprintOccupancySystem),
+            typeof(TriggerVolumeSystem),
+            typeof(LifetimeSystem)
         };
 
 
@@ -316,6 +321,11 @@ namespace Engine.Core.Serialization
         {
             string sceneDir = Path.GetDirectoryName(absoluteFilePath) ?? string.Empty;
 
+            // The scene file pins its project: same-named component types
+            // across projects resolve against the project's own gameplay
+            // assembly instead of being reported ambiguous.
+            var contextAssembly = TypeResolver.FindContextAssemblyForPath(absoluteFilePath);
+
 #if KNI
             using(var reader = s_virtualSceneReader?.Invoke(absoluteFilePath) ?? File.OpenText(absoluteFilePath))
 #else
@@ -411,7 +421,7 @@ namespace Engine.Core.Serialization
                 {
                     foreach(string managerTypeName in sceneDto.Managers)
                     {
-                        Type? managerType = TypeResolver.FindType(managerTypeName, typeof(GameManager));
+                        Type? managerType = TypeResolver.FindType(managerTypeName, typeof(GameManager), contextAssembly);
                         if(managerType == null || managerType.IsAbstract)
                         {
                             if(strict)
@@ -448,7 +458,7 @@ namespace Engine.Core.Serialization
                 {
                     foreach(string systemTypeName in sceneDto.Systems)
                     {
-                        Type? systemType = TypeResolver.FindType(systemTypeName, typeof(GameSystem));
+                        Type? systemType = TypeResolver.FindType(systemTypeName, typeof(GameSystem), contextAssembly);
                         if(systemType == null || systemType.IsAbstract)
                         {
                             if(strict)
@@ -494,7 +504,7 @@ namespace Engine.Core.Serialization
                 // Pass 1: Instantiate GameObjects & Load Primitives
                 foreach(var entityDto in sceneDto.Entities)
                 {
-                    var entity = GameObjectSerializer.ImportGameObject(entityDto, strict);
+                    var entity = GameObjectSerializer.ImportGameObject(entityDto, strict, contextAssembly);
                     entityList.Add(entity);
                     idToEntityMap[entity.Id] = entity;
                 }

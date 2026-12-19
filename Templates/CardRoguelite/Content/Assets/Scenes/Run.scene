@@ -11,6 +11,7 @@ Systems:
 - Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -18,6 +19,7 @@ Systems:
 - Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.FlowFieldPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.AgentAvoidanceSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleUpdateSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.CurveTweenSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -158,12 +160,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 1
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -212,12 +219,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 235
+        Z: 245
       SortingLayer: Default
       LayerDepth: 0.8
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -266,12 +278,17 @@ Entities:
       SpriteSheetPath: actors
       SliceIndex: 0
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0.5
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -347,12 +364,17 @@ Entities:
       SpriteSheetPath: actors
       SliceIndex: 5
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0.5
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1013,9 +1035,32 @@ Entities:
       - $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f5000000-0000-4000-8000-000000000006
         ComponentType: LabelComponent
+      FocusNavigationEnabled: false
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
       Space: Screen
+      AspectMode: None
+      DesignResolutionX: 0
+      DesignResolutionY: 0
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
       CanvasDrawLayer: UI
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1218,12 +1263,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 72
+      NineSliceTop: 64
+      NineSliceRight: 72
+      NineSliceBottom: 64
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1235,6 +1285,7 @@ Entities:
         GameObjectId: f1000000-0000-4000-8000-000000000001
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1292,24 +1343,30 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 24
+      NineSliceTop: 18
+      NineSliceRight: 24
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f1000000-0000-4000-8000-000000000002
         ComponentType: SpriteComponent
       BaseSprite: ''
-      HoverSprite: ''
+      HoverSprite: ui_button_hover
       HoverColor:
         X: 0
         Y: 0
@@ -1320,6 +1377,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1344,10 +1402,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: start
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: TitleHeadingLabel
@@ -1358,6 +1412,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ARCANE SPIRE
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 84
       TextColor:
         X: 1
@@ -1365,6 +1422,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1419,6 +1477,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: A compact deckbuilding roguelite
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.76
@@ -1426,6 +1487,7 @@ Entities:
         Z: 0.93
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1480,6 +1542,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: START RUN
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.97
@@ -1487,6 +1552,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1541,6 +1607,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Drag a card onto the glowing arena or press [1]-[8] to play it. Cards cost Energy each turn. End Turn with the button or [E]. Block resets each turn; enemy intents are shown. Rest at campfires, loot the vault, and climb to the Lich King's throne.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -1548,6 +1617,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1602,6 +1672,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 16 data-driven cards - 4 foes - 6 branching rooms - 1 relic
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.54
@@ -1609,6 +1682,7 @@ Entities:
         Z: 0.75
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1689,12 +1763,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 48
+      NineSliceTop: 48
+      NineSliceRight: 48
+      NineSliceBottom: 48
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1706,6 +1785,7 @@ Entities:
         GameObjectId: f2000000-0000-4000-8000-000000000001
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1737,6 +1817,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: CHOOSE YOUR PATH
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 64
       TextColor:
         X: 1
@@ -1744,6 +1827,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1798,6 +1882,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: HP 50/50 - DECK 8 - RELIC -
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -1805,6 +1892,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1859,6 +1947,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ROOM 0/6
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.76
@@ -1866,6 +1957,7 @@ Entities:
         Z: 0.93
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1920,6 +2012,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Choose a room on the map.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 1
@@ -1927,6 +2022,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1981,6 +2077,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Click an OPEN room - [Enter] start/confirm - [E] end turn - [R] restart run
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.54
@@ -1988,6 +2087,7 @@ Entities:
         Z: 0.75
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2068,18 +2168,24 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 18
+      NineSliceTop: 18
+      NineSliceRight: 18
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f2000000-0000-4000-8000-00000000000a
@@ -2096,6 +2202,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2120,10 +2227,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: map:goblin_scout
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: MapNodeTitle_goblin_scout
@@ -2134,6 +2237,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Goblin Scout
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -2141,6 +2247,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2195,6 +2302,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: BATTLE
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -2202,6 +2312,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2282,18 +2393,24 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 18
+      NineSliceTop: 18
+      NineSliceRight: 18
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f2000000-0000-4000-8000-00000000000b
@@ -2310,6 +2427,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2334,10 +2452,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: map:spore_cavern
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: MapNodeTitle_spore_cavern
@@ -2348,6 +2462,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Spore Cavern
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -2355,6 +2472,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2409,6 +2527,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: BATTLE
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -2416,6 +2537,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2496,18 +2618,24 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 18
+      NineSliceTop: 18
+      NineSliceRight: 18
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f2000000-0000-4000-8000-00000000000c
@@ -2524,6 +2652,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2548,10 +2677,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: map:campfire
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: MapNodeTitle_campfire
@@ -2562,6 +2687,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Campfire
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -2569,6 +2697,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2623,6 +2752,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: REST
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -2630,6 +2762,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2710,18 +2843,24 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 18
+      NineSliceTop: 18
+      NineSliceRight: 18
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f2000000-0000-4000-8000-00000000000d
@@ -2738,6 +2877,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2762,10 +2902,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: map:bone_colosseum
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: MapNodeTitle_bone_colosseum
@@ -2776,6 +2912,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Bone Colosseum
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -2783,6 +2922,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2837,6 +2977,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ELITE
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -2844,6 +2987,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2924,18 +3068,24 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 18
+      NineSliceTop: 18
+      NineSliceRight: 18
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f2000000-0000-4000-8000-00000000000e
@@ -2952,6 +3102,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2976,10 +3127,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: map:cursed_vault
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: MapNodeTitle_cursed_vault
@@ -2990,6 +3137,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Cursed Vault
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -2997,6 +3147,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3051,6 +3202,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: TREASURE
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -3058,6 +3212,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3138,18 +3293,24 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 18
+      NineSliceTop: 18
+      NineSliceRight: 18
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f2000000-0000-4000-8000-00000000000f
@@ -3166,6 +3327,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3190,10 +3352,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: map:lich_throne
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: MapNodeTitle_lich_throne
@@ -3204,6 +3362,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Lich Throne
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -3211,6 +3372,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3265,6 +3427,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: BOSS
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -3272,6 +3437,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3352,12 +3518,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 28
+      NineSliceTop: 28
+      NineSliceRight: 28
+      NineSliceBottom: 28
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3369,6 +3540,7 @@ Entities:
         GameObjectId: f3000000-0000-4000-8000-000000000001
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3406,6 +3578,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: DRAG OR PRESS 1-8 TO PLAY
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -3413,6 +3588,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3493,12 +3669,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 24
+      NineSliceTop: 10
+      NineSliceRight: 24
+      NineSliceBottom: 10
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3510,6 +3691,7 @@ Entities:
         GameObjectId: f3000000-0000-4000-8000-000000000092
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3567,12 +3749,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 8
+      NineSliceTop: 6
+      NineSliceRight: 8
+      NineSliceBottom: 6
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3584,6 +3771,7 @@ Entities:
         GameObjectId: f3000000-0000-4000-8000-000000000093
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3641,12 +3829,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3658,6 +3851,7 @@ Entities:
         GameObjectId: f3000000-0000-4000-8000-000000000094
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3715,12 +3909,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 24
+      NineSliceTop: 10
+      NineSliceRight: 24
+      NineSliceBottom: 10
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3732,6 +3931,7 @@ Entities:
         GameObjectId: f3000000-0000-4000-8000-000000000095
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3789,12 +3989,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 8
+      NineSliceTop: 6
+      NineSliceRight: 8
+      NineSliceBottom: 6
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3806,6 +4011,7 @@ Entities:
         GameObjectId: f3000000-0000-4000-8000-000000000096
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3863,12 +4069,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3880,6 +4091,7 @@ Entities:
         GameObjectId: f3000000-0000-4000-8000-000000000097
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3937,12 +4149,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3954,6 +4171,7 @@ Entities:
         GameObjectId: f3000000-0000-4000-8000-000000000098
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3985,6 +4203,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: HP 50/50
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -3992,6 +4213,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4046,6 +4268,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: BLOCK 0
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.54
@@ -4053,6 +4278,7 @@ Entities:
         Z: 0.75
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4107,6 +4333,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ENERGY 3/3
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 1
@@ -4114,6 +4343,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4168,6 +4398,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: TURN 1 - DRAW 3 - DISCARD 0
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.76
@@ -4175,6 +4408,7 @@ Entities:
         Z: 0.93
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4229,6 +4463,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -4236,6 +4473,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4290,6 +4528,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: RELIC -
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 1
@@ -4297,6 +4538,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4351,6 +4593,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Enemy
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 1
@@ -4358,6 +4603,7 @@ Entities:
         Z: 0.42
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4412,6 +4658,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: HP 20/20
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -4419,6 +4668,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4473,6 +4723,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Intent: Attack 6'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 1
@@ -4480,6 +4733,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4534,6 +4788,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.5
@@ -4541,6 +4798,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4595,6 +4853,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -4602,6 +4863,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4656,6 +4918,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Battle begins!
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -4663,6 +4928,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4743,24 +5009,30 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 24
+      NineSliceTop: 18
+      NineSliceRight: 24
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f3000000-0000-4000-8000-00000000000e
         ComponentType: SpriteComponent
       BaseSprite: ''
-      HoverSprite: ''
+      HoverSprite: ui_button_hover
       HoverColor:
         X: 0
         Y: 0
@@ -4771,6 +5043,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4795,10 +5068,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: end_turn
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: EndTurnButtonLabel
@@ -4809,6 +5078,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: END TURN [E]
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.97
@@ -4816,6 +5088,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4896,12 +5169,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 48
+      NineSliceTop: 48
+      NineSliceRight: 48
+      NineSliceBottom: 48
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4913,6 +5191,7 @@ Entities:
         GameObjectId: f4000000-0000-4000-8000-000000000001
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4944,6 +5223,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: VICTORY - CLAIM A REWARD
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 64
       TextColor:
         X: 1
@@ -4951,6 +5233,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5005,6 +5288,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Choose a card.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.76
@@ -5012,6 +5298,7 @@ Entities:
         Z: 0.93
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5066,6 +5353,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Deck: 8 cards'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.54
@@ -5073,6 +5363,7 @@ Entities:
         Z: 0.75
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5127,6 +5418,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Click a card to add it to your deck.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.76
@@ -5134,6 +5428,7 @@ Entities:
         Z: 0.93
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5214,12 +5509,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 40
+      NineSliceTop: 40
+      NineSliceRight: 40
+      NineSliceBottom: 40
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -5231,6 +5531,7 @@ Entities:
         GameObjectId: f5000000-0000-4000-8000-000000000001
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5262,6 +5563,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: VICTORY
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 80
       TextColor:
         X: 1
@@ -5269,6 +5573,7 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5323,6 +5628,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Run summary
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.94
@@ -5330,6 +5638,7 @@ Entities:
         Z: 0.97
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5410,24 +5719,30 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: -1
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 24
+      NineSliceTop: 18
+      NineSliceRight: 24
+      NineSliceBottom: 18
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
     ButtonComponent:
       ChildElements: []
+      IsFocusable: true
       Sprite:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: f5000000-0000-4000-8000-000000000004
         ComponentType: SpriteComponent
       BaseSprite: ''
-      HoverSprite: ''
+      HoverSprite: ui_button_hover
       HoverColor:
         X: 0
         Y: 0
@@ -5438,6 +5753,7 @@ Entities:
         Y: 0
         Z: 0
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5462,10 +5778,6 @@ Entities:
         MethodName: ''
     RogueliteButton:
       Action: restart
-      BaseTint:
-        X: 255
-        Y: 255
-        Z: 255
       IsActive: true
 - Version: 1
   Name: RestartButtonLabel
@@ -5476,6 +5788,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: NEW RUN
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.97
@@ -5483,6 +5798,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5537,6 +5853,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Click NEW RUN or press [R] / [Enter] to start a fresh run.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 48
       TextColor:
         X: 0.54
@@ -5544,6 +5863,7 @@ Entities:
         Z: 0.75
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5589,3 +5909,35 @@ Entities:
       Scale:
         X: 1
         Y: 1
+- Version: 1
+  Name: Shell
+  Id: 7a33e000-0000-4000-8000-000000000001
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    RogueliteShell:
+      Screen: Closed
+      IsActive: true

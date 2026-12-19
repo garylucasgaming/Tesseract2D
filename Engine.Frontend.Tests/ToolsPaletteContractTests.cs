@@ -73,10 +73,14 @@ public class ToolsPaletteContractTests
         var shell = File.ReadAllText(Path.Combine(
             RepositoryRoot, "Engine.Frontend", "frontend", "src", "components", "EditorShell.jsx"));
 
-        // The viewport is a native owned window over the slot, so the palette
-        // cannot overlay it with CSS; the shell must hide the HWND instead.
-        Assert.Contains("sendMessage({ type: 'viewport-occlusion', occluded: paletteOpen });", shell, StringComparison.Ordinal);
-        Assert.Contains("if (paletteOpen) sendMessage({ type: 'viewport-occlusion', occluded: false });", shell, StringComparison.Ordinal);
+        // The viewport is a native child HWND above the webview, so DOM
+        // overlays cannot cover it with CSS; the shell must show a frozen
+        // snapshot and hide the HWND while any covering overlay (palette or
+        // exit dialog) is open, unless composited inline.
+        Assert.Contains("const overlayOpen = paletteOpen || exitPrompt;", shell, StringComparison.Ordinal);
+        Assert.Contains("if (!overlayOpen || composited) {", shell, StringComparison.Ordinal);
+        Assert.Contains("sendMessage({ type: 'viewport-occlusion', occluded: false });", shell, StringComparison.Ordinal);
+        Assert.Contains("sendMessage({ type: 'viewport-occlusion', occluded: true });", shell, StringComparison.Ordinal);
     }
 
     [Fact]

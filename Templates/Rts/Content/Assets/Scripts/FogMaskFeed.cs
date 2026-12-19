@@ -38,7 +38,7 @@ public class FogMaskFeed : ScriptComponent
     {
         if (!IsActive) IsActive = true;
         var scene = gameObject?.ContextScene;
-        RtsRuntime.EnsureScene(scene);
+        RtsRuntime.Ensure(scene);
         _map = RtsRuntimeUtil.GetActiveMap(scene);
         _shader = gameObject?.GetComponent<ShaderComponent>();
         if (_shader != null)
@@ -80,7 +80,7 @@ public class FogMaskFeed : ScriptComponent
         PushMaskToShader();
     }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
     public Color MaskColorAt(int x, int y)
     {

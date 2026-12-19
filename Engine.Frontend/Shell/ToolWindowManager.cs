@@ -25,6 +25,9 @@ public sealed class ToolWindowManager
     private readonly Action<string, long, WindowGeometryDto?> _onWindowClosed;
     private readonly Action<Action> _postToUiThread;
     private readonly ShellWebviewGate _shellGate;
+    // Fan-out to the launcher and every tool window (WindowBroadcaster.Broadcast);
+    // used to broadcast the live dock-zone preview during floating-window drags.
+    private readonly Action<string>? _broadcastAll;
     private readonly object _gate = new();
     private readonly Dictionary<string, PendingOpen> _opens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _installedGenerationById = new(StringComparer.Ordinal);
@@ -37,7 +40,8 @@ public sealed class ToolWindowManager
         Action<Action>? postToUiThread = null,
         IToolWindowFactory? windowFactory = null,
         Func<IntPtr>? ownerHandleProvider = null,
-        ShellWebviewGate? shellGate = null)
+        ShellWebviewGate? shellGate = null,
+        Action<string>? broadcastAll = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(bridge);
@@ -49,6 +53,7 @@ public sealed class ToolWindowManager
         _postToUiThread = postToUiThread ?? StartDedicatedThread;
         _factory = windowFactory ?? new PhotinoToolWindowFactory(options, ownerHandleProvider);
         _shellGate = shellGate ?? new ShellWebviewGate();
+        _broadcastAll = broadcastAll;
     }
 
     public void OpenAll(IEnumerable<ToolWindowDto> windows)
@@ -113,6 +118,28 @@ public sealed class ToolWindowManager
             }
         }
 
+        if (window.IsDocked)
+        {
+            // Docked tools render inside the editor shell webview; no native
+            // window or close waiter exists. The shell receives the ToolOpened
+            // event (which carried this docked generation) and mounts the panel.
+            lock (_gate)
+            {
+                if (open.Cancelled ||
+                    !_opens.TryGetValue(window.Id, out var current) ||
+                    !ReferenceEquals(current, open))
+                {
+                    open.Lifetime.OnClosing();
+                    return;
+                }
+
+                open.Docked = true;
+                open.Ready = true;
+            }
+
+            return;
+        }
+
         // WebView2 paints only when the native window is created on the thread that
         // owns Photino's shared message loop. The waiter runs separately so that
         // closing a tool cannot block the UI thread.
@@ -140,6 +167,7 @@ public sealed class ToolWindowManager
             return;
 
         PendingOpen? open;
+        bool docked = false;
         lock (_gate)
         {
             if (!_opens.TryGetValue(id, out open))
@@ -147,6 +175,24 @@ public sealed class ToolWindowManager
 
             open.Cancelled = true;
             open.Ready = false;
+            if (open.Docked)
+            {
+                docked = true;
+                _opens.Remove(id);
+            }
+        }
+
+        if (docked)
+        {
+            bool suppressCallback;
+            lock (_gate)
+                suppressCallback = _suppressWindowClosedCallbacks;
+
+            if (!suppressCallback)
+                _onWindowClosed(open.Window.Id, open.Window.Generation, null);
+
+            open.Lifetime.OnClosing();
+            return;
         }
 
         try
@@ -553,7 +599,20 @@ public sealed class ToolWindowManager
         // handled by the surface itself; it never reaches the backend command
         // catalog.
         if (native is not null && native.HandleWindowControl(message))
+        {
+            // While a floating tool window is dragged, fan the live dock-zone
+            // preview to every window so the editor shell can light the strip
+            // a release would dock into. WindowControl builds it with the same
+            // predicate as the on-release DragEndMessage, so preview and
+            // outcome always agree.
+            if (_broadcastAll is not null)
+            {
+                var preview = WindowControl.BuildDragPreviewMessage(message, native.NativeHandle);
+                if (preview is not null) _broadcastAll(preview);
+            }
+
             return;
+        }
 
         if (!BridgeMessages.IsViewportSlotMessage(message))
             _ = _bridge.HandleAsync(message);
@@ -594,11 +653,10 @@ public sealed class ToolWindowManager
 
         IToolWindowHandle? native;
         bool suppressCallback;
+        bool removed;
         lock (_gate)
         {
-            if (!TryRemove(open))
-                return;
-
+            removed = TryRemove(open);
             native = open.Native;
             open.Cancelled = true;
             open.Ready = false;
@@ -609,6 +667,18 @@ public sealed class ToolWindowManager
         // its UI thread, which deadlocks the close waiter. The closing handler
         // captured geometry on that thread before signalling the lifetime.
         var geometry = native?.CapturedGeometry;
+
+        if (!removed)
+        {
+            // A host switch (native -> docked) already replaced the registry
+            // entry with a newer generation. Still deliver the final floating
+            // geometry so popping the tool back out restores its last rectangle;
+            // the generation check in ToolSession rejects it if it is too stale,
+            // and tools.close is rejected because the generation changed.
+            if (geometry is not null && !suppressCallback)
+                _onWindowClosed(open.Window.Id, open.Window.Generation, geometry);
+            return;
+        }
 
         if (!suppressCallback)
         {
@@ -667,6 +737,8 @@ public sealed class ToolWindowManager
         public bool Cancelled { get; set; }
 
         public bool Ready { get; set; }
+
+        public bool Docked { get; set; }
 
         public IToolWindowHandle? Native { get; set; }
     }

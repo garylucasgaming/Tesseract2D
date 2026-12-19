@@ -18,6 +18,12 @@ public sealed record ToolManifestDto
 
     public string Dock { get; init; } = "right";
 
+    /// <summary>
+    /// Whether the tool may be docked into the editor shell DOM. False means
+    /// the tool is float-only and always owns a native window.
+    /// </summary>
+    public bool Dockable { get; init; } = true;
+
     public IReadOnlyList<string> Permissions { get; init; } = Array.Empty<string>();
 
     public IReadOnlyList<string> Commands { get; init; } = Array.Empty<string>();
@@ -67,4 +73,8 @@ public sealed record ToolManifestDto
     public bool IsVisible { get; init; }
 
     public WindowGeometryDto? Geometry { get; init; }
+
+    public bool IsDocked { get; init; }
+
+    public bool IsDockable { get; init; } = true;
 }

@@ -62,6 +62,10 @@ namespace Engine.Core.ECS.Managers
         // after SpriteRenderSystem (the render pass iterates registration order).
         public  LightingSystem lightingSystem { get; private set; } = null!;
 
+        // Particles draw right after the sprite/lighting band so they share
+        // the same SpriteBatch session and layer ordering (doc 36 §3.3).
+        public  ParticleRenderSystem particleRenderSystem { get; private set; } = null!;
+
         // Doc 29 §3: the doom-like column caster. Registered after the lighting
         // composite so its wall strips draw into the sprite session un-multiplied
         // (distance shading is its own); the render pass skips the flat tile +
@@ -91,6 +95,18 @@ namespace Engine.Core.ECS.Managers
         public FlowFieldPathfindingSystem flowFieldPathfindingSystem { get; private set; } = null!;
 
         public AgentAvoidanceSystem agentAvoidanceSystem { get; private set; } = null!;
+
+        // Shared gameplay primitives (doc 35 §4.2/§4.4/§4.5). Framework-owned,
+        // recreated on load (BuiltInSystemTypes), no per-scene config.
+        public GridFootprintOccupancySystem gridFootprintOccupancySystem { get; private set; } = null!;
+
+        public TriggerVolumeSystem triggerVolumeSystem { get; private set; } = null!;
+
+        public LifetimeSystem lifetimeSystem { get; private set; } = null!;
+
+        // Particle plan M2 (doc 36 §3.2): pooled particle simulation next to
+        // LifetimeSystem, still in the gameplay band before the UI/script bands.
+        public ParticleUpdateSystem particleUpdateSystem { get; private set; } = null!;
 
         public CurveTweenSystem curveTweenSystem { get; private set; } = null!;
         public ScriptComponentSystem scriptComponentSystem { get; private set; } = null!;
@@ -181,6 +197,12 @@ namespace Engine.Core.ECS.Managers
                 AddSystem(lightingSystem);
             }
 
+            if(particleRenderSystem == null)
+            {
+                particleRenderSystem = new ParticleRenderSystem() { ContextScene = ContextScene };
+                AddSystem(particleRenderSystem);
+            }
+
             if(raycastRenderSystem == null)
             {
                 raycastRenderSystem = new RaycastRenderSystem() { ContextScene = ContextScene };
@@ -227,6 +249,50 @@ namespace Engine.Core.ECS.Managers
                 AddSystem(agentAvoidanceSystem);
             }
 
+            // Shared gameplay primitives (doc 35 §4.2/§4.4/§4.5): registered
+            // AFTER the pathfinding band (footprint register/restore edits
+            // tiles and bumps Map.Version, so the next frame's navigation
+            // snapshot rebuild sees them) and BEFORE the UI band and
+            // ScriptComponentSystem, so trigger enter/stay/exit and lifetime
+            // expiry events land in the same frame gameplay scripts read them.
+            if(gridFootprintOccupancySystem == null)
+            {
+                gridFootprintOccupancySystem = new GridFootprintOccupancySystem() { ContextScene = ContextScene };
+                AddSystem(gridFootprintOccupancySystem);
+            }
+            if(triggerVolumeSystem == null)
+            {
+                triggerVolumeSystem = new TriggerVolumeSystem() { ContextScene = ContextScene };
+                AddSystem(triggerVolumeSystem);
+            }
+            if(lifetimeSystem == null)
+            {
+                lifetimeSystem = new LifetimeSystem() { ContextScene = ContextScene };
+                AddSystem(lifetimeSystem);
+            }
+            if(particleUpdateSystem == null)
+            {
+                // Particle plan M2 (doc 36 §3.2): simulates in play mode AND the
+                // editor viewport (UsedInEditor), owns the per-emitter pools.
+                particleUpdateSystem = new ParticleUpdateSystem() { ContextScene = ContextScene };
+                AddSystem(particleUpdateSystem);
+            }
+
+            // UI band BEFORE the script band (doc 35 §2.5): UIInputSystem must
+            // hit-test pointer presses and mark them consumed in the same frame
+            // gameplay scripts read clicks, so a press over UI is consumed
+            // before ScriptComponentSystem runs. Layout stays ahead of input so
+            // hit-test rects reflect this frame's layout pass.
+            if(uiLayoutSystem == null)
+            {
+                uiLayoutSystem = new UILayoutSystem() { ContextScene = ContextScene };
+                AddSystem(uiLayoutSystem);
+            }
+            if(uiInputSystem == null)
+            {
+                uiInputSystem = new UIInputSystem(Session.InputManager, Session.EditorCamera, Session.Viewport) { ContextScene = ContextScene };
+                AddSystem(uiInputSystem);
+            }
             if(curveTweenSystem == null)
             {
                 // Curve tweens advance before scripts so a script reading
@@ -251,18 +317,10 @@ namespace Engine.Core.ECS.Managers
             }
             if(uiRenderSystem == null)
             {
+                // UI render stays AFTER the script band so UI elements created
+                // by scripts this frame are collected for the same frame's draw.
                 uiRenderSystem = new UIRenderSystem() { ContextScene = ContextScene };
                 AddSystem(uiRenderSystem);
-            }
-            if(uiLayoutSystem == null)
-            {
-                uiLayoutSystem = new UILayoutSystem() { ContextScene = ContextScene };
-                AddSystem(uiLayoutSystem);
-            }
-            if(uiInputSystem == null)
-            {
-                uiInputSystem = new UIInputSystem(Session.InputManager, Session.EditorCamera, Session.Viewport) { ContextScene = ContextScene };
-                AddSystem(uiInputSystem);
             }
 
 
@@ -289,12 +347,17 @@ namespace Engine.Core.ECS.Managers
             _systemEntityCache[system] = matchingSet;
 
             // Ingest any pre-existing entities in the scene that match this query immediately.
-            // A system without a query is a legitimate mid-authoring state: register it with an
-            // empty warm cache and let it start receiving entities once a query is assigned
-            // and the caches rebuild.
+            // A system without a query is a legitimate mid-authoring state for user systems: register
+            // it with an empty warm cache and let it start receiving entities once a query is assigned
+            // and the caches rebuild. Infrastructure systems (tilemaps, pathfinding) declare a null
+            // query by design (GameSystem.RequiresComponentQuery) and must not produce authoring noise.
             if(system.RequiredComponents == null)
             {
-                Log.Warning($"[SystemsManager] System '{systemType.Name}' has no RequiredComponents query; it will receive no entities until one is assigned.");
+                if(system.RequiresComponentQuery)
+                {
+                    Log.Warning($"[SystemsManager] System '{systemType.Name}' has no RequiredComponents query; it will receive no entities until one is assigned.");
+                }
+
                 return;
             }
 
@@ -422,6 +485,11 @@ namespace Engine.Core.ECS.Managers
             // binder's white fallback.
             spriteRenderSystem.SetEngineLightMap(lightingSystem?.LightMapTexture);
 
+            // Particles consume the update system's pooled state (doc 36 §3.3).
+            // Per-frame wiring keeps ordering safe — the render pass is a
+            // documented no-op until the source is set.
+            particleRenderSystem?.SetParticleUpdateSystem(particleUpdateSystem);
+
             // Directly iterate through your pre-existing warm cache dictionary!
             // Raycast override (doc 29 §3): when the play-mode doom-like pass
             // drives the frame, the standard tile/sprite composite — the
@@ -443,6 +511,11 @@ namespace Engine.Core.ECS.Managers
                 {
                     srs.LoadSprites(cm);
 
+                }
+
+                if(system is ParticleRenderSystem prs && (ContextScene?.Context.IsProjectLoaded ?? false))
+                {
+                    prs.LoadParticles(cm);
                 }
 
                 // Call the generic render pass safely (Render always runs so editor previews display)

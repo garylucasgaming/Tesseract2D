@@ -362,3 +362,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Template local artifacts (plan 35 section 9)
+Templates/*/Build/
+*.scene.bak
+*.scene.bak.*

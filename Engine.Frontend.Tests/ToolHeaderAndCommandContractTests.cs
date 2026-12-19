@@ -37,6 +37,8 @@ public sealed class ToolHeaderAndCommandContractTests
         ("scripts", "ScriptsTool", "ScriptsTool.jsx"),
         ("juicefx", "ShaderFxTool", "ShaderFxTool.jsx"),
         ("sprite-editor", "SpriteEditorTool", "SpriteEditorTool.jsx"),
+        ("pixel-art", "PixelArtTool", "PixelArtTool.jsx"),
+        ("particles", "ParticleTool", "ParticleTool.jsx"),
         ("tilemap", "TilemapTool", "TilemapTool.jsx"),
         ("tool-wizard", "CreateToolWizard", "CreateToolWizard.jsx"),
     };

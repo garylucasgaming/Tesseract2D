@@ -30,31 +30,33 @@ public class ToolWindowOwnerWiringTests
     {
         var source = RepoSource("Engine.Frontend", "Program.cs");
 
-        Assert.Contains("new ViewportWindowCoordinator(state)", source, StringComparison.Ordinal);
+        Assert.Contains("new ViewportWindowCoordinator(state, frameHub, forwardedViewportInput)", source, StringComparison.Ordinal);
         Assert.Contains("new ToolWindowManager(", source, StringComparison.Ordinal);
         Assert.Contains("coordinator.TryGetShellHandle", source, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ViewportActivationReinsertsTheViewportBelowTheToolWindows()
+    public void ViewportAttachesAsAShellChildInsteadOfFightingToolWindowZOrder()
     {
-        // Real z-order needs live Win32 windows, so this is a source contract:
-        // FrontendGame forwards Game.Activated, Program passes the viewport
-        // handle, and the manager moves only the viewport below the bottom-most
-        // tool (tools keep their relative order and focus).
+        // Real reparenting needs live Win32 windows, so this is a source
+        // contract: the viewport becomes a child of the shell (Win32 moves and
+        // clips it with the editor), and the old activation-driven z-order
+        // shuffle is gone.
         var game = RepoSource("Engine.Frontend", "Viewport", "FrontendGame.cs");
-        Assert.Contains("viewportActivated: RaiseToolsAboveViewport", RepoSource("Engine.Frontend", "Program.cs"), StringComparison.Ordinal);
-        Assert.Contains("coordinator.TryGetViewportHandle", RepoSource("Engine.Frontend", "Program.cs"), StringComparison.Ordinal);
-        Assert.Contains("Activated += (_, _) => _viewportActivated?.Invoke();", game, StringComparison.Ordinal);
-
-        var manager = RepoSource("Engine.Frontend", "Shell", "ToolWindowManager.cs");
-        Assert.Contains("public void KeepBelow(IntPtr windowHandle)", manager, StringComparison.Ordinal);
-        Assert.Contains("Win32Window.GetNextWindowBelow(bottomTool)", manager, StringComparison.Ordinal);
-        Assert.Contains("Win32Window.SetWindowPosAfter(windowHandle, bottomTool)", manager, StringComparison.Ordinal);
-
+        var program = RepoSource("Engine.Frontend", "Program.cs");
+        var coordinator = RepoSource("Engine.Frontend", "Viewport", "ViewportWindowCoordinator.cs");
         var interop = RepoSource("Engine.Frontend", "Interop", "Win32Window.cs");
-        Assert.Contains("private static extern bool SetWindowPos(", interop, StringComparison.Ordinal);
-        Assert.Contains("private static extern IntPtr GetWindowNative(IntPtr hWnd, int nCmd)", interop, StringComparison.Ordinal);
+
+        Assert.Contains("EnsureViewportAttached", game, StringComparison.Ordinal);
+        Assert.Contains("Win32Window.TryAttachAsChild(viewportHandle, shellHandle, out var failure)", game, StringComparison.Ordinal);
+        Assert.Contains("Win32Window.MoveChildClientTo(", game, StringComparison.Ordinal);
+        Assert.Contains("AlignThreadDpiAwarenessToWindow", program, StringComparison.Ordinal);
+        Assert.Contains("private static extern IntPtr SetThreadDpiAwarenessContextImpl(IntPtr context)", interop, StringComparison.Ordinal);
+        Assert.DoesNotContain("viewportActivated", game, StringComparison.Ordinal);
+        Assert.DoesNotContain("RaiseToolsAboveViewport", program, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetOwner(viewportHandle, shellHandle)", coordinator, StringComparison.Ordinal);
+        Assert.Contains("public static bool AttachAsChild(IntPtr child, IntPtr parent)", interop, StringComparison.Ordinal);
+        Assert.Contains("private static extern IntPtr SetParentImpl(IntPtr hWndChild, IntPtr hWndNewParent)", interop, StringComparison.Ordinal);
     }
 
     [Fact]

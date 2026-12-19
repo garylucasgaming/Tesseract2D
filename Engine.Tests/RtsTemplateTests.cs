@@ -40,7 +40,7 @@ public sealed class RtsTemplateTests
 
     private static void EnsureGameplayAssemblyBuilt()
     {
-        lock (typeof(RtsTemplateTests))
+        lock (TemplateBuildGate.BuildLock)
         {
             var root = ProjectRoot();
             var dll = GameplayAssemblyPath();
@@ -77,7 +77,12 @@ public sealed class RtsTemplateTests
         var dll = GameplayAssemblyPath();
         Assert.True(File.Exists(dll), $"Rts.Gameplay assembly not built at {dll}");
         var loaded = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "Rts.Gameplay");
-        return loaded ?? Assembly.LoadFrom(dll);
+        var assembly = loaded ?? Assembly.LoadFrom(dll);
+        // Register this gameplay assembly as the project's context so file
+        // loads resolve same-named component types against the owning project
+        // (see TypeResolver).
+        TypeResolver.RegisterContextAssembly(ProjectRoot(), assembly);
+        return assembly;
     }
 
     private static Type ScriptType(string name)
@@ -115,6 +120,34 @@ public sealed class RtsTemplateTests
         if (prop != null && prop.CanWrite) { prop.SetValue(null, value); return; }
         var field = type.GetField(member, BindingFlags.Public | BindingFlags.Static);
         field?.SetValue(null, value);
+    }
+
+    // The RTS match state is scene-owned (one RtsRuntime system per loaded
+    // scene), so tests read and write it through the harness's current scene.
+    private static object MatchState(GameScene scene)
+    {
+        var type = ScriptType("RtsRuntime");
+        var ensure = type.GetMethod("Ensure", BindingFlags.Public | BindingFlags.Static)!;
+        var state = ensure.Invoke(null, new object?[] { scene });
+        Assert.True(state != null, "RtsRuntime match state missing for scene");
+        return state!;
+    }
+
+    private static object? MatchProp(GameScene scene, string member)
+    {
+        var state = MatchState(scene);
+        var prop = state.GetType().GetProperty(member, BindingFlags.Public | BindingFlags.Instance);
+        if (prop != null) return prop.GetValue(state);
+        return state.GetType().GetField(member, BindingFlags.Public | BindingFlags.Instance)?.GetValue(state);
+    }
+
+    private static void SetMatchProp(GameScene scene, string member, object? value)
+    {
+        var state = MatchState(scene);
+        var prop = state.GetType().GetProperty(member, BindingFlags.Public | BindingFlags.Instance);
+        if (prop != null && prop.CanWrite) { prop.SetValue(state, value); return; }
+        var field = state.GetType().GetField(member, BindingFlags.Public | BindingFlags.Instance);
+        field?.SetValue(state, value);
     }
 
     private static object? Call(object target, string method, params object?[] args)
@@ -210,8 +243,6 @@ public sealed class RtsTemplateTests
             var session = new SessionGlobals(context, new ScriptedInputSource(() => Input.Snapshot()));
             session.SetViewport(new Viewport(0, 0, 1280, 720));
             Host = new GameHost(context, session, new NullFrameRenderer());
-            var runtime = ScriptType("RtsRuntime");
-            runtime.GetMethod("Reset", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, null);
 
             var database = new DatabaseManager();
             database.LoadAllDatabasesFromFolder(context.DatabasePath);
@@ -353,7 +384,11 @@ public sealed class RtsTemplateTests
         Assert.False(map.IsCellColliderSolid(32, 36));   // south ford
         Assert.True(map.IsCellColliderSolid(24, 20));    // rock wall
         Assert.True(map.IsCellColliderSolid(15, 39));    // crystal collider tile
-        Assert.False(map.IsCellColliderSolid(9, 40));    // Command Center base is open until built
+        // Footprint occupancy (doc 35 §4.2): complete pre-placed buildings
+        // register their footprints through GridFootprintOccupancySystem on
+        // the first update, so their cells are solid from the start.
+        Assert.True(map.IsCellColliderSolid(9, 40));     // CommandCenter footprint registered
+        Assert.False(map.IsCellColliderSolid(6, 40));    // open ground beside the base stays walkable
 
         var fords = 0;
         for (var x = 30; x <= 34; x++)
@@ -513,7 +548,7 @@ public sealed class RtsTemplateTests
         var selection = ScriptInScene(h.Scene, "SelectionManager");
         var orders = ScriptInScene(h.Scene, "OrderProcessor");
         var cc = h.Entity("CommandCenter");
-        SetStaticProp("RtsRuntime", "Crystals", 150);
+        SetMatchProp(h.Scene, "Crystals", 150);
 
         // Building selected: 1 queues a Worker and spends 50 crystals.
         Call(selection, "SelectSingle", cc, false);
@@ -521,16 +556,16 @@ public sealed class RtsTemplateTests
         Assert.Contains("[1]", LabelText(h.Scene, "Hud_CmdTrainWorkerLabel"));
         h.Tap(Keys.D1);
         Assert.Equal("TrainWorker", Prop<string>(orders, "LastOrder"));
-        Assert.Equal(100, (int)StaticProp("RtsRuntime", "Crystals")!);
+        Assert.Equal(100, (int)MatchProp(h.Scene, "Crystals")!);
         Assert.Equal(1, Prop<int>(ScriptOf(cc, "Producer"), "QueueCount"));
 
         // Worker selected: B starts Barracks placement and Escape cancels.
-        SetStaticProp("RtsRuntime", "Crystals", 200);
+        SetMatchProp(h.Scene, "Crystals", 200);
         var worker = h.Entity("Worker");
         Call(selection, "SelectSingle", worker, false);
         h.Frames(2);
         Assert.Contains("[B]", LabelText(h.Scene, "Hud_CmdBuildLabel"));
-        Assert.Contains("[S]", LabelText(h.Scene, "Hud_CmdStopLabel"));
+        Assert.Contains("[X]", LabelText(h.Scene, "Hud_CmdStopLabel"));
         h.Tap(Keys.B);
         Assert.True(Prop<bool>(ScriptInScene(h.Scene, "RtsBuildPlacer"), "IsPlacing"));
         Assert.Equal("BuildBarracks", Prop<string>(orders, "LastOrder"));
@@ -539,7 +574,7 @@ public sealed class RtsTemplateTests
         Assert.False(Prop<bool>(ScriptInScene(h.Scene, "RtsBuildPlacer"), "IsPlacing"));
 
         // Barracks selected: 2/3 queue Soldier and Archer.
-        SetStaticProp("RtsRuntime", "Crystals", 200);
+        SetMatchProp(h.Scene, "Crystals", 200);
         var cell = FindWalkableCell(h.Map, 18, 36);
         var world = new Vector2(cell.X * 16f + 8f, cell.Y * 16f + 8f);
         var spawn = ScriptType("RtsRuntimeUtil").GetMethod("SpawnPrefab", BindingFlags.Public | BindingFlags.Static)!;
@@ -554,7 +589,7 @@ public sealed class RtsTemplateTests
         h.Tap(Keys.D3);
         Assert.Equal("TrainArcher", Prop<string>(orders, "LastOrder"));
         Assert.Equal(2, Prop<int>(ScriptOf(barracks, "Producer"), "QueueCount"));
-        Assert.Equal(70, (int)StaticProp("RtsRuntime", "Crystals")!);
+        Assert.Equal(70, (int)MatchProp(h.Scene, "Crystals")!);
     }
 
     [Fact]
@@ -692,8 +727,8 @@ public sealed class RtsTemplateTests
         foreach (var u in units) Call(selection, "SelectSingle", u, true);
         h.Frames(2);
         Assert.Equal(3, Prop<int>(selection, "SelectedCount"));
-        Assert.True((bool)StaticProp("RtsRuntime", "UseFlowFields")!);
-        Assert.False((bool)StaticProp("RtsRuntime", "ShowDebugOverlay")!);
+        Assert.True((bool)MatchProp(h.Scene, "UseFlowFields")!);
+        Assert.False((bool)MatchProp(h.Scene, "ShowDebugOverlay")!);
 
         var targetCell = FindWalkableCell(h.Map, 18, 36);
         var target = new Vector2(targetCell.X * 16f + 8f, targetCell.Y * 16f + 8f);
@@ -709,8 +744,8 @@ public sealed class RtsTemplateTests
 
         // F1 toggles to per-unit A*.
         h.Tap(Keys.F1);
-        Assert.False((bool)StaticProp("RtsRuntime", "UseFlowFields")!);
-        Assert.False((bool)StaticProp("RtsRuntime", "ShowDebugOverlay")!);
+        Assert.False((bool)MatchProp(h.Scene, "UseFlowFields")!);
+        Assert.False((bool)MatchProp(h.Scene, "ShowDebugOverlay")!);
         var target2 = FindWalkableCell(h.Map, 12, 34);
         var targetWorld2 = new Vector2(target2.X * 16f + 8f, target2.Y * 16f + 8f);
         Call(orders, "IssueMoveForSelection", targetWorld2);
@@ -723,14 +758,14 @@ public sealed class RtsTemplateTests
 
         // Toggle back on. F1 only switches movement mode; debug routes stay hidden.
         h.Tap(Keys.F1);
-        Assert.True((bool)StaticProp("RtsRuntime", "UseFlowFields")!);
-        Assert.False((bool)StaticProp("RtsRuntime", "ShowDebugOverlay")!);
+        Assert.True((bool)MatchProp(h.Scene, "UseFlowFields")!);
+        Assert.False((bool)MatchProp(h.Scene, "ShowDebugOverlay")!);
 
         // F2 toggles the optional debug overlay (field arrows + separation rings).
         h.Tap(Keys.F2);
-        Assert.True((bool)StaticProp("RtsRuntime", "ShowDebugOverlay")!);
+        Assert.True((bool)MatchProp(h.Scene, "ShowDebugOverlay")!);
         h.Tap(Keys.F2);
-        Assert.False((bool)StaticProp("RtsRuntime", "ShowDebugOverlay")!);
+        Assert.False((bool)MatchProp(h.Scene, "ShowDebugOverlay")!);
         Assert.Contains(h.Scene.Systems.GetRegisteredSystems(), s => s.GetType().Name == "RtsOverlaySystem");
     }
 
@@ -787,26 +822,29 @@ public sealed class RtsTemplateTests
         var unit = ScriptOf(worker, "UnitController");
         Assert.Equal("Harvest", PropObj(unit, "State")!.ToString());
 
-        var crystalsBefore = (int)StaticProp("RtsRuntime", "Crystals")!;
+        var crystalsBefore = (int)MatchProp(h.Scene, "Crystals")!;
         for (var i = 0; i < 900; i++)
         {
             h.Frames(1);
-            if ((int)StaticProp("RtsRuntime", "Crystals")! > crystalsBefore) break;
+            if ((int)MatchProp(h.Scene, "Crystals")! > crystalsBefore) break;
         }
-        Assert.True((int)StaticProp("RtsRuntime", "Crystals")! > crystalsBefore, "Worker did not deposit harvested crystal");
+        Assert.True((int)MatchProp(h.Scene, "Crystals")! > crystalsBefore, "Worker did not deposit harvested crystal");
         Assert.True(Prop<int>(crystal, "Amount") < beforeAmount);
-        Assert.True((int)StaticProp("RtsRuntime", "CrystalsMined")! > 0);
+        Assert.True((int)MatchProp(h.Scene, "CrystalsMined")! > 0);
         h.Frames(2);
         Assert.True(int.Parse(LabelText(h.Scene, "Hud_CrystalCount")) > 150);
 
-        // Depleting the node clears its collider tile + grid visual and bumps map version.
+        // Depleting the node releases its engine footprint (which restores the
+        // snapshotted cell) and then writes the data-driven base terrain
+        // (majority walkable neighbor — sand here), bumping the map version.
         var cell = new Point(15, 39);
         Assert.True(h.Map.IsCellColliderSolid(cell.X, cell.Y));
         var versionBefore = h.Map.Version;
         Call(crystal, "TakeAmount", 999999);
         Assert.True(Prop<bool>(crystal, "IsDepleted"));
+        h.Frames(3); // footprint unregister runs deferred, then the base restore lands in the script band
         Assert.False(h.Map.IsCellColliderSolid(cell.X, cell.Y));
-        Assert.Equal(3, h.Map.GetGridValue(cell.X, cell.Y)); // dirt tile index
+        Assert.Equal(3, h.Map.GetGridValue(cell.X, cell.Y)); // dirt — data-driven base (tie: lowest walkable neighbor index)
         Assert.True(h.Map.Version > versionBefore);
         Assert.True(new NavigationGrid(h.Map).IsWalkable(cell.X, cell.Y));
     }
@@ -878,11 +916,11 @@ public sealed class RtsTemplateTests
         h.Frames(2);
         Call(orders, "CommandBuildBarracks");
         Assert.True(Prop<bool>(placer, "IsPlacing"));
-        var crystalsBefore = (int)StaticProp("RtsRuntime", "Crystals")!;
+        var crystalsBefore = (int)MatchProp(h.Scene, "Crystals")!;
         var placed = (bool)Call(placer, "TryPlaceAtCell", buildCell!.Value.X, buildCell.Value.Y)!;
         Assert.True(placed);
         Assert.False(Prop<bool>(placer, "IsPlacing"));
-        Assert.Equal(crystalsBefore - 120, (int)StaticProp("RtsRuntime", "Crystals")!);
+        Assert.Equal(crystalsBefore - 120, (int)MatchProp(h.Scene, "Crystals")!);
         var site = (GameObject)PropObj(placer, "LastPlacedEntity")!;
         Assert.NotNull(site);
         var producer = ScriptOf(site, "Producer");
@@ -894,6 +932,7 @@ public sealed class RtsTemplateTests
             h.Frames(1);
         Assert.False(Prop<bool>(producer, "UnderConstruction"));
         Assert.True(Prop<int>(producer, "ConstructionCompletions") >= 1);
+        h.Frames(3); // the engine occupancy system executes the deferred register on the next update
         Assert.True(h.Map.Version > versionBefore);
         for (var y = buildCell.Value.Y; y < buildCell.Value.Y + 3; y++)
             for (var x = buildCell.Value.X; x < buildCell.Value.X + 3; x++)
@@ -909,14 +948,14 @@ public sealed class RtsTemplateTests
         Call(selection, "SelectSingle", cc, false);
         h.Frames(2);
         var ccProducer = ScriptOf(cc, "Producer");
-        SetStaticProp("RtsRuntime", "Crystals", 150);
-        var crystalsBeforeTrain = (int)StaticProp("RtsRuntime", "Crystals")!;
+        SetMatchProp(h.Scene, "Crystals", 150);
+        var crystalsBeforeTrain = (int)MatchProp(h.Scene, "Crystals")!;
         Call(orders, "CommandTrainWorker");
-        Assert.Equal(crystalsBeforeTrain - 50, (int)StaticProp("RtsRuntime", "Crystals")!);
+        Assert.Equal(crystalsBeforeTrain - 50, (int)MatchProp(h.Scene, "Crystals")!);
         Assert.Equal(1, Prop<int>(ccProducer, "QueueCount"));
-        var unitsBefore = (int)StaticProp("RtsRuntime", "UnitsTrained")!;
-        for (var i = 0; i < 400 && (int)StaticProp("RtsRuntime", "UnitsTrained")! == unitsBefore; i++) h.Frames(1);
-        Assert.Equal(unitsBefore + 1, (int)StaticProp("RtsRuntime", "UnitsTrained")!);
+        var unitsBefore = (int)MatchProp(h.Scene, "UnitsTrained")!;
+        for (var i = 0; i < 400 && (int)MatchProp(h.Scene, "UnitsTrained")! == unitsBefore; i++) h.Frames(1);
+        Assert.Equal(unitsBefore + 1, (int)MatchProp(h.Scene, "UnitsTrained")!);
         Assert.Equal(0, Prop<int>(ccProducer, "QueueCount"));
     }
 
@@ -976,24 +1015,29 @@ public sealed class RtsTemplateTests
         var camp = h.Entity("Camp");
         var campProducer = ScriptOf(camp, "Producer");
         Call(campProducer, "TakeDamage", 999999, null);
-        Assert.Equal("Victory", StaticProp("RtsRuntime", "Phase")!.ToString());
+        Assert.Equal("Victory", MatchProp(h.Scene, "Phase")!.ToString());
         h.Frames(2);
         var hud = ScriptInScene(h.Scene, "RtsHud");
         Assert.True(Prop<bool>(hud, "EndOverlayVisible"));
         Assert.Equal("VICTORY", PropObj(hud, "EndTitleText")!.ToString());
 
-        // Restart via RequestSceneChange + R (script sets the request; host reloads fresh on RunFrames).
+        // Restart via RequestSceneChange + R now requires explicit
+        // confirmation (plan doc 35 §8.5): the first press only arms it, the
+        // second reloads the skirmish fresh via the host.
         var oldScene = h.Scene;
+        h.Tap(Keys.R, holdFrames: 1, afterFrames: 3);
+        Assert.Same(oldScene, h.Scene);
+        Assert.Equal("Victory", MatchProp(h.Scene, "Phase")!.ToString());
         h.Tap(Keys.R, holdFrames: 1, afterFrames: 3);
         Assert.NotSame(oldScene, h.Scene);
         Assert.Equal("Skirmish", h.Scene.SceneName);
-        Assert.Equal("Playing", StaticProp("RtsRuntime", "Phase")!.ToString());
-        Assert.Equal(150, (int)StaticProp("RtsRuntime", "Crystals")!);
+        Assert.Equal("Playing", MatchProp(h.Scene, "Phase")!.ToString());
+        Assert.Equal(150, (int)MatchProp(h.Scene, "Crystals")!);
 
         using var h2 = new RtsHarness();
         var cc = h2.Entity("CommandCenter");
         Call(ScriptOf(cc, "Producer"), "TakeDamage", 999999, null);
-        Assert.Equal("Defeat", StaticProp("RtsRuntime", "Phase")!.ToString());
+        Assert.Equal("Defeat", MatchProp(h2.Scene, "Phase")!.ToString());
         h2.Frames(2);
         var hud2 = ScriptInScene(h2.Scene, "RtsHud");
         Assert.Equal("DEFEAT", PropObj(hud2, "EndTitleText")!.ToString());
@@ -1065,7 +1109,440 @@ public sealed class RtsTemplateTests
 
         // Debug overlay system registered and flow-field debugging flag.
         Assert.Contains(h.Scene.Systems.GetRegisteredSystems(), s => s.GetType().Name == "RtsOverlaySystem");
-        Assert.True((bool)StaticProp("RtsRuntime", "UseFlowFields")!);
+        Assert.True((bool)MatchProp(h.Scene, "UseFlowFields")!);
+    }
+
+    [Fact]
+    public void CompletedBuildingRegistersFootprintAndDestructionRestoresTiles()
+    {
+        using var h = new RtsHarness();
+        var selection = ScriptInScene(h.Scene, "SelectionManager");
+        var orders = ScriptInScene(h.Scene, "OrderProcessor");
+        var placer = ScriptInScene(h.Scene, "RtsBuildPlacer");
+        var worker = h.Entity("Worker");
+
+        Point? buildCell = null;
+        for (var y = 32; y < 44 && buildCell == null; y++)
+            for (var x = 12; x < 24 && buildCell == null; x++)
+                if ((bool)Call(placer, "IsPlacementCellValid", x, y, 3, 3)!)
+                    buildCell = new Point(x, y);
+        Assert.NotNull(buildCell);
+
+        var cells = new List<Point>();
+        for (var y = buildCell!.Value.Y; y < buildCell.Value.Y + 3; y++)
+            for (var x = buildCell.Value.X; x < buildCell.Value.X + 3; x++)
+                cells.Add(new Point(x, y));
+        var baseGrid = cells.ToDictionary(c => c, c => h.Map.GetGridValue(c.X, c.Y));
+
+        Call(selection, "SelectSingle", worker, false);
+        h.Frames(2);
+        Call(orders, "CommandBuildBarracks");
+        var placed = (bool)Call(placer, "TryPlaceAtCell", buildCell.Value.X, buildCell.Value.Y)!;
+        Assert.True(placed);
+        var site = (GameObject)PropObj(placer, "LastPlacedEntity")!;
+        var producer = ScriptOf(site, "Producer");
+
+        for (var i = 0; i < 600 && Prop<bool>(producer, "UnderConstruction"); i++)
+            h.Frames(1);
+        Assert.False(Prop<bool>(producer, "UnderConstruction"));
+        h.Frames(3); // the occupancy system executes the deferred register on the next update
+
+        // The engine footprint component owns the occupancy: structure tiles,
+        // solid cells, and a registered footprint anchored at the placement cell.
+        var footprint = ComponentOf<GridFootprintOccupancyComponent>(site);
+        Assert.True(footprint.IsRegistered);
+        Assert.Equal((buildCell.Value.X, buildCell.Value.Y), footprint.AnchorCell);
+        foreach (var c in cells)
+        {
+            Assert.Equal(9, h.Map.GetGridValue(c.X, c.Y));
+            Assert.True(h.Map.IsCellColliderSolid(c.X, c.Y), $"Cell ({c.X},{c.Y}) should be solid while the building stands");
+        }
+
+        // Destroying the building releases the occupancy and restores the
+        // pre-construction tiles verbatim (no leftover invisible colliders).
+        var versionBefore = h.Map.Version;
+        Call(producer, "TakeDamage", 999999, null);
+        h.Frames(3);
+        Assert.True(Prop<bool>(producer, "IsDestroyed"));
+        Assert.False(footprint.IsRegistered);
+        foreach (var c in cells)
+        {
+            Assert.Equal(baseGrid[c], h.Map.GetGridValue(c.X, c.Y));
+            Assert.False(h.Map.IsCellColliderSolid(c.X, c.Y), $"Cell ({c.X},{c.Y}) should be walkable after destruction");
+        }
+        Assert.True(h.Map.Version > versionBefore);
+        Assert.True(new NavigationGrid(h.Map).IsWalkable(buildCell.Value.X, buildCell.Value.Y));
+    }
+
+    [Fact]
+    public void DestroyedBuildingRefreshesStaleMinimapTerrain()
+    {
+        using var h = new RtsHarness();
+        var selection = ScriptInScene(h.Scene, "SelectionManager");
+        var orders = ScriptInScene(h.Scene, "OrderProcessor");
+        var placer = ScriptInScene(h.Scene, "RtsBuildPlacer");
+        var minimap = ScriptInScene(h.Scene, "MinimapController");
+        var worker = h.Entity("Worker");
+
+        Point? buildCell = null;
+        for (var y = 32; y < 44 && buildCell == null; y++)
+            for (var x = 12; x < 24 && buildCell == null; x++)
+                if ((bool)Call(placer, "IsPlacementCellValid", x, y, 3, 3)!)
+                    buildCell = new Point(x, y);
+        Assert.NotNull(buildCell);
+
+        Call(selection, "SelectSingle", worker, false);
+        h.Frames(2);
+        Call(orders, "CommandBuildBarracks");
+        var placed = (bool)Call(placer, "TryPlaceAtCell", buildCell!.Value.X, buildCell.Value.Y)!;
+        Assert.True(placed);
+        var site = (GameObject)PropObj(placer, "LastPlacedEntity")!;
+        var producer = ScriptOf(site, "Producer");
+        for (var i = 0; i < 600 && Prop<bool>(producer, "UnderConstruction"); i++)
+            h.Frames(1);
+        h.Frames(20); // stale-terrain rebuild is throttled to 0.25s of drifted map version
+        var rebuildsBefore = Prop<int>(minimap, "ThumbnailRebuildCount");
+
+        Call(producer, "TakeDamage", 999999, null);
+        h.Frames(20);
+        Assert.True(Prop<int>(minimap, "ThumbnailRebuildCount") > rebuildsBefore,
+            "Minimap terrain thumbnail should refresh after the footprint cells change");
+    }
+
+    [Fact]
+    public void PlacementWithMissingPrefabRefundsInsteadOfConsuming()
+    {
+        using var h = new RtsHarness();
+        var placer = ScriptInScene(h.Scene, "RtsBuildPlacer");
+
+        // Bind a row whose prefabs do not exist, bypassing BeginPlacement.
+        var rowType = ScriptType("RtsBuildingDataComponent");
+        var row = Activator.CreateInstance(rowType)!;
+        rowType.GetProperty("DisplayName")!.SetValue(row, "MissingBuilding");
+        rowType.GetProperty("Cost")!.SetValue(row, 40);
+        placer.GetType().GetProperty("FootprintW")!.SetValue(placer, 2);
+        placer.GetType().GetProperty("FootprintH")!.SetValue(placer, 2);
+        placer.GetType().GetField("_row", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(placer, row);
+
+        Point? buildCell = null;
+        for (var y = 20; y < 32 && buildCell == null; y++)
+            for (var x = 12; x < 24 && buildCell == null; x++)
+                if ((bool)Call(placer, "IsPlacementCellValid", x, y, 2, 2)!)
+                    buildCell = new Point(x, y);
+        Assert.NotNull(buildCell);
+
+        SetMatchProp(h.Scene, "Crystals", 150);
+        var placed = (bool)Call(placer, "TryPlaceAtCell", buildCell!.Value.X, buildCell.Value.Y)!;
+        Assert.False(placed);
+        Assert.Equal(150, (int)MatchProp(h.Scene, "Crystals")!); // refund, never consume
+        Assert.Null(PropObj(placer, "LastPlacedEntity"));
+    }
+
+    [Fact]
+    public void ZoomActionsAreEdgeTriggeredPerPress()
+    {
+        using var h = new RtsHarness();
+        var cameraEntity = h.Entity("Camera");
+        var camera = cameraEntity.GetComponent<GameCameraComponent>()!;
+        var rig = ScriptOf(cameraEntity, "CameraRig");
+        var step = Prop<float>(rig, "ZoomStep");
+        h.Frames(2);
+
+        // Holding E for many frames zooms exactly one step for the whole hold.
+        var zoomBefore = camera.Zoom;
+        h.Input.Keys.Add(Keys.E);
+        h.Frames(8);
+        h.Input.Keys.Remove(Keys.E);
+        h.Frames(2);
+        Assert.Equal(zoomBefore + step, camera.Zoom, 3f);
+
+        // A second press steps again; Q steps back down, once per press.
+        zoomBefore = camera.Zoom;
+        h.Tap(Keys.E);
+        Assert.Equal(zoomBefore + step, camera.Zoom, 3f);
+
+        zoomBefore = camera.Zoom;
+        h.Input.Keys.Add(Keys.Q);
+        h.Frames(8);
+        h.Input.Keys.Remove(Keys.Q);
+        h.Frames(2);
+        Assert.Equal(zoomBefore - step, camera.Zoom, 3f);
+    }
+
+    // -------------------------------------------------- DataLink adoption
+
+    [Fact]
+    public void DataLinkBindingsReplaceTemplateRowSlots()
+    {
+        using var h = new RtsHarness();
+
+        // Single-binding consumers (units, buildings, crystal nodes) bind their
+        // database rows through the plain engine component keyed by
+        // DatabaseName/RowName/AssetID (doc 35 §4.1).
+        var workerLink = ComponentOf<DataLinkComponent>(h.Entity("Worker"));
+        Assert.Equal("Units", workerLink.DatabaseName);
+        Assert.Equal("Worker", workerLink.RowName);
+        Assert.Equal("RtsUnitDataComponent", workerLink.Resolve()!.GetType().Name);
+
+        var soldierLink = ComponentOf<DataLinkComponent>(h.Entity("Soldier"));
+        Assert.Equal("Units", soldierLink.DatabaseName);
+        Assert.Equal("Soldier", soldierLink.RowName);
+        Assert.Equal("RtsUnitDataComponent", soldierLink.Resolve()!.GetType().Name);
+
+        var commandLink = ComponentOf<DataLinkComponent>(h.Entity("CommandCenter"));
+        Assert.Equal("Buildings", commandLink.DatabaseName);
+        Assert.Equal("CommandCenter", commandLink.RowName);
+        Assert.Equal("RtsBuildingDataComponent", commandLink.Resolve()!.GetType().Name);
+
+        var crystalLink = ComponentOf<DataLinkComponent>(h.Entity("CrystalNode1"));
+        Assert.Equal("Resources", crystalLink.DatabaseName);
+        Assert.Equal("CrystalNodeRich", crystalLink.RowName);
+        Assert.Equal("RtsResourceNodeDataComponent", crystalLink.Resolve()!.GetType().Name);
+
+        // The duplicated template slot component is gone from the gameplay assembly.
+        var gameplayTypes = GameplayAssembly().GetTypes();
+        Assert.DoesNotContain(gameplayTypes, t => t.Name == "RtsDataRowSlotComponent");
+    }
+
+    // -------------------------------------------------- Health adoption
+
+    [Fact]
+    public void BuildingHealthUsesSharedHealthComponentWithClampAndSingleDeathNotification()
+    {
+        using var h = new RtsHarness();
+        var camp = h.Entity("Camp");
+        var producer = ScriptOf(camp, "Producer");
+        var maxHp = Prop<int>(producer, "MaxHp");
+
+        // The building entity carries the shared HealthComponent (script-driven
+        // adoption) initialized from the building row and already at full health.
+        var health = ComponentOf<HealthComponent>(camp);
+        Assert.Equal(maxHp, (int)health.MaxHealth);
+        Assert.Equal(maxHp, (int)health.CurrentHealth);
+        Assert.Equal(maxHp, Prop<int>(producer, "Hp"));
+
+        int deaths = 0;
+        health.Died += () => deaths++;
+
+        // Damage flows through the component; the int Hp mirror stays in sync
+        // for the HUD/selection UI.
+        Call(producer, "TakeDamage", 100, null);
+        Assert.Equal(maxHp - 100, (int)health.CurrentHealth);
+        Assert.Equal(maxHp - 100, Prop<int>(producer, "Hp"));
+        Assert.False(Prop<bool>(producer, "IsDestroyed"));
+
+        // Overkill damage clamps to zero; the one-shot death notification runs
+        // the template teardown (destroy + victory routing) exactly once.
+        Call(producer, "TakeDamage", 999999, null);
+        Assert.Equal(0, (int)health.CurrentHealth);
+        Assert.True(health.IsDead);
+        Assert.Equal(1, deaths);
+        Assert.True(Prop<bool>(producer, "IsDestroyed"));
+
+        // Template-local victory rule rode the notification (Camp is the
+        // victory target).
+        Assert.Equal("Victory", MatchProp(h.Scene, "Phase")!.ToString());
+
+        // The dead component ignores further damage — no repeat notification,
+        // no second teardown.
+        Call(producer, "TakeDamage", 10, null);
+        Assert.Equal(1, deaths);
+    }
+
+    // ------------------------------------------------------------------
+    // Professional shell (plan doc 35 §8)
+    // ------------------------------------------------------------------
+
+    private static object RtsHudScript(GameScene scene) => ScriptInScene(scene, "RtsHud");
+
+    private static GameObject RequireEntity(GameScene scene, string name)
+        => RtsUtilFind(scene, name) ?? throw new InvalidOperationException($"Entity '{name}' missing");
+
+    private static float StaticPropF(string typeName, string name)
+    {
+        var type = ScriptType(typeName)
+            ?? throw new InvalidOperationException($"{typeName} missing");
+        return Convert.ToSingle(type.GetProperty(name, BindingFlags.Public | BindingFlags.Static)!.GetValue(null));
+    }
+
+    [Fact]
+    public void PauseGatesSimulationAndResumeRestoresExactly()
+    {
+        using var h = new RtsHarness();
+        var scene = h.Scene;
+        var hud = RtsHudScript(scene);
+        var waves = ScriptInScene(scene, "WaveDirector");
+        var canvas = RequireEntity(scene, "HUDCanvas").GetComponent<UICanvasComponent>()!;
+        h.Frames(30); // let the skirmish run
+
+        var timerBefore = Prop<float>(waves, "NextWaveTimer");
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+        Assert.False(canvas.FocusNavigationEnabled);
+
+        // P (Menu action) opens the shell; the simulation scripts freeze.
+        h.Tap(Keys.P, holdFrames: 1, afterFrames: 2);
+        Assert.True(Prop<bool>(hud, "IsPaused"));
+        Assert.Equal("pause", Prop<string>(hud, "ShellScreen"));
+        Assert.True(canvas.FocusNavigationEnabled);
+        Assert.True(RequireEntity(scene, "PausePanel").GetComponent<PanelComponent>()!.IsActive);
+        Assert.Contains("PAUSED", LabelText(scene, "PauseTitle"));
+
+        h.Frames(240);
+        Assert.Equal(timerBefore, Prop<float>(waves, "NextWaveTimer"), 5);
+        Assert.Equal(150, (int)MatchProp(scene, "Crystals")!);
+
+        // Resume restores exactly: overlay hidden, focus off, sim runs again.
+        h.Tap(Keys.P, holdFrames: 1, afterFrames: 2);
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+        Assert.Equal("none", Prop<string>(hud, "ShellScreen"));
+        Assert.False(canvas.FocusNavigationEnabled);
+        Assert.False(RequireEntity(scene, "PausePanel").GetComponent<PanelComponent>()!.IsActive);
+
+        h.Frames(60);
+        Assert.NotEqual(timerBefore, Prop<float>(waves, "NextWaveTimer"));
+    }
+
+    [Fact]
+    public void PauseOverlayIsKeyboardNavigableAndResumesViaFocus()
+    {
+        using var h = new RtsHarness();
+        var scene = h.Scene;
+        var hud = RtsHudScript(scene);
+        var canvas = RequireEntity(scene, "HUDCanvas").GetComponent<UICanvasComponent>()!;
+
+        // Keep the scripted pointer off the shell rect: the mouse-to-focus
+        // sync (§3.4) would otherwise grab focus before the key edge.
+        h.Input.MousePosition = new Vector2(5f, 5f);
+
+        h.Tap(Keys.P, holdFrames: 1, afterFrames: 2);
+        Assert.True(Prop<bool>(hud, "IsPaused"));
+
+        // One Down edge enters focus at the first shell button (draw order:
+        // the pause overlay is built before any other runtime HUD button);
+        // Enter submits it — Resume — through the engine focus fallbacks.
+        h.Tap(Keys.Down, holdFrames: 1, afterFrames: 1);
+        var resumeButton = RequireEntity(scene, "PauseResumeButton").GetComponent<ButtonComponent>()!;
+        Assert.Equal(resumeButton, canvas.FocusedElement);
+
+        h.Tap(Keys.Enter, holdFrames: 1, afterFrames: 2);
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+        Assert.False(canvas.FocusNavigationEnabled);
+    }
+
+    [Fact]
+    public void PauseControlsScreenTextDerivesFromActiveBindings()
+    {
+        // The persistent rebind facility writes the session profile under the
+        // project root; only clean up what this test created.
+        var profilePath = Path.Combine(ProjectRoot(), "Config", "InputActionOverrides.yaml");
+        var profileExisted = File.Exists(profilePath);
+        var originalStopBindings = Input.Current?.ActionMap?.TryGet("Stop", out var stopAction) == true
+            ? stopAction.Bindings.Select(b => new InputBinding(b.Device, b.Code, b.Sign, b.Modifiers)).ToArray()
+            : Array.Empty<InputBinding>();
+        try
+        {
+            using var h = new RtsHarness();
+            var scene = h.Scene;
+            var hud = RtsHudScript(scene);
+
+            h.Tap(Keys.P, holdFrames: 1, afterFrames: 2);
+            Call(hud, "ShellAction", "controls");
+            h.Frames(1);
+            var controlsText = LabelText(scene, "PauseControlsText");
+            Assert.Contains("Stop:", controlsText);
+            Assert.Contains("Pause:", controlsText);
+
+            // Rebinding through the shell capture updates the generated text
+            // and persists to the session rebind profile (doc 35 §7).
+            Call(hud, "ShellAction", "back");
+            Call(hud, "ShellAction", "options");
+            Call(hud, "ShellAction", "rebind-stop");
+            h.Frames(1);
+            Assert.Equal("Stop", Prop<string>(hud, "PendingRebindAction"));
+
+            h.Tap(Keys.Escape, holdFrames: 1, afterFrames: 2); // Esc cancels, does not resume
+            Assert.Null(Prop<string?>(hud, "PendingRebindAction"));
+            Assert.True(Prop<bool>(hud, "IsPaused"));
+
+            Call(hud, "ShellAction", "rebind-stop");
+            h.Tap(Keys.K, holdFrames: 1, afterFrames: 2);
+            Assert.Null(Prop<string?>(hud, "PendingRebindAction"));
+            Call(hud, "ShellAction", "back");
+            Call(hud, "ShellAction", "controls");
+            h.Frames(1);
+            var rebound = LabelText(scene, "PauseControlsText");
+            Assert.Contains("Stop: K", rebound);
+            Assert.True(File.Exists(profilePath), "rebind override profile was not persisted");
+            Assert.Equal("K", Input.Current!.ActionMap!.TryGet("Stop", out var reboundStop)
+                ? reboundStop.Bindings[0].Code : string.Empty);
+        }
+        finally
+        {
+            // Restore the authored Stop binding so later tests are unaffected,
+            // then remove the profile this test created.
+            if (originalStopBindings.Length > 0)
+                Input.RebindAction("Stop", originalStopBindings);
+            if (!profileExisted && File.Exists(profilePath))
+            {
+                File.Delete(profilePath);
+                var configDir = Path.GetDirectoryName(profilePath);
+                if (configDir != null && Directory.Exists(configDir) && !Directory.EnumerateFileSystemEntries(configDir).Any())
+                    Directory.Delete(configDir);
+            }
+        }
+    }
+
+    [Fact]
+    public void PauseOptionsVolumeButtonsDriveMasterBus()
+    {
+        using var h = new RtsHarness();
+        var scene = h.Scene;
+        var hud = RtsHudScript(scene);
+
+        h.Tap(Keys.P, holdFrames: 1, afterFrames: 2);
+        Assert.Equal("pause", Prop<string>(hud, "ShellScreen"));
+
+        Call(hud, "ShellAction", "options");
+        h.Frames(1);
+        Assert.Equal("options", Prop<string>(hud, "ShellScreen"));
+
+        Call(hud, "ShellAction", "master-down");
+        Call(hud, "ShellAction", "master-down");
+        Assert.Equal(0.8f, StaticPropF("RtsShellSettings", "MasterVolume"), 3);
+        Assert.Contains("Master 80%", LabelText(scene, "PauseMasterLabel"));
+
+        var mixer = scene.Systems.GetSystem<AudioSystem>()?.Mixer;
+        var master = mixer?.FindBus(AudioMixer.MasterBusName);
+        if (master != null)
+            Assert.Equal(StaticPropF("RtsShellSettings", "MasterVolume"), master.Gain, 3);
+
+        Call(hud, "ShellAction", "back");
+        Call(hud, "ShellAction", "resume");
+        h.Frames(2);
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+    }
+
+    [Fact]
+    public void PauseQuitRequiresConfirmationAndStaysInEditorHosts()
+    {
+        using var h = new RtsHarness();
+        var scene = h.Scene;
+        var hud = RtsHudScript(scene);
+
+        h.Tap(Keys.P, holdFrames: 1, afterFrames: 2);
+
+        // First press only arms the confirmation (doc 35 §8.5).
+        Call(hud, "ShellAction", "quit");
+        Assert.Contains("QUIT?", LabelText(scene, "PauseQuitLabel"));
+        Assert.True(Prop<bool>(hud, "IsPaused"));
+
+        // The headless test host is not the standalone desktop host, so the
+        // second press cannot exit the process — it reports and unpauses.
+        Call(hud, "ShellAction", "quit");
+        h.Frames(2);
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+        Assert.Contains("standalone desktop host", LabelText(scene, "PauseQuitLabel"));
     }
 
     private static Point RtsWorldToCell(Map map, Vector2 world)

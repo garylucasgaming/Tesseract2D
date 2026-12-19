@@ -6,9 +6,12 @@ using Microsoft.Xna.Framework;
 
 /// <summary>
 /// Three-kind Doomlike enemy driven by serialized tuning fields and the
-/// Kind string ("Chaser", "Ranged", "Tank"): line-of-sight pursuit with BFS
-/// fallback, ranged spacing/strafing fireballs, melee attacks, aggro, hit
-/// flash and death notification to the player.
+/// Kind string ("Chaser", "Ranged", "Tank"): line-of-sight pursuit with the
+/// engine <see cref="PathfinderComponent"/>/<c>KinematicPathfindingSystem</c>
+/// stack for no-LOS navigation (per-enemy per-frame BFS was removed; path
+/// requests go through the engine's FIFO per-frame budget and overflow is
+/// deferred), ranged spacing/strafing fireballs, melee attacks, aggro, hit
+/// flash, spatial one-shot sfx and death notification to the player.
 /// </summary>
 public class DoomEnemy : ScriptComponent
 {
@@ -22,6 +25,12 @@ public class DoomEnemy : ScriptComponent
     public float PreferredRange = 320f;
     public float ProjectileSpeed = 380f;
 
+    /// <summary>Seconds between pathfinder re-requests toward a moving target.</summary>
+    public float PathRepathInterval = 0.45f;
+
+    /// <summary>Arrival distance (px) handed to the pathfinder component.</summary>
+    public float PathStoppingDistance = 10f;
+
     /// <summary>Scale amplitudes applied to the CurveTweenComponent values.</summary>
     public float BreathAmplitude = 0.025f;
     public float HitStretchAmplitude = 0.35f;
@@ -30,8 +39,12 @@ public class DoomEnemy : ScriptComponent
     public float AttackSquashAmplitude = 0.10f;
 
     public string EnemyKind => Kind;
-    public int CurrentHealth => _initialized ? _health : MaxHealthValue;
-    public int MaxHealthValue => _initialized ? _maxHealth : Math.Max(1, MaxHealth);
+    // Health flows through the engine <see cref="HealthComponent"/> (plan doc
+    // 35 §4.3): the shared component owns current/max, damage clamping and
+    // the one-shot death notification (hooked to Die); these properties keep
+    // the int contract the template's HUD/tests read.
+    public int CurrentHealth => _healthComponent != null ? (int)_healthComponent.CurrentHealth : Math.Max(1, MaxHealth);
+    public int MaxHealthValue => _healthComponent != null ? (int)_healthComponent.MaxHealth : Math.Max(1, MaxHealth);
     public bool IsDead => _isDead;
     public bool IsAggro => _isAggro;
     public bool TweensReady =>
@@ -40,7 +53,7 @@ public class DoomEnemy : ScriptComponent
         _breathTween is { HasCurve: true };
     public bool CurvesLoaded => TweensReady;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private const float CollisionRadius = 14f;
     private const float FlashDuration = 0.08f;
     private const float CloseAggroRange = 130f;
@@ -48,21 +61,25 @@ public class DoomEnemy : ScriptComponent
     private static readonly Vector3 FlashWhite = new Vector3(255f, 255f, 255f);
 
     private bool _initialized;
-    private int _health;
-    private int _maxHealth;
+    private HealthComponent? _healthComponent;
     private bool _isDead;
     private bool _isAggro;
     private float _attackTimer;
+    private float _repathTimer;
     private float _flashTimer;
     private float _strafeSign = 1f;
     private SpriteComponent? _sprite;
     private TransformComponent? _transform;
+    private PathfinderComponent? _pathfinder;
     private CurveTweenComponent? _hitTween;
     private CurveTweenComponent? _attackTween;
     private CurveTweenComponent? _breathTween;
     private Vector3 _baseColour;
     private float _baseScaleX = 1f;
     private float _baseScaleY = 1f;
+
+    /// <summary>Cached transform for the template's per-scene lookup cache (no per-access GetComponent walks).</summary>
+    public TransformComponent? EnemyTransform => _transform;
 
     public override void Start()
     {
@@ -76,6 +93,9 @@ public class DoomEnemy : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true)
+            return;
+
+        if (DoomRuntimeUtil.IsPaused(scene))
             return;
 
         if (_isDead)
@@ -127,6 +147,12 @@ public class DoomEnemy : ScriptComponent
         if (!float.IsFinite(distance))
             return;
 
+        // With line of sight the enemy steers directly; drop any path the
+        // engine pathfinder is still following so the two movers never fight
+        // over the transform on the same frame.
+        if (hasLos && _pathfinder is { State: not PathState.Idle })
+            _pathfinder.ClearTarget();
+
         if (string.Equals(Kind?.Trim(), "Ranged", StringComparison.OrdinalIgnoreCase))
             transform.WorldPosition = UpdateRanged(scene, player, enemyPos, playerPos, toPlayer, distance, hasLos);
         else
@@ -157,11 +183,16 @@ public class DoomEnemy : ScriptComponent
         if (hasLos)
         {
             if (distance > 0.0001f)
-                MoveTowardPoint(scene, ref pos, playerPos, MoveSpeed);
+                MoveTowardPoint(scene, ref pos, playerPos, MoveSpeed, FrameDt);
+        }
+        else if (TryPathToward(scene, playerPos))
+        {
+            // Engine pathfinder steers this frame (or the request is queued
+            // behind the per-frame budget); leave the transform untouched.
         }
         else
         {
-            MoveAlongPath(scene, ref pos, playerPos, MoveSpeed);
+            MoveTowardPoint(scene, ref pos, playerPos, MoveSpeed, FrameDt);
         }
 
         return pos;
@@ -183,7 +214,7 @@ public class DoomEnemy : ScriptComponent
             if (DoomRuntimeUtil.IsSolidAt(scene, spawnPos))
                 spawnPos = enemyPos;
             DoomProjectile.Spawn(scene, spawnPos, direction, AttackDamage, ProjectileSpeed);
-            DoomRuntimeUtil.PlayNamedSfx(scene, "SfxFireball");
+            DoomRuntimeUtil.PlaySpatialSfx(scene, "SfxFireball", spawnPos);
             _attackTimer = Math.Max(0.05f, AttackCooldown);
             _attackTween?.Play();
             if (player.IsDead || player.HasWon)
@@ -196,9 +227,13 @@ public class DoomEnemy : ScriptComponent
         if (distance > preferred + RangedBand)
         {
             if (hasLos)
-                MoveTowardPoint(scene, ref pos, playerPos, MoveSpeed);
+                MoveTowardPoint(scene, ref pos, playerPos, MoveSpeed, FrameDt);
+            else if (TryPathToward(scene, playerPos))
+            {
+                // Engine pathfinder steers this frame; leave the transform.
+            }
             else
-                MoveAlongPath(scene, ref pos, playerPos, MoveSpeed);
+                MoveTowardPoint(scene, ref pos, playerPos, MoveSpeed, FrameDt);
         }
         else if (distance < preferred - RangedBand)
         {
@@ -226,33 +261,64 @@ public class DoomEnemy : ScriptComponent
         return pos;
     }
 
-    private static void MoveTowardPoint(GameScene? scene, ref Vector2 pos, Vector2 target, float speed)
+    private static void MoveTowardPoint(GameScene? scene, ref Vector2 pos, Vector2 target, float speed, float dt)
     {
         Vector2 toTarget = target - pos;
         float length = toTarget.Length();
         if (length <= 0.0001f || speed <= 0f)
             return;
 
-        Vector2 delta = (toTarget / length) * (speed * FrameDt);
+        Vector2 delta = (toTarget / length) * (speed * dt);
         DoomRuntimeUtil.TryMoveCircle(scene, ref pos, delta, CollisionRadius);
     }
 
-    private static void MoveAlongPath(GameScene? scene, ref Vector2 pos, Vector2 target, float speed)
+    /// <summary>
+    /// Engine pathfinding adoption (plan doc 35 §6.3): requests a path to
+    /// <paramref name="target"/> through the sibling
+    /// <see cref="PathfinderComponent"/> and lets
+    /// <c>KinematicPathfindingSystem</c> steer the enemy along it. Requests
+    /// are throttled to <see cref="PathRepathInterval"/> per enemy and the
+    /// engine's FIFO <c>MaxPathRequestsPerFrame</c> budget defers overflow to
+    /// later frames. Returns true when the pathfinder owns movement this
+    /// frame (pending or following) and the caller must not also move the
+    /// transform; false falls back to direct wall-sliding movement.
+    /// </summary>
+    private bool TryPathToward(GameScene? scene, Vector2 target)
     {
-        var map = DoomRuntimeUtil.ResolveMap(scene);
-        if (map == null)
+        var pathfinder = _pathfinder;
+        if (pathfinder == null)
+            return false;
+
+        if (DoomRuntimeUtil.ResolveMap(scene) == null)
         {
-            MoveTowardPoint(scene, ref pos, target, speed);
-            return;
+            // No map/grid: the engine request would fail; move directly.
+            if (pathfinder.State != PathState.Idle)
+                pathfinder.ClearTarget();
+            return false;
         }
 
-        DoomRuntimeUtil.WorldToCell(map, pos, out int fromX, out int fromY);
-        DoomRuntimeUtil.WorldToCell(map, target, out int toX, out int toY);
+        if (_repathTimer > 0f)
+            _repathTimer = Math.Max(0f, _repathTimer - FrameDt);
 
-        if (DoomRuntimeUtil.TryNextStep(scene, fromX, fromY, toX, toY, out Vector2 nextCenter))
-            MoveTowardPoint(scene, ref pos, nextCenter, speed);
-        else
-            MoveTowardPoint(scene, ref pos, target, speed);
+        switch (pathfinder.State)
+        {
+            case PathState.Pending:
+            case PathState.Following:
+                return true;
+
+            case PathState.Idle:
+            case PathState.Completed:
+            case PathState.Failed:
+                if (_repathTimer > 0f)
+                    return false; // Between re-requests: direct movement keeps motion fluid.
+
+                pathfinder.RequestPath(target);
+                _repathTimer = Math.Max(0.05f, PathRepathInterval);
+                return true;
+
+            default:
+                return false;
+        }
     }
 
     public void TakeDamage(int amount)
@@ -261,9 +327,9 @@ public class DoomEnemy : ScriptComponent
         if (_isDead)
             return;
 
-        int damage = Math.Max(1, amount);
-        _health -= damage;
-
+        // Template-local presentation (aggro on hit + hit flash); the shared
+        // HealthComponent owns the numeric damage/clamp contract and fires
+        // Died exactly once on the lethal blow → Die().
         if (!_isAggro)
             Alert();
 
@@ -272,11 +338,7 @@ public class DoomEnemy : ScriptComponent
         if (_sprite != null)
             _sprite.Colour = FlashWhite;
 
-        if (_health <= 0)
-        {
-            _health = 0;
-            Die();
-        }
+        _healthComponent?.Damage(Math.Max(1, amount));
     }
 
     public void Alert()
@@ -286,18 +348,33 @@ public class DoomEnemy : ScriptComponent
             return;
 
         _isAggro = true;
-        DoomRuntimeUtil.PlayNamedSfx(gameObject?.ContextScene, "SfxEnemyAlert");
+        var alertTransform = gameObject?.GetComponent<TransformComponent>();
+        if (alertTransform != null)
+            DoomRuntimeUtil.PlaySpatialSfx(gameObject?.ContextScene, "SfxEnemyAlert", alertTransform.WorldPosition);
+        else
+            DoomRuntimeUtil.PlayNamedSfx(gameObject?.ContextScene, "SfxEnemyAlert");
     }
 
+    /// <summary>
+    /// One-shot death notification from the shared <see cref="HealthComponent"/>:
+    /// template-local teardown (kill count, sting, destroy) rides the event, so
+    /// it can never fire twice for the same enemy.
+    /// </summary>
     private void Die()
     {
+        if (_isDead)
+            return;
+
         _isDead = true;
-        _health = 0;
 
         var scene = gameObject?.ContextScene;
+        var deathTransform = gameObject?.GetComponent<TransformComponent>();
         var player = DoomRuntimeUtil.FindPlayer(scene);
         player?.NotifyEnemyKilled();
-        DoomRuntimeUtil.PlayNamedSfx(scene, "SfxEnemyDie");
+        if (deathTransform != null)
+            DoomRuntimeUtil.PlaySpatialSfx(scene, "SfxEnemyDie", deathTransform.WorldPosition);
+        else
+            DoomRuntimeUtil.PlayNamedSfx(scene, "SfxEnemyDie");
         gameObject?.Destroy();
     }
 
@@ -307,15 +384,45 @@ public class DoomEnemy : ScriptComponent
             return;
 
         _initialized = true;
-        _maxHealth = Math.Max(1, MaxHealth);
-        _health = _maxHealth;
         _isDead = false;
         _isAggro = false;
         _attackTimer = 0f;
+        _repathTimer = 0f;
         _flashTimer = 0f;
 
         if (gameObject != null)
         {
+            // Engine health adoption (plan doc 35 §4.3): the shared component
+            // is added once (non-generic overload so the kind's MaxHealth is
+            // authored before the first enable grants full health) and owns
+            // damage/clamp/death; Die is hooked to the one-shot Died event.
+            if (_healthComponent == null)
+            {
+                _healthComponent = new HealthComponent { MaxHealth = Math.Max(1, MaxHealth) };
+                gameObject.AddComponent(_healthComponent);
+                _healthComponent.Died += Die;
+            }
+
+            // Engine pathfinding adoption: a sibling PathfinderComponent is
+            // configured once and the kinematic pathfinding system steers the
+            // enemy along A* waypoints whenever the enemy defers to it (no
+            // line of sight). Requests flow through the engine's per-frame
+            // FIFO budget (DoomRuntimeUtil.ApplyPathfindingBudget), so a
+            // whole aggro wave cannot spike one frame.
+            _pathfinder ??= gameObject.GetComponent<PathfinderComponent>() ?? gameObject.AddComponent<PathfinderComponent>();
+            if (_pathfinder != null)
+            {
+                _pathfinder.MoveSpeed = Math.Max(0f, MoveSpeed);
+                _pathfinder.MovementMode = PathMovementMode.Auto;
+                _pathfinder.AllowDiagonals = true;
+                // Billboard enemies hug cell centers (64px tiles, 14px radius):
+                // raw cell-center waypoints stay clear of walls, so keep the
+                // LOS string-pull smoothing off.
+                _pathfinder.PathSmoothing = false;
+                _pathfinder.StoppingDistance = Math.Max(1f, PathStoppingDistance);
+                _pathfinder.NavMapName = string.Empty;
+            }
+
             _hitTween = gameObject.GetComponent<CurveTweenComponent>();
             foreach (var child in gameObject.GetAllChildren())
             {

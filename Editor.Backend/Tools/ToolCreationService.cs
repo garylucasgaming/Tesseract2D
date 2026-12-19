@@ -224,6 +224,8 @@ public sealed class ToolCreationService
 
         public string? Dock { get; init; }
 
+        public bool? Dockable { get; init; }
+
         public string? Icon { get; init; }
 
         public string? Menu { get; init; }

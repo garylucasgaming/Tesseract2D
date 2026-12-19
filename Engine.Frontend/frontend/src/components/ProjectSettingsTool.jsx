@@ -172,9 +172,16 @@ export default function ProjectSettingsTool() {
       <TextRow label="Graphics backend" value={draft.graphicsBackend} onChange={(value) => updateField('graphicsBackend', value)} />
       <NumberRow label="Target width" value={draft.targetWidth} onChange={(value) => updateField('targetWidth', value)} />
       <NumberRow label="Target height" value={draft.targetHeight} onChange={(value) => updateField('targetHeight', value)} />
+      <ToggleRow
+        label="Show cursor in play"
+        checked={draft.showCursorInPlay}
+        onChange={(checked) => updateField('showCursorInPlay', checked)}
+      />
       <p className="preference-name">
         Target resolution is the authored resolution the viewport letterboxes to.
-        Blank or invalid numbers keep the saved value on save.
+        Blank or invalid numbers keep the saved value on save. &quot;Show cursor
+        in play&quot; keeps the OS cursor visible while the simulation runs;
+        turn it off for mouse-look style games that need the cursor captured.
       </p>
     </fieldset>
   );

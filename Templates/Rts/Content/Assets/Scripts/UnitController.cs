@@ -20,7 +20,7 @@ public enum UnitOrderState
 /// <summary>
 /// Per-unit order state machine + presenter for every RTS unit (Worker,
 /// Soldier, Archer, Raider, Brute). Stats come from Units.database via the
-/// entity's <see cref="RtsDataRowSlotComponent"/>; movement uses the engine
+/// entity's <see cref="DataLinkComponent"/>; movement uses the engine
 /// <see cref="PathfinderComponent"/> (Tier 1/2 A*) or the shared
 /// <see cref="FlowFieldComponent"/> (Tier 3 group movement).
 /// </summary>
@@ -116,7 +116,7 @@ public class UnitController : ScriptComponent
         var scene = gameObject?.ContextScene;
         if (scene == null || gameObject == null) return;
         _initialized = true;
-        RtsRuntime.EnsureScene(scene);
+        RtsRuntime.Ensure(scene);
         _transform = gameObject.GetComponent<TransformComponent>();
         if (_transform != null)
         {
@@ -130,7 +130,7 @@ public class UnitController : ScriptComponent
         _avoid = gameObject.GetComponent<AgentAvoidanceComponent>();
         _sprite = gameObject.GetComponent<SpriteComponent>();
 
-        var slot = gameObject.GetComponent<RtsDataRowSlotComponent>();
+        var slot = gameObject.GetComponent<DataLinkComponent>();
         var rowName = string.IsNullOrWhiteSpace(slot?.RowName) ? FallbackRowName : slot!.RowName;
         _row = slot?.GetRow<RtsUnitDataComponent>() ?? RtsRuntimeUtil.FindRow(scene, DatabaseName, rowName) as RtsUnitDataComponent;
         _rowName = _row?.DisplayName ?? rowName;
@@ -209,7 +209,7 @@ public class UnitController : ScriptComponent
         _stuckCheckPos = _transform?.WorldPosition ?? worldTarget;
         _stuckCheckTimer = 0.4f;
 
-        if (useFlowField && _flow != null && RtsRuntime.UseFlowFields)
+        if (useFlowField && _flow != null && (RtsRuntime.Find(gameObject?.ContextScene)?.UseFlowFields ?? true))
         {
             _usingFlowField = true;
             _flow.RequestWorldTarget(worldTarget);
@@ -308,8 +308,9 @@ public class UnitController : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true || _dead) return;
+        if (RtsRuntimeUtil.IsPaused(scene)) return; // shell pause gates unit simulation
         EnsureInitialized();
-        if (RtsRuntime.Phase != RtsPhase.Playing)
+        if (RtsRuntime.Ensure(scene)!.Phase != RtsPhase.Playing)
         {
             if (_state != UnitOrderState.Idle)
                 OrderStop();
@@ -352,7 +353,7 @@ public class UnitController : ScriptComponent
         UpdateAvoidanceWeight();
     }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
     private void UpdateAvoidanceWeight()
     {
@@ -545,14 +546,27 @@ public class UnitController : ScriptComponent
         var depositTransform = deposit.GetComponent<TransformComponent>();
         if (depositTransform == null) return;
 
+        // Buildings are large: the nearest walkable cell centre to a
+        // footprint's centre sits (max footprint dimension * 8) px away, so
+        // the deposit radius includes the half-extent — with registered
+        // footprints the cells themselves are solid and the worker parks one
+        // ring outside (doc 35 §4.2/§6.6).
+        var depositProducer = deposit.GetComponent<Producer>();
+        var depositRange = DepositRange + MathF.Max(
+            depositProducer?.FootprintW ?? 1, depositProducer?.FootprintH ?? 1) * 8f;
+
         var distance = Vector2.Distance(_transform.WorldPosition, depositTransform.WorldPosition);
-        if (distance <= DepositRange)
+        if (distance <= depositRange)
         {
             _pathfinder?.ClearTarget();
             if (_carry > 0)
             {
-                RtsRuntime.Crystals += _carry;
-                RtsRuntime.CrystalsMined += _carry;
+                var runtime = RtsRuntime.Ensure(scene);
+                if (runtime != null)
+                {
+                    runtime.Crystals += _carry;
+                    runtime.CrystalsMined += _carry;
+                }
                 _carry = 0;
                 RtsRuntimeUtil.PlaySfx(scene, "SfxDeposit");
             }

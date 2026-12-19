@@ -10,8 +10,9 @@ namespace Engine.Core.ECS.Systems
     /// each frame, writing <see cref="TransformComponent"/> directly (the
     /// kinematic-mover contract: entities with a Dynamic Aether body must not
     /// use this component — <c>PhysicsSystem</c>'s post-step sync would
-    /// overwrite the movement; Static/Kinematic bodies are pushed by the
-    /// pre-step transform sync and carry riders).
+    /// overwrite the movement; Kinematic bodies are carried by the pre-step
+    /// velocity sync (and carry riders), while Static movers teleport via
+    /// SetTransform and do not.
     /// <para>
     /// Play-mode only (<c>UsedInEditor</c> stays false, the <c>GameSystem</c>
     /// default) so authoring never drifts scene transforms. Registered

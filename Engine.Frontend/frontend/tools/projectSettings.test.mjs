@@ -35,6 +35,7 @@ test('draftFromPayload maps the projection onto editable draft fields', () => {
   assert.equal(draft.showGrid, true);
   assert.equal(draft.gizmoMode, 'Transform');
   assert.equal(draft.audioSoftwareMixing, false);
+  assert.equal(draft.showCursorInPlay, true);
   assert.equal(draft.contentRoot, 'Content');
   assert.equal(draft.scriptOutputRoot, '');
   assert.equal(draft.contentTargetPlatform, 'Desktop');
@@ -70,8 +71,21 @@ test('savePayloadFromDraft drops read-only fields and edits only the exposed set
     graphicsBackend: '',
     targetWidth: 800,
     targetHeight: 600,
+    showCursorInPlay: true,
   });
   assert.ok('showGrid' in payload.editor);
+});
+
+test('showCursorInPlay round-trips: explicit false is sent, missing stays true', () => {
+  const captured = draftFromPayload({
+    rendering: { showCursorInPlay: false },
+  });
+  assert.equal(captured.showCursorInPlay, false);
+  assert.equal(savePayloadFromDraft(captured).rendering.showCursorInPlay, false);
+
+  const missing = draftFromPayload({ rendering: {} });
+  assert.equal(missing.showCursorInPlay, true);
+  assert.equal(savePayloadFromDraft(missing).rendering.showCursorInPlay, true);
 });
 
 test('savePayloadFromDraft keeps blank and invalid numbers out of the payload', () => {

@@ -24,10 +24,9 @@ public readonly record struct ViewportPlacement(int X, int Y, int Width, int Hei
 
     /// <summary>
     /// Crops this placement to <paramref name="bounds"/> (the shell's client
-    /// rectangle in the same screen space). The viewport is an owned top-level
-    /// window, so Windows never clips it to the editor; if the shell shrinks and
-    /// the last slot report is stale, the viewport would otherwise keep painting
-    /// outside the editor window until a fresh slot arrives.
+    /// rectangle in the same screen space). The viewport is a child window, so
+    /// Windows clips it to the editor; this remains a defensive clamp against a
+    /// stale slot report while a resize is in flight.
     /// </summary>
     public ViewportPlacement ClampTo(Rectangle bounds)
     {

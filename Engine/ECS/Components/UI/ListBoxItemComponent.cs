@@ -105,11 +105,11 @@ namespace Engine.Core.ECS.Components.UI
             {
                 if(_isSelected)
                 {
-                    Sprite.Colour = new Vector3(0.2f, 0.4f, 0.8f); // Selection highlight tint
+                    Sprite.Colour = new Vector3(51f, 102f, 204f); // Selection highlight tint (0–255 byte contract)
                 }
                 else
                 {
-                    Sprite.Colour = new Vector3(1f, 1f, 1f); // Default background tint
+                    Sprite.Colour = new Vector3(255f, 255f, 255f); // Default background tint
                 }
             }
         }

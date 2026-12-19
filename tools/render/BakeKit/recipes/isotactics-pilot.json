@@ -1,0 +1,123 @@
+{
+  // BakeKit pilot recipe — IsoTactics pre-render proof (plan 34 §6 Phase 2).
+  // packsRoot points at the staged KayKit archives (see plan34-packs/PROVENANCE.md).
+  "packsRoot": "D:\\Temp\\opencode\\plan34-packs",
+  "outputDir": "D:\\Temp\\opencode\\plan34-packs\\baked\\isotactics",
+
+  "pitchDegrees": 30,
+  "cameraYawDegrees": 45,
+  "supersample": 2,
+
+  "lightViewSpace": [-0.45, 0.62, 0.40],
+  "ambient": 0.62,
+  "diffuse": 0.55,
+  "shadowAlpha": 0.30,
+  "shadowMaxDistance": 1.6,
+
+  "posterizeLevels": 6,
+  "paletteColors": 48,
+  "outlineColor": "#241d2b",
+  "outlineWidth": 1,
+
+  "directionYawOffsetDegrees": 0,
+
+  "units": [
+    {
+      "name": "warden",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] },
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/shield_round_color.gltf", "slotNode": "handslot.l", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "ranger",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "pyromancer",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "brute",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.85,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/axe_2handed.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    },
+    {
+      "name": "skeleton_raider",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+      "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackArm": "upperarm.r",
+      "attackAxis": [1, 0, 0],
+      "attackPhasesDegrees": [70, -55, 15],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf", "slotNode": "handslot.r", "rotationDegrees": [0, 0, 0], "offset": [0, 0, 0] }
+      ]
+    }
+  ],
+
+  "props": [
+    { "name": "prop_house", "model": "extracted/medieval-builder/Models/objects/gltf/house.gltf.glb" },
+    { "name": "prop_watchtower", "model": "extracted/medieval-builder/Models/objects/gltf/watchtower.gltf.glb" },
+    { "name": "prop_well", "model": "extracted/medieval-builder/Models/objects/gltf/well.gltf.glb" },
+    { "name": "prop_tree", "model": "extracted/medieval-builder/Models/objects/gltf/detail_treeA.gltf.glb" },
+    { "name": "prop_barracks", "model": "extracted/medieval-builder/Models/objects/gltf/barracks.gltf.glb" }
+  ],
+
+  "tiles": [
+    { "name": "tile_forest", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest.obj" },
+    { "name": "tile_rock", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock.obj" },
+    { "name": "tile_sand", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_sand.obj" },
+    { "name": "tile_water", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water.obj" },
+    { "name": "tile_road", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_roadA.obj" }
+  ],
+
+  "portraits": [
+    { "name": "warden", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "ranger", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "pyromancer", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.58, "headCenterBelowTop": 0.60 },
+    { "name": "brute", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.58, "headCenterBelowTop": 0.60 },
+    { "name": "skeleton_raider", "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb", "animationModel": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 }
+  ]
+}
+
+

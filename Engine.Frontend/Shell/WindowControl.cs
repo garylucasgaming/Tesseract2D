@@ -95,10 +95,96 @@ public static class WindowControl
                 Win32Window.EndResize(window);
                 break;
 
+            case WindowControlAction.MoveStart:
+                Win32Window.BeginMoveDrag(window, control.ScreenX, control.ScreenY);
+                break;
+
+            case WindowControlAction.MoveMove:
+                Win32Window.UpdateMoveDrag(window, control.ScreenX, control.ScreenY);
+                break;
+
+            case WindowControlAction.MoveEnd:
+                Win32Window.EndMoveDrag(window);
+                reply?.Invoke(DragEndMessage(window, control.ScreenX, control.ScreenY));
+                break;
+
             case WindowControlAction.QueryState:
                 reply?.Invoke(StateMessage(window));
                 break;
         }
+    }
+
+    /// <summary>
+    /// Dock drop-zone predicate over the shell window rect: a release docks
+    /// only when the pointer is inside the outer strip of the shell window
+    /// (outer 15% per axis; bottom checked first so corners resolve to bottom).
+    /// Anywhere else — including the viewport center — returns null and the
+    /// dragged tool window stays floating. MIRROR of dockZoneForPoint in
+    /// Engine.Frontend/frontend/src/dockLayout.js: the strip ratios must stay
+    /// in lockstep when editing either side (C# ↔ dockLayout.js).
+    /// </summary>
+    public static string? ComputeDockEdge(int relativeX, int relativeY, int shellWidth, int shellHeight)
+    {
+        if (shellWidth <= 0 || shellHeight <= 0 ||
+            relativeX < 0 || relativeX >= shellWidth ||
+            relativeY < 0 || relativeY >= shellHeight)
+        {
+            return null;
+        }
+
+        const double strip = 0.15; // outer 15% per axis; mirrors DOCK_ZONE_STRIP_RATIO
+        var xRatio = relativeX / (double)shellWidth;
+        var yRatio = relativeY / (double)shellHeight;
+        if (yRatio >= 1 - strip) return "bottom";
+        if (xRatio <= strip) return "left";
+        if (xRatio >= 1 - strip) return "right";
+        return null;
+    }
+
+    private static string DragEndMessage(IntPtr window, int screenX, int screenY)
+    {
+        var dockJson = "null";
+        var owner = Win32Window.GetParentWindow(window);
+        if (owner != IntPtr.Zero &&
+            Win32Window.TryGetClientRect(owner, out var shellX, out var shellY, out var shellWidth, out var shellHeight))
+        {
+            var edge = ComputeDockEdge(screenX - shellX, screenY - shellY, shellWidth, shellHeight);
+            if (edge is not null)
+                dockJson = $"\"{edge}\"";
+        }
+
+        return $"{{\"type\":\"window-drag-end\",\"dock\":{dockJson}}}";
+    }
+
+    /// <summary>
+    /// Live dock-zone preview for a floating tool window drag: while the
+    /// move-drag gesture is in flight (phase move/end), the ToolWindowManager
+    /// broadcasts this to every window so the editor shell can light the strip
+    /// that a release would dock into. Built with the same predicate as
+    /// DragEndMessage, so the preview and the drop outcome always agree.
+    /// </summary>
+    public static string? BuildDragPreviewMessage(string message, IntPtr toolWindow)
+    {
+        if (!WindowControlMessage.TryParse(message, out var control) ||
+            control.Action is not (WindowControlAction.MoveMove or WindowControlAction.MoveEnd) ||
+            toolWindow == IntPtr.Zero ||
+            !OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        var phase = control.Action == WindowControlAction.MoveMove ? "move" : "end";
+        var edgeJson = "null";
+        var owner = Win32Window.GetParentWindow(toolWindow);
+        if (owner != IntPtr.Zero &&
+            Win32Window.TryGetClientRect(owner, out var shellX, out var shellY, out var shellWidth, out var shellHeight))
+        {
+            var edge = ComputeDockEdge(control.ScreenX - shellX, control.ScreenY - shellY, shellWidth, shellHeight);
+            if (edge is not null)
+                edgeJson = $"\"{edge}\"";
+        }
+
+        return $$"""{"type":"window-drag-preview","phase":"{{phase}}","edge":{{edgeJson}}}""";
     }
 
     private static int ToNativeEdges(int edges)

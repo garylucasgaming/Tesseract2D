@@ -72,6 +72,11 @@ public class StatsController : ScriptComponent
             return;
         EnsureStarted();
 
+        // Professional shell (plan doc 35 §8): stat selection/spending is
+        // gameplay input, which the pause context disables.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
+            return;
+
         if(Input.WasPressed("CycleStat"))
             CycleSelectedStat();
         if(Input.WasPressed("SpendStat"))
@@ -187,9 +192,43 @@ public class StatsController : ScriptComponent
         _health = Math.Max(0f, _health - amount);
         if(_health <= 0f)
         {
+            // Death rule (doc 35 §6.4, deterministic): at 0 HP the player
+            // respawns at the world's spawn cell on the surface layer with
+            // full health. Penalty: half of the XP accumulated toward the
+            // current level is lost; levels, stat/tech points and inventory
+            // are kept.
+            _xp /= 2;
             _health = MaxHealth;
-            LastMessage = "You fell and were pulled back from the brink";
+            Deaths++;
+            RespawnAtWorldSpawn();
+            LastMessage = $"Defeated! Respawned at camp (deaths: {Deaths}); lost half of current XP";
         }
+    }
+
+    /// <summary>Times the player was defeated and respawned by the death rule.</summary>
+    public int Deaths { get; private set; }
+
+    /// <summary>
+    /// Places the player at <see cref="WorldGen.SpawnCell"/> on the surface
+    /// layer (mirrors WorldGen's spawn placement) and stops any active move
+    /// order.
+    /// </summary>
+    private void RespawnAtWorldSpawn()
+    {
+        var scene = gameObject?.ContextScene;
+        var worldGen = SurvivalRuntimeUtil.FindComponent<WorldGen>(scene);
+        var player = SurvivalRuntimeUtil.GetPlayer(scene);
+        var source = worldGen?.Source;
+        if(worldGen == null || player == null || source == null)
+            return;
+
+        var spawnCell = worldGen.SpawnCell;
+        var logical = source.CellCenter(spawnCell.X, spawnCell.Y);
+        var zLevel = player.GetComponent<ZLevelComponent>() ?? player.AddComponent<ZLevelComponent>();
+        zLevel.Z = SurvivalWorldSource.SurfaceZ;
+        zLevel.LogicalPosition = logical;
+        SurvivalRuntimeUtil.ApplyDisplay(scene, player, SurvivalWorldSource.SurfaceZ, logical);
+        SurvivalRuntimeUtil.FindComponent<ClickMoveController>(scene)?.Stop();
     }
 
     public void Heal(int amount)

@@ -48,10 +48,10 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
-    RtsDataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Buildings
       RowName: CommandCenter
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     AudioComponent:
       SoundPath: sfx_buildcomplete
       Volume: 0.4

@@ -198,6 +198,17 @@ namespace Engine.Core.ECS.Components
             } 
         }
 
+        /// <summary>
+        /// Render-space color for the serialized 0–255 RGB contract. The
+        /// <see cref="Color(float, float, float)"/> constructor interprets its
+        /// inputs as normalized 0–1 and clamps, so byte-backed values must be
+        /// converted through the centralized helper or every authored tint
+        /// saturates toward white. World (SpriteRenderSystem), UI
+        /// (UICanvasComponent), and raycast renderers all draw with this.
+        /// </summary>
+        public Color ToRenderColor()
+            => Engine.Core.Utilities.SpriteColor.FromRgb255(_colour.R, _colour.G, _colour.B);
+
         
 
         
@@ -211,6 +222,28 @@ namespace Engine.Core.ECS.Components
 
         [FlagsMask]
         public SpriteEffects Effects { get; set; } = SpriteEffects.None;
+
+        // ---- doc 35 sec. 3.2: nine-slice (consumed by the UI canvas render
+        // path; plain sprite when disabled, which is the default) ----
+        [Header("Nine-Slice")]
+        [DisplayName("Nine-Slice Enabled")]
+        public bool NineSliceEnabled { get; set; } = false;
+
+        /// <summary>Corner inset in source pixels (left border). 0 = no border on that side.</summary>
+        [Min(0)]
+        public int NineSliceLeft { get; set; } = 0;
+
+        /// <summary>Corner inset in source pixels (top border).</summary>
+        [Min(0)]
+        public int NineSliceTop { get; set; } = 0;
+
+        /// <summary>Corner inset in source pixels (right border).</summary>
+        [Min(0)]
+        public int NineSliceRight { get; set; } = 0;
+
+        /// <summary>Corner inset in source pixels (bottom border).</summary>
+        [Min(0)]
+        public int NineSliceBottom { get; set; } = 0;
 
         //Custom pivot overrides for precise tile/grid placement
         public bool UseSpriteOrigin { get; set; } = false;

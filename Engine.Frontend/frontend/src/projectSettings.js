@@ -24,6 +24,7 @@ export function draftFromPayload(payload) {
     graphicsBackend: stringField(rendering.graphicsBackend),
     targetWidth: stringField(rendering.targetWidth),
     targetHeight: stringField(rendering.targetHeight),
+    showCursorInPlay: rendering.showCursorInPlay !== false,
     gridSizeX: stringField(editor.gridSizeX),
     gridSizeY: stringField(editor.gridSizeY),
     showGrid: editor.showGrid !== false,
@@ -54,6 +55,7 @@ export function savePayloadFromDraft(draft) {
       graphicsBackend: stringField(source.graphicsBackend),
       targetWidth: optionalInt(source.targetWidth),
       targetHeight: optionalInt(source.targetHeight),
+      showCursorInPlay: source.showCursorInPlay === true,
     },
     editor: {
       gridSizeX: optionalInt(source.gridSizeX),

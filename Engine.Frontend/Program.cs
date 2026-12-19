@@ -8,6 +8,7 @@ using Engine.Core.Utilities;
 using Engine.Frontend.Bridge;
 using Engine.Frontend.Diagnostics;
 using Engine.Frontend.Host;
+using Engine.Frontend.Interop;
 using Engine.Frontend.Shell;
 using Engine.Frontend.Theme;
 using Engine.Frontend.Viewport;
@@ -85,8 +86,14 @@ internal static class Program
             "frontend",
             "lifecycle");
 
+        var forwardedViewportInput = new ViewportInputForwarder();
+        using var frameHub = new ViewportFrameHub();
+        Log.Info(
+            "[Viewport] Frame hub ready.",
+            "frontend",
+            "viewport");
         var options = ShellOptions.CreateDefault();
-        using var host = new EditorBackendHost(() => new MonoGameInputSource());
+        using var host = new EditorBackendHost(() => new EditorInputSource(forwardedViewportInput));
         // Launcher/editor folder pickers (open project, create-project parent
         // directory) go through this native dialog seam; see Shell/FolderPicker.
         host.FolderPicker = () => FolderPicker.Pick("Select Project Root Folder");
@@ -99,7 +106,7 @@ internal static class Program
         MapUndoRoute.UndoStack = host.Undo;
 
         var state = new ViewportRenderState();
-        var coordinator = new ViewportWindowCoordinator(state);
+        var coordinator = new ViewportWindowCoordinator(state, frameHub, forwardedViewportInput);
         var simulationState = ViewportSimulationState.Shared;
         using var simulationStateBridge = new SimulationStateBridge(host.EventBus, simulationState);
         var viewportToolModeState = ViewportToolModeState.Shared;
@@ -187,6 +194,24 @@ internal static class Program
                 Console.Error.WriteLine($"[WARN] Viewport gizmo failed: {ex.Message}");
             }
         }
+        async Task DispatchSimulationStop()
+        {
+            try
+            {
+                // The native Ctrl+P chord fires on the viewport thread; route
+                // the stop through the command dispatcher like gizmo edits do
+                // so session state stays on the backend thread.
+                await host.Dispatcher.DispatchAsync(new CommandRequest(
+                    "simulation.stop",
+                    JsonSerializer.SerializeToElement(new { }),
+                    Source: "viewport.playmode"));
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[WARN] Viewport stop chord failed: {ex.Message}");
+            }
+        }
+
         // Shared teardown gate for the shell webview: closed while the window
         // is closing or its webview is reloading (editor activation, return
         // to launcher) so message send sites drop instead of queueing into a
@@ -203,25 +228,15 @@ internal static class Program
             if (viewportThread is not null)
                 return;
 
-            void RaiseToolsAboveViewport()
-            {
-                try
-                {
-                    // Only the viewport moves: it is re-inserted below the
-                    // bottom-most tool so the tool windows are never buried.
-                    tools?.KeepBelow(
-                        coordinator.TryGetViewportHandle(out var viewportHandle)
-                            ? viewportHandle
-                            : IntPtr.Zero);
-                }
-                catch (Exception ex)
-                {
-                    Console.Error.WriteLine($"[WARN] Tool-window z-order refresh failed: {ex.Message}");
-                }
-            }
-
             viewportThread = new Thread(() =>
             {
+                // The shell window (created under Photino/WebView2's thread DPI
+                // context) and the SDL viewport window must share a DPI awareness
+                // mode or in-process SetParent fails with ERROR_INVALID_STATE.
+                // Align the viewport thread BEFORE MonoGame creates its window.
+                var shellDpiContext = coordinator.TryGetShellHandle(out var shellDpiHandle)
+                    ? Win32Window.AlignThreadDpiAwarenessToWindow(shellDpiHandle)
+                    : IntPtr.Zero;
                 try
                 {
                     var game = new FrontendGame(
@@ -235,9 +250,9 @@ internal static class Program
                         cameraInput: null,
                         viewportToolModeState: viewportToolModeState,
                         gizmoDispatcher: request => _ = DispatchGizmoRequest(request),
-                        viewportActivated: RaiseToolsAboveViewport,
                         shaderPreview: host.ShaderPreview,
-                        tilemapOverlayState: paintRouter.OverlayState);
+                        tilemapOverlayState: paintRouter.OverlayState,
+                        simulationStopRequest: () => _ = DispatchSimulationStop());
                     game.Run();
                 }
                 catch (Exception exception)
@@ -246,6 +261,10 @@ internal static class Program
                     // why before WER sees it.
                     WriteCrashLog($"Viewport thread {Environment.CurrentManagedThreadId}", exception);
                     throw;
+                }
+                finally
+                {
+                    Win32Window.RestoreThreadDpiAwareness(shellDpiContext);
                 }
             })
             {
@@ -328,6 +347,7 @@ internal static class Program
             },
             shellGate);
         windows.SetLauncher(launcher.SendMessage);
+        frameHub.BindSender(launcher.SendMessage);
 
         var nativeToolClosePublisher = new NativeToolClosePublisher(host.Dispatcher);
         var manager = new ToolWindowManager(options, bridge, (id, generation, geometry) =>
@@ -355,7 +375,7 @@ internal static class Program
             }
         }, launcher.Invoke, null, () =>
             coordinator.TryGetShellHandle(out var ownerHandle) ? ownerHandle : IntPtr.Zero,
-        shellGate);
+        shellGate, windows.Broadcast);
         tools = manager;
         windows.SetTools(manager.Broadcast);
 

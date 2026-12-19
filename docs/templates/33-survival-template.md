@@ -115,7 +115,7 @@ All CC0, mirroring doc 26 §8 (`CREDITS.md` + `Licenses/` per template). Local r
 - **`kenney_kenney-fonts`** — **Kenney Future.ttf** (HUD labels/panels; Narrow for dense lists) + **Kenney Blocks.ttf** (level/XP numerals, tech costs, title). Owner note: Future/Blocks are the most readable pair; keep doc 26's `SpriteFont.Spacing` fix.
 - **`kenney_input-prompts-pixel-1-bit`** — control legend.
 - **`400 Sounds Pack (Chequered Ink)`** — chop/mine/craft/build/level-up/combat SFX; synthesize gaps as template-authored CC0 (doc 26 precedent).
-- **`Free Music Pack (1-50) (Clement Panchout)`** — one continuous upbeat looping world track (`music_world.wav`); never changes or restarts on view-z steps.
+- **`Exploration Theme` (Cleyton Kauffman, CC0)** — one continuous looping world track (`music_world.wav`, replaced 2026-12-17; the previous Panchout track was CC BY 4.0 and must not ship); never changes or restarts on view-z steps.
 - Template-authored CC0: derived terrain strips (surface/cavern/lava variants), tool tier sprites (tinted bases are fine), ladder marker, any synthesized SFX.
 
 ## 10. Done criteria

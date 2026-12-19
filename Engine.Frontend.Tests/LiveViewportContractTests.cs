@@ -98,7 +98,7 @@ public sealed class LiveViewportContractTests
     {
         var source = LinkedSource("Program.cs");
 
-        Assert.Contains("new EditorBackendHost(() => new MonoGameInputSource())", source, StringComparison.Ordinal);
+        Assert.Contains("new EditorBackendHost(() => new EditorInputSource(forwardedViewportInput))", source, StringComparison.Ordinal);
         Assert.Contains("host.ViewportFrames,", source, StringComparison.Ordinal);
     }
 

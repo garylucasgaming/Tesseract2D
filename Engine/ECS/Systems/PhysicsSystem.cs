@@ -38,6 +38,22 @@ namespace Engine.Core.ECS.Systems
         private readonly Dictionary<GameObject, (PhysicsBodyComponent? body, TransformComponent? transform)> _pairCache = new();
         private readonly List<GameObject> _staleBuffer = new();
 
+        // Horizontal rider carry: kinematic bodies whose authored transform moved
+        // get a one-tick carry velocity (see the pre-step sync). The set tracks
+        // exactly which bodies that velocity was set on so it is cleared right
+        // after the step — a dwelling mover must not coast, and kinematic bodies
+        // whose velocity is driven elsewhere (PhysicsPathfindingSystem steering,
+        // CharacterControllerSystem) are never stomped by the carry pass.
+        private readonly HashSet<Body> _kinematicCarryBodies = new();
+
+        /// <summary>
+        /// A kinematic transform delta implying more than this speed (m/s) is
+        /// treated as a teleport (scene respawn, scripted repositioning) and
+        /// falls back to SetTransform — applying it as velocity would fling
+        /// standing riders across the map.
+        /// </summary>
+        private const float MaxKinematicCarrySpeed = 100f;
+
         /// <summary>BF28 diagnostic accessor: is this entity's body/transform pair cached?</summary>
         public bool HasCachedBodyPair(GameObject gameObject) => _pairCache.ContainsKey(gameObject);
 
@@ -393,6 +409,40 @@ namespace Engine.Core.ECS.Systems
                 var targetPosition = new Vector2(transform.WorldPosition.X / ppm, transform.WorldPosition.Y / ppm);
                 bool moved = Vector2.DistanceSquared(targetPosition, bodyComp.physicsBody.Position) > 0.000001f;
                 bool rotated = Math.Abs(transform.Rotation - bodyComp.physicsBody.Rotation) > 0.0001f;
+
+                // Kinematic movers (PathFollower platforms) sync through velocity,
+                // not SetTransform: a teleported kinematic body has zero linear
+                // velocity, so the solver's friction at the platform/rider contact
+                // can never impart the platform's motion to a dynamic body standing
+                // on it — the horizontal moving-platform rider carry gap. The
+                // remaining transform delta becomes a one-tick linear velocity, so
+                // the body still lands on its authored pose (velocity * dt == delta)
+                // while the solver can push riders with it.
+                if(bodyComp.bodyType == BodyType.Kinematic)
+                {
+                    if(rotated)
+                    {
+                        bodyComp.physicsBody.SetTransform(targetPosition, transform.Rotation);
+                    }
+                    else if(moved && deltaTime > 0f)
+                    {
+                        var remaining = targetPosition - bodyComp.physicsBody.Position;
+                        float carrySpeed = remaining.Length() / deltaTime;
+                        if(carrySpeed <= MaxKinematicCarrySpeed)
+                        {
+                            bodyComp.physicsBody.LinearVelocity = remaining / deltaTime;
+                            _kinematicCarryBodies.Add(bodyComp.physicsBody);
+                        }
+                        else
+                        {
+                            // Transform jump far beyond any mover speed: teleport.
+                            bodyComp.physicsBody.SetTransform(targetPosition, transform.Rotation);
+                        }
+                    }
+
+                    continue;
+                }
+
                 if(moved || rotated)
                 {
                     bodyComp.physicsBody.SetTransform(targetPosition, transform.Rotation);
@@ -400,6 +450,17 @@ namespace Engine.Core.ECS.Systems
             }
 
             physicsSpace.Step(deltaTime);
+
+            // The step consumed the one-tick kinematic carry velocities: clear
+            // them so a dwelling mover doesn't coast on the previous tick's
+            // velocity and so velocity-driven kinematic consumers (pathfinding
+            // steering, character controllers) are never affected.
+            if(_kinematicCarryBodies.Count > 0)
+            {
+                foreach(var carriedBody in _kinematicCarryBodies)
+                    carriedBody.LinearVelocity = Vector2.Zero;
+                _kinematicCarryBodies.Clear();
+            }
 
             // post-step sync physics -> transform
             foreach(var go in gameObjects)

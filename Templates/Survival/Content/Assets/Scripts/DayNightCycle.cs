@@ -26,7 +26,7 @@ public class DayNightCycle : ScriptComponent
     public bool IsNight => TimeOfDay >= NightStart || TimeOfDay < DayStart;
     public string LastMessage { get; private set; } = string.Empty;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private bool _started;
     private bool _wasNight;
 
@@ -54,6 +54,11 @@ public class DayNightCycle : ScriptComponent
         if(scene?.Context?.PlayState != true)
             return;
         EnsureStarted();
+
+        // Professional shell (plan doc 35 §8): the day/night clock freezes
+        // while the pause overlay owns gameplay.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
+            return;
 
         if(AutoAdvance)
             AdvanceTime(FrameDt);

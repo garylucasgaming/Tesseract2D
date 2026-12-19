@@ -1,0 +1,46 @@
+{
+  // BakeKit recipe — RTS Phase-3 migration additions (plan 34 §3.6).
+  // Standard contract (pitch 30 / yaw 45) unchanged. Bakes only what the
+  // staged rts.json set lacks:
+  //   - soldier_blue: Knight faction-correct variant (KayKit characters are
+  //     gradient-atlas textured; hue 180 remaps the red tabard/shield band to
+  //     blue). The RTS roster maps factions to distinct unit roles, so one
+  //     faction-correct set covers the template (see plan §3.6 note).
+  //   - node_crystal_rich: cyan crystal node variant (hue 170) for the rich
+  //     vein slice.
+  //   - torch: dungeon torch_lit stand-in for the unused Campfire strip slot.
+  "packsRoot": "D:\\Temp\\opencode\\plan34-packs",
+  "outputDir": "D:\\Temp\\opencode\\plan34-packs\\baked\\rts-migration-units",
+
+  "pitchDegrees": 30,
+  "cameraYawDegrees": 45,
+  "supersample": 2,
+  "posterizeLevels": 6,
+  "paletteColors": 48,
+  "outlineColor": "#241d2b",
+  "outlineWidth": 1,
+
+  "units": [
+    {
+      "name": "soldier_blue",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb",
+      "attackClip": "Melee_1H_Attack_Slice_Diagonal",
+      "attackTimes": [0.2, 0.55, 0.85],
+      "bodyHeight": 1.8,
+      "hueShiftDegrees": 180,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf", "slotNode": "handslot.r" },
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/shield_round_color.gltf", "slotNode": "handslot.l" }
+      ]
+    }
+  ],
+
+  "props": [
+    { "name": "node_crystal_rich", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Gold_Nugget_Large.gltf", "hueShiftDegrees": 170 },
+    { "name": "torch", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/torch_lit.gltf" }
+  ]
+}

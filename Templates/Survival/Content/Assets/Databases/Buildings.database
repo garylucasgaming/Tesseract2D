@@ -1,4 +1,4 @@
-Version: 1
+﻿Version: 1
 ID: 50000000-0000-4000-8000-000000000005
 DataType: BuildingDataComponent
 Name: Buildings
@@ -10,7 +10,6 @@ DataEntries:
     MaxHp: 120
     CostItems: [Wood]
     CostCounts: [2]
-    BuildSeconds: 0.5
     RequiredTech: BasicConstruction
     ProvidesLight: false
     Station: ''
@@ -28,7 +27,6 @@ DataEntries:
     MaxHp: 80
     CostItems: [Wood]
     CostCounts: [4]
-    BuildSeconds: 1
     RequiredTech: ''
     ProvidesLight: false
     Station: Workbench
@@ -46,7 +44,6 @@ DataEntries:
     MaxHp: 140
     CostItems: [Stone, Wood]
     CostCounts: [6, 2]
-    BuildSeconds: 1.4
     RequiredTech: Smithing
     ProvidesLight: true
     Station: Furnace
@@ -64,7 +61,6 @@ DataEntries:
     MaxHp: 40
     CostItems: [Wood]
     CostCounts: [4]
-    BuildSeconds: 0.8
     RequiredTech: BasicConstruction
     ProvidesLight: true
     Station: Campfire
@@ -82,7 +78,6 @@ DataEntries:
     MaxHp: 15
     CostItems: [Wood, Fiber]
     CostCounts: [1, 2]
-    BuildSeconds: 0.4
     RequiredTech: Smithing
     ProvidesLight: true
     Station: ''
@@ -93,22 +88,4 @@ DataEntries:
     TintB: 0.5
     Description: A small light source for walls and shafts.
     AssetID: 50000000-0000-4000-8000-000000005005
-  StorageCrate:
-    DisplayName: StorageCrate
-    FootprintW: 2
-    FootprintH: 1
-    MaxHp: 100
-    CostItems: [Wood]
-    CostCounts: [6]
-    BuildSeconds: 1
-    RequiredTech: Fortification
-    ProvidesLight: false
-    Station: ''
-    IconSheet: icons
-    IconSlice: 24
-    TintR: 1
-    TintG: 0.85
-    TintB: 0.65
-    Description: A sturdy storage crate for camp supplies.
-    AssetID: 50000000-0000-4000-8000-000000005006
 Tags: []

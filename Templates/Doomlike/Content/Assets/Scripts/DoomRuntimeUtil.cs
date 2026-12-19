@@ -1,21 +1,237 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Components.UI;
+using Engine.Core.ECS.Systems;
 using Engine.Core.GamePlay;
+using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
 
 /// <summary>
-/// Shared null-safe helpers for the Doomlike template: entity/LabelComponent
-/// lookup (including HUD canvas descendants), map collision sampling, wall
-/// raycasts, line-of-sight checks, BFS next-step pathing and enemy counting.
+/// Shared null-safe helpers for the Doomlike template: cached entity/enemy/
+/// pickup/exit/sfx lookups (one scan per scene until entities change), map
+/// collision sampling, wall raycasts, line-of-sight checks, prompt text built
+/// from the ACTIVE action-map bindings, spatial one-shot sfx spawning,
+/// pause/menu state and engine pathfinding/audio settings application.
+/// Per-enemy per-frame BFS stepping was replaced by the engine
+/// <see cref="PathfinderComponent"/>/<c>KinematicPathfindingSystem</c> stack
+/// with the engine FIFO request budget (plan doc 35 §6.3).
 /// </summary>
 internal static class DoomRuntimeUtil
 {
     private const float WallSampleStep = 8f;
     private const float LineOfSightEndTolerance = 4f;
     private const float CircleSampleAngleStep = MathF.PI / 4f;
+
+    /// <summary>Pixel distance at which a spatialized one-shot falls silent.</summary>
+    public const float SpatialSfxMaxDistance = 1100f;
+
+    /// <summary>Upper bound on live spatial one-shots per scene; the oldest is recycled (destroyed) past it.</summary>
+    public const int MaxSpatialOneShots = 12;
+
+    private static readonly ConditionalWeakTable<GameScene, DoomSceneRuntime> SceneRuntimes = new();
+
+    /// <summary>One cached DoomEnemy plus its transform (single lookup per access).</summary>
+    public readonly record struct DoomEnemyRef(DoomEnemy Enemy, TransformComponent? Transform);
+
+    /// <summary>One cached DoomExit plus its owning entity.</summary>
+    public readonly record struct DoomExitRef(GameObject Entity, DoomExit Exit);
+
+    /// <summary>One cached DoomPickup plus its owning entity.</summary>
+    public readonly record struct DoomPickupRef(GameObject Entity, DoomPickup Pickup);
+
+    /// <summary>One live spatial one-shot sound entity spawned by <see cref="PlaySpatialSfx"/>.</summary>
+    public readonly record struct SpatialOneShot(GameObject Entity, string Clip);
+
+    /// <summary>
+    /// Per-scene template runtime state: pause flag, lazily built hot lookups
+    /// (invalidated explicitly by the scripts that destroy entities) and the
+    /// live spatial one-shot registry. Keyed by scene instance, so a scene
+    /// restart starts from a clean slate with no explicit reset.
+    /// </summary>
+    internal sealed class DoomSceneRuntime
+    {
+        public bool Paused;
+
+        public DoomPlayer? Player;
+        public bool PlayerDirty = true;
+
+        public bool EnemiesDirty = true;
+        public readonly List<DoomEnemyRef> EnemyRefs = new();
+
+        public bool ExitsDirty = true;
+        public readonly List<DoomExitRef> ExitRefs = new();
+
+        public bool PickupsDirty = true;
+        public readonly List<DoomPickupRef> PickupRefs = new();
+
+        public bool SfxClipsDirty = true;
+        public readonly Dictionary<string, string> SfxClips = new(StringComparer.OrdinalIgnoreCase);
+
+        public readonly List<SpatialOneShot> OneShots = new();
+    }
+
+    private static DoomSceneRuntime Runtime(GameScene? scene)
+    {
+        if (scene == null)
+            return new DoomSceneRuntime(); // Null-scene scratch state; never cached.
+
+        return SceneRuntimes.GetOrCreateValue(scene);
+    }
+
+    // ----------------------------------------------------------------------
+    // Cached hot lookups (plan doc 35 §6.3: cache before profiling pooling)
+    // ----------------------------------------------------------------------
+
+    /// <summary>Cached, alive DoomEnemy list. One scene scan until an entry is destroyed.</summary>
+    public static IReadOnlyList<DoomEnemyRef> GetEnemies(GameScene? scene)
+    {
+        var runtime = Runtime(scene);
+        if (runtime.EnemiesDirty)
+        {
+            runtime.EnemyRefs.Clear();
+            if (scene?.Entities != null)
+            {
+                foreach (var entity in scene.Entities.GetSerializableEntities())
+                {
+                    if (entity == null || !entity.isActive)
+                        continue;
+
+                    var enemy = entity.GetComponent<DoomEnemy>();
+                    if (enemy == null)
+                        continue;
+
+                    runtime.EnemyRefs.Add(new DoomEnemyRef(enemy, enemy.EnemyTransform));
+                }
+            }
+
+            runtime.EnemiesDirty = false;
+        }
+
+        for (int i = runtime.EnemyRefs.Count - 1; i >= 0; i--)
+        {
+            var enemy = runtime.EnemyRefs[i].Enemy;
+            var owner = enemy.gameObject;
+            if (owner == null || !owner.isActive)
+            {
+                runtime.EnemyRefs.RemoveAt(i);
+                runtime.EnemiesDirty = true; // Membership changed; rescan next access.
+            }
+        }
+
+        return runtime.EnemyRefs;
+    }
+
+    /// <summary>Cached, alive DoomExit list.</summary>
+    public static IReadOnlyList<DoomExitRef> GetExits(GameScene? scene)
+    {
+        var runtime = Runtime(scene);
+        if (runtime.ExitsDirty)
+        {
+            runtime.ExitRefs.Clear();
+            if (scene?.Entities != null)
+            {
+                foreach (var entity in scene.Entities.GetSerializableEntities())
+                {
+                    if (entity == null || !entity.isActive)
+                        continue;
+
+                    var exit = entity.GetComponent<DoomExit>();
+                    if (exit == null)
+                        continue;
+
+                    runtime.ExitRefs.Add(new DoomExitRef(entity, exit));
+                }
+            }
+
+            runtime.ExitsDirty = false;
+        }
+
+        return runtime.ExitRefs;
+    }
+
+    /// <summary>Cached, alive DoomPickup list. Collected pickups mark the cache dirty before destroying themselves.</summary>
+    public static IReadOnlyList<DoomPickupRef> GetPickups(GameScene? scene)
+    {
+        var runtime = Runtime(scene);
+        if (runtime.PickupsDirty)
+        {
+            runtime.PickupRefs.Clear();
+            if (scene?.Entities != null)
+            {
+                foreach (var entity in scene.Entities.GetSerializableEntities())
+                {
+                    if (entity == null || !entity.isActive)
+                        continue;
+
+                    var pickup = entity.GetComponent<DoomPickup>();
+                    if (pickup == null)
+                        continue;
+
+                    runtime.PickupRefs.Add(new DoomPickupRef(entity, pickup));
+                }
+            }
+
+            runtime.PickupsDirty = false;
+        }
+
+        for (int i = runtime.PickupRefs.Count - 1; i >= 0; i--)
+        {
+            var pickup = runtime.PickupRefs[i].Pickup;
+            var owner = pickup.gameObject;
+            if (owner == null || !owner.isActive || pickup.IsCollected)
+            {
+                runtime.PickupRefs.RemoveAt(i);
+                runtime.PickupsDirty = true;
+            }
+        }
+
+        return runtime.PickupRefs;
+    }
+
+    /// <summary>Cached player lookup (previously a per-call full scene scan).</summary>
+    public static DoomPlayer? FindPlayer(GameScene? scene)
+    {
+        var runtime = Runtime(scene);
+        if (!runtime.PlayerDirty && runtime.Player?.gameObject != null)
+            return runtime.Player;
+
+        var player = FindEntity(scene, "Player")?.GetComponent<DoomPlayer>();
+        if (player == null)
+            player = FindComponent<DoomPlayer>(scene);
+
+        runtime.Player = player;
+        runtime.PlayerDirty = false;
+        return player;
+    }
+
+    /// <summary>Marks the cached player lookup stale (call after a scene reload within the same scene instance).</summary>
+    public static void MarkPlayerDirty(GameScene? scene) => Runtime(scene).PlayerDirty = true;
+
+    /// <summary>Marks the pickup cache stale; called by <see cref="DoomPickup"/> before destroying a collected pickup.</summary>
+    public static void MarkPickupsDirty(GameScene? scene) => Runtime(scene).PickupsDirty = true;
+
+    /// <summary>Counts living, cached enemies (was a per-call full scene scan from every death/exit check).</summary>
+    public static int CountRemainingEnemies(GameScene? scene)
+    {
+        int count = 0;
+        var enemies = GetEnemies(scene);
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            var enemy = enemies[i].Enemy;
+            if (enemy != null && !enemy.IsDead)
+                count++;
+        }
+
+        return count;
+    }
+
+    // ----------------------------------------------------------------------
+    // Entity/name lookups (cold path: HUD references, sound-entity registry)
+    // ----------------------------------------------------------------------
 
     public static GameObject? FindEntity(GameScene? scene, string name)
     {
@@ -62,15 +278,137 @@ internal static class DoomRuntimeUtil
         return null;
     }
 
-    public static DoomPlayer? FindPlayer(GameScene? scene)
-    {
-        var player = FindEntity(scene, "Player")?.GetComponent<DoomPlayer>();
-        if (player != null)
-            return player;
+    // ----------------------------------------------------------------------
+    // Audio: spatial one-shots on actors/projectiles (plan doc 35 §6.3)
+    // ----------------------------------------------------------------------
 
-        return FindComponent<DoomPlayer>(scene);
+    /// <summary>
+    /// Clip key behind a named sound entity ("SfxFireball" → its authored
+    /// AudioComponent.SoundPath). Built once per scene; falls back to a
+    /// CamelCase→snake_case derivation when the named entity is absent so a
+    /// missing registry entry still plays something sensible.
+    /// </summary>
+    public static string ResolveSfxClip(GameScene? scene, string soundEntityName)
+    {
+        if (string.IsNullOrEmpty(soundEntityName))
+            return string.Empty;
+
+        var runtime = Runtime(scene);
+        if (runtime.SfxClipsDirty)
+        {
+            runtime.SfxClips.Clear();
+            if (scene?.Entities != null)
+            {
+                foreach (var entity in scene.Entities.GetSerializableEntities())
+                {
+                    if (entity == null || string.IsNullOrEmpty(entity.Name))
+                        continue;
+
+                    var audio = entity.GetComponent<AudioComponent>();
+                    if (audio == null || string.IsNullOrWhiteSpace(audio.SoundPath))
+                        continue;
+
+                    runtime.SfxClips[entity.Name] = audio.SoundPath;
+                }
+            }
+
+            runtime.SfxClipsDirty = false;
+        }
+
+        if (runtime.SfxClips.TryGetValue(soundEntityName, out var clip))
+            return clip;
+
+        return FallbackSfxClipKey(soundEntityName);
     }
 
+    /// <summary>"SfxEnemyAlert" → "sfx_enemy_alert"; already-keyed names pass through.</summary>
+    public static string FallbackSfxClipKey(string soundEntityName)
+    {
+        string name = soundEntityName.Trim();
+        if (name.Length == 0)
+            return string.Empty;
+
+        if (name.IndexOf('_') >= 0)
+            return name.ToLowerInvariant();
+
+        var builder = new System.Text.StringBuilder(name.Length + 4);
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (char.IsUpper(c) && i > 0)
+                builder.Append('_');
+            builder.Append(char.ToLowerInvariant(c));
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// Plays a one-shot sound spatialized at <paramref name="position"/> by
+    /// spawning a runtime entity carrying an AudioComponent
+    /// (<see cref="AudioComponent.SpatialEnabled"/> against the scene's audio
+    /// listener — usually the player) and an engine LifetimeComponent that
+    /// destroys it after the clip window. Uses the named sound entity's clip
+    /// key, routes through the project's SFX mixer bus, and caps the number of
+    /// live one-shots by recycling the oldest (no pooling this pass).
+    /// </summary>
+    public static void PlaySpatialSfx(GameScene? scene, string soundEntityName, Vector2 position)
+    {
+        if (scene?.Entities == null || string.IsNullOrEmpty(soundEntityName))
+            return;
+
+        string clip = ResolveSfxClip(scene, soundEntityName);
+        if (string.IsNullOrWhiteSpace(clip))
+            return;
+
+        var runtime = Runtime(scene);
+        PruneOneShots(scene, runtime);
+        if (runtime.OneShots.Count >= MaxSpatialOneShots)
+        {
+            // Recycle the oldest voice: destroy it, then spawn fresh (no pooling).
+            runtime.OneShots[0].Entity.Destroy();
+            runtime.OneShots.RemoveAt(0);
+        }
+
+        var entity = scene.Spawn("DoomSfxOneShot", position.X, position.Y, isRuntimeCreated: true);
+        var transform = entity.GetComponent<TransformComponent>();
+        if (transform != null)
+        {
+            transform.X = position.X;
+            transform.Y = position.Y;
+            transform.XOffset = 0f;
+            transform.YOffset = 0f;
+            transform.WorldPosition = position;
+        }
+
+        var audio = entity.AddComponent<AudioComponent>();
+        audio.SoundPath = clip;
+        audio.Volume = 1f;
+        audio.SpatialEnabled = true;
+        audio.MaxDistance = SpatialSfxMaxDistance;
+        audio.Bus = "SFX";
+        audio.PlayOnStart = true;
+
+        var lifetime = entity.AddComponent<LifetimeComponent>();
+        lifetime.Seconds = 3f;
+        lifetime.ExpiryAction = LifetimeExpiryAction.DestroyEntity;
+
+        runtime.OneShots.Add(new SpatialOneShot(entity, clip));
+    }
+
+    private static void PruneOneShots(GameScene scene, DoomSceneRuntime runtime)
+    {
+        for (int i = runtime.OneShots.Count - 1; i >= 0; i--)
+        {
+            if (!scene.Entities.HasEntity(runtime.OneShots[i].Entity.Id))
+                runtime.OneShots.RemoveAt(i);
+        }
+    }
+
+    /// <summary>
+    /// Non-spatial fallback for scene-global cues (win/lose stings): plays the
+    /// authored named sound entity exactly as before spatialization.
+    /// </summary>
     public static void PlayNamedSfx(GameScene? scene, string fallbackName)
     {
         if (scene == null || string.IsNullOrEmpty(fallbackName))
@@ -80,14 +418,121 @@ internal static class DoomRuntimeUtil
         audio?.Play();
     }
 
+    // ----------------------------------------------------------------------
+    // Prompts from ACTIVE bindings (plan doc 35 §6.3 / §7: adopt rebinding)
+    // ----------------------------------------------------------------------
+
+    /// <summary>Display name of an action's first binding ("E", "Mouse Left", ...) or empty when the map/action is missing.</summary>
+    public static string ActionDisplay(string actionName)
+    {
+        var map = Input.Current?.ActionMap;
+        if (map != null && map.TryGet(actionName, out var action))
+        {
+            foreach (var binding in action.Bindings)
+            {
+                string display = binding.GetDisplayName();
+                if (!string.IsNullOrWhiteSpace(display))
+                    return display;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>
+    /// "[E]"-style prompt prefix derived from the action's ACTIVE bindings,
+    /// falling back to the action name when nothing is bound.
+    /// </summary>
+    public static string PromptPrefix(string actionName, string fallbackLabel)
+    {
+        string display = ActionDisplay(actionName);
+        if (!string.IsNullOrWhiteSpace(display))
+            return "[" + display + "]";
+
+        string label = string.IsNullOrWhiteSpace(fallbackLabel) ? actionName : fallbackLabel;
+        return "[" + label.Trim().ToUpperInvariant() + "]";
+    }
+
+    /// <summary>Keyboard/mouse display names of an action joined with " / " (for HUD control lists).</summary>
+    public static string KeyboardMouseKeyList(string actionName)
+    {
+        var map = Input.Current?.ActionMap;
+        if (map == null || !map.TryGet(actionName, out var action))
+            return string.Empty;
+
+        var builder = new System.Text.StringBuilder();
+        foreach (var binding in action.Bindings)
+        {
+            if (binding.Device != InputDevice.Keyboard && binding.Device != InputDevice.Mouse)
+                continue;
+
+            string display = binding.GetDisplayName();
+            if (string.IsNullOrWhiteSpace(display))
+                continue;
+
+            if (builder.Length > 0)
+                builder.Append(" / ");
+            builder.Append(display);
+        }
+
+        return builder.ToString();
+    }
+
+    // ----------------------------------------------------------------------
+    // Pause / menu state (plan doc 35 §6.3: focus-loss + menu behavior)
+    // ----------------------------------------------------------------------
+
+    /// <summary>True while the scene's pause/menu overlay owns gameplay (window focus loss or the Menu action).</summary>
+    public static bool IsPaused(GameScene? scene) => Runtime(scene).Paused;
+
+    /// <summary>Sets the scene pause flag; called by <see cref="DoomPlayer"/>'s pause/menu handling.</summary>
+    public static void SetPaused(GameScene? scene, bool paused) => Runtime(scene).Paused = paused;
+
+    // ----------------------------------------------------------------------
+    // Engine facility application (plan doc 35 §7: adopt, do not replace)
+    // ----------------------------------------------------------------------
+
+    /// <summary>
+    /// Configures the engine kinematic pathfinding system's per-frame A*
+    /// request budget (FIFO remainder carries to the next frame — rest
+    /// deferred) from <see cref="DoomSettings.PathRequestsPerFrame"/>.
+    /// </summary>
+    public static void ApplyPathfindingBudget(GameScene? scene)
+    {
+        var system = scene?.Systems?.kinematicPathfindingSystem;
+        if (system != null)
+            system.MaxPathRequestsPerFrame = DoomSettings.PathRequestsPerFrame;
+    }
+
+    /// <summary>
+    /// Pushes the audio settings into the project mixer's SFX/Music buses;
+    /// every gameplay voice re-reads its bus gain each frame, so volume
+    /// changes apply live (existing <c>AudioSystem</c> mixing, no new
+    /// framework).
+    /// </summary>
+    public static void ApplyAudioBusSettings(GameScene? scene)
+    {
+        var mixer = scene?.Systems?.GetSystem<AudioSystem>()?.Mixer;
+        var sfxBus = mixer?.FindBus("SFX");
+        if (sfxBus != null)
+            sfxBus.Gain = DoomSettings.SfxVolume;
+
+        var musicBus = mixer?.FindBus("Music");
+        if (musicBus != null)
+            musicBus.Gain = DoomSettings.MusicVolume;
+    }
+
+    // ----------------------------------------------------------------------
+    // Map collision / raycast sampling (unchanged contracts)
+    // ----------------------------------------------------------------------
+
     public static void TuneReadableFont(LabelComponent? label, float spacing = 2f)
     {
-        var font = label?.Font;
-        if (font == null)
+        if (label == null)
             return;
 
-        if (Math.Abs(font.Spacing - spacing) > 0.0001f)
-            font.Spacing = spacing;
+        if (Math.Abs(label.FontSpacing - spacing) > 0.0001f)
+            label.FontSpacing = spacing;
     }
 
     public static Map? ResolveMap(GameScene? scene)
@@ -249,121 +694,5 @@ internal static class DoomRuntimeUtil
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// BFS over 4-neighbor walkable cells from (fromX,fromY) toward
-    /// (toX,toY). On success returns the world-space center of the first step
-    /// cell; otherwise false with nextCenter = Zero.
-    /// </summary>
-    public static bool TryNextStep(
-        GameScene? scene,
-        int fromX,
-        int fromY,
-        int toX,
-        int toY,
-        out Vector2 nextCenter)
-    {
-        nextCenter = Vector2.Zero;
-        var map = ResolveMap(scene);
-        if (map == null)
-            return false;
-
-        int width = map.Width;
-        int height = map.Height;
-        if (width <= 0 || height <= 0)
-            return false;
-
-        if (fromX == toX && fromY == toY)
-            return false;
-
-        if (IsSolidCell(map, fromX, fromY) || IsSolidCell(map, toX, toY))
-            return false;
-
-        int total = width * height;
-        bool[] visited = new bool[total];
-        int[] firstStepX = new int[total];
-        int[] firstStepY = new int[total];
-        int[] queue = new int[total];
-
-        int head = 0;
-        int tail = 0;
-        int startIndex = fromY * width + fromX;
-        visited[startIndex] = true;
-        queue[tail++] = startIndex;
-
-        while (head < tail)
-        {
-            int current = queue[head++];
-            int cx = current % width;
-            int cy = current / width;
-
-            for (int dirIndex = 0; dirIndex < 4; dirIndex++)
-            {
-                int nx = cx;
-                int ny = cy;
-                switch (dirIndex)
-                {
-                    case 0: nx = cx + 1; break;
-                    case 1: nx = cx - 1; break;
-                    case 2: ny = cy + 1; break;
-                    default: ny = cy - 1; break;
-                }
-
-                if (IsSolidCell(map, nx, ny))
-                    continue;
-
-                int nextIndex = ny * width + nx;
-                if (visited[nextIndex])
-                    continue;
-
-                visited[nextIndex] = true;
-
-                int stepX;
-                int stepY;
-                if (current == startIndex)
-                {
-                    stepX = nx;
-                    stepY = ny;
-                }
-                else
-                {
-                    stepX = firstStepX[current];
-                    stepY = firstStepY[current];
-                }
-
-                firstStepX[nextIndex] = stepX;
-                firstStepY[nextIndex] = stepY;
-
-                if (nx == toX && ny == toY)
-                {
-                    nextCenter = CellCenterToWorld(map, stepX, stepY);
-                    return true;
-                }
-
-                queue[tail++] = nextIndex;
-            }
-        }
-
-        return false;
-    }
-
-    public static int CountRemainingEnemies(GameScene? scene)
-    {
-        if (scene?.Entities == null)
-            return 0;
-
-        int count = 0;
-        foreach (var entity in scene.Entities.GetSerializableEntities())
-        {
-            if (entity == null || !entity.isActive)
-                continue;
-
-            var enemy = entity.GetComponent<DoomEnemy>();
-            if (enemy != null && !enemy.IsDead)
-                count++;
-        }
-
-        return count;
     }
 }

@@ -30,6 +30,10 @@ public class QuestTracker : ScriptComponent
     private bool _rewardGranted;
     private bool _initialized;
 
+    // Cached presenter reference: the HUD lives on the same scene's Game
+    // entity, so it is resolved once instead of every UpdateQuestLabel call.
+    private HudController? _hud;
+
     public override void Start()
     {
         ActivateBaseScript();
@@ -67,7 +71,8 @@ public class QuestTracker : ScriptComponent
         _isComplete = false;
         _rewardGranted = false;
 
-        string savedRow = RpgRunState.ActiveQuestRow;
+        var run = RpgRunState.For(gameObject?.ContextScene);
+        string savedRow = run.ActiveQuestRow;
         if (string.IsNullOrWhiteSpace(savedRow))
             return;
 
@@ -75,9 +80,9 @@ public class QuestTracker : ScriptComponent
         if (_activeQuest == null)
             return;
 
-        _progress = RpgRunState.QuestProgress;
-        _isComplete = RpgRunState.QuestCompleted;
-        _rewardGranted = RpgRunState.QuestRewardClaimed;
+        _progress = run.QuestProgress;
+        _isComplete = run.QuestCompleted;
+        _rewardGranted = run.QuestRewardClaimed;
         _isActive = !_isComplete && !_rewardGranted;
     }
 
@@ -188,22 +193,23 @@ public class QuestTracker : ScriptComponent
             return quest.RewardRow ?? string.Empty;
 
         var hero = RpgRuntimeUtil.FindHero(scene);
+        var run = RpgRunState.For(scene);
         switch (reward)
         {
             case SwordDataComponent sword:
                 hero?.EquipSword(sword.DisplayName);
-                RpgRuntimeUtil.AddUnique(RpgRunState.OwnedSwords, sword.DisplayName);
+                run.AddOwnedSword(sword.DisplayName);
                 break;
             case ArmorDataComponent armor:
                 hero?.EquipArmor(armor.DisplayName);
-                RpgRuntimeUtil.AddUnique(RpgRunState.OwnedArmor, armor.DisplayName);
+                run.AddOwnedArmor(armor.DisplayName);
                 break;
             case SpellDataComponent spell:
                 hero?.EquipSpell(spell.DisplayName);
-                RpgRuntimeUtil.AddUnique(RpgRunState.OwnedSpells, spell.DisplayName);
+                run.AddOwnedSpell(spell.DisplayName);
                 break;
             case RelicDataComponent relic:
-                RpgRuntimeUtil.AddUnique(RpgRunState.OwnedRelics, relic.DisplayName);
+                run.AddOwnedRelic(relic.DisplayName);
                 break;
         }
 
@@ -218,12 +224,12 @@ public class QuestTracker : ScriptComponent
 
     private void PersistToRunState()
     {
-        RpgRunState.ActiveQuestRow = !string.IsNullOrWhiteSpace(_activeQuest?.DisplayName)
-            ? _activeQuest!.DisplayName
-            : RpgRunState.ActiveQuestRow;
-        RpgRunState.QuestProgress = _progress;
-        RpgRunState.QuestCompleted = _isComplete;
-        RpgRunState.QuestRewardClaimed = _rewardGranted;
+        var run = RpgRunState.For(gameObject?.ContextScene);
+        if (!string.IsNullOrWhiteSpace(_activeQuest?.DisplayName))
+            run.ActiveQuestRow = _activeQuest!.DisplayName;
+        run.QuestProgress = _progress;
+        run.QuestCompleted = _isComplete;
+        run.QuestRewardClaimed = _rewardGranted;
     }
 
     public override void Update()
@@ -251,9 +257,9 @@ public class QuestTracker : ScriptComponent
         }
 
         var scene = gameObject?.ContextScene;
-        var hud = RpgRuntimeUtil.FindEntity(scene, "Game")?.GetComponent<HudController>()
-                  ?? gameObject?.GetComponent<HudController>()
-                  ?? RpgRuntimeUtil.FindComponent<HudController>(scene);
-        hud?.SetQuestText(text);
+        _hud ??= RpgRuntimeUtil.FindEntity(scene, "Game")?.GetComponent<HudController>()
+                 ?? gameObject?.GetComponent<HudController>()
+                 ?? RpgRuntimeUtil.FindComponent<HudController>(scene);
+        _hud?.SetQuestText(text);
     }
 }

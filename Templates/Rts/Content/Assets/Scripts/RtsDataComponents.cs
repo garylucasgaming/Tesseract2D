@@ -8,8 +8,8 @@ using Engine.Core.Runtime;
 
 /// <summary>
 /// Database row describing one RTS unit type. Rows live in Units.database;
-/// unit entities bind a row through <see cref="RtsDataRowSlotComponent"/> and
-/// <see cref="UnitController"/> reads every stat from it at runtime.
+/// unit entities bind a row through the engine's <see cref="DataLinkComponent"/>
+/// and <see cref="UnitController"/> reads every stat from it at runtime.
 /// </summary>
 public class RtsUnitDataComponent : DataComponent
 {
@@ -100,54 +100,4 @@ public class RtsWaveDataComponent : DataComponent
     public string Description { get; set; } = string.Empty;
 }
 
-/// <summary>
-/// Serializable row binding (doc 26 pattern): stores a database name and a row
-/// name (or explicit AssetID) and resolves the typed row from the scene's
-/// <see cref="DatabaseManager"/> on demand.
-/// </summary>
-public class RtsDataRowSlotComponent : GameComponent
-{
-    public string DatabaseName { get; set; } = string.Empty;
-    public string RowName { get; set; } = string.Empty;
-    public Guid RowId { get; set; } = Guid.Empty;
 
-    public DataComponent? CurrentRow => _currentRow;
-    public bool HasRow => _currentRow != null;
-
-    private DataComponent? _currentRow;
-
-    public DataComponent? Resolve(GameScene? scene = null)
-    {
-        scene ??= gameObject?.ContextScene;
-        var database = FindDatabase(scene);
-        if (database == null)
-        {
-            _currentRow = null;
-            return null;
-        }
-
-        if (RowId != Guid.Empty)
-            _currentRow = database.GetComponent(RowId);
-        else
-            _currentRow = string.IsNullOrWhiteSpace(RowName) ? null : RtsRuntimeUtil.FindRow(scene, DatabaseName, RowName);
-
-        return _currentRow;
-    }
-
-    public bool SelectRow(string rowName)
-    {
-        RowName = rowName ?? string.Empty;
-        RowId = Guid.Empty;
-        return Resolve() != null;
-    }
-
-    public T? GetRow<T>() where T : DataComponent
-    {
-        if (_currentRow == null)
-            Resolve();
-        return _currentRow as T;
-    }
-
-    private Database? FindDatabase(GameScene? scene)
-        => RtsRuntimeUtil.FindDatabase(scene, DatabaseName);
-}

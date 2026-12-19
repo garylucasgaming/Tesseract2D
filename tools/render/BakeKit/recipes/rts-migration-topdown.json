@@ -1,0 +1,48 @@
+{
+  // BakeKit recipe — RTS Phase-3 migration additions (plan 34 §3.6):
+  // straight-down top-down bakes for the square-grid RTS tilemap (GridType
+  // Square, 16px cells). The staged rts.json tiles are pitch-30 iso diamonds,
+  // which do not fit the RTS square grid; these re-bake the same square tile
+  // OBJ slabs with a pitch-90 camera so each tile is a full flat square.
+  // Baked as 128px squares (cellSize), downscaled by the migration atlas
+  // compositor into the 16px rts_tiles cells at the SAME slice indices.
+  // Tiles: forest->grass, forest_detail->grass_alt, sand_roadA(+25° hue)
+  // ->dirt, sand_roadB(+25° hue)->dirt_alt, water(+35° hue)->water,
+  // water(+45° hue)->ford (shallow), floor_tile_large_rocks->rock
+  // (desaturated to neutral stone by the compositor), sand->sand,
+  // floor_tile_large->structure (desaturated).
+  // Props: top-down crystal node (hue 150, gold->cyan) and ruin
+  // (dungeon rubble_large) for tiles 8/11; structure/courtyard comes from
+  // the td_structure tile bake.
+  "packsRoot": "D:\\Temp\\opencode\\plan34-packs",
+  "outputDir": "D:\\Temp\\opencode\\plan34-packs\\baked\\rts-migration-topdown",
+
+  "pitchDegrees": 90,
+  "cameraYawDegrees": 0,
+  "supersample": 2,
+  "shadowAlpha": 0.0,
+  "posterizeLevels": 6,
+  "paletteColors": 48,
+  "outlineColor": "#241d2b",
+  "outlineWidth": 1,
+
+  "units": [],
+  "portraits": [],
+
+  "props": [
+    { "name": "crystal_top", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Gold_Nugget_Large.gltf", "hueShiftDegrees": 150 },
+    { "name": "ruin_top", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/rubble_large.gltf", "scale": 0.38 }
+  ],
+
+  "tiles": [
+    { "name": "td_grass",      "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest.obj",      "pitchDegrees": 90, "cellSize": 128 },
+    { "name": "td_grass_alt",  "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_detail.obj", "pitchDegrees": 90, "cellSize": 128 },
+    { "name": "td_dirt",       "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_sand_roadA.obj", "pitchDegrees": 90, "cellSize": 128, "hueShiftDegrees": 25 },
+    { "name": "td_dirt_alt",   "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_sand_roadB.obj", "pitchDegrees": 90, "cellSize": 128, "hueShiftDegrees": 25 },
+    { "name": "td_water",      "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water.obj",       "pitchDegrees": 90, "cellSize": 128, "hueShiftDegrees": 35 },
+    { "name": "td_ford",       "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water.obj",       "pitchDegrees": 90, "cellSize": 128, "hueShiftDegrees": 45 },
+    { "name": "td_rock",       "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_large_rocks.gltf", "pitchDegrees": 90, "cellSize": 128 },
+    { "name": "td_sand",       "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_sand.obj",        "pitchDegrees": 90, "cellSize": 128 },
+    { "name": "td_structure",  "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_large.gltf", "pitchDegrees": 90, "cellSize": 128 }
+  ]
+}

@@ -19,7 +19,7 @@ public class ChaseEnemy : ScriptComponent
     public bool IsDead => _isDead;
     public int LastDamageTaken => _lastDamageTaken;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private const string EnemySheetPath = "dungeon_tiles";
 
     private EnemyDataComponent? _row;
@@ -32,6 +32,11 @@ public class ChaseEnemy : ScriptComponent
     private float _repathTimer;
     private float _attackPulseTime;
     private const float AttackPulseDuration = 0.18f;
+
+    // Cached presenter/actor references: the player entity is stable for the
+    // lifetime of a scene, so it is looked up once instead of per frame.
+    private HeroController? _hero;
+    private TransformComponent? _playerTransform;
 
     public override void Start()
     {
@@ -55,7 +60,7 @@ public class ChaseEnemy : ScriptComponent
         if (gameObject == null)
             return;
 
-        var slot = gameObject.GetComponent<DataRowSlotComponent>();
+        var slot = gameObject.GetComponent<DataLinkComponent>();
         _row = slot?.GetRow<EnemyDataComponent>();
 
         _maxHealth = _row?.MaxHealth ?? 0;
@@ -131,6 +136,10 @@ public class ChaseEnemy : ScriptComponent
         if (scene?.Context?.PlayState != true)
             return;
 
+        // Doc 35 §8: frozen while the shell pause menu owns the scene.
+        if (RpgRuntimeUtil.IsPaused(scene))
+            return;
+
         if (_isDead)
             return;
 
@@ -159,9 +168,12 @@ public class ChaseEnemy : ScriptComponent
             transform.Scale = Vector2.One;
         }
 
-        var hero = RpgRuntimeUtil.FindHero(scene);
-        var playerEntity = RpgRuntimeUtil.FindEntity(scene, "Player");
-        var playerTransform = playerEntity?.GetComponent<TransformComponent>();
+        if (_hero == null || _hero.gameObject == null)
+            _hero = RpgRuntimeUtil.FindHero(scene);
+        if (_playerTransform == null || _playerTransform.gameObject == null)
+            _playerTransform = RpgRuntimeUtil.FindEntity(scene, "Player")?.GetComponent<TransformComponent>();
+        var hero = _hero;
+        var playerTransform = _playerTransform;
 
         if (_row == null || hero == null || playerTransform == null || hero.IsDialogueOpen)
         {

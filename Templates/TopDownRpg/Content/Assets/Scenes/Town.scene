@@ -63,7 +63,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxHit
@@ -104,7 +104,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxSpell
@@ -145,7 +145,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxPickup
@@ -186,7 +186,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxQuest
@@ -227,7 +227,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: HUDCanvas
@@ -318,9 +318,32 @@ Entities:
       - $ref: Engine.Core.ECS.GameComponent
         GameObjectId: ff71c4ae-84dd-45b2-9848-0a852305734b
         ComponentType: LabelComponent
+      FocusNavigationEnabled: false
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
       Space: Screen
+      AspectMode: None
+      DesignResolutionX: 0
+      DesignResolutionY: 0
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
       CanvasDrawLayer: UI
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -384,6 +407,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -395,6 +423,7 @@ Entities:
         GameObjectId: b1000000-0000-4000-8000-000000000051
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -458,6 +487,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -469,6 +503,7 @@ Entities:
         GameObjectId: b1000000-0000-4000-8000-000000000052
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -532,6 +567,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -543,6 +583,7 @@ Entities:
         GameObjectId: b1000000-0000-4000-8000-000000000063
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -606,6 +647,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -617,6 +663,7 @@ Entities:
         GameObjectId: b1000000-0000-4000-8000-000000000064
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -671,13 +718,17 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'HP: 100/100'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 76
       TextColor:
         X: 1
-        Y: 0.45
-        Z: 0.45
+        Y: 0.62
+        Z: 0.52
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -732,13 +783,17 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'MP: 50/50'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 76
       TextColor:
-        X: 0.45
-        Y: 0.85
+        X: 0.55
+        Y: 0.9
         Z: 1
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -793,6 +848,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Sword: TravelersShortSword  [Q]'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 68
       TextColor:
         X: 1
@@ -800,6 +858,7 @@ Entities:
         Z: 0.86
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -854,6 +913,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Armor: TravelerTunic  [R]'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 68
       TextColor:
         X: 0.9
@@ -861,6 +923,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -915,6 +978,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Spell: FireBolt  [F]'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 68
       TextColor:
         X: 0.88
@@ -922,6 +988,7 @@ Entities:
         Z: 0.9
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -976,6 +1043,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 64
       TextColor:
         X: 1
@@ -983,6 +1053,7 @@ Entities:
         Z: 0.55
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1037,6 +1108,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: No active quest
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 60
       TextColor:
         X: 1
@@ -1044,6 +1118,7 @@ Entities:
         Z: 0.55
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1101,6 +1176,9 @@ Entities:
         Move: WASD / Arrows   Attack: Z / J   Cast: X / K
 
         Interact: E / Enter   Change Gear: Q Sword  R Armor  F Spell
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 60
       TextColor:
         X: 0.88
@@ -1108,6 +1186,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1171,6 +1250,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1182,6 +1266,7 @@ Entities:
         GameObjectId: f2dd69e9-64cb-4703-8745-c7fc4d7a1feb
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1245,6 +1330,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1256,6 +1346,7 @@ Entities:
         GameObjectId: 5924ec5c-e82d-49db-a533-ede28220ee94
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1319,6 +1410,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1330,6 +1426,7 @@ Entities:
         GameObjectId: 74715954-ec07-4c72-a20c-01708142dc94
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1393,6 +1490,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1404,6 +1506,7 @@ Entities:
         GameObjectId: e3541f6a-3a5d-4286-959c-062acc4f27eb
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1458,13 +1561,17 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 80
       TextColor:
         X: 1
-        Y: 0.92
-        Z: 0.45
+        Y: 1
+        Z: 1
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1519,6 +1626,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 68
       TextColor:
         X: 1
@@ -1526,6 +1636,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1580,6 +1691,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 60
       TextColor:
         X: 0.8
@@ -1587,6 +1701,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1647,9 +1762,32 @@ Entities:
       - $ref: Engine.Core.ECS.GameComponent
         GameObjectId: b4d1756e-df82-4f29-a023-ac51db36d5df
         ComponentType: LabelComponent
+      FocusNavigationEnabled: false
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
       Space: World
+      AspectMode: None
+      DesignResolutionX: 0
+      DesignResolutionY: 0
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
       CanvasDrawLayer: UI
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1713,6 +1851,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1724,6 +1867,7 @@ Entities:
         GameObjectId: b1000000-0000-4000-8000-000000000067
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1778,13 +1922,17 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 36
       TextColor:
         X: 1
-        Y: 0.97
-        Z: 0.62
+        Y: 0.98
+        Z: 0.92
       FontAssetPath: Kenney Mini
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1848,6 +1996,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1960,15 +2113,15 @@ Entities:
     SwordSlotComponent:
       DatabaseName: Swords
       RowName: TravelersShortSword
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     ArmorSlotComponent:
       DatabaseName: Armor
       RowName: TravelerTunic
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     SpellSlotComponent:
       DatabaseName: Spells
       RowName: FireBolt
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
 - Version: 1
   Name: Camera
   Id: a1000000-0000-4000-8000-000000000003
@@ -2067,14 +2220,19 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Npcs
       RowName: ElderMirelle
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     DialogueRunnerComponent:
       GraphPath: ''
       OnNodeEntered:
@@ -2135,14 +2293,19 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Npcs
       RowName: BlacksmithBram
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     DialogueRunnerComponent:
       GraphPath: ''
       OnNodeEntered:
@@ -2203,14 +2366,19 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Npcs
       RowName: VillagerTomas
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     DialogueRunnerComponent:
       GraphPath: ''
       OnNodeEntered:
@@ -2271,14 +2439,19 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Swords
       RowName: IronSword
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PickupActor:
       IsActive: true
     InteractionComponent:
@@ -2332,14 +2505,19 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Armor
       RowName: IronMail
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PickupActor:
       IsActive: true
     InteractionComponent:
@@ -2393,14 +2571,19 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Spells
       RowName: FrostShard
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PickupActor:
       IsActive: true
     InteractionComponent:
@@ -2454,6 +2637,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2549,6 +2737,9 @@ Entities:
       ChoicesLabel:
         $ref: Engine.Core.ECS.GameObject
         Id: ff71c4ae-84dd-45b2-9848-0a852305734b
+      PortraitSprite:
+        $ref: Engine.Core.ECS.GameObject
+        Id: f1000000-0000-4000-8000-000000000061
       IsActive: true
 - Version: 1
   Name: Hud
@@ -2701,6 +2892,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0.35
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2746,6 +2942,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0.35
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2791,6 +2992,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0.35
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2836,6 +3042,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0.35
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2881,6 +3092,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0.35
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2926,6 +3142,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0.35
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2971,6 +3192,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0.35
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3016,6 +3242,344 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0.35
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: Shell
+  Id: 7a11e000-0000-4000-8000-000000000001
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    RpgShellMenu:
+      QuitRequested: false
+      Screen: Closed
+      IsActive: true
+- Version: 1
+  Name: HouseA
+  Id: e1000000-0000-4000-8000-000000000001
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 48
+      Y: 48
+      XOffset: 0
+      YOffset: 0
+      SizeX: 112
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 48
+        Y: 48
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 112
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: HouseB
+  Id: e1000000-0000-4000-8000-000000000002
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 470
+      Y: 48
+      XOffset: 0
+      YOffset: 0
+      SizeX: 100
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 470
+        Y: 48
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 100
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: HouseC
+  Id: e1000000-0000-4000-8000-000000000003
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 72
+      Y: 256
+      XOffset: 0
+      YOffset: 0
+      SizeX: 64
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 72
+        Y: 256
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 64
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: BushDecor1
+  Id: e1000000-0000-4000-8000-000000000004
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 160
+      Y: 160
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 160
+        Y: 160
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: BushDecor2
+  Id: e1000000-0000-4000-8000-000000000005
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 608
+      Y: 128
+      XOffset: 0
+      YOffset: 0
+      SizeX: 32
+      SizeY: 32
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 608
+        Y: 128
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 32
+        Y: 32
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: DialoguePortrait
+  Id: f1000000-0000-4000-8000-000000000061
+  ParentId: a1000000-0000-4000-8000-000000000004
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 38
+      SizeY: 38
+      ScaleX: 2
+      ScaleY: 2
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 38
+        Y: 38
+      Scale:
+        X: 2
+        Y: 2
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0

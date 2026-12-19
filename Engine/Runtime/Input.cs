@@ -83,6 +83,18 @@ namespace Engine.Core.Runtime
 
         public static bool WasReleased(MouseButton button) => _manager?.WasMouseReleased(button) ?? false;
 
+        // --- UI pointer capture ---------------------------------------------------
+
+        /// <summary>
+        /// True when this frame's pointer press edge landed inside an interactive
+        /// UI element (<c>UIInputSystem</c> hit-test) and was consumed by UI.
+        /// World/gameplay click consumers must skip a consumed edge, so a click
+        /// on UI never also reaches the world (doc 35 §2.5). Cleared every frame
+        /// with the manager's snapshot update.
+        /// </summary>
+        public static bool WasPointerConsumedByUI(MouseButton button) =>
+            _manager?.WasPointerConsumedByUI(button) ?? false;
+
         // --- Raw gamepad ----------------------------------------------------------
 
         public static bool IsDown(Buttons button) => _manager?.IsPadDown(button) ?? false;

@@ -32,7 +32,7 @@ public class CameraRig : ScriptComponent
     public override void Start()
     {
         if (!IsActive) IsActive = true;
-        RtsRuntime.EnsureScene(gameObject?.ContextScene);
+        RtsRuntime.Ensure(gameObject?.ContextScene);
         _transform = gameObject?.GetComponent<TransformComponent>();
         _camera = gameObject?.GetComponent<GameCameraComponent>();
         if (_camera != null)
@@ -54,6 +54,7 @@ public class CameraRig : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true) return;
+        if (RtsRuntimeUtil.IsPaused(scene)) return; // shell pause gates camera input
         if (_transform == null || _camera == null) return;
 
         var map = RtsRuntimeUtil.GetActiveMap(scene);
@@ -90,7 +91,8 @@ public class CameraRig : ScriptComponent
             PanFrames++;
         }
 
-        // Zoom: mouse wheel (raw) plus Q/E actions or gamepad triggers.
+        // Zoom: mouse wheel (raw) plus edge-triggered Q/E actions or gamepad
+        // triggers — one ZoomStep per press, not per held frame (doc 35 §6.6).
         if (input != null)
         {
             if (_wheelInitialized == 0)
@@ -106,13 +108,13 @@ public class CameraRig : ScriptComponent
                 _camera.Zoom = newZoom;
             }
         }
-        if (Input.IsDown("ZoomIn")) _camera.Zoom = Math.Clamp(_camera.Zoom + ZoomStep, MinZoom, MaxZoom);
-        if (Input.IsDown("ZoomOut")) _camera.Zoom = Math.Clamp(_camera.Zoom - ZoomStep, MinZoom, MaxZoom);
+        if (Input.WasPressed("ZoomIn")) _camera.Zoom = Math.Clamp(_camera.Zoom + ZoomStep, MinZoom, MaxZoom);
+        if (Input.WasPressed("ZoomOut")) _camera.Zoom = Math.Clamp(_camera.Zoom - ZoomStep, MinZoom, MaxZoom);
 
         ClampCamera(mapW, mapH, viewport);
     }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
     public void ClampCamera() => ClampCamera(1024f, 768f, RtsRuntimeUtil.GetViewport(gameObject?.ContextScene));
 

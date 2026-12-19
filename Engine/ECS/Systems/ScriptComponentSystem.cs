@@ -62,6 +62,9 @@ namespace Engine.Core.ECS.Systems
 
                 if(!comp.hasStarted && gameObject.isActive)
                 {
+                    // Frame-time delivery (plan 2.1): record this frame's delta
+                    // before Start so one-shot timers set up there can read it.
+                    comp.SetFrameDeltaTime(deltaTime);
                     comp.Start();
                     comp.hasStarted = true;
                 }
@@ -70,7 +73,15 @@ namespace Engine.Core.ECS.Systems
                 if(gameObject.isActive && comp.IsActive)
                 {
 
-                    comp.Update();
+                    // Record the delta before dispatch so DeltaTime stays
+                    // current even when a subclass overrides Update(float)
+                    // without chaining to the base bridge.
+                    comp.SetFrameDeltaTime(deltaTime);
+
+                    // Parameterless script methods keep working: the base
+                    // Update(float) records the delta and forwards to Update().
+                    // Scripts overriding Update(float) get the delta directly.
+                    comp.Update(deltaTime);
                 }
             }
         }

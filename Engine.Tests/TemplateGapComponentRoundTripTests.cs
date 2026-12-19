@@ -160,6 +160,7 @@ public class TemplateGapComponentRoundTripTests
             ResolutionScale = 0.5f,
             ViewYawRadians = 1.25f,
             DistanceShading = 0.6f,
+            EnableLighting = true,
         });
 
         var dto = GameObjectSerializer.ExportGameObject(source);
@@ -172,5 +173,39 @@ public class TemplateGapComponentRoundTripTests
         Assert.Equal(0.5f, restored.ResolutionScale, 3);
         Assert.Equal(1.25f, restored.ViewYawRadians, 3);
         Assert.Equal(0.6f, restored.DistanceShading, 3);
+        Assert.True(restored.EnableLighting);
+    }
+
+    [Fact]
+    public void RaycastCameraComponent_RoundTripsFlattenedAndBaseFields()
+    {
+        // The integrated camera: its own raycast fields flatten onto the
+        // concrete type, while the inherited GameCameraComponent properties
+        // serialize through the same public-property pass.
+        var source = new GameObject { Name = "RayCam" };
+        source.AddComponent(new TransformComponent());
+        source.AddComponent(new RaycastCameraComponent
+        {
+            Offset = new Vector2(0f, 16f),
+            FovDegrees = 75f,
+            ViewDistance = 640f,
+            ResolutionScale = 0.5f,
+            ViewYawRadians = 1.25f,
+            DistanceShading = 0.6f,
+            EnableLighting = true,
+        });
+
+        var dto = GameObjectSerializer.ExportGameObject(source);
+        var imported = GameObjectSerializer.ImportGameObject(dto);
+        var restored = imported.GetComponent<RaycastCameraComponent>();
+
+        Assert.NotNull(restored);
+        Assert.Equal(new Vector2(0f, 16f), restored!.Offset);
+        Assert.Equal(75f, restored.FovDegrees, 3);
+        Assert.Equal(640f, restored.ViewDistance, 3);
+        Assert.Equal(0.5f, restored.ResolutionScale, 3);
+        Assert.Equal(1.25f, restored.ViewYawRadians, 3);
+        Assert.Equal(0.6f, restored.DistanceShading, 3);
+        Assert.True(restored.EnableLighting);
     }
 }

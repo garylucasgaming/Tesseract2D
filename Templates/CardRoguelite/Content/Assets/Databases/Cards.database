@@ -11,6 +11,7 @@ DataEntries:
     Cost: 1
     Description: "Deal 6 damage."
     ArtSlice: 0
+    Icon: limo_sword1
     Damage: 6
     Hits: 1
     AssetID: 28000000-0000-4000-8000-000000000001
@@ -22,6 +23,7 @@ DataEntries:
     Cost: 1
     Description: "Gain 5 Block."
     ArtSlice: 1
+    Icon: limo_shield1
     Block: 5
     AssetID: 28000000-0000-4000-8000-000000000002
   Spark:
@@ -32,6 +34,7 @@ DataEntries:
     Cost: 0
     Description: "Deal 3 damage."
     ArtSlice: 9
+    Icon: limo_fire1
     Damage: 3
     Hits: 1
     AssetID: 28000000-0000-4000-8000-000000000003
@@ -43,6 +46,7 @@ DataEntries:
     Cost: 1
     Description: "Deal 4 damage twice."
     ArtSlice: 4
+    Icon: limo_sword2
     Damage: 4
     Hits: 2
     AssetID: 28000000-0000-4000-8000-000000000004
@@ -54,6 +58,7 @@ DataEntries:
     Cost: 1
     Description: "Deal 7 damage."
     ArtSlice: 5
+    Icon: limo_axe1
     Damage: 7
     Hits: 1
     AssetID: 28000000-0000-4000-8000-000000000005
@@ -65,6 +70,7 @@ DataEntries:
     Cost: 2
     Description: "Deal 12 damage."
     ArtSlice: 2
+    Icon: limo_fireball1
     Damage: 12
     Hits: 1
     AssetID: 28000000-0000-4000-8000-000000000006
@@ -76,6 +82,7 @@ DataEntries:
     Cost: 2
     Description: "Gain 12 Block."
     ArtSlice: 6
+    Icon: limo_column1
     Block: 12
     AssetID: 28000000-0000-4000-8000-000000000007
   Focus:
@@ -86,6 +93,7 @@ DataEntries:
     Cost: 0
     Description: "Draw 2 cards."
     ArtSlice: 7
+    Icon: limo_scroll1
     Draw: 2
     AssetID: 28000000-0000-4000-8000-000000000008
   Mend:
@@ -96,6 +104,7 @@ DataEntries:
     Cost: 1
     Description: "Heal 6 HP."
     ArtSlice: 8
+    Icon: limo_potion1
     Heal: 6
     AssetID: 28000000-0000-4000-8000-000000000009
   Surge:
@@ -106,6 +115,7 @@ DataEntries:
     Cost: 0
     Description: "Gain 1 Energy. Draw 1 card."
     ArtSlice: 12
+    Icon: limo_energyplate1
     EnergyGain: 1
     Draw: 1
     AssetID: 28000000-0000-4000-8000-00000000000a
@@ -117,6 +127,7 @@ DataEntries:
     Cost: 1
     Description: "Deal 3 damage and apply 3 Poison."
     ArtSlice: 3
+    Icon: limo_goo1
     Damage: 3
     Hits: 1
     Poison: 3
@@ -129,6 +140,7 @@ DataEntries:
     Cost: 1
     Description: "Gain 2 Strength for this combat."
     ArtSlice: 11
+    Icon: limo_demonface1
     Strength: 2
     AssetID: 28000000-0000-4000-8000-00000000000c
   ThornAura:
@@ -139,6 +151,7 @@ DataEntries:
     Cost: 1
     Description: "Gain 3 Block each turn."
     ArtSlice: 10
+    Icon: limo_chain1
     Metallicize: 3
     AssetID: 28000000-0000-4000-8000-00000000000d
   LuckyStrike:
@@ -149,6 +162,7 @@ DataEntries:
     Cost: 1
     Description: "Deal 7 damage. Draw 1 card."
     ArtSlice: 13
+    Icon: limo_star1
     Damage: 7
     Hits: 1
     Draw: 1
@@ -161,6 +175,7 @@ DataEntries:
     Cost: 3
     Description: "Deal 20 damage."
     ArtSlice: 14
+    Icon: limo_eye1
     Damage: 20
     Hits: 1
     AssetID: 28000000-0000-4000-8000-00000000000f
@@ -172,6 +187,7 @@ DataEntries:
     Cost: 2
     Description: "Deal 9 damage and heal 5 HP."
     ArtSlice: 15
+    Icon: limo_ghost1
     Damage: 9
     Hits: 1
     Heal: 5

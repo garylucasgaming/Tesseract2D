@@ -4,12 +4,16 @@ using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 
 /// <summary>
 /// First-person player controller for the Doomlike template: turns the
-/// RaycastViewComponent yaw, slides through the tile map with circle checks,
-/// fires hitscan shots with ammo/cooldown, activates the exit switch, and
-/// drives the HUD status/message/end-screen state.
+/// raycast view yaw (resolved scene-wide from the integrated camera child —
+/// plan doc 35 D1), slides through the tile map with circle checks,
+/// fires hitscan shots with ammo/cooldown, activates the exit switch, drives
+/// the HUD status/message/end-screen state, carries the spatial audio
+/// listener, applies the Doomlike settings (sensitivity multiplier, FOV,
+/// pathfinding budget) and yields to the pause controller.
 /// </summary>
 public class DoomPlayer : ScriptComponent
 {
@@ -25,8 +29,13 @@ public class DoomPlayer : ScriptComponent
     public float FireCooldown = 0.28f;
     public float RestartDelay = 0.4f;
 
-    public int Health => _initialized ? _health : StartHealth;
-    public int MaxHealth => _initialized ? _maxHealth : Math.Max(1, StartHealth);
+    // Health flows through the engine <see cref="HealthComponent"/> (plan doc
+    // 35 §4.3): the shared component owns current/max, damage/heal clamping
+    // and the one-shot death notification; the HUD presentation below is the
+    // only template-local part. Getter-only current state keeps the int HUD
+    // contract the template shipped with.
+    public int Health => _healthComponent != null ? (int)_healthComponent.CurrentHealth : Math.Max(1, StartHealth);
+    public int MaxHealth => _healthComponent != null ? (int)_healthComponent.MaxHealth : Math.Max(1, StartHealth);
     public int Ammo => _initialized ? _ammo : StartAmmo;
     public int Kills => _kills;
     public int TotalEnemies => _totalEnemies;
@@ -35,27 +44,30 @@ public class DoomPlayer : ScriptComponent
     public float Yaw => _yaw;
     public string PromptText => _promptText;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private const float HitHalfWidth = 18f;
-    private const float InteractRange = 64f;
     private const float AlertCloseRadius = 300f;
     private const float AlertSightRadius = 700f;
 
     private TransformComponent? _transform;
-    private RaycastViewComponent? _raycastView;
+    private IRaycastView? _raycastView;
     private DoomHud? _hud;
 
     private bool _initialized;
+    private bool _paused;
     private bool _spawnCaptured;
     private Vector2 _spawnPosition;
-    private int _health;
-    private int _maxHealth = 100;
+    private HealthComponent? _healthComponent;
     private int _ammo;
     private int _kills;
     private int _totalEnemies;
     private bool _isDead;
     private bool _hasWon;
     private float _yaw;
+    private GameObject? _flashlight;
+    private SpotLight2D? _flashlightLight;
+    private TransformComponent? _flashlightTransform;
+    private bool _flashlightResolved;
     private string _promptText = string.Empty;
     private float _fireCooldown;
     private float _endedElapsed;
@@ -69,6 +81,18 @@ public class DoomPlayer : ScriptComponent
         EnsureInitialized();
 
         var scene = gameObject?.ContextScene;
+
+        // Plan doc 35 §6.3: adopt the engine facilities — the spatial audio
+        // listener rides the player transform and the per-frame pathfinding
+        // request budget comes from DoomSettings. Pause/menu + settings live
+        // in this script (ScriptComponentSystem caches one script per entity,
+        // so a second script component on the player would never tick).
+        if (gameObject != null && gameObject.GetComponent<AudioListenerComponent>() == null)
+            gameObject.AddComponent<AudioListenerComponent>();
+        DoomRuntimeUtil.ApplyPathfindingBudget(scene);
+        DoomRuntimeUtil.ApplyAudioBusSettings(scene);
+        DoomRuntimeUtil.SetPaused(scene, false);
+
         _totalEnemies = DoomRuntimeUtil.CountRemainingEnemies(scene);
 
         if (_raycastView != null)
@@ -76,6 +100,7 @@ public class DoomPlayer : ScriptComponent
             _yaw = WrapAngle(_raycastView.ViewYawRadians);
             _raycastView.ViewYawRadians = _yaw;
         }
+        SyncFlashlightCone();
 
         CaptureSpawnIfNeeded();
         UpdateHud();
@@ -85,10 +110,25 @@ public class DoomPlayer : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true)
+        {
+            // Play ended: never leave the pause context pushed across a
+            // scene change or editor stop.
+            if (DoomRuntimeUtil.IsPaused(scene))
+                Unpause(scene);
             return;
+        }
 
         EnsureReferences();
         EnsureInitialized();
+        ApplyLiveSettings();
+
+        // Pause/menu ownership (plan doc 35 §6.3): the Menu action or window
+        // focus loss pauses gameplay through the scene runtime flag; while
+        // paused this script doubles as the settings readout.
+        UpdatePauseState(scene);
+
+        if (DoomRuntimeUtil.IsPaused(scene))
+            return;
 
         if (_isDead || _hasWon)
         {
@@ -110,11 +150,12 @@ public class DoomPlayer : ScriptComponent
         float forward = Input.GetAxis("MoveForward");
         float strafe = Input.GetAxis("Strafe");
         float turn = Input.GetAxis("Turn");
-        float mouseTurn = Input.MouseDelta.X * MouseSensitivity;
+        float mouseTurn = Input.MouseDelta.X * MouseSensitivity * DoomSettings.MouseSensitivityMultiplier;
 
         _yaw = WrapAngle(_yaw + turn * TurnSpeed * FrameDt + mouseTurn);
         if (_raycastView != null)
             _raycastView.ViewYawRadians = _yaw;
+        SyncFlashlightCone();
 
         if (_transform != null)
         {
@@ -137,35 +178,176 @@ public class DoomPlayer : ScriptComponent
         UpdateHud();
     }
 
+    public override void OnDisable()
+    {
+        if (DoomRuntimeUtil.IsPaused(gameObject?.ContextScene))
+            Unpause(gameObject?.ContextScene);
+    }
+
+    // ------------------------------------------------------------------
+    // Pause / menu + minimal settings (plan doc 35 §6.3)
+    // ------------------------------------------------------------------
+
+    /// <summary>True while the pause overlay owns gameplay (Menu action or focus loss).</summary>
+    public bool IsPaused => _paused;
+
+    private void UpdatePauseState(GameScene? scene)
+    {
+        bool canPause = !_isDead && !_hasWon;
+
+        if (!DoomRuntimeUtil.IsPaused(scene))
+        {
+            if (canPause && (Input.WasPressed("Menu") || !Input.HasFocus))
+                Pause(scene);
+            return;
+        }
+
+        if (!canPause)
+        {
+            // Player died/won while paused: the end screen owns the HUD.
+            Unpause(scene);
+            return;
+        }
+
+        // Menu resumes unless the shell is mid-rebind-capture (Esc cancels
+        // the capture instead of resuming — DoomHud.TickShell owns that edge).
+        if (Input.WasPressed("Menu") && _hud?.PendingRebindAction == null)
+        {
+            Unpause(scene);
+            return;
+        }
+
+        ApplySettingsHotkeys();
+        DoomRuntimeUtil.ApplyAudioBusSettings(scene);
+        _hud?.SetPrompt(string.Empty);
+        _hud?.SetShellHotkeys(BuildPausePrompt());
+        _hud?.RefreshShellLabels();
+        _hud?.TickShell(scene!);
+    }
+
+    private void Pause(GameScene? scene)
+    {
+        _paused = true;
+        DoomRuntimeUtil.SetPaused(scene, true);
+        DoomRuntimeUtil.ApplyAudioBusSettings(scene);
+
+        // Engine input context (plan doc 35 §7): only the menu action stays
+        // enabled, so no gameplay press edge can fire while the overlay is up.
+        Input.PushContext("DoomPause", "Menu");
+
+        _hud?.SetPrompt(string.Empty);
+        _hud?.PauseShell(scene);
+    }
+
+    private void Unpause(GameScene? scene)
+    {
+        _paused = false;
+        DoomRuntimeUtil.SetPaused(scene, false);
+        Input.PopContext(); // Unbalanced pops are safe no-ops in the engine.
+        _hud?.ResumeShell(scene);
+        _hud?.SetPrompt(string.Empty);
+    }
+
+    /// <summary>Shell hook: the RESUME/QUIT buttons route through the player's own unpause.</summary>
+    public void ResumeFromShell()
+    {
+        var scene = gameObject?.ContextScene;
+        if (DoomRuntimeUtil.IsPaused(scene))
+            Unpause(scene);
+    }
+
+    private void ApplySettingsHotkeys()
+    {
+        // FOV: 1 = narrower, 2 = wider (5° steps).
+        if (Input.WasPressed(Keys.D1))
+            DoomSettings.AdjustFovDegrees(-5f);
+        if (Input.WasPressed(Keys.D2))
+            DoomSettings.AdjustFovDegrees(5f);
+
+        // Mouse sensitivity: 3 = lower, 4 = higher (10% steps).
+        if (Input.WasPressed(Keys.D3))
+            DoomSettings.AdjustMouseSensitivityMultiplier(-0.1f);
+        if (Input.WasPressed(Keys.D4))
+            DoomSettings.AdjustMouseSensitivityMultiplier(0.1f);
+
+        // SFX / Music bus volumes: 5/6 and 7/8 (10% steps).
+        if (Input.WasPressed(Keys.D5))
+            DoomSettings.AdjustSfxVolume(-0.1f);
+        if (Input.WasPressed(Keys.D6))
+            DoomSettings.AdjustSfxVolume(0.1f);
+        if (Input.WasPressed(Keys.D7))
+            DoomSettings.AdjustMusicVolume(-0.1f);
+        if (Input.WasPressed(Keys.D8))
+            DoomSettings.AdjustMusicVolume(0.1f);
+    }
+
+    private string BuildPausePrompt()
+    {
+        string resume = DoomRuntimeUtil.PromptPrefix("Menu", "ESC");
+        return
+            $"PAUSED  {resume} RESUME\n" +
+            $"FOV {MathF.Round(DoomSettings.FovDegrees)}  1/2   " +
+            $"SENS {MathF.Round(DoomSettings.MouseSensitivityMultiplier * 100f)}%  3/4\n" +
+            $"SFX {MathF.Round(DoomSettings.SfxVolume * 100f)}%  5/6   " +
+            $"MUSIC {MathF.Round(DoomSettings.MusicVolume * 100f)}%  7/8";
+    }
+
+    /// <summary>
+    /// Pushes DoomSettings into the player's own components (FOV). Sensitivity
+    /// and bus volumes are consumed live by the turn math and AudioSystem; the
+    /// FOV needs this explicit write.
+    /// </summary>
+    private void ApplyLiveSettings()
+    {
+        var view = _raycastView ?? gameObject?.GetComponent<RaycastViewComponent>();
+        if (view != null && MathF.Abs(view.FovDegrees - DoomSettings.FovDegrees) > 0.01f)
+            view.FovDegrees = DoomSettings.FovDegrees;
+    }
+
     public void TakeDamage(int amount)
     {
         EnsureReferences();
         EnsureInitialized();
 
+        // Template-local gating (win/death end the run before the shared
+        // component would change anything); the component itself owns clamp
+        // and the one-shot death notification.
         if (_isDead || _hasWon)
             return;
 
-        int damage = Math.Max(0, amount);
-        _health -= damage;
+        _healthComponent?.Damage(Math.Max(0, amount));
+    }
 
+    /// <summary>
+    /// Presentation of the shared <see cref="HealthComponent.Damaged"/> event:
+    /// hurt sting + status message for every applied blow (zero/overkill
+    /// amounts are clamped by the component, so this fires only on real hits).
+    /// </summary>
+    private void OnHealthDamaged(float applied)
+    {
         var scene = gameObject?.ContextScene;
-        DoomRuntimeUtil.PlayNamedSfx(scene, "SfxPlayerHurt");
-
-        if (_health <= 0)
-        {
-            _health = 0;
-            _isDead = true;
-            _endedElapsed = 0f;
-            _promptText = string.Empty;
-            DoomRuntimeUtil.PlayNamedSfx(scene, "SfxLose");
-            EnsureHud();
-            _hud?.SetPrompt(string.Empty);
-            _hud?.ShowEndScreen(false);
-            UpdateHud();
-            return;
-        }
+        var hurtTransform = gameObject?.GetComponent<TransformComponent>();
+        if (hurtTransform != null)
+            DoomRuntimeUtil.PlaySpatialSfx(scene, "SfxPlayerHurt", hurtTransform.WorldPosition);
+        else
+            DoomRuntimeUtil.PlayNamedSfx(scene, "SfxPlayerHurt");
 
         ShowMessage("YOU TOOK DAMAGE");
+        UpdateHud();
+    }
+
+    /// <summary>Presentation of the shared one-shot death notification: defeat sting + end screen.</summary>
+    private void OnHealthDied()
+    {
+        _isDead = true;
+        _endedElapsed = 0f;
+        _promptText = string.Empty;
+
+        var scene = gameObject?.ContextScene;
+        DoomRuntimeUtil.PlayNamedSfx(scene, "SfxLose");
+        EnsureHud();
+        _hud?.SetPrompt(string.Empty);
+        _hud?.ShowEndScreen(false);
         UpdateHud();
     }
 
@@ -177,7 +359,7 @@ public class DoomPlayer : ScriptComponent
         if (amount <= 0)
             return;
 
-        _health = Math.Min(_maxHealth, Math.Max(0, _health + amount));
+        _healthComponent?.Heal(amount);
         UpdateHud();
     }
 
@@ -247,8 +429,58 @@ public class DoomPlayer : ScriptComponent
             return;
 
         _transform ??= gameObject.GetComponent<TransformComponent>();
-        _raycastView ??= gameObject.GetComponent<RaycastViewComponent>();
+        _raycastView ??= ResolveRaycastView();
+        EnsureFlashlight();
         EnsureHud();
+    }
+
+    /// <summary>
+    /// Plan doc 35 D1: the raycast view lives on the camera entity — the
+    /// player's <c>PlayerCamera</c> child carrying the integrated
+    /// <see cref="RaycastCameraComponent"/> (<c>EnableLighting = true</c>) — so
+    /// it is resolved scene-wide, following the template's
+    /// <c>DoomRuntimeUtil.FindComponent</c> pattern. The legacy on-entity
+    /// <see cref="RaycastViewComponent"/> stays as the fallback;
+    /// <c>ViewYawRadians</c> writes are syntax-identical through
+    /// <see cref="IRaycastView"/>.
+    /// </summary>
+    private IRaycastView? ResolveRaycastView()
+    {
+        var camera = DoomRuntimeUtil.FindComponent<RaycastCameraComponent>(gameObject?.ContextScene);
+        if (camera != null)
+            return camera;
+        return gameObject?.GetComponent<RaycastViewComponent>();
+    }
+
+    /// <summary>
+    /// Plan doc 35 D5: the handheld flashlight is a <c>Flashlight</c> entity
+    /// childed to <c>PlayerCamera</c> carrying a <see cref="SpotLight2D"/>; the
+    /// cone direction conventions align exactly with the view yaw
+    /// (<c>ConeFactor</c> uses <c>(cos rot, sin rot)</c>, the camera plane uses
+    /// <c>(cos yaw, sin yaw)</c>), so the transform rotation is the wrapped
+    /// yaw with no offset or sign flip. Resolved once through the template's
+    /// <see cref="DoomRuntimeUtil.FindEntity"/> pattern; scenes without a
+    /// flashlight skip the sync silently.
+    /// </summary>
+    private void EnsureFlashlight()
+    {
+        if (_flashlightResolved)
+            return;
+        _flashlightResolved = true;
+
+        var entity = DoomRuntimeUtil.FindEntity(gameObject?.ContextScene, "Flashlight");
+        if (entity == null)
+            return;
+        _flashlight = entity;
+        _flashlightLight = entity.GetComponent<SpotLight2D>();
+        _flashlightTransform = entity.GetComponent<TransformComponent>();
+    }
+
+    private void SyncFlashlightCone()
+    {
+        if (_flashlightLight == null || _flashlightTransform == null)
+            return;
+        _flashlightTransform.Rotation = _yaw;
     }
 
     private void EnsureHud()
@@ -265,8 +497,6 @@ public class DoomPlayer : ScriptComponent
             return;
 
         _initialized = true;
-        _maxHealth = Math.Max(1, StartHealth);
-        _health = _maxHealth;
         _ammo = Math.Max(0, StartAmmo);
         _kills = 0;
         _isDead = false;
@@ -275,6 +505,20 @@ public class DoomPlayer : ScriptComponent
         _fireCooldown = 0f;
         _endedElapsed = 0f;
         _totalEnemies = DoomRuntimeUtil.CountRemainingEnemies(gameObject?.ContextScene);
+
+        // Engine health adoption (plan doc 35 §4.3): the shared component is
+        // added once (script-driven, like the sibling Pathfinder adoption) and
+        // owns the numeric contract; death is presented by the Died handler.
+        // AddComponent enables the component, so its OnEnabled grants full
+        // health — the non-generic overload is used so MaxHealth is authored
+        // before that first enable.
+        if (gameObject != null && _healthComponent == null)
+        {
+            _healthComponent = new HealthComponent { MaxHealth = Math.Max(1, StartHealth) };
+            gameObject.AddComponent(_healthComponent);
+            _healthComponent.Damaged += OnHealthDamaged;
+            _healthComponent.Died += OnHealthDied;
+        }
 
         if (_raycastView != null)
             _yaw = WrapAngle(_raycastView.ViewYawRadians);
@@ -293,19 +537,23 @@ public class DoomPlayer : ScriptComponent
 
     private void TryFire(GameScene? scene)
     {
+        var playerTransform = gameObject?.GetComponent<TransformComponent>();
         if (_ammo <= 0)
         {
             ShowMessage("OUT OF AMMO");
-            DoomRuntimeUtil.PlayNamedSfx(scene, "SfxDenied");
+            if (playerTransform != null)
+                DoomRuntimeUtil.PlaySpatialSfx(scene, "SfxDenied", playerTransform.WorldPosition);
+            else
+                DoomRuntimeUtil.PlayNamedSfx(scene, "SfxDenied");
             return;
         }
 
         _ammo--;
         _fireCooldown = Math.Max(0f, FireCooldown);
-        DoomRuntimeUtil.PlayNamedSfx(scene, "SfxShot");
 
-        Vector2 origin = _transform?.WorldPosition ?? Vector2.Zero;
+        Vector2 origin = playerTransform?.WorldPosition ?? Vector2.Zero;
         Vector2 dir = new Vector2(MathF.Cos(_yaw), MathF.Sin(_yaw));
+        DoomRuntimeUtil.PlaySpatialSfx(scene, "SfxShot", origin);
         AlertNearby(scene, origin);
 
         if (scene?.Entities == null)
@@ -315,16 +563,16 @@ public class DoomPlayer : ScriptComponent
         DoomEnemy? bestEnemy = null;
         float bestProjection = float.MaxValue;
 
-        foreach (var entity in scene.Entities.GetSerializableEntities())
+        // Cached hot enemy lookup (plan doc 35 §6.3): one shared per-scene
+        // list instead of a full scene scan per shot.
+        var enemies = DoomRuntimeUtil.GetEnemies(scene);
+        for (int i = 0; i < enemies.Count; i++)
         {
-            if (entity == null || !entity.isActive)
-                continue;
-
-            var enemy = entity.GetComponent<DoomEnemy>();
+            var enemy = enemies[i].Enemy;
             if (enemy == null || enemy.IsDead)
                 continue;
 
-            var enemyTransform = entity.GetComponent<TransformComponent>();
+            var enemyTransform = enemies[i].Transform ?? enemy.gameObject?.GetComponent<TransformComponent>();
             if (enemyTransform == null)
                 continue;
 
@@ -356,7 +604,7 @@ public class DoomPlayer : ScriptComponent
             return;
 
         bestEnemy.TakeDamage(WeaponDamage);
-        DoomRuntimeUtil.PlayNamedSfx(scene, "SfxHit");
+        DoomRuntimeUtil.PlaySpatialSfx(scene, "SfxHit", origin + dir * bestProjection);
     }
 
     private void AlertNearby(GameScene? scene, Vector2 origin)
@@ -367,16 +615,14 @@ public class DoomPlayer : ScriptComponent
         float closeSq = AlertCloseRadius * AlertCloseRadius;
         float sightSq = AlertSightRadius * AlertSightRadius;
 
-        foreach (var entity in scene.Entities.GetSerializableEntities())
+        var enemies = DoomRuntimeUtil.GetEnemies(scene);
+        for (int i = 0; i < enemies.Count; i++)
         {
-            if (entity == null || !entity.isActive)
-                continue;
-
-            var enemy = entity.GetComponent<DoomEnemy>();
+            var enemy = enemies[i].Enemy;
             if (enemy == null || enemy.IsDead)
                 continue;
 
-            var enemyTransform = entity.GetComponent<TransformComponent>();
+            var enemyTransform = enemies[i].Transform ?? enemy.gameObject?.GetComponent<TransformComponent>();
             if (enemyTransform == null)
                 continue;
 
@@ -396,24 +642,27 @@ public class DoomPlayer : ScriptComponent
         if (scene?.Entities == null || _transform == null)
             return;
 
-        Vector2 playerPos = _transform.WorldPosition;
+        // Trigger volume adoption (plan doc 35 §4.4): each DoomExit reports
+        // player presence through its own engine TriggerVolumeComponent
+        // (filtered enter/exit events); this loop only picks the nearest
+        // in-range exit for the prompt and handles the Interact press.
         DoomExit? nearestExit = null;
-        float bestDistSq = InteractRange * InteractRange;
+        float bestDistSq = float.MaxValue;
 
-        foreach (var entity in scene.Entities.GetSerializableEntities())
+        // Cached hot exit lookup (plan doc 35 §6.3).
+        var exits = DoomRuntimeUtil.GetExits(scene);
+        for (int i = 0; i < exits.Count; i++)
         {
-            if (entity == null || !entity.isActive)
+            var exitEntity = exits[i].Entity;
+            var exit = exits[i].Exit;
+            if (exit == null || !exit.IsPlayerInRange)
                 continue;
 
-            var exit = entity.GetComponent<DoomExit>();
-            if (exit == null)
-                continue;
-
-            var exitTransform = entity.GetComponent<TransformComponent>();
+            var exitTransform = exitEntity.GetComponent<TransformComponent>();
             if (exitTransform == null)
                 continue;
 
-            float distSq = Vector2.DistanceSquared(playerPos, exitTransform.WorldPosition);
+            float distSq = Vector2.DistanceSquared(_transform.WorldPosition, exitTransform.WorldPosition);
             if (distSq <= bestDistSq)
             {
                 bestDistSq = distSq;
@@ -424,7 +673,9 @@ public class DoomPlayer : ScriptComponent
         if (nearestExit == null)
             return;
 
-        _promptText = "[E] Activate Exit Switch";
+        // Prompt text derives from the ACTIVE action-map bindings (plan doc
+        // 35 §6.3): rebinding "Interact" re-labels the prompt automatically.
+        _promptText = DoomRuntimeUtil.PromptPrefix("Interact", "E") + " Activate Exit Switch";
         if (Input.WasPressed("Interact"))
             nearestExit.TryActivate(this);
     }
@@ -435,7 +686,7 @@ public class DoomPlayer : ScriptComponent
         if (_hud == null)
             return;
 
-        _hud.SetStatus(_health, _maxHealth, _ammo, _kills, _totalEnemies);
+        _hud.SetStatus(Health, MaxHealth, _ammo, _kills, _totalEnemies);
         _hud.SetPrompt(_promptText);
     }
 

@@ -42,7 +42,7 @@ public sealed class SurvivalTemplateTests
 
     private static void EnsureGameplayAssemblyBuilt()
     {
-        lock (typeof(SurvivalTemplateTests))
+        lock (TemplateBuildGate.BuildLock)
         {
             var root = ProjectRoot();
             var dll = GameplayAssemblyPath();
@@ -80,7 +80,12 @@ public sealed class SurvivalTemplateTests
         Assert.True(File.Exists(dll), $"Gameplay assembly not built at {dll}");
         var existing = AppDomain.CurrentDomain.GetAssemblies()
             .FirstOrDefault(a => a.GetName().Name == "Survival.Gameplay");
-        return existing ?? Assembly.LoadFrom(dll);
+        var assembly = existing ?? Assembly.LoadFrom(dll);
+        // Register this gameplay assembly as the project's context so file
+        // loads resolve same-named component types against the owning project
+        // (see TypeResolver).
+        TypeResolver.RegisterContextAssembly(ProjectRoot(), assembly);
+        return assembly;
     }
 
     private sealed class ScriptedInputSource : IInputSource
@@ -431,6 +436,20 @@ public sealed class SurvivalTemplateTests
         Assert.Contains(viewUp.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "OemPeriod");
         map.TryGet("ViewZDown", out var viewDown);
         Assert.Contains(viewDown.Bindings, b => b.Device == InputDevice.Keyboard && b.Code == "OemComma");
+
+        // doc 35 §6.4: no two actions may share a gamepad binding code — the
+        // D-pad/right-stick/right-shoulder conflicts were resolved by
+        // reassigning CycleTech -> LeftStick, BuyTech -> DPadLeft and making
+        // ViewZ keyboard-only.
+        var duplicateGamepadCodes = map.Actions
+            .SelectMany(a => a.Bindings.Select(b => (Action: a, Binding: b)))
+            .Where(x => x.Binding.Device == InputDevice.Gamepad)
+            .GroupBy(x => x.Binding.Code, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Select(x => x.Action.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+            .ToList();
+        Assert.True(duplicateGamepadCodes.Count == 0,
+            "Conflicting gamepad bindings: " +
+            string.Join(", ", duplicateGamepadCodes.Select(g => $"{g.Key}: {string.Join("/", g.Select(x => x.Action.Name).Distinct())}")));
     }
 
     [Fact]
@@ -480,14 +499,14 @@ public sealed class SurvivalTemplateTests
 
         var buildings = db.GetDatabaseByName("Buildings")!;
         Assert.Equal("BuildingDataComponent", buildings.DatabaseType);
-        Assert.Equal(6, buildings.ComponentDatabase.Count);
+        Assert.Equal(5, buildings.ComponentDatabase.Count);
         Assert.True(Prop<bool>(buildings.GetComponent("Campfire")!, "ProvidesLight"));
         Assert.Equal("Workbench", Prop<string>(buildings.GetComponent("Workbench")!, "Station"));
         Assert.Equal(2, Prop<int>(buildings.GetComponent("Furnace")!, "FootprintW"));
 
         var tech = db.GetDatabaseByName("Tech")!;
         Assert.Equal("TechDataComponent", tech.DatabaseType);
-        Assert.Equal(12, tech.ComponentDatabase.Count);
+        Assert.Equal(8, tech.ComponentDatabase.Count);
         var recipeNames = recipes.ComponentDatabase.Values.Select(r => r.DisplayName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var buildingNames = buildings.ComponentDatabase.Values.Select(r => r.DisplayName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var techNames = tech.ComponentDatabase.Values.Select(r => r.DisplayName).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -519,6 +538,44 @@ public sealed class SurvivalTemplateTests
         Assert.Equal(4, stats.ComponentDatabase.Count);
         foreach (var stat in new[] { "MaxHealth", "MoveSpeed", "GatherYield", "DamageMult" })
             Assert.NotNull(stats.GetComponent(stat));
+    }
+
+    [Fact]
+    public void EditedDatabasesRoundTripOnScratchCopies()
+    {
+        // doc 35 §6.4 inert-feature removal edited Items/Buildings/Tech rows;
+        // verify load → save → load round-trips on scratch copies, never the
+        // originals.
+        var scratchRoot = Directory.Exists(@"D:\Temp\opencode")
+            ? Path.Combine(@"D:\Temp\opencode", "survival-db-roundtrip")
+            : Path.Combine(Path.GetTempPath(), "survival-db-roundtrip");
+        Directory.CreateDirectory(scratchRoot);
+        var expectations = new (string File, int Rows)[]
+        {
+            ("Items.database", 23),
+            ("Buildings.database", 5),
+            ("Tech.database", 8),
+        };
+
+        foreach (var (fileName, expectedRows) in expectations)
+        {
+            var scratchPath = Path.Combine(scratchRoot, fileName);
+            File.Copy(
+                Path.Combine(ProjectRoot(), "Content", "Assets", "Databases", fileName),
+                scratchPath, overwrite: true);
+
+            var loaded = DatabaseSerializer.LoadDatabase(scratchPath)
+                ?? throw new InvalidOperationException($"{fileName} failed to load");
+            Assert.Equal(expectedRows, loaded.ComponentDatabase.Count);
+
+            var roundTripped = DatabaseSerializer.LoadDatabaseFromString(
+                DatabaseSerializer.SaveDatabaseToString(loaded), sourceName: fileName);
+            Assert.NotNull(roundTripped);
+            Assert.Equal(expectedRows, roundTripped!.ComponentDatabase.Count);
+            var namesBefore = loaded.ComponentDatabase.Values.Select(r => r.DisplayName).OrderBy(n => n).ToList();
+            var namesAfter = roundTripped.ComponentDatabase.Values.Select(r => r.DisplayName).OrderBy(n => n).ToList();
+            Assert.Equal(namesBefore, namesAfter);
+        }
     }
 
     [Fact]
@@ -941,6 +998,8 @@ public sealed class SurvivalTemplateTests
         Assert.False((bool)Call(stats, "SpendStat", "MaxHealth")!);
 
         h.Frames(2);
+        Call(hud, "SetPanelOpen", "stats", true);
+        h.Frames(2);
         Assert.Contains("Lv 3", LabelText(scene, "HpLabel"));
         Assert.Contains("Stat Points: 0", LabelText(scene, "PointsLabel"));
         Assert.Contains("MaxHealth", LabelText(scene, "StatsLabel"));
@@ -953,6 +1012,105 @@ public sealed class SurvivalTemplateTests
             spent++;
         Assert.True(spent >= 1);
         Assert.Equal(20, (int)Call(stats, "AllocatedPoints", "MaxHealth")!);
+    }
+
+    [Fact]
+    public void MoveSpeedPurchaseAffectsEffectiveMovement()
+    {
+        using var h = new SurvivalHarness(2);
+        var scene = h.Scene;
+        var stats = Script(scene, "StatsController");
+        var clickMove = Script(scene, "ClickMoveController");
+        var player = RequireEntity(scene, "Player");
+        var source = WorldSource(scene);
+        var spawnCell = Prop<Point>(Script(scene, "WorldGen"), "SpawnCell");
+
+        // Longest straight walkable run (any of the four directions) from the
+        // spawn cell on the surface; long enough that one second of movement
+        // never reaches the destination.
+        (Point Cell, int Length) bestRun = default;
+        foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+        {
+            var length = 0;
+            while (true)
+            {
+                var x = spawnCell.X + dx * (length + 1);
+                var y = spawnCell.Y + dy * (length + 1);
+                if (x < 0 || x >= 64 || y < 0 || y >= 48) break;
+                if (!SourceWalkable(source, x, y, 7) || SourceSlope(source, x, y, 7)) break;
+                length++;
+            }
+            if (length > bestRun.Length)
+                bestRun = (new Point(spawnCell.X + dx * length, spawnCell.Y + dy * length), length);
+        }
+        Assert.True(bestRun.Length * 16 >= 140,
+            $"need a >=140px straight run from spawn, got {bestRun.Length} cells");
+        var start = LogicalCenter(source, spawnCell.X, spawnCell.Y);
+
+        // Baseline: exactly one second at base speed (Stats MoveSpeed = 120).
+        SetEntityLogical(scene, player, 7, start);
+        Assert.True((bool)Call(clickMove, "MoveToCell", bestRun.Cell.X, bestRun.Cell.Y, 7)!);
+        h.Frames(60);
+        var baseDistance = Vector2.Distance(start, LogicalOf(scene, player));
+
+        // Level up and spend two stat points on MoveSpeed: 120 + 2*5 = 130.
+        Call(stats, "AddXp", Prop<int>(stats, "XpToNext"));
+        Assert.True((bool)Call(stats, "SpendStat", "MoveSpeed")!);
+        Assert.True((bool)Call(stats, "SpendStat", "MoveSpeed")!);
+        Assert.Equal(130f, Prop<float>(stats, "MoveSpeed"), 3);
+
+        SetEntityLogical(scene, player, 7, start);
+        Assert.True((bool)Call(clickMove, "MoveToCell", bestRun.Cell.X, bestRun.Cell.Y, 7)!);
+        h.Frames(60);
+        var boostedDistance = Vector2.Distance(start, LogicalOf(scene, player));
+
+        Assert.True(baseDistance > 100f, $"expected ~120px in 1s at base speed, got {baseDistance}");
+        Assert.True(boostedDistance - baseDistance >= 8f,
+            $"+10 MoveSpeed should add ~10px over 1s (base {baseDistance:0.##}, boosted {boostedDistance:0.##})");
+    }
+
+    [Fact]
+    public void DeathRespawnsAtSpawnWithHalfXpPenalty()
+    {
+        using var h = new SurvivalHarness(2);
+        var scene = h.Scene;
+        var stats = Script(scene, "StatsController");
+        var clickMove = Script(scene, "ClickMoveController");
+        var player = RequireEntity(scene, "Player");
+        var source = WorldSource(scene);
+        var spawnCell = Prop<Point>(Script(scene, "WorldGen"), "SpawnCell");
+
+        Call(stats, "AddXp", 30); // level 2 with 10 XP banked toward a 35 threshold
+        Assert.Equal(2, Prop<int>(stats, "Level"));
+        Assert.Equal(10, Prop<int>(stats, "Xp"));
+        var spawnLogical = LogicalCenter(source, spawnCell.X, spawnCell.Y);
+
+        // Walk somewhere away from spawn, then die mid-journey.
+        Point away = default;
+        foreach (var (dx, dy) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, -1) })
+        {
+            var x = spawnCell.X + dx;
+            var y = spawnCell.Y + dy;
+            if (SourceWalkable(source, x, y, 7) && !SourceSlope(source, x, y, 7))
+            {
+                away = new Point(x, y);
+                break;
+            }
+        }
+        Assert.NotEqual(default, away);
+        SetEntityLogical(scene, player, 7, LogicalCenter(source, away.X, away.Y));
+        Assert.True((bool)Call(clickMove, "MoveToCell", spawnCell.X, spawnCell.Y, 7)!);
+        Call(stats, "TakeDamage", 999);
+
+        Assert.Equal(Prop<int>(stats, "MaxHealth"), (int)Prop<float>(stats, "Health"));
+        Assert.Equal(5, Prop<int>(stats, "Xp")); // half of the 10 banked XP
+        Assert.Equal(2, Prop<int>(stats, "Level"));
+        Assert.Equal(1, Prop<int>(stats, "Deaths"));
+        Assert.Equal(7, ZValue(player));
+        var respawn = LogicalOf(scene, player);
+        Assert.True(Vector2.Distance(respawn, spawnLogical) < 1f,
+            $"respawned at {respawn}, expected spawn {spawnLogical}");
+        Assert.False(Prop<bool>(clickMove, "Moving")); // move order cancelled
     }
 
     [Fact]
@@ -1015,9 +1173,250 @@ public sealed class SurvivalTemplateTests
     }
 
     [Fact]
-    public void ViewZStepsSliceStackWithoutMovingPlayer()
+    public void HudClosedPanelsSkipSceneScansAndPanelRefresh()
     {
         using var h = new SurvivalHarness(2);
+        var scene = h.Scene;
+        var hud = Script(scene, "SurvivalHud");
+
+        // First frames cache the seven controller references once.
+        h.Frames(60);
+        var scansAfterWarmup = Prop<int>(hud, "ControllerScans");
+        Assert.True(scansAfterWarmup > 0 && scansAfterWarmup <= 14,
+            $"expected a single cache-fill scan burst, got {scansAfterWarmup}");
+        Assert.Equal(0, Prop<int>(hud, "PanelRefreshCount"));
+
+        // Two more seconds with every panel closed: no further scans, no
+        // closed-panel content refreshes, and the always-on labels still tick.
+        h.Frames(120);
+        Assert.Equal(scansAfterWarmup, Prop<int>(hud, "ControllerScans"));
+        Assert.Equal(0, Prop<int>(hud, "PanelRefreshCount"));
+        Assert.Contains("HP", LabelText(scene, "HpLabel"));
+        // Authored placeholder text stays; no live panel content is written
+        // while the panels are closed.
+        Assert.DoesNotContain("unlocks:", LabelText(scene, "TechLabel"));
+        Assert.DoesNotContain("Selected:", LabelText(scene, "StatsLabel"));
+
+        // Opening the inventory panel builds and refreshes its content.
+        Call(hud, "SetPanelOpen", "inventory", true);
+        h.Frames(3);
+        Assert.True((bool)Call(hud, "IsPanelOpen", "inventory")!);
+        Assert.True(Prop<int>(hud, "PanelRefreshCount") >= 1);
+        Assert.Contains("Inventory:", LabelText(scene, "InventoryItemsLabel"));
+        Assert.NotEqual(string.Empty, LabelText(scene, "RecipeButton0"));
+    }
+
+    [Fact]
+    public void PauseStopsWorldScriptsAndResumeRestoresExactly()
+    {
+        using var h = new SurvivalHarness(2);
+        var scene = h.Scene;
+        var hud = Script(scene, "SurvivalHud");
+        var cycle = Script(scene, "DayNightCycle");
+        var zc = Script(scene, "ZLevelController");
+        var canvas = RequireEntity(scene, "HUDCanvas").GetComponent<UICanvasComponent>()!;
+        h.Frames(120); // let the world run
+
+        var todBefore = Prop<float>(cycle, "TimeOfDay");
+        var dayBefore = Prop<int>(cycle, "DayNumber");
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+        Assert.False(canvas.FocusNavigationEnabled);
+
+        // Escape (Menu action) opens the pause overlay through the scene
+        // runtime flag; the shell screen shows and focus navigation activates.
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+        Assert.True(Prop<bool>(hud, "IsPaused"));
+        Assert.Equal("pause", Prop<string>(hud, "ShellScreen"));
+        Assert.True(canvas.FocusNavigationEnabled);
+        Assert.True(RequireEntity(scene, "PausePanel").GetComponent<PanelComponent>()!.IsActive);
+        Assert.Contains("PAUSED", LabelText(scene, "PauseTitle"));
+
+        // Every world-simulation script freezes: the day/night clock does not
+        // advance one bit while the overlay owns gameplay. (Snapshot taken
+        // after the pause took hold; the transition frame itself may tick.)
+        var todFrozen = Prop<float>(cycle, "TimeOfDay");
+        var dayFrozen = Prop<int>(cycle, "DayNumber");
+        h.Frames(240);
+        Assert.Equal(todFrozen, Prop<float>(cycle, "TimeOfDay"), 5);
+        Assert.Equal(dayFrozen, Prop<int>(cycle, "DayNumber"));
+
+        // Resume restores exactly: overlay hidden, focus navigation disabled
+        // and gameplay actions enabled again (view-z stepping works).
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+        Assert.Equal("none", Prop<string>(hud, "ShellScreen"));
+        Assert.False(canvas.FocusNavigationEnabled);
+        Assert.False(RequireEntity(scene, "PausePanel").GetComponent<PanelComponent>()!.IsActive);
+
+        var viewZBefore = Prop<int>(zc, "ViewZ");
+        h.PressFor(1, Keys.OemComma);
+        h.Frames(2);
+        Assert.Equal(viewZBefore - 1, Prop<int>(zc, "ViewZ"));
+
+        h.Frames(120);
+        Assert.NotEqual(todBefore, Prop<float>(cycle, "TimeOfDay"));
+    }
+
+    [Fact]
+    public void PauseOverlayIsKeyboardNavigableAndResumesViaFocus()
+    {
+        using var h = new SurvivalHarness(2);
+        var scene = h.Scene;
+        var hud = Script(scene, "SurvivalHud");
+        var canvas = RequireEntity(scene, "HUDCanvas").GetComponent<UICanvasComponent>()!;
+
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+        Assert.True(Prop<bool>(hud, "IsPaused"));
+
+        // One Down edge enters focus at the first shell button (draw order:
+        // the pause overlay is built before any other runtime HUD button);
+        // Enter submits it — Resume — through the engine focus fallbacks.
+        h.PressFor(1, Keys.Down);
+        h.Frames(1);
+        var resumeButton = RequireEntity(scene, "PauseResumeButton").GetComponent<ButtonComponent>()!;
+        Assert.Equal(resumeButton, canvas.FocusedElement);
+
+        h.PressFor(1, Keys.Enter);
+        h.Frames(2);
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+        Assert.False(canvas.FocusNavigationEnabled);
+
+        // Quit requires explicit confirmation (doc 35 §8.5). In this test host
+        // (not the standalone desktop host) the confirmed press only unpauses
+        // with an explanatory message; the editor owns the play session.
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+        Assert.True(Prop<bool>(hud, "IsPaused"));
+        Call(hud, "ShellMenuAction", "quit");
+        Assert.Contains("QUIT?", LabelText(scene, "PauseQuitLabel"));
+        Call(hud, "ShellMenuAction", "quit");
+        Assert.Contains("standalone desktop host", LabelText(scene, "PauseQuitLabel"));
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+    }
+
+    [Fact]
+    public void PauseControlsScreenTextDerivesFromActiveBindings()
+    {
+        // The persistent rebind facility writes the session profile under the
+        // project root; only clean up what this test created.
+        var profilePath = Path.Combine(ProjectRoot(), "Config", "InputActionOverrides.yaml");
+        var profileExisted = File.Exists(profilePath);
+        try
+        {
+            using var h = new SurvivalHarness(2);
+            var scene = h.Scene;
+            var hud = Script(scene, "SurvivalHud");
+
+            // The authored HUD hint line is binding-derived too, not static.
+            Assert.Contains("Move:", LabelText(scene, "ControlsLabel"));
+            Assert.Contains("Interact:", LabelText(scene, "ControlsLabel"));
+
+            h.PressFor(1, Keys.Escape);
+            h.Frames(2);
+            Call(hud, "ShellMenuAction", "controls");
+            h.Frames(2);
+            var controlsText = LabelText(scene, "PauseControlsText");
+            Assert.Contains("Interact: E", controlsText);
+            Assert.Contains("Pad: Gamepad A", controlsText);
+            Assert.Contains("Menu / pause:", controlsText);
+
+            // Rebinding through the shell capture updates the generated text
+            // and persists to the session rebind profile (doc 35 §7).
+            Call(hud, "ShellMenuAction", "rebind-interact");
+            h.Frames(1);
+            Assert.Equal("Interact", Prop<string>(hud, "PendingRebindAction"));
+
+            h.PressFor(1, Keys.Escape);
+            h.Frames(2);
+            Assert.Null(PropObj(hud, "PendingRebindAction")); // Esc cancels, does not resume
+            Assert.True(Prop<bool>(hud, "IsPaused"));
+
+            Call(hud, "ShellMenuAction", "rebind-interact");
+            h.PressFor(1, Keys.K);
+            h.Frames(2);
+            Assert.Null(PropObj(hud, "PendingRebindAction"));
+            var rebound = LabelText(scene, "PauseControlsText");
+            Assert.Contains("Interact: K", rebound);
+            Assert.DoesNotContain("Interact: E", rebound);
+            Assert.True(File.Exists(profilePath), "rebind override profile was not persisted");
+            Assert.Equal("K", Input.Current!.ActionMap!.TryGet("Interact", out var interact)
+                ? interact.Bindings[0].Code : string.Empty);
+
+            // The rebound action actually fires: press K while paused? No —
+            // the pause context disables it; assert on the live map instead.
+            Call(hud, "ShellMenuAction", "resume");
+            h.Frames(2);
+            Assert.False(Prop<bool>(hud, "IsPaused"));
+        }
+        finally
+        {
+            if(!profileExisted && File.Exists(profilePath))
+            {
+                File.Delete(profilePath);
+                var configDir = Path.GetDirectoryName(profilePath);
+                if(configDir != null && Directory.Exists(configDir) && !Directory.EnumerateFileSystemEntries(configDir).Any())
+                    Directory.Delete(configDir);
+            }
+        }
+    }
+
+    [Fact]
+    public void PauseOptionsVolumeButtonsDriveVoices()
+    {
+        using var h = new SurvivalHarness(2);
+        var scene = h.Scene;
+        var hud = Script(scene, "SurvivalHud");
+        var music = RequireEntity(scene, "MusicWorld").GetComponent<AudioComponent>()!;
+        var sfx = RequireEntity(scene, "SfxChop").GetComponent<AudioComponent>()!;
+        // Shell settings are process-static: reset to the authored defaults so
+        // this test is independent of ordering.
+        var settingsType = hud.GetType().Assembly.GetType("SurvivalShellSettings")!;
+        foreach(var name in new[] { "SetMasterVolume", "SetMusicVolume", "SetSfxVolume" })
+            settingsType.GetMethod(name)!.Invoke(null, new object[] { 1f });
+        // Authored mix baselines are preserved: settings scale, not overwrite.
+        var musicBase = music.Volume;
+        var sfxBase = sfx.Volume;
+        Assert.Equal(0.13f, musicBase, 3);
+        Assert.Equal(0.5f, sfxBase, 3);
+
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+        Assert.Equal("pause", Prop<string>(hud, "ShellScreen"));
+        Assert.Equal(musicBase, music.Volume, 3);
+
+        Call(hud, "ShellMenuAction", "options");
+        h.Frames(1);
+        Assert.Equal("options", Prop<string>(hud, "ShellScreen"));
+        Assert.Contains("Music 100%", LabelText(scene, "PauseMusicLabel"));
+
+        Call(hud, "ShellMenuAction", "music-down");
+        Call(hud, "ShellMenuAction", "music-down");
+        Call(hud, "ShellMenuAction", "sfx-down");
+        h.Frames(2);
+        Assert.Equal(musicBase * 0.8f, music.Volume, 3);
+        Assert.Equal(sfxBase * 0.9f, sfx.Volume, 3);
+        Assert.Contains("Music 80%", LabelText(scene, "PauseMusicLabel"));
+        Assert.Contains("Sfx 90%", LabelText(scene, "PauseSfxLabel"));
+
+        // The applied levels survive an unpause/pause cycle (settings live
+        // outside the overlay) and the authored baseline is never re-captured
+        // after an adjustment.
+        Call(hud, "ShellMenuAction", "back");
+        Call(hud, "ShellMenuAction", "resume");
+        h.Frames(2);
+        Assert.False(Prop<bool>(hud, "IsPaused"));
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+        Assert.Equal(musicBase * 0.8f, music.Volume, 3);
+        Assert.Equal(sfxBase * 0.9f, sfx.Volume, 3);
+    }
+
+    [Fact]
+    public void ViewZStepsSliceStackWithoutMovingPlayer()
+    {        using var h = new SurvivalHarness(2);
         var scene = h.Scene;
         var zc = Script(scene, "ZLevelController");
         var player = RequireEntity(scene, "Player");
@@ -1304,6 +1703,65 @@ public sealed class SurvivalTemplateTests
     }
 
     [Fact]
+    public void NightRaidersDamageAndDestroyBuildingsWhenPlayerUnreachable()
+    {
+        using var h = new SurvivalHarness(2);
+        var scene = h.Scene;
+        var inv = Script(scene, "InventoryController");
+        var tech = Script(scene, "TechController");
+        var builder = Script(scene, "BuildPlacer");
+        var raid = Script(scene, "RaidDirector");
+        var source = WorldSource(scene);
+        Call(tech, "AddTechPoints", 2);
+        Assert.True((bool)Call(tech, "Purchase", "BasicConstruction")!);
+        Assert.True((bool)Call(inv, "AddItem", "Wood", 40)!);
+
+        var spawned = (int)Call(raid, "SpawnRaid")!;
+        Assert.Equal(3, spawned);
+        var raider = EnemyEntities(scene)
+            .First(e => Prop<bool>(ComponentNamed(e, "EnemyBrain")!, "NightRaid"));
+        var raiderCell = LogicalToCell(scene, LogicalOf(scene, raider))!.Value;
+
+        // Place a wall on a walkable, non-slope cell next to the raider.
+        Point wallCell = default;
+        foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1) })
+        {
+            var x = raiderCell.X + dx;
+            var y = raiderCell.Y + dy;
+            if (x < 1 || y < 1 || x >= 63 || y >= 47) continue;
+            if (SourceWalkable(source, x, y, 7) && !SourceSlope(source, x, y, 7))
+            {
+                wallCell = new Point(x, y);
+                break;
+            }
+        }
+        Assert.NotEqual(default, wallCell);
+        var originalTile = SourceTile(source, wallCell.X, wallCell.Y, 7)!.DisplayName;
+        Assert.True((bool)Call(builder, "TryPlace", "Wall",
+            LogicalCenter(source, wallCell.X, wallCell.Y), 7)!);
+        var wallEntity = FindEntitiesWithComponent(scene, "BuildingInstanceComponent")
+            .First(e => e.Name.StartsWith("Building_Wall_7_", StringComparison.Ordinal));
+        var wall = ComponentNamed(wallEntity, "BuildingInstanceComponent")!;
+        Assert.Equal(originalTile, Prop<List<string>>(wall, "OriginalTileRows")[0]);
+        Assert.False(SourceWalkable(source, wallCell.X, wallCell.Y, 7));
+
+        // The player leaves the surface layer: raiders switch to the nearest
+        // building on their layer, walk back to it and chip away at it.
+        SetEntityLogical(scene, RequireEntity(scene, "Player"), 4, LogicalCenter(scene, 32, 24));
+        h.Frames(300);
+        var hp = Prop<float>(wall, "CurrentHp");
+        Assert.True(hp < Prop<float>(wall, "MaxHp") && hp > 0f,
+            $"raiders should damage but not yet destroy the wall, hp={hp}");
+
+        // One more hit finishes it: the footprint reverts to the original tile.
+        SetProp(wall, "CurrentHp", 5f);
+        h.Frames(150);
+        Assert.True(wallEntity._isDestroyed, "0-HP building should be destroyed");
+        Assert.True(SourceWalkable(source, wallCell.X, wallCell.Y, 7));
+        Assert.Equal(originalTile, SourceTile(source, wallCell.X, wallCell.Y, 7)!.DisplayName);
+    }
+
+    [Fact]
     public void CombatKillsGrantLootXpAndEnemiesDamagePlayer()
     {
         using var h = new SurvivalHarness(2);
@@ -1367,14 +1825,27 @@ public sealed class SurvivalTemplateTests
         Assert.Contains("Day 1", LabelText(scene, "ClockLabel"));
         Assert.Contains("Surface", LabelText(scene, "ClockLabel"));
         Assert.Contains("z7", LabelText(scene, "ClockLabel"));
-        Assert.Contains("Left Click Move", LabelText(scene, "ControlsLabel"));
-        Assert.Contains("View Z", LabelText(scene, "ControlsLabel"));
-        Assert.Contains("Inventory", LabelText(scene, "ControlsLabel"));
-        Assert.Contains("WoodAxe x1", LabelText(scene, "InventoryItemsLabel"));
-        Assert.Contains("StoneTools", LabelText(scene, "TechLabel"));
-        Assert.Contains("MaxHealth", LabelText(scene, "StatsLabel"));
+        // doc 35 §8.4: the controls hint line is generated from the ACTIVE
+        // bindings, not static text.
+        Assert.Contains("Move:", LabelText(scene, "ControlsLabel"));
+        Assert.Contains("Interact:", LabelText(scene, "ControlsLabel"));
+        Assert.Contains("View Z down:", LabelText(scene, "ControlsLabel"));
+        Assert.Contains("Inventory:", LabelText(scene, "ControlsLabel"));
+        Assert.Contains("Build:", LabelText(scene, "ControlsLabel"));
         Assert.Contains("BUILD MENU", LabelText(scene, "BuildTitleLabel"));
-        Assert.Contains("Build Menu", LabelText(scene, "ControlsLabel"));
+
+        // doc 35 §6.4: panel content refreshes only while its panel is open.
+        Call(hud, "SetPanelOpen", "inventory", true);
+        h.Frames(1);
+        Assert.Contains("WoodAxe x1", LabelText(scene, "InventoryItemsLabel"));
+        Call(hud, "SetPanelOpen", "tech", true);
+        h.Frames(1);
+        Assert.Contains("StoneTools", LabelText(scene, "TechLabel"));
+        Call(hud, "SetPanelOpen", "stats", true);
+        h.Frames(1);
+        Assert.Contains("MaxHealth", LabelText(scene, "StatsLabel"));
+        Call(hud, "SetPanelOpen", "build", true);
+        h.Frames(1);
 
         var inventoryPanel = RequireEntity(scene, "InventoryPanel");
         Assert.NotNull(inventoryPanel.GetComponent<PanelComponent>());
@@ -1443,6 +1914,8 @@ public sealed class SurvivalTemplateTests
         Assert.False((bool)Call(hud, "IsPanelOpen", "inventory")!);
         Assert.Equal(Vector2.Zero, RequireEntity(scene, "InventoryPanel").GetComponent<TransformComponent>()!.Scale);
 
+        // Inventory content follows AddItem only while the panel is open.
+        h.PressFor(1, Keys.I);
         Assert.True((bool)Call(inv, "AddItem", "Stone", 3)!);
         h.Frames(2);
         Assert.Contains("Stone x3", LabelText(scene, "InventoryItemsLabel"));

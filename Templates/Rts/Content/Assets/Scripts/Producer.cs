@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework;
 
 /// <summary>
 /// Building presenter + production queue + construction-site logic. Bound to a
-/// Buildings.database row via <see cref="RtsDataRowSlotComponent"/>; spawns
+/// Buildings.database row via <see cref="DataLinkComponent"/>; spawns
 /// trained units from prefabs and finishes construction by painting the
 /// footprint collider tiles (Map.SetTileData) so the nav grid rebuilds.
 /// </summary>
@@ -61,6 +61,7 @@ public class Producer : ScriptComponent
     private RtsBuildingDataComponent? _row;
     private string _rowName = string.Empty;
     private string _faction = "Blue";
+    private HealthComponent? _healthComponent;
     private int _hp;
     private int _maxHp;
     private bool _destroyed;
@@ -72,6 +73,8 @@ public class Producer : ScriptComponent
     private TransformComponent? _transform;
     private SpriteComponent? _sprite;
     private float _trainSfxTimer;
+    private GridFootprintOccupancyComponent? _footprint;
+    private float _spawnBlockMessageTimer;
 
     private bool _initialized;
 
@@ -87,15 +90,29 @@ public class Producer : ScriptComponent
         var scene = gameObject?.ContextScene;
         if (scene == null || gameObject == null) return;
         _initialized = true;
-        RtsRuntime.EnsureScene(scene);
+        RtsRuntime.Ensure(scene);
         _transform = gameObject.GetComponent<TransformComponent>();
         _sprite = gameObject.GetComponent<SpriteComponent>();
-        var slot = gameObject.GetComponent<RtsDataRowSlotComponent>();
+        var slot = gameObject.GetComponent<DataLinkComponent>();
         var rowName = string.IsNullOrWhiteSpace(slot?.RowName) ? FallbackRowName : slot!.RowName;
         _row = slot?.GetRow<RtsBuildingDataComponent>() ?? RtsRuntimeUtil.FindRow(scene, DatabaseName, rowName) as RtsBuildingDataComponent;
         _rowName = _row?.DisplayName ?? rowName;
         _faction = _row?.Faction ?? "Blue";
         _maxHp = Math.Max(1, _row?.MaxHp ?? 400);
+
+        // Engine health adoption (plan doc 35 §4.3): the shared
+        // <see cref="HealthComponent"/> owns current/max, damage/heal clamping
+        // and the one-shot death notification; template-local rules (faction,
+        // victory/defeat routing, minimum attack damage) stay here. The
+        // non-generic overload authors MaxHp before the first enable grants
+        // full health. _hp remains an int mirror for the HUD/selection UI.
+        if (gameObject != null && _healthComponent == null)
+        {
+            _healthComponent = new HealthComponent { MaxHealth = _maxHp };
+            gameObject.AddComponent(_healthComponent);
+            _healthComponent.Died += DestroyBuilding;
+        }
+
         _hp = _maxHp;
         _underConstruction = IsConstructionSite;
 
@@ -111,6 +128,66 @@ public class Producer : ScriptComponent
         var map = RtsRuntimeUtil.GetActiveMap(scene);
         if (map != null && _transform != null && PlacementCellX >= 0 && PlacementCellY >= 0)
             _transform.WorldPosition = RtsRuntimeUtil.FootprintCenter(map, PlacementCellX, PlacementCellY, FootprintW, FootprintH);
+
+        EnsureFootprint(map);
+    }
+
+    // ------------------------------------------------------------------
+    // Footprint occupancy (doc 35 §4.2)
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Buildings own their grid occupancy through the engine's
+    /// <see cref="GridFootprintOccupancyComponent"/>: pre-placed complete
+    /// buildings auto-register on the first occupancy-system update (writing
+    /// structure tiles + collider rows and bumping <see cref="Map.Version"/>),
+    /// construction sites register only when construction completes, and
+    /// destruction unregisters — which restores the snapshotted pre-building
+    /// tile data verbatim instead of leaving invisible collider tiles behind.
+    /// </summary>
+    private void EnsureFootprint(Map? map)
+    {
+        if (gameObject == null) return;
+        if (_footprint == null)
+        {
+            _footprint = gameObject.GetComponent<GridFootprintOccupancyComponent>();
+            if (_footprint == null)
+            {
+                _footprint = gameObject.AddComponent<GridFootprintOccupancyComponent>();
+                _footprint.OccupiedTileValue = RtsRuntime.StructureTile;
+                _footprint.OccupiedTileDataDatabase = "TerrainTiles";
+                _footprint.OccupiedTileDataName = "structure";
+            }
+        }
+
+        _footprint.Width = Math.Max(1, FootprintW);
+        _footprint.Height = Math.Max(1, FootprintH);
+        _footprint.AutoRegister = !_underConstruction && !_destroyed;
+        _footprint.UseExplicitOrigin = true;
+        UpdateFootprintOrigin(map);
+    }
+
+    /// <summary>The footprint anchors at the footprint's top-left cell: the placement cell when set, else derived from the (centered) transform.</summary>
+    private void UpdateFootprintOrigin(Map? map)
+    {
+        if (_footprint == null) return;
+        if (PlacementCellX >= 0 && PlacementCellY >= 0)
+        {
+            _footprint.OriginCellX = PlacementCellX;
+            _footprint.OriginCellY = PlacementCellY;
+            return;
+        }
+
+        if (map == null || _transform == null) return;
+        var tile = MathF.Max(1f, map.TileSize);
+        // Pre-placed buildings have no recorded placement cell; derive the
+        // top-left anchor from the (footprint-centered) transform. Exact for
+        // any footprint size whose transform sits at FootprintCenter.
+        var width = Math.Max(1, FootprintW);
+        var height = Math.Max(1, FootprintH);
+        var pos = _transform.WorldPosition;
+        _footprint.OriginCellX = Math.Max(0, (int)MathF.Round((pos.X - map.Origin.X) / tile - width * 0.5f));
+        _footprint.OriginCellY = Math.Max(0, (int)MathF.Round((pos.Y - map.Origin.Y) / tile - height * 0.5f));
     }
 
     public void SetSelected(bool selected)
@@ -127,6 +204,7 @@ public class Producer : ScriptComponent
         var map = RtsRuntimeUtil.GetActiveMap(gameObject?.ContextScene);
         if (map != null && _transform != null)
             _transform.WorldPosition = RtsRuntimeUtil.FootprintCenter(map, x, y, FootprintW, FootprintH);
+        UpdateFootprintOrigin(map);
     }
 
     // ------------------------------------------------------------------
@@ -150,14 +228,14 @@ public class Producer : ScriptComponent
         }
         var unitRow = RtsRuntimeUtil.FindRow(gameObject?.ContextScene, "Units", unitRowName) as RtsUnitDataComponent;
         if (unitRow == null) return false;
-        if (!RtsRuntime.Spend(unitRow.Cost))
+        if (!RtsRuntime.Ensure(gameObject?.ContextScene)!.Spend(unitRow.Cost))
         {
             RtsRuntimeUtil.ShowMessage(gameObject?.ContextScene, "Not enough crystals");
-            RtsRuntimeUtil.PlaySfx(gameObject?.ContextScene, "SfxDenied");
+            RtsRuntimeUtil.PlaySfx(gameObject?.ContextScene, gameObject, "SfxDenied");
             return false;
         }
         _queue.Add(unitRow.DisplayName);
-        RtsRuntimeUtil.PlaySfx(gameObject?.ContextScene, "SfxSelect");
+        RtsRuntimeUtil.PlaySfx(gameObject?.ContextScene, gameObject, "SfxSelect");
         return true;
     }
 
@@ -167,7 +245,8 @@ public class Producer : ScriptComponent
         var rowName = _queue[_queue.Count - 1];
         _queue.RemoveAt(_queue.Count - 1);
         var unitRow = RtsRuntimeUtil.FindRow(gameObject?.ContextScene, "Units", rowName) as RtsUnitDataComponent;
-        if (unitRow != null) RtsRuntime.Crystals += unitRow.Cost;
+        if (unitRow != null && RtsRuntime.Ensure(gameObject?.ContextScene) is { } runtime)
+            runtime.Crystals += unitRow.Cost;
         return true;
     }
 
@@ -185,8 +264,27 @@ public class Producer : ScriptComponent
         }
 
         _trainProgress += deltaTime;
-        if (_trainProgress < MathF.Max(0.1f, unitRow.TrainTime))
+        var trainTime = MathF.Max(0.1f, unitRow.TrainTime);
+        if (_trainProgress < trainTime)
             return;
+
+        // Destination gate: the queue head is only consumed once a walkable
+        // spawn cell exists next to the footprint. With nowhere valid to spawn
+        // the training is HELD at completion (queue-block) instead of dropping
+        // the unit into a solid footprint or losing the entry (doc 35 §6.6).
+        var map = RtsRuntimeUtil.GetActiveMap(scene);
+        if (map != null && _transform != null &&
+            !TryFindSpawnWorldNear(map, _transform.WorldPosition, Math.Max(FootprintW, FootprintH), out _))
+        {
+            _trainProgress = trainTime;
+            if (_spawnBlockMessageTimer <= 0f)
+            {
+                _spawnBlockMessageTimer = 2f;
+                RtsRuntimeUtil.ShowMessage(scene, "No free spawn space - training held");
+                RtsRuntimeUtil.PlaySfx(scene, "SfxDenied", 0.5f);
+            }
+            return;
+        }
 
         _trainProgress = 0f;
         var rowName = _queue[0];
@@ -202,17 +300,26 @@ public class Producer : ScriptComponent
         var prefabName = string.IsNullOrWhiteSpace(unitRow.Role) ? rowName : unitRow.Role;
         var unit = RtsRuntimeUtil.SpawnPrefab(scene, prefabName, spawnWorld);
         if (unit == null) return;
-        RtsRuntime.UnitsTrained++;
+        RtsRuntime.Ensure(scene)!.UnitsTrained++;
         var unitTransform = unit.GetComponent<TransformComponent>();
         if (unitTransform != null)
             unitTransform.WorldPosition = spawnWorld;
-        RtsRuntimeUtil.PlaySfx(scene, "SfxTrain");
+        RtsRuntimeUtil.PlaySfx(scene, gameObject, "SfxTrain");
         RtsRuntimeUtil.ShowMessage(scene, $"{unitRow.DisplayName} ready");
     }
 
    /// <summary>Finds a walkable cell center next to a building footprint (prefers the bottom edge).</summary>
     public Vector2 FindSpawnWorldNear(Map map, Vector2 buildingCenter, int size)
+        => TryFindSpawnWorldNear(map, buildingCenter, size, out var world) ? world : buildingCenter;
+
+    /// <summary>
+    /// Walkable-spawn search with an explicit success flag so callers can gate
+    /// queue consumption on a real destination instead of a silent
+    /// building-center fallback.
+    /// </summary>
+    public bool TryFindSpawnWorldNear(Map map, Vector2 buildingCenter, int size, out Vector2 spawnWorld)
     {
+        spawnWorld = buildingCenter;
         var center = RtsRuntimeUtil.WorldToCell(map, buildingCenter);
         var grid = new NavigationGrid(map);
         var candidates = new List<Point>();
@@ -230,7 +337,7 @@ public class Producer : ScriptComponent
             if (candidates.Count > 0) break;
         }
         if (candidates.Count == 0)
-            return buildingCenter;
+            return false;
         // Prefer south/bottom edge then nearest to center.
         candidates.Sort((a, b) =>
         {
@@ -238,7 +345,8 @@ public class Producer : ScriptComponent
             var db = Math.Abs(b.X - center.X) + Math.Abs(b.Y - (center.Y + size));
             return da.CompareTo(db);
         });
-        return RtsRuntimeUtil.CellCenter(map, candidates[0].X, candidates[0].Y);
+        spawnWorld = RtsRuntimeUtil.CellCenter(map, candidates[0].X, candidates[0].Y);
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -260,20 +368,15 @@ public class Producer : ScriptComponent
         _buildProgress = BuildTime;
         ConstructionCompletions++;
         var scene = gameObject?.ContextScene;
-        var map = RtsRuntimeUtil.GetActiveMap(scene);
-        if (map != null && PlacementCellX >= 0 && PlacementCellY >= 0)
+
+        // The engine footprint component paints the occupied cells (structure
+        // grid value + collider tile row, bumping Map.Version) and snapshots
+        // the pre-building tile data for the destruction restore.
+        if (_footprint != null && !_destroyed)
         {
-            var structure = RtsRuntimeUtil.FindRow(scene, "TerrainTiles", "structure") as TileDataComponent;
-            for (var y = PlacementCellY; y < PlacementCellY + FootprintH; y++)
-            {
-                for (var x = PlacementCellX; x < PlacementCellX + FootprintW; x++)
-                {
-                    if (x < 0 || y < 0 || x >= map.Width || y >= map.Height) continue;
-                    map.SetGridValue(x, y, RtsRuntime.StructureTile);
-                    if (structure != null)
-                        map.SetTileData(x, y, (DataComponent)structure.Clone());
-                }
-            }
+            _footprint.AutoRegister = true;
+            _footprint.isEnabled = true;
+            _footprint.RequestRegister();
         }
 
         if (_sprite != null && _row != null)
@@ -283,8 +386,12 @@ public class Producer : ScriptComponent
             _sprite.Colour = RtsRuntimeUtil.ToSpriteColour(_row.TintR, _row.TintG, _row.TintB);
         }
 
+        // Old template rule: completion restores full HP (construction damage
+        // does not carry over). Heal the shared component to full and keep the
+        // int mirror in sync.
+        _healthComponent?.Heal(_maxHp);
         _hp = _maxHp;
-        RtsRuntimeUtil.PlaySfx(scene, "SfxBuildComplete");
+        RtsRuntimeUtil.PlaySfx(scene, gameObject, "SfxBuildComplete");
         RtsRuntimeUtil.ShowMessage(scene, $"{DisplayName} complete - navigation grid updated");
     }
 
@@ -296,20 +403,26 @@ public class Producer : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true || _destroyed) return;
-        if (RtsRuntime.Phase != RtsPhase.Playing) return;
+        if (RtsRuntimeUtil.IsPaused(scene)) return; // shell pause gates production
+        if (RtsRuntime.Ensure(scene)!.Phase != RtsPhase.Playing) return;
 
         if (_underConstruction) return;
+        if (_spawnBlockMessageTimer > 0f) _spawnBlockMessageTimer -= FrameDt;
         TickProduction(FrameDt);
     }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
     public void TakeDamage(int amount, GameObject? attacker = null)
     {
         if (_destroyed) return;
-        _hp = Math.Max(0, _hp - Math.Max(1, amount));
-        if (_hp <= 0)
-            DestroyBuilding();
+        EnsureInitialized();
+        if (_healthComponent == null) return;
+
+        // Template-local floor: attacks never deal less than 1 (original
+        // template math). The component clamps at zero and fires Died exactly
+        // once → DestroyBuilding.
+        _hp = (int)MathF.Round(_healthComponent.Damage(Math.Max(1, amount)));
     }
 
     private void DestroyBuilding()
@@ -324,11 +437,22 @@ public class Producer : ScriptComponent
             _transform.ScaleX = _transform.ScaleY = 0f;
         if (_sprite != null)
             _sprite.Colour = new Vector3(80f, 80f, 80f);
+
+        // Release the grid occupancy: the engine component restores the
+        // snapshotted pre-building tile data verbatim (no leftover collider
+        // tiles) and bumps Map.Version so nav/collider caches rebuild.
+        if (_footprint != null)
+        {
+            _footprint.AutoRegister = false;
+            _footprint.RequestUnregister();
+            _footprint.isEnabled = false;
+        }
+
         var scene = gameObject?.ContextScene;
-        RtsRuntimeUtil.PlaySfx(scene, "SfxDeath");
+        RtsRuntimeUtil.PlaySfx(scene, gameObject, "SfxDeath");
         if (IsVictoryTarget)
-            RtsRuntime.SetVictory();
+            RtsRuntime.Ensure(scene)!.SetVictory();
         else if (IsDeposit)
-            RtsRuntime.SetDefeat();
+            RtsRuntime.Ensure(scene)!.SetDefeat();
     }
 }

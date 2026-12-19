@@ -94,6 +94,10 @@ Actions:
     Sign: 1
     Modifiers: []
   - Device: Keyboard
+    Code: NumPad1
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
     Code: A
     Sign: 1
     Modifiers: []
@@ -109,6 +113,14 @@ Actions:
   Bindings:
   - Device: Keyboard
     Code: D2
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: NumPad2
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: Space
     Sign: 1
     Modifiers: []
   - Device: Keyboard
@@ -145,6 +157,72 @@ Actions:
     Modifiers: []
   - Device: Gamepad
     Code: Y
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: CycleNext
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Tab
+    Sign: 1
+    Modifiers: []
+  - Device: Keyboard
+    Code: E
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: RightShoulder
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: CyclePrev
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Q
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: LeftShoulder
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Primary
+  Type: Button
+  Bindings:
+  - Device: Mouse
+    Code: Left
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Secondary
+  Type: Button
+  Bindings:
+  - Device: Mouse
+    Code: Right
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Menu
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: P
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Start
     Sign: 1
     Modifiers: []
   Deadzone: 0.2

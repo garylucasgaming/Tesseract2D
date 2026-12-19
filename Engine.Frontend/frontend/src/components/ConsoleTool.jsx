@@ -157,7 +157,9 @@ export default function ConsoleTool() {
             aria-label="Search log"
             placeholder="Message, source or category"
             value={query}
-            onChange={(event) => setQuery(event.target.value.trim().toLowerCase())}
+            // No trim(): stripping the trailing space per keystroke makes
+            // multi-word queries ("foo bar") impossible to type.
+            onChange={(event) => setQuery(event.target.value.toLowerCase())}
           />
         </label>
         <fieldset className="console-levels" aria-label="Log level">

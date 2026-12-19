@@ -30,7 +30,7 @@
                              "Content/Assets/Scenes/Dungeon.scene"
                          ],
     "StartupScene":  "Content/Assets/Scenes/Town.scene",
-    "AudioMixer":  "",
+    "AudioMixer":  "Content/Assets/Audio/RpgMixer.mixer",
     "AudioSoftwareMixing":  false,
     "Content":  {
                     "ContentRoot":  "Content",

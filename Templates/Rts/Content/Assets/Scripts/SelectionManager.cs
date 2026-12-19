@@ -6,15 +6,14 @@ using Engine.Core.ECS.Components;
 using Microsoft.Xna.Framework;
 
 /// <summary>
-/// Mouse selection: LMB click select, LMB drag-box multi-select, Shift add/toggle.
-/// Selection is a world-space rect/text test over Blue units and Blue buildings.
+/// Selection: Select-action press (LMB / gamepad A) starts a click or drag-box,
+/// Shift add/toggle. Selection is a world-space rect/text test over Blue units
+/// and Blue buildings. Raw LMB edges remain only as the no-action-map fallback.
 /// </summary>
 public class SelectionManager : ScriptComponent
 {
     public float DragThresholdPixels = 6f;
     public float ClickPickRadius = 14f;
-
-    public static SelectionManager? Active { get; private set; }
 
     public IReadOnlyList<GameObject> Selected => _selected;
     public int SelectedCount => _selected.Count;
@@ -38,22 +37,17 @@ public class SelectionManager : ScriptComponent
     public override void Start()
     {
         if (!IsActive) IsActive = true;
-        RtsRuntime.EnsureScene(gameObject?.ContextScene);
-        Active = this;
-    }
-
-    public override void OnDisable()
-    {
-        if (ReferenceEquals(Active, this)) Active = null;
+        RtsRuntime.Ensure(gameObject?.ContextScene);
     }
 
     public override void Update()
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true) return;
-        RtsRuntime.EnsureScene(scene);
+        if (RtsRuntimeUtil.IsPaused(scene)) return; // shell pause gates selection input
+        var runtime = RtsRuntime.Ensure(scene)!;
         PruneSelection();
-        if (RtsRuntime.Phase != RtsPhase.Playing)
+        if (runtime.Phase != RtsPhase.Playing)
         {
             _pendingClick = false;
             _dragging = false;
@@ -66,7 +60,7 @@ public class SelectionManager : ScriptComponent
         var buildPlacer = RtsRuntimeUtil.FindComponent<RtsBuildPlacer>(scene);
         var placing = buildPlacer != null && buildPlacer.IsPlacing;
 
-        if (RtsRuntimeUtil.LeftPressedEdge())
+        if (RtsRuntimeUtil.SelectPressedEdge())
         {
             _pointerOverHud = RtsRuntimeUtil.IsPointerOverHud(scene, mouseScreen);
             if (!_pointerOverHud && !placing)
@@ -79,7 +73,7 @@ public class SelectionManager : ScriptComponent
             }
         }
 
-        if (_pendingClick && input.IsLeftButtonDown)
+        if (_pendingClick && RtsRuntimeUtil.SelectDown())
         {
             var world = RtsRuntimeUtil.ScreenToWorld(scene, mouseScreen);
             _dragCurrentWorld = world;
@@ -87,7 +81,7 @@ public class SelectionManager : ScriptComponent
                 _dragging = true;
         }
 
-        if (_pendingClick && RtsRuntimeUtil.LeftReleasedEdge())
+        if (_pendingClick && RtsRuntimeUtil.SelectReleasedEdge())
         {
             var world = RtsRuntimeUtil.ScreenToWorld(scene, mouseScreen);
             _dragCurrentWorld = world;
@@ -305,11 +299,6 @@ public class SelectionManager : ScriptComponent
 
         if (found.Count > 0)
             RtsRuntimeUtil.PlaySfx(scene, "SfxSelect");
-    }
-
-    public override void OnDestroy()
-    {
-        if (ReferenceEquals(Active, this)) Active = null;
     }
 }
 

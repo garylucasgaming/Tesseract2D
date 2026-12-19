@@ -1,4 +1,4 @@
-* {
+﻿* {
   box-sizing: border-box;
 }
 
@@ -771,7 +771,7 @@ button {
   white-space: nowrap;
 }
 
-/* Create Tool wizard — a normal tool-window body (built-in `tool-wizard`),
+/* Create Tool wizard â€” a normal tool-window body (built-in `tool-wizard`),
    not a modal. It reuses the generic .hierarchy-field/.hierarchy-button and
    .hierarchy-modal-hint/-error scaffolding and only adds wizard-specific
    layout classes below. */
@@ -1042,6 +1042,770 @@ button {
 .sprite-editor-slice-remove {
   flex: 0 0 auto;
   padding: 4px 8px;
+}
+
+/* PixelArt tool window (all selectors scoped under .pixel-art-tool) */
+
+/* Root section itself (a previous `.pixel-art-tool .pixel-art-tool`
+   descendant selector never matched — no ancestor carries the class — so the
+   root stayed display:block, the layout's flex sizing was inert, and the
+   right column grew past the window instead of scrolling). */
+.pixel-art-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  /* The tool fills the tool window; the layout row flex-grows so the canvas
+     pane gets the remaining height and no dead area sits under the tool.
+     The root must not scroll itself: `.tool-content > .panel`'s
+     `overflow: hidden` wins here, which is correct — the right column
+     scrolls as a whole instead. */
+  height: 100%;
+}
+
+.pixel-art-tool .pixel-art-error {
+  margin: 0;
+}
+
+.pixel-art-tool .pixel-art-toolbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pixel-art-tool .pixel-art-control {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pixel-art-tool .pixel-art-toolbar .pixel-art-control {
+  min-width: 220px;
+  flex: 0 1 auto;
+}
+
+.pixel-art-tool .pixel-art-new-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+}
+
+.pixel-art-tool .pixel-art-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-preset.active {
+  background: var(--chamfer-fill, rgba(36, 230, 255, 0.16));
+  box-shadow: inset 0 0 0 1px var(--t2d-cyan, rgba(36, 230, 255, 0.8));
+}
+
+.pixel-art-tool .pixel-art-new-numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(70px, 1fr));
+  gap: 8px;
+}
+
+.pixel-art-tool .pixel-art-layout {
+  display: grid;
+  /* Five tracks: rail / splitter / center / splitter / right column. The
+     splitter widths are inline styles (persisted in localStorage). */
+  grid-template-columns: 118px 10px minmax(320px, 1fr) 10px 340px;
+  gap: 10px;
+  /* The workspace row is the flex-grow body of the tool: it takes the
+     remaining height; panes stretch instead of leaving dead space below. */
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.pixel-art-tool .pixel-art-splitter {
+  align-self: stretch;
+  width: 10px;
+  min-height: 120px;
+  border-radius: 4px;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.pixel-art-tool .pixel-art-splitter:hover,
+.pixel-art-tool .pixel-art-splitter:active {
+  background: rgba(36, 230, 255, 0.22);
+}
+
+.pixel-art-tool .pixel-art-clipboard-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.pixel-art-tool .pixel-art-clipboard-row .hierarchy-button {
+  padding: 5px 2px;
+  font-size: 9px;
+  letter-spacing: 0.4px;
+}
+
+.pixel-art-tool .pixel-art-clipboard-row .hierarchy-button:first-child {
+  grid-column: 1 / -1;
+}
+
+.pixel-art-tool .pixel-art-canvas-pane {
+  display: grid;
+  /* Top row (clipboard strip/preview) fixed, the scrollable canvas viewport
+     takes the remaining height, the hint line sits at the bottom. The
+     rendered canvas keeps its pixel size + user zoom; only the viewport
+     grows. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pixel-art-tool .pixel-art-tool-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: start;
+  padding: 8px 6px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.45);
+}
+
+.pixel-art-tool .pixel-art-tool-rail .hierarchy-button {
+  width: 100%;
+  padding: 7px 6px;
+  font-size: 10px;
+}
+
+.pixel-art-tool .pixel-art-rail-spacer {
+  flex: 1 1 28px;
+  min-height: 28px;
+}
+
+/* Shared panel chrome for the right-column sections (each has its own
+   header and border so sections read as visually separate panels). */
+.pixel-art-tool .pixel-art-panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.45);
+}
+
+.pixel-art-tool .pixel-art-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.pixel-art-tool .pixel-art-panel-body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Dark-theme inputs for every text/number field in the tool (new-doc form,
+   export path, animation form, tilemap cols/rows). */
+.pixel-art-tool .pixel-art-input {
+  width: 100%;
+  padding: 7px 8px;
+  color: var(--t2d-text-primary);
+  border: 1px solid var(--border-muted);
+  border-radius: 7px;
+  background: var(--bg-input, rgba(8, 4, 22, 0.66));
+  font: inherit;
+  outline: none;
+}
+
+.pixel-art-tool .pixel-art-input:focus {
+  border-color: var(--t2d-cyan);
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+.pixel-art-tool .pixel-art-canvas-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pixel-art-tool .pixel-art-canvas-top .pixel-art-preview-pane {
+  justify-items: end;
+  text-align: right;
+}
+
+.pixel-art-tool .pixel-art-tool-button.active {
+  background: var(--chamfer-fill, rgba(36, 230, 255, 0.16));
+  box-shadow: inset 0 0 0 1px var(--t2d-cyan, rgba(36, 230, 255, 0.8));
+}
+
+.pixel-art-tool .pixel-art-canvas-wrap {
+  overflow: auto;
+  /* The viewport grows with the tool window; the canvas itself is never
+     auto-refit. */
+  min-height: 0;
+  padding: 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.62);
+}
+
+.pixel-art-tool .pixel-art-canvas {
+  display: block;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pixel-art-tool .pixel-art-canvas-hint {
+  margin: 0;
+  color: var(--t2d-text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.pixel-art-tool .pixel-art-palette {
+  min-width: 0;
+}
+
+.pixel-art-tool .pixel-art-palette-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pixel-art-tool .pixel-art-swatch {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Transparent '.' stays first and visually separated from opaque tokens. */
+.pixel-art-tool .pixel-art-swatch.pixel-art-swatch-transparent {
+  margin-right: 10px;
+}
+
+.pixel-art-tool .pixel-art-swatch-wrap {
+  position: relative;
+}
+
+.pixel-art-tool .pixel-art-swatch-remove {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: none;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 1px solid rgba(177, 62, 83, 0.9);
+  border-radius: 50%;
+  background: #2a1016;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pixel-art-tool .pixel-art-swatch-wrap:hover .pixel-art-swatch-remove {
+  display: block;
+}
+
+.pixel-art-tool .pixel-art-color-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 0 100%;
+}
+
+.pixel-art-tool .pixel-art-palette-full {
+  flex: 1 0 100%;
+  font-size: 10px;
+  color: var(--t2d-warning, #ef7d57);
+}
+
+.pixel-art-tool .pixel-art-swatch.active {
+  outline: 2px solid var(--t2d-cyan, rgba(36, 230, 255, 0.9));
+  outline-offset: 1px;
+}
+
+.pixel-art-tool .pixel-art-swatch-token {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+/* Transparent-token checker shared by swatches, thumbs, and the 1:1 preview. */
+.pixel-art-tool .pixel-art-checker {
+  background-color: #15151d;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.09) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.09) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.09) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.09) 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+}
+
+.pixel-art-tool .pixel-art-color-add {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pixel-art-tool .pixel-art-side {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  align-content: start;
+  /* The column scrolls as a whole so no panel is unreachable; each growing
+     panel body below also scrolls on its own to keep headers visible. */
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.pixel-art-tool .pixel-art-preview-pane {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.pixel-art-tool .pixel-art-preview {
+  image-rendering: pixelated;
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+}
+
+.pixel-art-tool .pixel-art-cell-strip {
+  display: grid;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pixel-art-tool .pixel-art-thumb-list {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.pixel-art-tool .pixel-art-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 4px 4px 14px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+}
+
+.pixel-art-tool .pixel-art-thumb img {
+  display: block;
+  image-rendering: pixelated;
+  max-width: 64px;
+  max-height: 64px;
+  width: auto;
+  height: auto;
+}
+
+.pixel-art-tool .pixel-art-thumb.active {
+  outline: 2px solid var(--t2d-cyan, rgba(36, 230, 255, 0.9));
+  outline-offset: 1px;
+}
+
+.pixel-art-tool .pixel-art-thumb-id {
+  position: absolute;
+  bottom: 1px;
+  font-size: 9px;
+  color: var(--t2d-text-muted);
+}
+
+.pixel-art-tool .pixel-art-export-row {
+  display: grid;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-validation {
+  display: grid;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-validation-list {
+  margin: 0;
+  padding-left: 16px;
+  max-height: 140px;
+  overflow-y: auto;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--t2d-text-muted);
+}
+
+.pixel-art-tool .pixel-art-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pixel-art-tool .pixel-art-mode-button.active {
+  background: var(--chamfer-fill, rgba(36, 230, 255, 0.16));
+  box-shadow: inset 0 0 0 1px var(--t2d-cyan, rgba(36, 230, 255, 0.8));
+}
+
+.pixel-art-tool .pixel-art-map-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+}
+
+.pixel-art-tool .pixel-art-map-controls .pixel-art-number {
+  min-width: 70px;
+}
+
+.pixel-art-tool .pixel-art-tileset {
+  display: grid;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-tileset-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-tile-item {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+}
+
+.pixel-art-tool .pixel-art-tile-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.pixel-art-tool .pixel-art-tile-actions .hierarchy-button {
+  padding: 2px 6px;
+  font-size: 9px;
+}
+
+.pixel-art-tool .pixel-art-brush-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pixel-art-tool .pixel-art-animations {
+  display: grid;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-anim-list {
+  display: grid;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.pixel-art-tool .pixel-art-anim-item {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.pixel-art-tool .pixel-art-anim-select {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  padding: 4px 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.55);
+  cursor: pointer;
+  text-align: left;
+}
+
+.pixel-art-tool .pixel-art-anim-select.active {
+  outline: 2px solid var(--t2d-cyan, rgba(36, 230, 255, 0.9));
+  outline-offset: 1px;
+}
+
+.pixel-art-tool .pixel-art-anim-name {
+  font-size: 11px;
+  color: var(--t2d-text-primary);
+}
+
+.pixel-art-tool .pixel-art-anim-meta {
+  font-size: 9px;
+  color: var(--t2d-text-muted);
+}
+
+.pixel-art-tool .pixel-art-anim-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pixel-art-tool .pixel-art-anim-actions .hierarchy-button {
+  padding: 2px 6px;
+  font-size: 9px;
+}
+
+.pixel-art-tool .pixel-art-player-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pixel-art-tool .pixel-art-anim-fps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 140px;
+}
+
+.pixel-art-tool .pixel-art-anim-form {
+  display: grid;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+  /* The definition editor can grow (name, mode row, frame chips, fps/loop,
+     warnings); it scrolls on its own so nothing is clipped or unreachable. */
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.pixel-art-tool .pixel-art-anim-range-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pixel-art-tool .pixel-art-frame-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.pixel-art-tool .pixel-art-frame-chip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+  font-size: 10px;
+}
+
+.pixel-art-tool .pixel-art-frame-chip .hierarchy-button {
+  padding: 1px 4px;
+  font-size: 9px;
+}
+
+.pixel-art-tool .pixel-art-anim-warning {
+  margin: 0;
+  font-size: 10px;
+  color: var(--t2d-warning, #ef7d57);
+}
+
+.pixel-art-tool .pixel-art-anim-form-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-thumb.pixel-art-anim-frame {
+  border-color: rgba(177, 62, 83, 0.9);
+}
+
+.pixel-art-tool .pixel-art-thumb.pixel-art-anim-head {
+  outline: 2px solid rgba(177, 62, 83, 0.9);
+  outline-offset: 1px;
+}
+
+/* Armed tile-stamp highlight on the tileset thumbnail. Specificity must beat
+   `.pixel-art-thumb.active` (same count, later in the file wins): previously
+   the cyan selection outline always overrode this orange ring, so imprint
+   mode was indistinguishable from plain selection. */
+.pixel-art-tool .pixel-art-thumb.pixel-art-stamp-armed {
+  outline: 2px solid var(--t2d-warning, #ef7d57);
+  outline-offset: 1px;
+  border-color: var(--t2d-warning, #ef7d57);
+  box-shadow: 0 0 10px rgba(239, 125, 87, 0.45);
+}
+
+/* Corner badge on the armed thumbnail so stamp mode reads even at a glance. */
+.pixel-art-tool .pixel-art-stamp-badge {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--t2d-warning, #ef7d57);
+  color: #14062e;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+/* Cells mode: a selected-but-not-armed tile only tints its border cyan; the
+   full cyan ring is reserved for tilemap-mode placement selection, so an
+   armed stamp is the only full ring visible in cells mode. */
+.pixel-art-tool .pixel-art-tileset--cells .pixel-art-thumb.active:not(.pixel-art-stamp-armed) {
+  outline: none;
+  border-color: var(--t2d-cyan, rgba(36, 230, 255, 0.6));
+}
+
+.pixel-art-tool .pixel-art-stamp-cursor {
+  cursor: copy;
+}
+
+/* In-panel animation playback preview (integer zoom, checkerboard behind). */
+.pixel-art-tool .pixel-art-anim-player {
+  display: grid;
+  gap: 6px;
+}
+
+.pixel-art-tool .pixel-art-anim-preview-wrap {
+  display: grid;
+  place-items: center;
+  min-height: 80px;
+  padding: 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+  background: rgba(8, 4, 22, 0.62);
+}
+
+.pixel-art-tool .pixel-art-anim-preview {
+  image-rendering: pixelated;
+  border: 1px solid var(--border-muted);
+  border-radius: 4px;
+}
+
+/* Right-click context menu on the cell strip (frame targets). */
+.pixel-art-tool .pixel-art-context-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.pixel-art-tool .pixel-art-context-menu {
+  position: fixed;
+  display: grid;
+  gap: 2px;
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: #171226;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  z-index: 61;
+}
+
+.pixel-art-tool .pixel-art-context-item {
+  padding: 5px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--t2d-text-primary);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pixel-art-tool .pixel-art-context-item:hover {
+  background: rgba(36, 230, 255, 0.16);
+}
+
+/* Lospec-style palette import/export rows (compact; the palette panel is
+   small, so every row is one line of control + button). */
+.pixel-art-tool .pixel-art-io {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-muted);
+}
+
+.pixel-art-tool .pixel-art-io-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pixel-art-tool .pixel-art-io-row .pixel-art-input,
+.pixel-art-tool .pixel-art-io-row .hierarchy-scene-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 6px;
+  font-size: 10px;
+}
+
+.pixel-art-tool .pixel-art-io-row .hierarchy-button {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  font-size: 10px;
+}
+
+.pixel-art-tool .pixel-art-paste-input {
+  resize: vertical;
+  min-height: 44px;
+}
+
+/* Transient last-action feedback segment on the canvas status line. */
+.pixel-art-tool .pixel-art-canvas-status {
+  color: var(--t2d-cyan, rgba(36, 230, 255, 0.9));
 }
 
 .hierarchy-tool .tree-row.active {
@@ -1805,7 +2569,7 @@ input[type="text"]:focus {
   font-size: 9px;
 }
 
-/* New Tool… entry point for the Create Tool wizard; quieter than the ALL TOOLS
+/* New Toolâ€¦ entry point for the Create Tool wizard; quieter than the ALL TOOLS
    chip because it is a workflow action, not a tool. */
 .tools-new-button {
   padding: 5px 10px;
@@ -1914,6 +2678,8 @@ input[type="text"]:focus {
 
 .editor-workspace {
   grid-template-columns: minmax(0, 1fr);
+  /* Anchors the dock-zone drop overlay during tool/tab drags. */
+  position: relative;
 }
 
 .filebar-actions {
@@ -2033,6 +2799,13 @@ input[type="text"]:focus {
   height: 100%;
   padding: 8px;
   gap: 8px;
+  /* Size-container context: tools adapt to their own box via @container
+     rules instead of viewport media queries. Required because docked tools
+     are mounted inside the large shell document, where the old floating
+     webview media queries never fired. Applies to both the floating
+     .tool-window grid and .dock-content.tool-window. */
+  container-type: size;
+  container-name: tool;
 }
 
 /* Slim, theme-colored scrollbars for every scrollable region inside a tool
@@ -2383,7 +3156,7 @@ input[type="text"]:focus {
   line-height: 1.4;
 }
 
-/* Component card order segmented control (A→Z / Added ↑ / Added ↓). */
+/* Component card order segmented control (Aâ†’Z / Added â†‘ / Added â†“). */
 .inspector-sort {
   display: flex;
   flex: 0 0 auto;
@@ -3011,12 +3784,19 @@ input[type="text"]:focus {
   white-space: nowrap;
 }
 
+/* Legacy floating-window chrome: still viewport-scoped on purpose (the compact
+   shell document itself, not the tool box). */
 @media (max-width: 560px), (max-height: 420px) {
   .app-shell { grid-template-rows: minmax(0, 1fr); padding: 4px; gap: 4px; }
   .app-shell > .header-bar,
   .app-shell > .filebar,
   .app-shell > .shell-status,
   .viewport-placeholder { display: none; }
+}
+
+/* Inspector compact layout, driven by the tool's own box so it also applies
+   when the inspector is docked into a small panel. */
+@container tool ((max-width: 560px) or (max-height: 420px)) {
   .inspector-cards,
   .inspector-card { flex-basis: 100%; }
   .inspector-actions { grid-template-columns: minmax(0, 1fr); }
@@ -3248,13 +4028,13 @@ input[type="text"]:focus {
   white-space: nowrap;
 }
 
-@media (max-width: 720px), (max-height: 480px) {
+@container tool ((max-width: 720px) or (max-height: 480px)) {
   .database-tool { grid-template-rows: auto auto minmax(0, 1fr) auto; }
   .database-tool .database-create-form { grid-template-columns: minmax(0, 1fr); }
   .database-tool .database-grid { grid-column: 1; grid-row: 3; }
 }
 
-/* Tilemap tool â€” every rule is scoped to the stable tool id. */
+/* Tilemap tool Ã¢â‚¬â€ every rule is scoped to the stable tool id. */
 .tilemap-tool {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3414,7 +4194,7 @@ input[type="text"]:focus {
   background: rgba(255, 46, 158, 0.08);
 }
 
-@media (max-width: 720px), (max-height: 480px) {
+@container tool ((max-width: 720px) or (max-height: 480px)) {
   .tilemap-tool .tilemap-size-form,
   .tilemap-tool .tilemap-paint-form,
   .tilemap-tool .tile-value-editor { flex-wrap: wrap; }
@@ -3533,7 +4313,7 @@ input[type="text"]:focus {
   background: rgba(255, 46, 158, 0.08);
   overflow-wrap: anywhere;
 }
-/* Assets browser tool â€” every rule is scoped to the stable tool id. */
+/* Assets browser tool Ã¢â‚¬â€ every rule is scoped to the stable tool id. */
 .assets-browser-tool {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3914,7 +4694,7 @@ input[type="text"]:focus {
   border-top: 1px solid var(--border-muted);
 }
 
-/* Dense table rows (A30): no per-row boxes â€” a hairline list with group
+/* Dense table rows (A30): no per-row boxes Ã¢â‚¬â€ a hairline list with group
    headers by update policy and quiet remove controls. */
 .managers-systems-tool .lifecycle-group {
   padding: 4px 6px;
@@ -4192,13 +4972,13 @@ input[type="text"]:focus {
   line-height: 1.5;
 }
 
-@media (max-width: 720px), (max-height: 480px) {
+@container tool ((max-width: 720px) or (max-height: 480px)) {
   .assets-browser-tool .assets-browser-controls { grid-template-columns: minmax(0, 1fr); }
   .assets-browser-tool .assets-browser-body { grid-template-columns: minmax(0, 1fr); }
   .assets-browser-tool .asset-tree { max-height: 180px; }
 }
 
-/* Preferences tool â€” scoped to the shell-owned native tool window. */
+/* Preferences tool Ã¢â‚¬â€ scoped to the shell-owned native tool window. */
 
 .tool-content > .preferences-tool {
   height: 100%;
@@ -4488,7 +5268,7 @@ input[type="text"]:focus {
   box-shadow: var(--t2d-glow-cyan);
 }
 
-@media (max-width: 300px) {
+@container tool (max-width: 300px) {
   .color-picker {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4575,7 +5355,7 @@ input[type="text"]:focus {
   box-shadow: var(--t2d-glow-cyan);
 }
 
-@media (max-width: 900px) {
+@container tool (max-width: 900px) {
   .preference-grid { grid-template-columns: minmax(0, 1fr); }
   .preferences-tool { padding: 16px; }
 }
@@ -4922,7 +5702,7 @@ input[type="number"] {
 }
 
 /* ============================================================
-   2026-12-03 — Unified chrome for the launcher + every tool window
+   2026-12-03 â€” Unified chrome for the launcher + every tool window
    The refactor above landed the chamfer/glass/bloom language on the
    shell and the Inspector. These selectors extend the same treatment
    to the launcher and the remaining tool bodies without changing
@@ -5257,7 +6037,7 @@ input[type="number"] {
   border-left: 3px solid var(--neon-cyan);
 }
 
-/* Tilemap tool UI refactor — presentation-only additions for the sectioned
+/* Tilemap tool UI refactor â€” presentation-only additions for the sectioned
    layout (tools row, collapsible sections, map rows, animation / cell data /
    smart tiling editors). Every rule stays scoped to .tilemap-tool. Placed
    after the chamfer lists so the danger/small-button overrides win. */
@@ -5412,7 +6192,7 @@ button.tilemap-map-size:hover:not(:disabled) {
 }
 
 /* Inline width/height pair opened by the size label (mirrors the rename
-   input, sized for the two-up layout with the × separator). */
+   input, sized for the two-up layout with the Ã— separator). */
 .tilemap-tool .tilemap-map-resize-input {
   flex: 0 0 auto;
   width: 46px;
@@ -5912,7 +6692,7 @@ button.tilemap-map-size:hover:not(:disabled) {
    rest; cyan wash + bloom on hover/active only. These editors
    render buttons outside .tool-buttons, so they are enumerated
    here instead of the shared tool-action list above. One shared
-   recipe for all three — do not fork it per tool.
+   recipe for all three â€” do not fork it per tool.
    ============================================================ */
 .curve-editor button,
 .curve-editor .tool-buttons button,
@@ -6089,7 +6869,7 @@ button.tilemap-map-size:hover:not(:disabled) {
 }
 
 /* Shared field convention across the tool: muted fill at rest, cyan
-   bloom on focus — same as the inspector and other tool windows. */
+   bloom on focus â€” same as the inspector and other tool windows. */
 .timeline-editor .timeline-field {
   display: flex;
   flex-direction: column;
@@ -6225,7 +7005,7 @@ button.tilemap-map-size:hover:not(:disabled) {
   color: var(--t2d-text-primary);
 }
 
-/* Selected step: same fill as the hierarchy's active row — chamfered
+/* Selected step: same fill as the hierarchy's active row â€” chamfered
    surface with a cyan left stripe; bloom clips to the chamfer. The edge
    is restated here because the base row rule sits later in this file
    than the shared .timeline-editor .is-selected edge rule. */
@@ -7046,7 +7826,7 @@ button.tilemap-map-size:hover:not(:disabled) {
   outline: none;
 }
 
-/* Profiler tool — every rule is scoped to the stable tool id. */
+/* Profiler tool â€” every rule is scoped to the stable tool id. */
 .profiler-tool {
   display: flex;
   flex-direction: column;
@@ -7149,7 +7929,7 @@ button.tilemap-map-size:hover:not(:disabled) {
   color: var(--t2d-cyan);
 }
 
-/* Test Runner tool — every rule is scoped to the stable tool id. */
+/* Test Runner tool â€” every rule is scoped to the stable tool id. */
 .test-runner-tool {
   display: flex;
   flex-direction: column;
@@ -8027,3 +8807,592 @@ button.tilemap-map-size:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
+
+/* Dock workspace: side docks span full height; bottom dock sits in the center
+   column between them. Each edge can hold multiple split panes (groups), each
+   pane tabbed, with draggable edge/group resize handles. */
+.dock-panel {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+.dock-left,
+.dock-right {
+  flex-direction: column;
+}
+
+.dock-bottom {
+  flex-direction: row;
+}
+
+.dock-group {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  flex-basis: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dock-group-resizer {
+  flex: 0 0 6px;
+  position: relative;
+  z-index: 5;
+}
+
+.dock-group-resizer.horizontal {
+  cursor: ns-resize;
+}
+
+.dock-group-resizer.vertical {
+  cursor: ew-resize;
+}
+
+.dock-group-resizer::after,
+.dock-resize-handle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.dock-group-resizer:hover::after,
+.dock-resize-handle:hover::after {
+  background: rgba(36, 230, 255, 0.35);
+}
+
+.dock-resize-handle {
+  position: absolute;
+  z-index: 25;
+}
+
+.dock-resize-left {
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+}
+
+.dock-resize-right {
+  top: 0;
+  left: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+}
+
+.dock-resize-bottom {
+  top: -3px;
+  left: 0;
+  width: 100%;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.dock-drag-badge {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  padding: 4px 9px;
+  border: 1px solid var(--t2d-cyan);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.94);
+  color: var(--t2d-text-primary);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+/* Dock drop zones: while a tool tab or a floating tool window is dragged,
+   faint strips mark the workspace edges that accept a drop and the active
+   strip lights up. Purely visual — hit testing is coordinate-based
+   (dockZoneForPoint / WindowControl.ComputeDockEdge), so the overlay must
+   never intercept pointer events. */
+.dock-zones {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.dock-zone {
+  position: absolute;
+  border: 0 dashed rgba(36, 230, 255, 0.18);
+  background: transparent;
+  transition:
+    background 100ms ease,
+    border-color 100ms ease,
+    box-shadow 100ms ease;
+}
+
+.dock-zone-left {
+  top: 0;
+  left: 0;
+  width: 15%;
+  height: 100%;
+  border-right-width: 1px;
+}
+
+.dock-zone-right {
+  top: 0;
+  right: 0;
+  width: 15%;
+  height: 100%;
+  border-left-width: 1px;
+}
+
+.dock-zone-bottom {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 15%;
+  border-top-width: 1px;
+}
+
+.dock-zone-lit {
+  background: rgba(36, 230, 255, 0.12);
+  border-color: rgba(36, 230, 255, 0.75);
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+.dock-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-muted);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dock-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-tab {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--t2d-text-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dock-tab.is-active {
+  border-color: var(--border-subtle);
+  background: rgba(36, 230, 255, 0.08);
+  color: var(--t2d-text-primary);
+}
+
+.dock-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.dock-tab-action {
+  padding: 4px 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.66);
+  color: var(--t2d-text-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.dock-tab-action:hover {
+  border-color: var(--border-subtle);
+  color: var(--t2d-text-primary);
+}
+
+.dock-tab-action:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.dock-content.tool-window {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  height: auto;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.dock-content > .panel {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 10px;
+}
+
+.tool-header-action {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.66);
+  color: var(--t2d-text-primary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tool-header-action:hover {
+  border-color: var(--border-subtle);
+  box-shadow: var(--t2d-glow-cyan);
+}
+
+/* Composited WebView viewport stream and occlusion snapshot. */
+.viewport-slot {
+  position: relative;
+}
+
+/* Suppress the default UA focus ring on click-to-focus and mark "game has
+   input focus" with a deliberate faint cyan edge instead. */
+.viewport-slot:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(36, 230, 255, 0.28);
+}
+
+.viewport-slot.has-media .viewport-placeholder,
+.viewport-slot.has-media .viewport-crosshair {
+  display: none;
+}
+
+.viewport-stream,
+.viewport-snapshot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 2;
+  pointer-events: none;
+  background: #080416;
+}
+
+.viewport-corner {
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* ============================================================
+   Compact tool layouts (@container queries)
+   ------------------------------------------------------------
+   Docked tools live inside the large shell document, so their
+   responsive layout is driven by the size of their own container
+   (.tool-window / .dock-content.tool-window, container-name:
+   "tool") instead of the viewport. The old floating-window media
+   queries above were converted to @container rules; this section
+   holds the dedicated compact layouts for tools that previously
+   had none. Floating tools are unaffected: their container box
+   equals the webview viewport they had before.
+   ============================================================ */
+
+/* Compact tier: narrow side dock (~300-340px) or short bottom dock (~230px). */
+
+/* Console â€” keep the log visible; compress filter + runtime rows. */
+@container tool ((max-width: 420px) or (max-height: 280px)) {
+  .console-tool .console-toolbar { align-items: center; gap: 6px; }
+  .console-tool .console-search { flex: 1 1 110px; }
+  .console-tool .console-search .micro-label,
+  .console-tool .console-levels legend { display: none; }
+  .console-tool .console-level { padding: 3px 6px; }
+  .console-tool .console-runtime { flex-wrap: nowrap; gap: 6px; }
+  .console-tool .console-runtime-input { flex: 1 1 110px; }
+  .console-tool .console-runtime-toggle span { font-size: 8px; }
+  .console-tool .console-runtime-note { display: none; }
+  .console-tool .console-lines { min-height: 90px; }
+}
+
+/* Hierarchy â€” compress the toolbar rows so the tree keeps its space. */
+@container tool ((max-width: 420px) or (max-height: 280px)) {
+  .hierarchy-toolbar,
+  .hierarchy-add-controls { gap: 6px; }
+  .hierarchy-tool .micro-label { display: none; }
+  .hierarchy-button { padding: 4px 8px; }
+  .hierarchy-status { display: none; }
+}
+
+@container tool (max-height: 240px) {
+  .hierarchy-edit-controls { display: none; }
+}
+
+/* Assets â€” stacked tree/preview with tighter preview caps. */
+@container tool ((max-width: 420px) or (max-height: 280px)) {
+  .assets-browser-tool .asset-tree { max-height: 140px; }
+  .assets-browser-tool .asset-preview-image { max-height: 130px; }
+  .assets-browser-tool .asset-preview-text { max-height: 170px; }
+}
+
+/* Inspector â€” drop secondary rows when the panel is short. */
+@container tool (max-height: 300px) {
+  .inspector-sort { display: none; }
+  .inspector-tool .panel-footer { display: none; }
+}
+
+/* Scripts â€” single column; the panel scrolls as one flow. */
+@container tool ((max-width: 480px) or (max-height: 280px)) {
+  .scripts-tool { overflow-y: auto; }
+  .scripts-tool .scripts-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .scripts-tool .scripts-created-list { max-height: 110px; }
+}
+
+/* Generic compact net for tools without a dedicated compact layout:
+   the panel scrolls as one flow instead of clipping content. */
+@container tool ((max-width: 420px) or (max-height: 280px)) {
+  .tool-content > .panel,
+  .dock-content > .panel { overflow-y: auto; }
+}
+
+@container tool (max-height: 300px) {
+  .tool-content > .panel,
+  .dock-content > .panel { padding: 8px; gap: 8px; }
+}
+
+/* ------------------------------------------------------------
+   Compact layouts for the remaining tools (same container query
+   mechanism; each tool keeps its own scoped rules).
+   ------------------------------------------------------------ */
+
+/* Graph/curve/timeline editors (animation-tree, dialogue-editor,
+   noise-editor, juicefx, curve-editor, timeline-editor): the row
+   layout is inline-styled in JSX, so the compact stack needs
+   !important. The file sidebar becomes a capped strip above the
+   canvas; the canvas keeps its intrinsic aspect height. */
+@container tool ((max-width: 480px) or (max-height: 280px)) {
+  .curve-editor .curve-editor-layout,
+  .graph-editor .graph-editor-layout,
+  .timeline-editor .timeline-editor-layout {
+    flex-direction: column !important;
+    height: auto !important;
+  }
+
+  .curve-editor .curve-editor-layout > aside,
+  .graph-editor .graph-editor-layout > aside {
+    width: auto !important;
+    max-height: 150px;
+  }
+
+  .timeline-editor .timeline-sidebar {
+    width: auto !important;
+    max-height: 150px;
+  }
+}
+
+/* Sprite editor: single column; tighter toolbar fields and canvas. */
+@container tool ((max-width: 480px) or (max-height: 280px)) {
+  .sprite-editor-tool .sprite-editor-layout { grid-template-columns: minmax(0, 1fr); }
+  .sprite-editor-tool .sprite-editor-toolbar .sprite-editor-control { min-width: 140px; }
+  .sprite-editor-tool .sprite-editor-canvas-wrap { min-height: 120px; }
+}
+
+/* Input actions: the actions table scrolls sideways instead of
+   crushing its columns. */
+@container tool ((max-width: 480px) or (max-height: 280px)) {
+  .input-actions-tool .actions-table { display: block; overflow-x: auto; }
+}
+
+/* Chiptune: chip-panel is not a .panel child, so give it the same
+   docked fill + scroll treatment explicitly. */
+@container tool ((max-width: 480px) or (max-height: 280px)) {
+  .chip-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .chip-tool { height: auto; min-height: 0; }
+  .chip-save-name,
+  .chip-text { width: 100px; }
+}
+
+/* Mixer: denser paddings; the bus list already scrolls. */
+@container tool ((max-width: 480px) or (max-height: 280px)) {
+  .mixer-tool { padding: 8px; gap: 8px; }
+  .mixer-bus { padding: 8px 10px; }
+}
+
+/* Scene graph: tighter search field so the canvas keeps its space. */
+@container tool ((max-width: 480px) or (max-height: 280px)) {
+  .scene-graph-tool .sg-search { flex: 1 1 140px; }
+  .scene-graph-tool .sg-search .micro-label { display: none; }
+}
+
+/* Profiler: allow an even shorter sections list in a bottom dock. */
+@container tool (max-height: 280px) {
+  .profiler-tool .profiler-sections-scroll { min-height: 50px; }
+}
+
+/* Particles tool (T2): grouped emitter form. Reuses the inspector field
+   classes; only the burst rows, vector/color rows and tool frame are new. */
+.particles-tool {
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.particles-tool-status {
+  margin: 0 0 8px;
+}
+
+.particles-emitter-card .inspector-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.particles-vector-row,
+.particles-color-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.particles-vector-axis {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--t2d-text-muted);
+  font-size: 11px;
+}
+
+.particles-vector-axis input {
+  width: 84px;
+}
+
+.particles-curve-field .particles-curve-open {
+  flex: 0 0 auto;
+}
+
+.particles-bursts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.particles-bursts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.particles-burst-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* T3 live preview: the screenshot <img> fits the card width and keeps its
+   aspect; playback controls reuse the tool-header-action buttons. */
+.particles-preview-card .inspector-card-header,
+.particles-shader-card .inspector-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.particles-preview-frame {
+  display: flex;
+  justify-content: center;
+  min-height: 64px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 4px;
+  background: var(--bg-input);
+}
+
+.particles-preview-image {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.particles-preview-issue {
+  margin: 4px 0 0;
+}
+
+.particles-playback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.particles-playback-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.particles-playback-scrub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.particles-playback-scrub input[type="range"] {
+  flex: 1 1 auto;
+}
+
+/* T5 preset library: one card row per starter emitter, text + Apply button. */
+.particles-preset-card .inspector-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.particles-preset-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.particles-preset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-input);
+}
+
+.particles-preset-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.particles-preset-title {
+  font-weight: 600;
+}
+
+.particles-preset-description {
+  font-size: 11px;
+}

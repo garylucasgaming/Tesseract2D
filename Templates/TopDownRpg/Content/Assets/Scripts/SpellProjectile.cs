@@ -5,10 +5,11 @@ using Engine.Core.ECS.Components;
 using Microsoft.Xna.Framework;
 
 /// <summary>
-/// Runtime-only spell projectile spawned by <see cref="HeroController.CastSpell"/>.
-/// Moves along its configured direction, damages the first live
-/// <see cref="ChaseEnemy"/> within 14px and destroys itself on hit or when its
-/// range-derived lifetime expires.
+/// Spell projectile spawned from the authored SpellProjectile prefab by
+/// <see cref="HeroController.CastSpell"/>. Moves along its configured
+/// direction with a swept solid-tile check (no tunneling), damages the first
+/// live <see cref="ChaseEnemy"/> within 14px and destroys itself on hit or
+/// when its range-derived lifetime expires.
 /// </summary>
 public class SpellProjectile : ScriptComponent
 {
@@ -28,7 +29,7 @@ public class SpellProjectile : ScriptComponent
     public string Element => _element;
     public bool HasHit => _hasHit;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
     private const float HitRadius = 14f;
 
     private int _damage;
@@ -74,6 +75,10 @@ public class SpellProjectile : ScriptComponent
         if (scene?.Context?.PlayState != true)
             return;
 
+        // Doc 35 §8: frozen while the shell pause menu owns the scene.
+        if (RpgRuntimeUtil.IsPaused(scene))
+            return;
+
         var transform = gameObject.GetComponent<TransformComponent>();
         if (transform == null)
             return;
@@ -82,7 +87,18 @@ public class SpellProjectile : ScriptComponent
         if (direction.LengthSquared() > 0.0001f)
             direction.Normalize();
 
-        transform.WorldPosition += direction * Speed * FrameDt;
+        // Swept wall check first (doc 35 §6.1): a fast projectile must not
+        // tunnel through a thin solid tile, so the whole per-frame segment is
+        // tested at half-tile steps before the transform moves.
+        var previous = transform.WorldPosition;
+        var next = previous + direction * Speed * FrameDt;
+        if (RpgRuntimeUtil.SegmentCrossesSolid(scene, previous, next))
+        {
+            gameObject.Destroy();
+            return;
+        }
+
+        transform.WorldPosition = next;
         Lifetime -= FrameDt;
 
         Vector2 position = transform.WorldPosition;

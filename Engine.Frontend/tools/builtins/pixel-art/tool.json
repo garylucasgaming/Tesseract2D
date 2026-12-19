@@ -1,0 +1,31 @@
+{
+  "id": "pixel-art",
+  "category": "Content",
+  "title": "Pixel Art",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "center",
+  "permissions": ["files:read", "files:write"],
+  "commands": [
+    "pixelart.list",
+    "pixelart.get",
+    "pixelart.create",
+    "pixelart.save",
+    "pixelart.validate",
+    "pixelart.exportPng",
+    "pixelart.listPalettes",
+    "pixelart.importPalette",
+    "pixelart.savePalette",
+    "pixelart.info",
+    "pixelart.patchCell",
+    "pixelart.patchTile",
+    "pixelart.patchAnimation",
+    "pixelart.patchPalette",
+    "pixelart.renderPreview",
+    "pixelart.validateFile"
+  ],
+  "events": ["ProjectFilesChanged"],
+  "menu": "Window/Pixel Art",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 1000, "height": 640 }
+}

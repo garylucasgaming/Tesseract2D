@@ -37,7 +37,7 @@ public class RtsBuildPlacer : ScriptComponent
     public override void Start()
     {
         if (!IsActive) IsActive = true;
-        RtsRuntime.EnsureScene(gameObject?.ContextScene);
+        RtsRuntime.Ensure(gameObject?.ContextScene);
         ResolveGhost();
     }
 
@@ -56,8 +56,8 @@ public class RtsBuildPlacer : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene == null) return false;
-        RtsRuntime.EnsureScene(scene);
-        if (RtsRuntime.Phase != RtsPhase.Playing) return false;
+        var runtime = RtsRuntime.Ensure(scene)!;
+        if (runtime.Phase != RtsPhase.Playing) return false;
 
         var row = RtsRuntimeUtil.FindRow(scene, DatabaseName, buildingRowName) as RtsBuildingDataComponent;
         if (row == null) return false;
@@ -68,7 +68,7 @@ public class RtsBuildPlacer : ScriptComponent
 
         if (worker == null)
         {
-            var selection = RtsRuntimeUtil.FindComponent<SelectionManager>(scene) ?? SelectionManager.Active;
+            var selection = RtsRuntimeUtil.FindComponent<SelectionManager>(scene);
             if (selection != null)
             {
                 foreach (var go in selection.Selected)
@@ -88,7 +88,7 @@ public class RtsBuildPlacer : ScriptComponent
             RtsRuntimeUtil.ShowMessage(scene, "Select a Worker to build");
             return false;
         }
-        if (RtsRuntime.Crystals < row.Cost)
+        if (runtime.Crystals < row.Cost)
         {
             RtsRuntimeUtil.ShowMessage(scene, $"Need {row.Cost} crystals for {row.DisplayName}");
             RtsRuntimeUtil.PlaySfx(scene, "SfxDenied");
@@ -118,7 +118,8 @@ public class RtsBuildPlacer : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true) return;
-        RtsRuntime.EnsureScene(scene);
+        if (RtsRuntimeUtil.IsPaused(scene)) return; // shell pause gates placement
+        var runtime = RtsRuntime.Ensure(scene)!;
 
         if (!IsPlacing)
         {
@@ -127,7 +128,7 @@ public class RtsBuildPlacer : ScriptComponent
             return;
         }
 
-        if (RtsRuntime.Phase != RtsPhase.Playing)
+        if (runtime.Phase != RtsPhase.Playing)
         {
             CancelPlacement();
             return;
@@ -156,17 +157,17 @@ public class RtsBuildPlacer : ScriptComponent
         var hovered = RtsRuntimeUtil.WorldToCell(map, world);
         var topLeft = new Point(hovered.X - FootprintW / 2, hovered.Y - FootprintH / 2);
         PlacementCell = topLeft;
-        PlacementValid = IsPlacementCellValid(topLeft.X, topLeft.Y, FootprintW, FootprintH) && RtsRuntime.Crystals >= (_row?.Cost ?? 0);
+        PlacementValid = IsPlacementCellValid(topLeft.X, topLeft.Y, FootprintW, FootprintH) && runtime.Crystals >= (_row?.Cost ?? 0);
         UpdateGhostVisual();
 
-        if (RtsRuntimeUtil.RightPressedEdge() && !RtsRuntimeUtil.IsPointerOverHud(scene, input.MousePosition))
+        if (RtsRuntimeUtil.CommandPressedEdge() && !RtsRuntimeUtil.IsPointerOverHud(scene, input.MousePosition))
         {
             CancelPlacement();
             RtsRuntimeUtil.ShowMessage(scene, "Placement cancelled");
             return;
         }
 
-        if (RtsRuntimeUtil.LeftPressedEdge() && !RtsRuntimeUtil.IsPointerOverHud(scene, input.MousePosition))
+        if (RtsRuntimeUtil.SelectPressedEdge() && !RtsRuntimeUtil.IsPointerOverHud(scene, input.MousePosition))
         {
             if (PlacementValid)
                 TryPlaceAtCell(topLeft.X, topLeft.Y);
@@ -270,22 +271,32 @@ public class RtsBuildPlacer : ScriptComponent
         if (scene == null || _row == null) return false;
         if (!IsPlacementCellValid(topLeftX, topLeftY, FootprintW, FootprintH))
             return false;
-        if (!RtsRuntime.Spend(_row.Cost))
-        {
-            RtsRuntimeUtil.ShowMessage(scene, "Not enough crystals");
-            RtsRuntimeUtil.PlaySfx(scene, "SfxDenied");
-            return false;
-        }
 
         var map = RtsRuntimeUtil.GetActiveMap(scene);
         if (map == null) return false;
+        var runtime = RtsRuntime.Ensure(scene)!;
         var center = RtsRuntimeUtil.FootprintCenter(map, topLeftX, topLeftY, FootprintW, FootprintH);
+
+        // Spawn the site BEFORE committing crystals: a missing/failed prefab
+        // must leave resources untouched, and a failed spend must not leave a
+        // stray site behind (doc 35 §6.6 — refund, never consume).
         var prefabName = _row.DisplayName + "Site";
         var site = RtsRuntimeUtil.SpawnPrefab(scene, prefabName, center);
         if (site == null)
             site = RtsRuntimeUtil.SpawnPrefab(scene, _row.DisplayName, center);
         if (site == null)
+        {
+            RtsRuntimeUtil.ShowMessage(scene, $"Missing prefab for {_row.DisplayName}");
             return false;
+        }
+
+        if (!runtime.Spend(_row.Cost))
+        {
+            site.Destroy();
+            RtsRuntimeUtil.ShowMessage(scene, "Not enough crystals");
+            RtsRuntimeUtil.PlaySfx(scene, "SfxDenied");
+            return false;
+        }
 
         var producer = site.GetComponent<Producer>();
         producer?.SetPlacementCell(topLeftX, topLeftY);

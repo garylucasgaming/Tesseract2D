@@ -38,10 +38,17 @@ public sealed class UserSettingsDto
     public Dictionary<string, bool> VisibilityById { get; set; } = new();
 
     /// <summary>
-    /// Reserved for a future dock layout implementation. Round-trips verbatim and
-    /// has no effect on built-in tool behavior today.
+    /// Per-tool host state, values "native" or "docked". Tool surfaces are
+    /// rendered either in a native Photino window or as a DOM panel inside the
+    /// editor shell.
     /// </summary>
     public Dictionary<string, string> DockStateById { get; set; } = new();
+
+    /// <summary>
+    /// Opaque frontend-owned dock workspace layout JSON (left/right/bottom edges,
+    /// split groups, tabs, sizes). Round-trips untouched by the backend.
+    /// </summary>
+    public string DockLayoutJson { get; set; } = string.Empty;
 
     public List<RecentProjectDto> RecentProjects { get; set; } = new();
 

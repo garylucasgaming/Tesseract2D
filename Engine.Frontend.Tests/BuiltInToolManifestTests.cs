@@ -18,7 +18,7 @@ public class BuiltInToolManifestTests
         "curve-editor",
         "timeline-editor", "noise-editor", "dialogue-editor", "animation-tree",
         "juicefx", "tool-wizard", "scene-graph", "profiler", "test-runner",
-        "chiptune", "mixer", "project-settings",
+        "chiptune", "mixer", "project-settings", "pixel-art", "particles",
     };
 
     [Fact]
@@ -61,6 +61,7 @@ public class BuiltInToolManifestTests
     [InlineData("timeline-editor")]
     [InlineData("tool-wizard")]
     [InlineData("project-settings")]
+    [InlineData("pixel-art")]
     public void BuiltInManifestLoadsWithValidApiVersion(string id)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -91,6 +92,8 @@ public class BuiltInToolManifestTests
     [InlineData("chiptune", 960, 600)]
     [InlineData("mixer", 860, 560)]
     [InlineData("project-settings", 760, 640)]
+    [InlineData("pixel-art", 1000, 640)]
+    [InlineData("particles", 900, 560)]
     public void SizedBuiltInsDeclareTheirPracticalDefaultGeometry(string id, int width, int height)
     {
         var manifest = ToolManifestLoader.LoadFile(Path.Combine(BuiltInDirectory, id, "tool.json"));
@@ -388,6 +391,8 @@ public class BuiltInToolManifestTests
             ["scene-graph"] = "Graph",
             ["chiptune"] = "Content",
             ["mixer"] = "Content",
+            ["pixel-art"] = "Content",
+            ["particles"] = "Content",
         };
 
         foreach (var manifest in LoadBuiltIns())

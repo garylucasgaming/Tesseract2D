@@ -17,6 +17,27 @@ namespace Engine.Core.ECS.Components
         [Ignore]
         public bool hasStarted = false;
 
+        /// <summary>
+        /// Delta time (seconds) of the frame currently being processed. The
+        /// engine sets this before Start/Update run, so scripts can read it
+        /// instead of hardcoding frame-time assumptions (e.g. 1f / 60f).
+        /// Zero until the first script frame.
+        /// </summary>
+        [HideInInspector]
+        [Ignore]
+        public float DeltaTime
+        {
+            get;
+            private set;
+        }
+
+        /// <summary>
+        /// Engine-side frame-time delivery: records this frame's delta so
+        /// <see cref="DeltaTime"/> is current even when a subclass overrides
+        /// the <see cref="Update(float)"/> overload without chaining to base.
+        /// </summary>
+        internal void SetFrameDeltaTime(float deltaTime) => DeltaTime = deltaTime;
+
         public bool IsActive { 
             get => _isActive; 
             set
@@ -46,6 +67,22 @@ namespace Engine.Core.ECS.Components
         /// </summary>
         public virtual void Update()
         {
+        }
+
+        /// <summary>
+        /// Frame-time delivery path: the engine calls this overload every
+        /// frame with the real frame delta. The default implementation
+        /// records the delta and forwards to the parameterless
+        /// <see cref="Update"/>, so existing scripts that only override
+        /// <c>Update()</c> keep working unchanged. Scripts that need
+        /// frame-rate-independent behavior override this overload and use
+        /// the <paramref name="deltaTime"/> parameter (or read
+        /// <see cref="DeltaTime"/>) instead of assuming 1/60 s frames.
+        /// </summary>
+        public virtual void Update(float deltaTime)
+        {
+            DeltaTime = deltaTime;
+            Update();
         }
 
         /// <summary>

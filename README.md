@@ -44,6 +44,7 @@ Engine.Android/          Android host stub (MonoGame)
 Engine.Multiplatform/    Isolated KNI/nkast multi-platform template experiment
 GISM/                    Abandoned custom markup-language experiment — ignore
 SavedGameProjectData/    Hardcoded development sandbox used by the editor
+Templates/               Seven playable starter projects (see the gallery below)
 docs/                    This documentation
 ```
 
@@ -65,3 +66,15 @@ The real engine code lives in `Engine/`. The platform folders are mostly wrapper
 7. [15-beta-todo.md](docs/archive/15-beta-todo.md) is the closed Beta v1 queue (archived); the Alpha and health checklists are archived as well.
 8. When planning the React editor, read [08-react-editor-boundary.md](docs/08-react-editor-boundary.md); the registry, twelve built-in manifests, and React bodies are landed, while contributed tool handlers remain design.
 9. To see the experimental host foundation, run `dotnet run --project Engine.Frontend/Engine.Frontend.csproj` and read [Engine.Frontend/README.md](Engine.Frontend/README.md); it has a landed host/tool bridge but not full editor parity.
+
+## Template gallery
+
+Seven playable starter projects under [Templates/](Templates/), each with its own README (launch/build, controls, architecture, content authoring, known limitations, credits):
+
+- [TopDownRpg](Templates/TopDownRpg/README.md) — top-down action RPG: town/dungeon hub loop, hero gear cycling, dialogue, quests, and chase enemies.
+- [Platformer](Templates/Platformer/README.md) — side-scrolling platformer: three tilemap levels with coins, hazards, moving platforms, and a completion flow.
+- [Doomlike](Templates/Doomlike/README.md) — first-person raycast shooter: one raycast level with enemies, projectiles, pickups, and an exit.
+- [Survival](Templates/Survival/README.md) — top-down survival/crafting: world generation, harvesting, crafting, building, tech tree, stats, and raid enemies.
+- [CardRoguelite](Templates/CardRoguelite/README.md) — deck-building card-battle roguelite: animated card fan, relic/enemy databases, and a run/battle loop.
+- [Rts](Templates/Rts/README.md) — top-down RTS skirmish: selection/orders, building placement, production, crystal resources, waves, minimap, and fog.
+- [IsoTactics](Templates/IsoTactics/README.md) — isometric turn-based tactics: grid cursor movement, move/attack/wait turns, range overlays, and fog of war.

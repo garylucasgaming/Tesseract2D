@@ -55,7 +55,7 @@ Actions:
     Modifiers: []
   - Device: Gamepad
     Code: Axis1
-    Sign: 1
+    Sign: -1
     Modifiers: []
   - Device: Gamepad
     Code: DPadUp

@@ -238,9 +238,16 @@ namespace Engine.Core.Serialization
 
             Log.Info($"[DatabaseSerializer] Loading YAML Database of type: {dataBase.DatabaseType}");
 
-            // Look up the component type definition once for the entire file using TypeResolver
+            // Look up the component type definition once for the entire file using TypeResolver.
+            // The file path pins the project: when several projects' gameplay
+            // assemblies are loaded in one process, the row type resolves
+            // against the database file's own project instead of being
+            // reported ambiguous.
             string typeName = dataBase.DatabaseType;
-            Type? compType = Engine.Core.Utilities.TypeResolver.FindType(typeName, typeof(DataComponent));
+            Type? compType = Engine.Core.Utilities.TypeResolver.FindType(
+                typeName,
+                typeof(DataComponent),
+                Engine.Core.Utilities.TypeResolver.FindContextAssemblyForPath(sourceName));
 
             if(compType == null)
             {
@@ -275,6 +282,10 @@ namespace Engine.Core.Serialization
         private static void ImportRows(Database database, Dictionary<string, Dictionary<string, object>> entries, Type compType, bool strict, string sourceName, IDatabaseRegistry? databaseRegistry = null)
         {
             var importedRows = new List<(DataComponent Row, Dictionary<string, object> PropertyMap)>();
+            // Uniqueness guard: AssetIDs are the database's primary keys, so a
+            // duplicate would silently overwrite the row imported earlier under
+            // the same ID (data loss on import).
+            var seenAssetIds = new HashSet<Guid>();
 
             // Process the homogeneous data rows
             foreach(var compKvp in entries)
@@ -287,7 +298,7 @@ namespace Engine.Core.Serialization
 
                 if(propertyMap.TryGetValue("AssetID", out object? idObj) && idObj != null)
                 {
-                    if(Guid.TryParse(idObj.ToString(), out assetGuid))
+                    if(Guid.TryParse(idObj.ToString(), out assetGuid) && assetGuid != Guid.Empty)
                     {
                         assetGuidFound = true;
                     }
@@ -302,6 +313,22 @@ namespace Engine.Core.Serialization
 
                     Log.Warning($"[DatabaseSerializer] Entry '{entryTitle}' was missing a valid internal 'AssetID'. Automatically generating a recovery GUID.");
                     assetGuid = Guid.NewGuid();
+                }
+
+                // Uniqueness validation: every entry must carry a unique,
+                // nonempty AssetID. Strict loads fail loudly; lenient loads
+                // recover with a fresh GUID so the row is not lost, and log an
+                // Error (captured as a recovery note) instead of overwriting.
+                if(!seenAssetIds.Add(assetGuid))
+                {
+                    if(strict)
+                    {
+                        throw new InvalidOperationException($"[DatabaseSerializer] Entry '{entryTitle}' in '{sourceName}' declares AssetID '{assetGuid}' that is already used by another entry in the same database. AssetIDs must be unique and nonempty.");
+                    }
+
+                    Log.Error($"[DatabaseSerializer] Entry '{entryTitle}' in '{sourceName}' declares AssetID '{assetGuid}' that is already used by another entry. Assigning a recovery GUID instead of overwriting the existing row.");
+                    assetGuid = Guid.NewGuid();
+                    seenAssetIds.Add(assetGuid);
                 }
 
                 if(Activator.CreateInstance(compType) is DataComponent newComp)

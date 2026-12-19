@@ -252,6 +252,7 @@ namespace Engine.Core.Runtime
 
         private void LoadGameplayAssembly(string? assemblyName)
         {
+            string? projectRoot = _options.ProjectRoot;
             if(string.IsNullOrWhiteSpace(assemblyName))
             {
                 Log.Info($"{_options.LogPrefix} No gameplay assembly configured; custom script types will not resolve.");
@@ -265,6 +266,12 @@ namespace Engine.Core.Runtime
                 // so TypeResolver can see the project's components, managers, and systems.
                 var assembly = Assembly.Load(new AssemblyName(assemblyName));
                 TypeResolver.SetPreferredAssembly(assembly);
+                // Also pin the assembly to this project root: a host process can
+                // load several projects' files (and their gameplay assemblies),
+                // and file-based serialization must resolve same-named types
+                // against the file's own project (see TypeResolver context docs).
+                if(!string.IsNullOrWhiteSpace(projectRoot))
+                    TypeResolver.RegisterContextAssembly(projectRoot, assembly);
                 Log.Info($"{_options.LogPrefix} Gameplay assembly loaded: {assembly.GetName().Name} ({assembly.Location})");
             }
             catch(Exception ex)

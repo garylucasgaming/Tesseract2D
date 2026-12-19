@@ -20,6 +20,15 @@ namespace Engine.Core.Runtime
         private readonly HashSet<string> _actionsReleased =
             new(StringComparer.OrdinalIgnoreCase);
 
+        // UI pointer capture (doc 35 §2.5): UIInputSystem marks a pointer press
+        // edge it resolved over an enabled canvas element; world/gameplay click
+        // consumers query WasPointerConsumedByUI and skip the consumed edge.
+        // Update() clears this at the top of every frame — SessionGlobals
+        // calls Update before the system loop — so the flag is always
+        // frame-aligned and a disabled UIInputSystem never leaves a stale
+        // consumed state behind.
+        private readonly bool[] _uiConsumedPointer = new bool[3]; // MouseButton: Left/Right/Middle
+
         // Clean, decoupled events for services to subscribe to
         public event Action<Vector2>? OnMouseLeftDown;
         public event Action<Vector2>? OnMouseLeftUp;
@@ -122,7 +131,15 @@ namespace Engine.Core.Runtime
         public Vector2 MouseDelta { get; private set; }
 
         /// <summary>Whether the host window reported input focus for the current frame.</summary>
-        public bool HasFocus => _current.HasFocus;
+        /// <remarks>
+        /// A manager that has never captured a frame reports focused ("unknown",
+        /// not "unfocused"): during an editor stop → host swap the new session is
+        /// registered as the static <see cref="Input"/> façade target before its
+        /// first capture, and a stale false here made scripts read a focus loss
+        /// that never happened (Doomlike auto-pause leaked an input context onto
+        /// the new session's manager).
+        /// </remarks>
+        public bool HasFocus => !_hasSnapshot || _current.HasFocus;
 
         /// <summary>
         /// Engine-owned gameplay actions. Null means no map was authored/loaded and
@@ -190,6 +207,10 @@ namespace Engine.Core.Runtime
 
         public void Update()
         {
+            // UI pointer capture is per-frame state: clear before any system
+            // can mark (or query) this frame's press.
+            Array.Clear(_uiConsumedPointer);
+
             _hasPrevious = _hasSnapshot;
             _previous = _current;
             _current = _source.Capture();
@@ -367,6 +388,27 @@ namespace Engine.Core.Runtime
         public bool WasMouseReleased(MouseButton button) =>
             _hasSnapshot && _hasPrevious && _current.HasFocus && _previous.HasFocus &&
             !IsMouseDown(button) && WasMouseDown(_previous, button);
+
+        // --- UI pointer capture (doc 35 §2.5) ------------------------------------
+        // UIInputSystem marks a press edge resolved over an enabled canvas
+        // element; world/gameplay click consumers must skip a consumed edge so
+        // a click on UI never also reaches the world. State is cleared by
+        // Update() each frame, so these are frame-aligned by construction.
+
+        /// <summary>Flags this frame's <paramref name="button"/> press edge as consumed by UI hit-testing.</summary>
+        public void MarkPointerConsumedByUI(MouseButton button)
+        {
+            var index = (int)button;
+            if(index >= 0 && index < _uiConsumedPointer.Length)
+                _uiConsumedPointer[index] = true;
+        }
+
+        /// <summary>True when UIInputSystem consumed this frame's <paramref name="button"/> press edge.</summary>
+        public bool WasPointerConsumedByUI(MouseButton button)
+        {
+            var index = (int)button;
+            return index >= 0 && index < _uiConsumedPointer.Length && _uiConsumedPointer[index];
+        }
 
         private static bool WasMouseDown(in InputSnapshot snapshot, MouseButton button) => button switch
         {

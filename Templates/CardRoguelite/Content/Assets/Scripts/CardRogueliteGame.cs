@@ -22,7 +22,7 @@ using Vector3 = Microsoft.Xna.Framework.Vector3;
 /// </summary>
 public class CardRogueliteGame : ScriptComponent
 {
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
     public CardBattleState? Battle { get; private set; }
     public string Screen { get; private set; } = "Title";
@@ -96,6 +96,27 @@ public class CardRogueliteGame : ScriptComponent
     private readonly List<CardView> _handViews = new();
     private readonly List<CardView> _rewardViews = new();
 
+    // doc 35 sec.6.5: keyboard/gamepad hand navigation. MIGRATED to the engine
+    // focus API (sec.3.4): the selection index now MIRRORS the canvas's
+    // FocusedElement (hand cards carry UIFocusTargetComponents; arrows/d-pad
+    // and hover sync come from the engine), so CardView renders the lift/glow
+    // highlight from the same source of truth. -1 = no selection.
+    private int _handSelection = -1;
+
+    /// <summary>The focused reward card (engine focus), picked by Confirm on the Reward screen.</summary>
+    private string _focusedRewardRow = string.Empty;
+
+    // doc 35 sec.8: the template's shell overlay (RogueliteShell on "Shell").
+    private RogueliteShell? _shell;
+
+    // doc 35 sec.6.5: per-frame HUD nodes are resolved once by name and then
+    // cached; the combat layout pass runs every frame and must not walk the
+    // scene hierarchy per lookup.
+    private readonly Dictionary<string, GameObject?> _hudEntities = new(StringComparer.Ordinal);
+    private EnemyDataComponent? _combatEnemyRow;
+    private RelicDataComponent? _relicRowCache;
+    private string _relicRowCacheKey = "\u0000unset";
+
     private sealed class PendingCardSpawn
     {
         public string Name = string.Empty;
@@ -140,6 +161,15 @@ public class CardRogueliteGame : ScriptComponent
         _queue = gameGo.GetComponent<CardEffectQueueComponent>();
 
         _canvasGo = RogueliteUi.FindEntity(_scene, "UICanvas");
+        if (_canvasGo?.GetComponent<UICanvasComponent>() is { } canvas)
+        {
+            // doc 35 sec.3.4: the game canvas owns focus navigation - hand and
+            // reward cards carry UIFocusTargetComponents, and the authored
+            // buttons become keyboard/gamepad navigable through the engine
+            // focus API (no authored Navigate actions needed).
+            canvas.FocusNavigationEnabled = true;
+        }
+        _shell = RogueliteUi.FindEntity(_scene, "Shell")?.GetComponent<RogueliteShell>();
         _hero = RogueliteUi.FindEntity(_scene, "Hero");
         _enemy = RogueliteUi.FindEntity(_scene, "Enemy");
         _bossAura = RogueliteUi.FindEntity(_scene, "BossAura");
@@ -158,9 +188,17 @@ public class CardRogueliteGame : ScriptComponent
             if (button != null)
             {
                 button.Controller = this;
-                if (button.Action is "start" or "end_turn" or "restart")
-                    button.BaseTint = new Vector3(0.86f, 0.92f, 1.00f);
+                // Plan 34 Phase 3 colour normalization: the resting button tint
+                // is authored on the scene sprite in the 0-255 byte contract
+                // (255,255,255 over the kit button chrome); the built-in button
+                // state machine adopts it as its base tint.
             }
+
+            // Doc 35 sec.3.4: the template's pointer-driven game buttons stay
+            // OUT of the canvas focus set, so keyboard focus walks exactly the
+            // hand/reward card fan (the shell overlay owns menu navigation).
+            if (entity.GetComponent<ButtonComponent>() is { } gameButton)
+                gameButton.IsFocusable = false;
 
             var label = entity.GetComponent<LabelComponent>();
             if (label != null)
@@ -175,6 +213,10 @@ public class CardRogueliteGame : ScriptComponent
                 var fontPath = displayFont ? RogueliteUi.DisplayFont : RogueliteUi.BodyFont;
                 if (!string.Equals(label.FontAssetPath, fontPath, StringComparison.Ordinal))
                     label.FontAssetPath = fontPath;
+
+                // doc 35 sec. 3.3: tracking at config time (engine applies it
+                // to the SpriteFont once at load) instead of a per-frame walk.
+                RogueliteUi.ApplyTracking(label);
             }
         }
 
@@ -225,6 +267,80 @@ public class CardRogueliteGame : ScriptComponent
             _pendingRewardRow = view.CardRow;
     }
 
+    // ------------------------------------------------ shell integration (doc 35 sec.8)
+
+    /// <summary>True while a card/enemy resolution animates; the shell refuses to open mid-timeline.</summary>
+    public bool Busy => _busy;
+
+    /// <summary>Confirmed shell restart: starts a fresh run (explicit confirmation already happened).</summary>
+    public void ShellRestartRun() => StartNewRun();
+
+    /// <summary>Confirmed shell quit: abandons the run and returns to the title screen.</summary>
+    public void ShellQuitToTitle()
+    {
+        StartNewRun();
+        ShowScreen("Title");
+    }
+
+    /// <summary>
+    /// Doc 35 sec.3.4 adoption: hand/reward cards carry UIFocusTargetComponents,
+    /// so the engine's directional navigation and hover-to-focus sync own the
+    /// selection; this mirrors the focused card into the template's selection
+    /// index (and its lift/glow highlight) instead of stepping a local index.
+    /// </summary>
+    private void SyncHandSelectionWithFocus()
+    {
+        var focused = _canvasGo?.GetComponent<UICanvasComponent>()?.FocusedElement?.gameObject;
+        if (focused == null)
+            return;
+
+        var view = focused.GetComponent<CardView>();
+        if (view == null)
+            return;
+
+        if (view.IsReward)
+        {
+            if (Screen == "Reward")
+                _focusedRewardRow = view.CardRow;
+            return;
+        }
+
+        if (Screen != "Combat" || _busy)
+            return;
+
+        if (_handSelection != view.HandIndex)
+        {
+            _handSelection = view.HandIndex;
+            RogueliteUi.PlaySfx(_scene, "SfxClick");
+            ApplyHandSelection();
+        }
+    }
+
+    // ------------------------------------------------ hand selection (keyboard/gamepad)
+
+    /// <summary>Plays the selected card through the same drop pipeline as drag-drop.</summary>
+    private void SubmitHandSelection()
+    {
+        var hand = Battle?.Hand;
+        if (hand == null || _handSelection < 0 || _handSelection >= hand.Count)
+            return;
+        _pendingDropRow = hand[_handSelection];
+    }
+
+    private void ApplyHandSelection()
+    {
+        for (var i = 0; i < _handViews.Count; i++)
+            _handViews[i]?.SetSelected(i == _handSelection);
+    }
+
+    private void ClearHandSelection()
+    {
+        if (_handSelection < 0)
+            return;
+        _handSelection = -1;
+        ApplyHandSelection();
+    }
+
     // Timeline GameEvent callbacks (battle_flow.timeline)
     public void OnTimelineCardImpact()
     {
@@ -263,7 +379,7 @@ public class CardRogueliteGame : ScriptComponent
             return;
 
         _enemyResolved = true;
-        var enemy = FindEnemyRow(Battle.EnemyRowKey);
+        var enemy = CombatEnemyRow();
         var result = Battle.ResolveEnemyTurn(enemy);
         _lastEnemyResult = result;
         _enemyLunge = 0.22f;
@@ -308,26 +424,40 @@ public class CardRogueliteGame : ScriptComponent
         if (_scene == null)
             return;
 
-        RogueliteUi.TuneFonts(_scene);
+        // doc 35 sec. 3.3: font tracking is now applied at label-config/font-
+        // load time (RogueliteUi.ApplyTracking -> engine load pass); no
+        // per-frame font traversal here anymore.
         var dt = FrameDt;
 
-        if (!string.IsNullOrEmpty(_queuedAction))
+        var paused = RogueliteShell.IsPaused(_scene);
+
+        if (!string.IsNullOrEmpty(_queuedAction) && !paused)
         {
             var action = _queuedAction;
             _queuedAction = string.Empty;
             HandleUiAction(action);
         }
 
-        if (_scene.Context?.PlayState == true)
+        if (_scene.Context?.PlayState == true && !RogueliteShell.IsPaused(_scene))
         {
+            SyncHandSelectionWithFocus();
+
             if (Input.WasPressed("Restart"))
             {
-                StartNewRun();
+                // Doc 35 sec.8: restart is confirmed through the shell's
+                // focus-navigable confirm screen (or a second R press) - no
+                // auto-restart loops.
+                if (Screen != "Title")
+                    _shell?.OpenRestartConfirm();
             }
             else if (Input.WasPressed("Confirm"))
             {
                 if (Screen == "Title" || Screen == "Result")
                     StartNewRun();
+                else if (Screen == "Combat" && !_busy)
+                    SubmitHandSelection();
+                else if (Screen == "Reward" && !string.IsNullOrEmpty(_focusedRewardRow))
+                    _pendingRewardRow = _focusedRewardRow;
             }
             else if (Input.WasPressed("EndTurn"))
             {
@@ -344,38 +474,43 @@ public class CardRogueliteGame : ScriptComponent
             }
         }
 
-        if (Screen == "Reward" && !string.IsNullOrEmpty(_pendingRewardRow))
+        // Doc 35 sec.8: nothing resolves while the shell overlay owns the
+        // scene (intents queue up and drain on resume).
+        if (!paused)
         {
-            var chosen = _pendingRewardRow;
-            _pendingRewardRow = string.Empty;
-            CompleteRewardPick(chosen);
-        }
+            if (Screen == "Reward" && !string.IsNullOrEmpty(_pendingRewardRow))
+            {
+                var chosen = _pendingRewardRow;
+                _pendingRewardRow = string.Empty;
+                CompleteRewardPick(chosen);
+            }
 
-        if (Screen == "Combat" && !string.IsNullOrEmpty(_pendingDropRow))
-        {
-            var row = _pendingDropRow;
-            _pendingDropRow = string.Empty;
-            TryPlayCard(row);
-        }
+            if (Screen == "Combat" && !string.IsNullOrEmpty(_pendingDropRow))
+            {
+                var row = _pendingDropRow;
+                _pendingDropRow = string.Empty;
+                TryPlayCard(row);
+            }
 
-        if (Screen == "Combat" && _pendingResolution)
-            ProcessCardResolution();
+            if (Screen == "Combat" && _pendingResolution)
+                ProcessCardResolution();
 
-        if (Screen == "Combat" && _busy && _activeCard != null)
-        {
-            _busyTimer += dt;
-            if (!_cardImpactDone && _busyTimer >= 0.5f)
-                OnTimelineCardImpact();
-            if (_pendingCardFinish || _busyTimer >= 0.9f)
-                CompleteCardPlay();
-        }
-        else if (Screen == "Combat" && _busy && _activeCard == null)
-        {
-            _busyTimer += dt;
-            if (!_enemyResolved && _busyTimer >= 0.45f)
-                OnTimelineEnemyImpact();
-            if (_enemyResolved && (_pendingEnemyFinish || _busyTimer >= 0.85f))
-                CompleteEnemyTurn();
+            if (Screen == "Combat" && _busy && _activeCard != null)
+            {
+                _busyTimer += dt;
+                if (!_cardImpactDone && _busyTimer >= 0.5f)
+                    OnTimelineCardImpact();
+                if (_pendingCardFinish || _busyTimer >= 0.9f)
+                    CompleteCardPlay();
+            }
+            else if (Screen == "Combat" && _busy && _activeCard == null)
+            {
+                _busyTimer += dt;
+                if (!_enemyResolved && _busyTimer >= 0.45f)
+                    OnTimelineEnemyImpact();
+                if (_enemyResolved && (_pendingEnemyFinish || _busyTimer >= 0.85f))
+                    CompleteEnemyTurn();
+            }
         }
 
         UpdateVisuals(dt);
@@ -402,11 +537,15 @@ public class CardRogueliteGame : ScriptComponent
 
         if (!combat)
         {
+            ClearHandSelection();
             DestroyCardViews(_handViews);
             HandCount = 0;
         }
         if (screen != "Reward")
+        {
             DestroyCardViews(_rewardViews);
+            _focusedRewardRow = string.Empty;
+        }
 
         if (screen == "Map")
             RefreshMapUi();
@@ -471,6 +610,19 @@ public class CardRogueliteGame : ScriptComponent
         _lastEnemyDefeatedTitle = string.Empty;
         _combatLog = string.Empty;
         Battle = null;
+
+        // doc 35 sec.6.5: a new run must not inherit stale pending state -
+        // drop/reward intents queued in the input pass of the previous run
+        // would otherwise fire in the next combat/reward screen.
+        _queuedAction = string.Empty;
+        _pendingDropRow = string.Empty;
+        _pendingRewardRow = string.Empty;
+        _rewardFromTreasure = false;
+        _rewardChoices.Clear();
+        _pendingCardSpawns.Clear();
+        _cardImpactDone = false;
+        _handSelection = -1;
+        _combatEnemyRow = null;
         Message = "Choose a room on the map. Defeat the Lich King to win.";
         _timeline?.Stop();
         ShowScreen("Map");
@@ -653,17 +805,21 @@ public class CardRogueliteGame : ScriptComponent
                 kind += " | LOCKED";
             RogueliteUi.SetText(_scene, "MapNodeKind_" + room.Id, kind);
 
+            // Doc 35 sec.3.1 migration: locked nodes are disabled buttons, and
+            // the built-in button state machine dims disabled buttons to 40%
+            // of the sprite tint, so the locked tint is authored pre-divided
+            // to render at the designed locked color (92,102,102).
             var nodeTint = isCurrent
-                ? new Vector3(1.00f, 0.90f, 0.62f)
-                : availableHere ? Vector3.One
-                : visited ? new Vector3(0.64f, 0.70f, 0.84f)
-                : new Vector3(0.36f, 0.40f, 0.50f);
+                ? new Vector3(255f, 230f, 158f)
+                : availableHere ? new Vector3(255f, 255f, 255f)
+                : visited ? new Vector3(163f, 179f, 214f)
+                : new Vector3(230f, 255f, 255f);
             var sprite = node.GetComponent<SpriteComponent>();
             if (sprite != null)
                 sprite.Colour = nodeTint;
-            var rogueliteButton = node.GetComponent<RogueliteButton>();
-            if (rogueliteButton != null)
-                rogueliteButton.BaseTint = nodeTint;
+            // Doc 35 sec.3.1 migration: no RogueliteButton.BaseTint anymore -- the
+            // built-in button state machine derives hover/press/disabled
+            // presentation from the live sprite tint above.
 
             var button = node.GetComponent<ButtonComponent>();
             if (button != null)
@@ -734,6 +890,7 @@ public class CardRogueliteGame : ScriptComponent
         state.BeginPlayerTurn(firstTurn: true);
 
         Battle = state;
+        _combatEnemyRow = enemyRow;
         _hp = state.PlayerHp;
         _busy = false;
         _busyTimer = 0f;
@@ -785,7 +942,8 @@ public class CardRogueliteGame : ScriptComponent
         {
             _enemySprite.SpriteSheetPath = enemyRow.SpriteSheet;
             _enemySprite.SliceIndex = slice;
-            _enemySprite.Colour = new Vector3(255, 255, 255);
+            // Plan 34 Phase 3 colour normalization: full-bright is authored on
+            // the scene sprite (0-255 contract) - no runtime compensation.
         }
 
         if (_enemyAnimation != null)
@@ -854,6 +1012,7 @@ public class CardRogueliteGame : ScriptComponent
         Battle.EndPlayerTurn();
         DestroyCardViews(_handViews);
         HandCount = 0;
+        _handSelection = -1;
 
         _busy = true;
         _busyTimer = 0f;
@@ -905,7 +1064,9 @@ public class CardRogueliteGame : ScriptComponent
         _heroLunge = 0.2f;
         _heroStateTimer = 0.3f;
 
-        DestroyCardViews(_handViews);
+        // doc 35 sec.6.5: incremental sync - only the played slot's view is
+        // destroyed; survivors keep their widgets and re-slot in place.
+        SpawnHandViews();
         SetHeroState("attack");
         RogueliteUi.PlaySfx(_scene, "SfxCardPlay");
         PlayTimeline("CardPlay");
@@ -945,7 +1106,7 @@ public class CardRogueliteGame : ScriptComponent
             _activeCardRow = string.Empty;
         }
 
-        var enemyRow = FindEnemyRow(Battle.EnemyRowKey);
+        var enemyRow = CombatEnemyRow();
         if (Battle.CheckEnrage(enemyRow))
             OnBossEnraged();
 
@@ -1191,14 +1352,57 @@ public class CardRogueliteGame : ScriptComponent
 
     private void SpawnHandViews()
     {
-        DestroyCardViews(_handViews);
         HandCount = Battle?.Hand.Count ?? 0;
         if (Battle == null || _scene == null)
             return;
 
+        // doc 35 sec.6.5: incremental hand sync. Each hand slot claims the
+        // first live view carrying the same card row, so views for cards that
+        // are still in hand are kept alive (preserving their hover/drag
+        // state); only slots that actually changed card are destroyed and
+        // respawned - playing one card updates O(1) views instead of
+        // rebuilding the whole fan. Full redraws (end turn) destroy every
+        // view first and therefore fall through to a complete respawn. No
+        // pooling layer.
+        var claimed = new CardView?[Battle.Hand.Count];
+        var available = new List<CardView>(_handViews);
+        for (var i = 0; i < Battle.Hand.Count; i++)
+        {
+            for (var j = 0; j < available.Count; j++)
+            {
+                var candidate = available[j];
+                if (candidate != null && string.Equals(candidate.CardRow, Battle.Hand[i], StringComparison.Ordinal))
+                {
+                    claimed[i] = candidate;
+                    available.RemoveAt(j);
+                    break;
+                }
+            }
+        }
+
+        foreach (var leftover in available)
+        {
+            if (leftover?.gameObject != null)
+                _pendingCardDestroys.Add(leftover.gameObject);
+        }
+        if (available.Count > 0)
+            _handViewVersion++; // stale queued spawns for the destroyed slots are now invalid
+
+        _handViews.Clear();
+        for (var i = 0; i < claimed.Length; i++)
+        {
+            var view = claimed[i];
+            if (view == null)
+                continue;
+            view.SetHandIndex(i);
+            _handViews.Add(view);
+        }
+
         var version = _handViewVersion;
         for (var i = 0; i < Battle.Hand.Count; i++)
         {
+            if (claimed[i] != null)
+                continue;
             var card = CardEffectSystem.FindCardRow(_scene, Battle.Hand[i]);
             if (card == null)
                 continue;
@@ -1213,6 +1417,12 @@ public class CardRogueliteGame : ScriptComponent
                 Version = version,
             });
         }
+
+        // Keep the selection inside the new hand bounds (claimed views were
+        // already re-slotted above), then refresh the highlight.
+        if (_handSelection >= Battle.Hand.Count)
+            _handSelection = Battle.Hand.Count - 1;
+        ApplyHandSelection();
         _canvasRefreshPending = true;
     }
 
@@ -1321,12 +1531,56 @@ public class CardRogueliteGame : ScriptComponent
         return new Vector2(width, height);
     }
 
+    /// <summary>Viewport width the hand fan lays out against (CardView spacing input).</summary>
+    public float GetUiViewportWidth() => GetUiViewportSize().X;
+
+    // -------------------------------------------------- cached HUD lookups
+
+    /// <summary>
+    /// Resolves a scene node by name once and caches it (doc 35 sec.6.5). Only
+    /// static scene nodes (HUD panels, labels, map nodes, SFX emitters) go
+    /// through here; runtime card widgets are tracked in _handViews/_rewardViews.
+    /// </summary>
+    private GameObject? HudEntity(string name)
+    {
+        if (_hudEntities.TryGetValue(name, out var cached))
+            return cached;
+        var entity = RogueliteUi.FindEntity(_scene, name);
+        _hudEntities[name] = entity;
+        return entity;
+    }
+
+    private TransformComponent? HudTransform(string name) => HudEntity(name)?.GetComponent<TransformComponent>();
+    private LabelComponent? HudLabel(string name) => HudEntity(name)?.GetComponent<LabelComponent>();
+    private SpriteComponent? HudSprite(string name) => HudEntity(name)?.GetComponent<SpriteComponent>();
+
+    private void SetHudText(string name, string text)
+    {
+        var label = HudLabel(name);
+        if (label != null)
+            label.Text = text ?? string.Empty;
+    }
+
+    /// <summary>Enemy row for the running combat; resolved once per BeginCombat.</summary>
+    private EnemyDataComponent? CombatEnemyRow()
+        => _combatEnemyRow ?? (Battle != null ? FindEnemyRow(Battle.EnemyRowKey) : null);
+
+    private RelicDataComponent? CachedRelicRow()
+    {
+        if (!string.Equals(_relicRowCacheKey, RelicRow, StringComparison.Ordinal))
+        {
+            _relicRowCacheKey = RelicRow;
+            _relicRowCache = FindRelicRow(RelicRow);
+        }
+        return _relicRowCache;
+    }
+
     private Vector2 WorldToUi(Vector2 world, Vector2 viewport)
         => new(viewport.X * 0.5f + world.X, viewport.Y * 0.5f + world.Y);
 
     private void PlaceHudPanel(string name, float x, float y, float width, float height, bool visible)
     {
-        var transform = RogueliteUi.FindEntity(_scene, name)?.GetComponent<TransformComponent>();
+        var transform = HudTransform(name);
         if (transform == null)
             return;
         transform.Origin = TransformComponent.TransformOrigin.TopLeft;
@@ -1339,9 +1593,24 @@ public class CardRogueliteGame : ScriptComponent
 
     private void SetHudPanelColor(string name, Vector3 color)
     {
-        var sprite = RogueliteUi.FindEntity(_scene, name)?.GetComponent<SpriteComponent>();
+        var sprite = HudSprite(name);
         if (sprite != null)
             sprite.Colour = color;
+    }
+
+    /// <summary>
+    /// Plan 34 Phase 3: HP fills are kit bar-fill textures (health = red,
+    /// stamina = green), so low-HP feedback swaps the texture instead of
+    /// tinting across hues; fills always draw full-bright.
+    /// </summary>
+    private void SetHudPanelFill(string name, string texture)
+    {
+        var sprite = HudSprite(name);
+        if (sprite == null)
+            return;
+        if (!string.Equals(sprite.TexturePath, texture, StringComparison.Ordinal))
+            sprite.TexturePath = texture;
+        sprite.Colour = new Vector3(255f, 255f, 255f);
     }
 
     private float MeasureHudText(LabelComponent label, string text, float size)
@@ -1357,14 +1626,15 @@ public class CardRogueliteGame : ScriptComponent
 
     private void PlaceHudLabelAt(string name, string text, Func<float, float> positionX, float topY, float size, Vector3 color)
     {
-        var label = RogueliteUi.FindLabel(_scene, name);
+        var label = HudLabel(name);
         if (label == null)
             return;
         label.Text = text ?? string.Empty;
         label.TextSize = size;
         label.TextColor = color;
-        if (label.Font != null && !string.IsNullOrEmpty(label.Text))
-            label.Font.Spacing = RogueliteUi.TrackingSpacing;
+        // doc 35 sec. 3.3: tracking is recorded on the label; the engine
+        // applies it to the loaded SpriteFont at font-load time.
+        RogueliteUi.ApplyTracking(label);
         if (string.IsNullOrEmpty(label.Text))
             return;
 
@@ -1411,9 +1681,9 @@ public class CardRogueliteGame : ScriptComponent
         PlaceHudPanel("HeroHpBarBg", heroBar.X, heroBar.Y, barW, barH, true);
         float heroFraction = Math.Clamp(Battle.PlayerHp / (float)Math.Max(1, Battle.PlayerMaxHp), 0f, 1f);
         PlaceHudPanel("HeroHpBarFill", heroBar.X + 5f, heroBar.Y + 5f, Math.Max(1f, fillW * heroFraction), fillH, heroFraction > 0.001f);
-        SetHudPanelColor("HeroHpBarFill", heroFraction <= 0.28f
-            ? new Vector3(1.00f, 0.36f, 0.36f)
-            : new Vector3(0.30f, 0.86f, 0.48f));
+        SetHudPanelFill("HeroHpBarFill", heroFraction <= 0.28f
+            ? "ui_hp_fill"
+            : "ui_hp_fill");
         PlaceHudLabelCentered("HpLabel", $"{Battle.PlayerHp}/{Battle.PlayerMaxHp}", heroUi.X, heroBar.Y + 5f, 48f,
             heroFraction <= 0.25f ? RogueliteUi.AccentRed : RogueliteUi.TextPrimary);
 
@@ -1423,7 +1693,7 @@ public class CardRogueliteGame : ScriptComponent
         if (showHeroBlock)
             PlaceHudLabelCentered("BlockLabel", $"{Battle.PlayerBlock}", heroShield.X + 20f, heroShield.Y + 12f, 48f, new Vector3(0.96f, 0.99f, 1f));
         else
-            RogueliteUi.SetText(_scene, "BlockLabel", string.Empty);
+            SetHudText("BlockLabel", string.Empty);
 
         var heroStatus = Battle.Strength > 0 || Battle.Metallicize > 0
             ? $"Strength {Battle.Strength}   Metallicize {Battle.Metallicize}"
@@ -1431,7 +1701,7 @@ public class CardRogueliteGame : ScriptComponent
         if (heroStatus.Length > 0)
             PlaceHudLabelCentered("HeroStatusLabel", heroStatus, heroUi.X, heroBar.Y - 30f, 48f, RogueliteUi.AccentCyan);
         else
-            RogueliteUi.SetText(_scene, "HeroStatusLabel", string.Empty);
+            SetHudText("HeroStatusLabel", string.Empty);
 
         // Enemy world-space bar + intent above the enemy sprite
         var enemyWorld = _enemyTransform?.WorldPosition ?? _enemyBasePos;
@@ -1441,7 +1711,7 @@ public class CardRogueliteGame : ScriptComponent
         PlaceHudPanel("EnemyHpBarBg", enemyBar.X, enemyBar.Y, barW, barH, true);
         float enemyFraction = Math.Clamp(Battle.EnemyHp / (float)Math.Max(1, Battle.EnemyMaxHp), 0f, 1f);
         PlaceHudPanel("EnemyHpBarFill", enemyBar.X + 5f, enemyBar.Y + 5f, Math.Max(1f, fillW * enemyFraction), fillH, enemyFraction > 0.001f);
-        SetHudPanelColor("EnemyHpBarFill", new Vector3(0.96f, 0.38f, 0.36f));
+        SetHudPanelFill("EnemyHpBarFill", "ui_hp_fill");
         PlaceHudLabelCentered("EnemyHpLabel", $"{Battle.EnemyHp}/{Battle.EnemyMaxHp}", enemyUi.X, enemyBar.Y + 5f, 48f, RogueliteUi.TextPrimary);
 
         bool showEnemyBlock = Battle.EnemyBlock > 0;
@@ -1450,9 +1720,9 @@ public class CardRogueliteGame : ScriptComponent
         if (showEnemyBlock)
             PlaceHudLabelCentered("EnemyBlockLabel", $"{Battle.EnemyBlock}", enemyShield.X + 20f, enemyShield.Y + 12f, 48f, new Vector3(0.96f, 0.99f, 1f));
         else
-            RogueliteUi.SetText(_scene, "EnemyBlockLabel", string.Empty);
+            SetHudText("EnemyBlockLabel", string.Empty);
 
-        var enemyRow = FindEnemyRow(Battle.EnemyRowKey);
+        var enemyRow = CombatEnemyRow();
         PlaceHudLabelCentered("EnemyNameLabel", Battle.EnemyTitle, enemyUi.X, enemyTop - 100f, 48f, RogueliteUi.AccentOrange);
         PlaceHudLabelCentered("EnemyIntentLabel", Battle.DescribeIntent(enemyRow), enemyUi.X, enemyTop - 66f, 48f, RogueliteUi.AccentGold);
 
@@ -1469,13 +1739,13 @@ public class CardRogueliteGame : ScriptComponent
             PlaceHudLabelCentered("EnemyStatusLabel", string.Join("   ", status), enemyUi.X, enemyTop - 134f, 48f,
                 Battle.EnemyEnraged ? RogueliteUi.AccentRed : RogueliteUi.AccentCyan);
         else
-            RogueliteUi.SetText(_scene, "EnemyStatusLabel", string.Empty);
+            SetHudText("EnemyStatusLabel", string.Empty);
 
         // Top strip: turn info left, relic right, action log centered below.
         PlaceHudLabelAt("TurnLabel",
             $"TURN {Battle.TurnNumber}  |  DRAW {Battle.DrawPile.Count}  |  DISCARD {Battle.DiscardPile.Count}",
             _ => 28f, 14f, 48f, RogueliteUi.TextSoft);
-        var relic = FindRelicRow(RelicRow);
+        var relic = CachedRelicRow();
         PlaceHudLabelAt("RelicLabel",
             relic != null ? $"RELIC: {relic.Title}" : "RELIC: -",
             width => viewport.X - 28f - width, 14f, 48f, RogueliteUi.AccentGold);

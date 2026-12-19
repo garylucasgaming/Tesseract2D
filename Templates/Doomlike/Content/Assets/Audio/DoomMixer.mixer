@@ -1,0 +1,14 @@
+Version: 1
+Buses:
+- Name: Master
+  Gain: 1
+  Mute: false
+  Solo: false
+- Name: Music
+  Gain: 1
+  Mute: false
+  Solo: false
+- Name: SFX
+  Gain: 1
+  Mute: false
+  Solo: false

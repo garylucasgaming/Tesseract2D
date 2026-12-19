@@ -46,7 +46,7 @@ public sealed class DoomlikeTemplateTests
 
     private static void EnsureGameplayAssemblyBuilt()
     {
-        lock (typeof(DoomlikeTemplateTests))
+        lock (TemplateBuildGate.BuildLock)
         {
             var root = ProjectRoot();
             var dll = GameplayAssemblyPath();
@@ -84,7 +84,10 @@ public sealed class DoomlikeTemplateTests
         EnsureGameplayAssemblyBuilt();
         var dll = GameplayAssemblyPath();
         Assert.True(File.Exists(dll), $"Gameplay assembly not built at {dll}");
-        Assembly.LoadFrom(dll);
+        // Register this gameplay assembly as the project's context so file
+        // loads resolve same-named component types against the owning project
+        // (see TypeResolver).
+        TypeResolver.RegisterContextAssembly(ProjectRoot(), Assembly.LoadFrom(dll));
     }
 
     private static Assembly GameplayAssembly()
@@ -107,13 +110,14 @@ public sealed class DoomlikeTemplateTests
         public GamePadState GamePad { get; set; } = default;
         public Vector2 MousePosition { get; set; } = Vector2.Zero;
         public bool LeftButtonDown { get; set; }
+        public bool HasFocus { get; set; } = true;
 
         public InputSnapshot Snapshot() => new(
             MousePosition,
             leftButtonDown: LeftButtonDown,
             new KeyboardState(Keys.ToArray()),
             gamePadState: GamePad,
-            hasFocus: true);
+            hasFocus: HasFocus);
     }
 
     private sealed class DoomHarness : IDisposable
@@ -301,7 +305,7 @@ public sealed class DoomlikeTemplateTests
 
         var path = Path.Combine(root, "Content", "GameplayInput.inputactions");
         var map = GameplayInputActionMapSerializer.Load(path);
-        foreach (var action in new[] { "MoveForward", "Strafe", "Turn", "Fire", "Interact", "Restart" })
+        foreach (var action in new[] { "MoveForward", "Strafe", "Turn", "Fire", "Interact", "Restart", "Menu" })
             Assert.True(map.TryGet(action, out _), $"Missing input action {action}");
 
         map.TryGet("MoveForward", out var forward);
@@ -468,17 +472,24 @@ public sealed class DoomlikeTemplateTests
         Assert.True(h.Scene.Systems.RaycastRenderOverrideActive);
         Assert.True(raycastSystem!.IsFrameOverrideActive);
 
-        var view = h.Player.GetComponent<RaycastViewComponent>();
+        // D1 (doc 35): the integrated view lives on the camera child entity.
+        var cameraEntity = h.Entity("PlayerCamera");
+        Assert.Equal(h.Player, cameraEntity.Parent);
+        var view = cameraEntity.GetComponent<RaycastCameraComponent>();
         Assert.NotNull(view);
         Assert.True(view!.isEnabled);
         Assert.Equal(66f, view.FovDegrees, 3);
         Assert.Equal(960f, view.ViewDistance, 3);
         Assert.True(view.DistanceShading > 0f);
+        Assert.True(view.EnableLighting);
+        Assert.Null(h.Player.GetComponent<RaycastViewComponent>());
+        Assert.Null(h.Player.GetComponent<RaycastCameraComponent>());
         Assert.Null(h.Player.GetComponent<GameCameraComponent>());
         Assert.False(h.Scene.HasActiveCamera);
 
         var playerPos = h.PlayerTransform.WorldPosition;
         Assert.Equal(new Vector2(3 * TileSize + 32, 2 * TileSize + 32), playerPos);
+        Assert.Equal(playerPos, cameraEntity.GetComponent<TransformComponent>()!.WorldPosition);
         Assert.Equal(playerPos, RaycastRenderSystem.ResolveEye(h.Scene, view));
 
         var hit = RaycastRenderSystem.CastRay(
@@ -489,6 +500,167 @@ public sealed class DoomlikeTemplateTests
         Assert.True(hit.PerpCells > 0f);
         Assert.Equal(23, hit.CellX);
         Assert.Equal(2, hit.CellY);
+    }
+
+    // ------------------------------------------------------------------
+    // Plan doc 35 D4: raycast lighting authoring (torches + ambient floor)
+    // ------------------------------------------------------------------
+
+    private static List<(GameObject Entity, PointLight2D Light)> PointLights(DoomHarness h)
+        => h.Scene.Entities.GetSerializableEntities()
+            .Where(e => e != null && e.GetComponent<PointLight2D>() != null)
+            .Select(e => (e!, e!.GetComponent<PointLight2D>()!))
+            .ToList();
+
+    [Fact]
+    public void SceneLightsAuthorTorchFieldsAndAmbientFloor()
+    {
+        using var h = new DoomHarness();
+        var lights = PointLights(h);
+        var ambientEntities = h.Scene.Entities.GetSerializableEntities()
+            .Where(e => e != null && e.GetComponent<AmbientLight2D>() != null)
+            .ToList();
+
+        // Nine torches plus one ambient floor, as authored by D2.
+        Assert.Equal(9, lights.Count);
+        Assert.Single(ambientEntities);
+
+        foreach (var (entity, light) in lights)
+        {
+            Assert.InRange(light.Color.X, 0.9f, 1.01f);
+            Assert.InRange(light.Color.Y, 0.6f, 0.85f);
+            Assert.InRange(light.Color.Z, 0.25f, 0.6f);
+            // Intensity is author-tunable: a torch tuned in the editor
+            // (e.g. the east-room torch at 0.35) is legitimate authored
+            // tuning. Guard against nonsense only — the component inspector
+            // range is [0, 8] (PointLight2D's [Range] attribute).
+            Assert.True(light.Intensity > 0f && light.Intensity <= 8f,
+                $"Torch {entity.Name} intensity {light.Intensity} should be in (0, 8]");
+            // Radius is author-tunable too (the east-room torch sits at 169);
+            // guard against nonsense only, matching the inspector's [0, 4096].
+            Assert.True(light.Radius > 0f && light.Radius <= 4096f,
+                $"Torch {entity.Name} radius {light.Radius} should be in (0, 4096]");
+            Assert.True(light.CastShadows, $"Torch {entity.Name} must cast shadows");
+        }
+
+        var ambient = ambientEntities[0].GetComponent<AmbientLight2D>()!;
+        Assert.True(ambient.Color.Length() > 0.05f, "Ambient floor color must be nonzero");
+        Assert.True(ambient.Intensity > 0f);
+
+        // Fix 0: the ambient floor must blend additively (serialized) so it
+        // lifts unlit corridors instead of multiplying the frame down. The
+        // editor re-serializes enum values unquoted (`BlendMode: Additive`),
+        // so accept either quoting style but never a multiplicative blend.
+        var sceneText = File.ReadAllText(
+            Path.Combine(ProjectRoot(), "Content", "Assets", "Scenes", "Level1.scene"));
+        int ambientStart = sceneText.IndexOf("AmbientLight2D:", StringComparison.Ordinal);
+        Assert.True(ambientStart >= 0);
+        int ambientEnd = sceneText.IndexOf("- Version:", ambientStart, StringComparison.Ordinal);
+        var ambientBlock = sceneText.Substring(
+            ambientStart, (ambientEnd < 0 ? sceneText.Length : ambientEnd) - ambientStart);
+        Assert.Matches(@"BlendMode: '?Additive'?", ambientBlock);
+        Assert.DoesNotContain("Multiplicative", ambientBlock);
+    }
+
+    [Fact]
+    public void TorchLightsSitOnOpenCellsAgainstAWallFace()
+    {
+        using var h = new DoomHarness();
+        var map = ActiveMap(h);
+        float tileSize = map.TileSize;
+        Vector2 origin = map.Origin;
+
+        foreach (var (entity, _) in PointLights(h))
+        {
+            var pos = entity.GetComponent<TransformComponent>()!.WorldPosition;
+            int cellX = (int)MathF.Floor((pos.X - origin.X) / tileSize);
+            int cellY = (int)MathF.Floor((pos.Y - origin.Y) / tileSize);
+            Assert.InRange(cellX, 0, map.Width - 1);
+            Assert.InRange(cellY, 0, map.Height - 1);
+            Assert.False(map.IsCellColliderSolid(cellX, cellY),
+                $"Torch {entity.Name} at {pos} sits inside a solid cell ({cellX},{cellY})");
+            Assert.True(
+                map.IsCellColliderSolid(cellX - 1, cellY) || map.IsCellColliderSolid(cellX + 1, cellY) ||
+                map.IsCellColliderSolid(cellX, cellY - 1) || map.IsCellColliderSolid(cellX, cellY + 1),
+                $"Torch {entity.Name} at {pos} (cell {cellX},{cellY}) has no adjacent wall face");
+        }
+    }
+
+    [Fact]
+    public void TeleportedPlayerKeepsCameraChildAndRaycastEyeOnTheTransform()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+        var cameraEntity = h.Entity("PlayerCamera");
+        var view = ComponentOf<RaycastCameraComponent>(cameraEntity);
+        var cameraTransform = cameraEntity.GetComponent<TransformComponent>()!;
+
+        foreach (var spot in new[] { (224f, 160f), (800f, 928f), (160f, 416f) })
+        {
+            h.TeleportPlayer(spot.Item1, spot.Item2);
+            var playerPos = h.PlayerTransform.WorldPosition;
+            Assert.Equal(playerPos, cameraTransform.WorldPosition);
+            Assert.Equal(playerPos, RaycastRenderSystem.ResolveEye(h.Scene, view));
+        }
+    }
+
+    [Fact]
+    public void SerializedSceneUsesIntegratedCameraWithLightingAndNoLegacyView()
+    {
+        var sceneText = File.ReadAllText(
+            Path.Combine(ProjectRoot(), "Content", "Assets", "Scenes", "Level1.scene"));
+
+        // D1: the integrated camera is the only raycast view in the scene.
+        Assert.Contains("RaycastCameraComponent", sceneText);
+        Assert.Contains("EnableLighting: true", sceneText);
+        Assert.DoesNotContain("RaycastViewComponent", sceneText);
+    }
+
+    // ------------------------------------------------------------------
+    // Plan doc 35 D5: player flashlight (Flashlight child of PlayerCamera)
+    // ------------------------------------------------------------------
+
+    private static float Wrapped(float radians)
+        => MathF.Atan2(MathF.Sin(radians), MathF.Cos(radians));
+
+    [Fact]
+    public void FlashlightIsChildedToTheCameraAndItsConeFollowsTheViewYaw()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+        var cameraEntity = h.Entity("PlayerCamera");
+        var flashlight = h.Entity("Flashlight");
+
+        // D5: the flashlight rides the camera entity, so TransformSystem's
+        // child push keeps the cone origin on the raycast eye.
+        Assert.Equal(cameraEntity, flashlight.Parent);
+        Assert.Equal(Vector2.Zero, ComponentOf<TransformComponent>(flashlight).LocalPosition);
+
+        var light = ComponentOf<SpotLight2D>(flashlight);
+        Assert.NotNull(light);
+        Assert.True(light!.CastShadows, "Flashlight must cast shadows");
+        Assert.Equal(60f, light.ConeAngle, 3);
+        Assert.False(light.Static);
+
+        // Drive a look turn (the Right-key pattern from the input test); the
+        // flashlight transform rotation must track the view yaw, wrap-aware
+        // (the script writes the wrapped yaw, but compare both wrapped).
+        var view = ComponentOf<RaycastCameraComponent>(cameraEntity)!;
+        var transform = ComponentOf<TransformComponent>(flashlight)!;
+        h.Input.Keys.Add(Keys.Right);
+        h.Frames(10);
+        h.Input.Keys.Remove(Keys.Right);
+        h.Frames(1);
+        Assert.True(Wrapped(view.ViewYawRadians) > 0.05f,
+            $"The look turn should have moved the yaw (now {view.ViewYawRadians})");
+        Assert.Equal(Wrapped(view.ViewYawRadians), Wrapped(transform.Rotation), 3);
+
+        // Turning back left keeps the cone in sync.
+        h.Input.Keys.Add(Keys.Left);
+        h.Frames(5);
+        h.Input.Keys.Remove(Keys.Left);
+        h.Frames(1);
+        Assert.Equal(Wrapped(view.ViewYawRadians), Wrapped(transform.Rotation), 3);
     }
 
     [Fact]
@@ -638,10 +810,11 @@ public sealed class DoomlikeTemplateTests
         Assert.Equal("OBJECTIVE", LabelText(h.Scene, "ObjectiveTitleLabel"));
         Assert.Contains("Destroy all demons", LabelText(h.Scene, "ObjectiveLabel"));
         Assert.Contains("Remaining: 6", LabelText(h.Scene, "ObjectiveLabel"));
-        Assert.Contains("WASD", LabelText(h.Scene, "ControlsLabel"));
+        // Controls list derives from the ACTIVE bindings (Keyboard W/S, Mouse Left, R).
+        Assert.Contains("W / S", LabelText(h.Scene, "ControlsLabel"));
         Assert.Contains("MOUSE", LabelText(h.Scene, "ControlsLabel"));
-        Assert.Contains("LMB / SPACE / F", LabelText(h.Scene, "ControlsLabel"));
-        Assert.Contains("Restart", LabelText(h.Scene, "ControlsLabel"));
+        Assert.Contains("Mouse Left / Space / F", LabelText(h.Scene, "ControlsLabel"));
+        Assert.Contains("R  Restart", LabelText(h.Scene, "ControlsLabel"));
         Assert.Equal(string.Empty, LabelText(h.Scene, "MessageLabel"));
         Assert.Equal(string.Empty, LabelText(h.Scene, "PromptLabel"));
 
@@ -784,7 +957,7 @@ public sealed class DoomlikeTemplateTests
         h.Frames(1);
         float yawAfterRight = Prop<float>(player, "Yaw");
         Assert.True(yawAfterRight > yawBefore + 0.05f, $"Right turn should increase yaw ({yawBefore} -> {yawAfterRight})");
-        var view = h.Player.GetComponent<RaycastViewComponent>()!;
+        var view = h.Entity("PlayerCamera").GetComponent<RaycastCameraComponent>()!;
         Assert.Equal(yawAfterRight, view.ViewYawRadians, 4);
 
         // Turning left decreases yaw.
@@ -1162,7 +1335,7 @@ public sealed class DoomlikeTemplateTests
             $"Unexpected victory title '{endTitle}'");
         Assert.Equal(endTitle, LabelText(h.Scene, "EndTitleLabel"));
         Assert.Contains("Foundry", LabelText(h.Scene, "EndSubtitleLabel"));
-        Assert.Contains("Press R or Enter", LabelText(h.Scene, "EndHintLabel"));
+        Assert.Contains("Press R to restart", LabelText(h.Scene, "EndHintLabel"));
         Assert.Equal(6, Prop<int>(player, "Kills"));
         Assert.Equal("DEMONS 6/6", LabelText(h.Scene, "KillsLabel"));
         Assert.Contains("Remaining: 0", LabelText(h.Scene, "ObjectiveLabel"));
@@ -1195,7 +1368,7 @@ public sealed class DoomlikeTemplateTests
             $"Unexpected defeat title '{title}'");
         Assert.Equal(title, LabelText(h.Scene, "EndTitleLabel"));
         Assert.Contains("demons claim another soul", LabelText(h.Scene, "EndSubtitleLabel"));
-        Assert.Contains("Press R or Enter", LabelText(h.Scene, "EndHintLabel"));
+        Assert.Contains("Press R to restart", LabelText(h.Scene, "EndHintLabel"));
 
         // Restart delay elapsed, then R reloads a fresh scene/player.
         h.Frames(30);
@@ -1270,7 +1443,7 @@ public sealed class DoomlikeTemplateTests
         Assert.Equal("FOUNDRY CLEARED", Prop<string>(hud, "EndTitle"));
         Assert.Equal("FOUNDRY CLEARED", LabelText(h.Scene, "EndTitleLabel"));
         Assert.Equal("All demons purged. The Foundry is sealed.", LabelText(h.Scene, "EndSubtitleLabel"));
-        Assert.Equal("Press R or Enter to restart", LabelText(h.Scene, "EndHintLabel"));
+        Assert.Equal("Press R to restart", LabelText(h.Scene, "EndHintLabel"));
         Assert.True(ScaleOf(h.Scene, "EndPanel").X > 0f);
         Assert.True(ScaleOf(h.Scene, "EndTitleLabel").X > 0f);
         Assert.True(ScaleOf(h.Scene, "EndSubtitleLabel").X > 0f);
@@ -1281,7 +1454,7 @@ public sealed class DoomlikeTemplateTests
         Assert.Equal("YOU DIED", Prop<string>(hud, "EndTitle"));
         Assert.Equal("YOU DIED", LabelText(h.Scene, "EndTitleLabel"));
         Assert.Equal("The demons claim another soul.", LabelText(h.Scene, "EndSubtitleLabel"));
-        Assert.Equal("Press R or Enter to restart", LabelText(h.Scene, "EndHintLabel"));
+        Assert.Equal("Press R to restart", LabelText(h.Scene, "EndHintLabel"));
 
         // DoomRuntimeUtil static helpers (internal, invoked through reflection).
         var utilType = GameplayAssembly().GetType("DoomRuntimeUtil");
@@ -1303,9 +1476,639 @@ public sealed class DoomlikeTemplateTests
         Assert.False((bool)StaticUtil("HasLineOfSight", h.Scene, new Vector2(224, 864), new Vector2(672, 864))!);
         Assert.Equal(32f, (float)StaticUtil("RayWallDistance", h.Scene, new Vector2(224, 864), new Vector2(1, 0), 900f)!, 1);
 
-        var stepArgs = new object?[] { h.Scene, 3, 2, 12, 2, Vector2.Zero };
-        var stepMethod = utilType!.GetMethod("TryNextStep", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
-        Assert.True((bool)stepMethod.Invoke(null, stepArgs)!);
-        Assert.Equal(new Vector2(4 * TileSize + 32, 2 * TileSize + 32), (Vector2)stepArgs[5]!);
+        // Per-enemy per-frame BFS was replaced by the engine
+        // PathfinderComponent/KinematicPathfindingSystem stack (plan doc 35
+        // §6.3); TryNextStep no longer exists and the budget behavior is
+        // covered by the dedicated pathfinding tests below.
+        Assert.Null(utilType.GetMethod("TryNextStep", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic));
+
+        // Prompt text derives from the ACTIVE "Interact" bindings.
+        Assert.Equal("[E]", (string)StaticUtil("PromptPrefix", "Interact", "E")!);
+        Assert.Equal("[NOPE]", (string)StaticUtil("PromptPrefix", "NoSuchActionHere", "Nope")!);
+        Assert.Contains("Mouse Left", (string)StaticUtil("KeyboardMouseKeyList", "Fire")!);
+    }
+
+    private static object? SettingsStatic(string name, params object?[] args)
+    {
+        var type = GameplayAssembly().GetType("DoomSettings")
+            ?? throw new InvalidOperationException("DoomSettings type missing");
+        var method = type.GetMethod(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException($"DoomSettings.{name} missing");
+        return method.Invoke(null, args);
+    }
+
+    private static void RestoreSettingsDefaults()
+    {
+        SettingsStatic("SetFovDegrees", 66f);
+        SettingsStatic("SetMouseSensitivityMultiplier", 1f);
+        SettingsStatic("SetSfxVolume", 1f);
+        SettingsStatic("SetMusicVolume", 1f);
+        SettingsStatic("SetPathRequestsPerFrame", 4);
+    }
+
+    [Fact]
+    public void SettingsAdjustFovSensitivityAndMixerBusGains()
+    {
+        try
+        {
+            using var h = new DoomHarness();
+            DeactivateEnemiesExcept(h.Scene);
+            var player = PlayerScript(h);
+            var view = h.Entity("PlayerCamera").GetComponent<RaycastCameraComponent>()!;
+
+            // FOV flows into the RaycastCameraComponent on the camera child each frame.
+            SettingsStatic("SetFovDegrees", 80f);
+            h.Frames(2);
+            Assert.Equal(80f, view.FovDegrees, 1);
+
+            // Sensitivity is a multiplier over the authored mouse sensitivity.
+            SettingsStatic("SetMouseSensitivityMultiplier", 2f);
+            h.Input.MousePosition = new Vector2(100f, 0f);
+            h.Frames(1);
+            float expectedDelta = 100f * Prop<float>(player, "MouseSensitivity") * 2f;
+            Assert.Equal(expectedDelta, Prop<float>(player, "Yaw"), 3);
+            h.Input.MousePosition = Vector2.Zero;
+            h.Frames(1);
+
+            // Audio settings land on the project mixer's SFX/Music bus gains
+            // (existing AudioSystem mixing; voices re-read gains per frame).
+            SettingsStatic("SetSfxVolume", 0.5f);
+            SettingsStatic("SetMusicVolume", 0.25f);
+            var utilType = GameplayAssembly().GetType("DoomRuntimeUtil")!;
+            utilType.GetMethod("ApplyAudioBusSettings", BindingFlags.Static | BindingFlags.Public)!
+                .Invoke(null, new object?[] { h.Scene });
+            var mixer = h.Scene.Systems.audioSystem.Mixer;
+            Assert.NotNull(mixer);
+            Assert.Equal(0.5f, mixer!.FindBus("SFX")!.Gain, 3);
+            Assert.Equal(0.25f, mixer.FindBus("Music")!.Gain, 3);
+        }
+        finally
+        {
+            RestoreSettingsDefaults();
+        }
+    }
+
+    [Fact]
+    public void PathfindingRequestsAdoptEngineBudgetAndDeferOverflow()
+    {
+        try
+        {
+            using var h = new DoomHarness();
+            DeactivateEnemiesExcept(h.Scene, "Imp1", "Imp2", "Imp3");
+
+            // DoomPlayer.Start wired the engine's FIFO request budget from
+            // DoomSettings into the scene's kinematic pathfinding system.
+            Assert.Equal(4, h.Scene.Systems.kinematicPathfindingSystem.MaxPathRequestsPerFrame);
+            SettingsStatic("SetPathRequestsPerFrame", 1);
+            var utilType = GameplayAssembly().GetType("DoomRuntimeUtil")!;
+            utilType.GetMethod("ApplyPathfindingBudget", BindingFlags.Static | BindingFlags.Public)!
+                .Invoke(null, new object?[] { h.Scene });
+            Assert.Equal(1, h.Scene.Systems.kinematicPathfindingSystem.MaxPathRequestsPerFrame);
+
+            // No-LOS corridor: player cell (10,13) sits behind the row-13 wall
+            // (cells 15/16), chasers wait in walkable cells 17..19 of row 13.
+            h.SetPlayer(672f, 864f);
+            h.SetEntity("Imp1", 1120f, 864f);
+            h.SetEntity("Imp2", 1184f, 864f);
+            h.SetEntity("Imp3", 1248f, 864f);
+            h.Frames(1);
+
+            var impEntities = new[] { h.Entity("Imp1"), h.Entity("Imp2"), h.Entity("Imp3") };
+            var pathfinders = new List<PathfinderComponent>();
+            foreach (var entity in impEntities)
+            {
+                // The BFS fallback is gone: every aggroed seeker carries the
+                // engine PathfinderComponent (no-LOS movement delegates to it).
+                var pathfinder = entity.GetComponent<PathfinderComponent>();
+                Assert.NotNull(pathfinder);
+                pathfinders.Add(pathfinder!);
+                Call(ScriptOf(entity, "DoomEnemy"), "Alert");
+            }
+
+            h.Frames(1); // Enemies request paths; the budget of 1 processes at most one.
+
+            int processed = 0;
+            int pending = 0;
+            foreach (var pathfinder in pathfinders)
+            {
+                switch (pathfinder.State)
+                {
+                    case PathState.Pending:
+                        pending++;
+                        break;
+                    case PathState.Following:
+                    case PathState.Completed:
+                    case PathState.Failed:
+                        processed++;
+                        break;
+                }
+            }
+
+            Assert.True(processed <= 1, $"Budget of 1 should process at most one request, got {processed}");
+            Assert.Equal(3, processed + pending);
+            Assert.True(pending >= 2, $"Overflow must stay deferred/pending, got {pending}");
+
+            // FIFO remainder drains over the next frames: no agent stays
+            // pending once the budget window passes.
+            h.Frames(30);
+            foreach (var pathfinder in pathfinders)
+                Assert.NotEqual(PathState.Pending, pathfinder.State);
+
+            // The engine system actually steers the chasers along the path
+            // (no BFS next-step code involved) and they stay on walkable cells.
+            var start = impEntities[0].GetComponent<TransformComponent>()!.WorldPosition;
+            h.Frames(60);
+            var current = impEntities[0].GetComponent<TransformComponent>()!.WorldPosition;
+            Assert.True(Vector2.Distance(start, current) > 24f,
+                $"Engine pathfinding should advance the chaser (start {start}, now {current})");
+            var map = ActiveMap(h);
+            int cellX = (int)MathF.Floor(current.X / TileSize);
+            int cellY = (int)MathF.Floor(current.Y / TileSize);
+            Assert.False(map.IsCellColliderSolid(cellX, cellY), "Pathfinder must keep the chaser on walkable cells");
+        }
+        finally
+        {
+            RestoreSettingsDefaults();
+        }
+    }
+
+    [Fact]
+    public void PromptTextDerivesFromReboundInteractBinding()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+        var player = PlayerScript(h);
+        var exitPos = h.Entity("ExitSwitch").GetComponent<TransformComponent>()!.WorldPosition;
+
+        h.TeleportPlayer(exitPos.X - 20f, exitPos.Y);
+        Assert.Contains("[E] Activate Exit Switch", Prop<string>(player, "PromptText"));
+
+        // Rebind Interact to G live (session-local; the manager is the same
+        // engine facility the persistent rebinding writes through).
+        var manager = Input.Current!;
+        var originalMap = manager.ActionMap!;
+        var actions = new List<InputActionBinding>();
+        foreach (var action in originalMap.Actions)
+        {
+            if (string.Equals(action.Name, "Interact", StringComparison.OrdinalIgnoreCase))
+                actions.Add(new InputActionBinding("Interact", InputActionType.Button, new[] { InputBinding.Key(Keys.G) }));
+            else
+                actions.Add(action);
+        }
+
+        try
+        {
+            manager.SetActionMap(new InputActionMap(actions));
+            h.Frames(1);
+            var prompt = Prop<string>(player, "PromptText");
+            Assert.Contains("[G]", prompt);
+            Assert.Contains("Activate Exit Switch", prompt);
+            Assert.DoesNotContain("[E]", prompt);
+        }
+        finally
+        {
+            manager.SetActionMap(originalMap);
+        }
+
+        h.Frames(1);
+        Assert.Contains("[E] Activate Exit Switch", Prop<string>(player, "PromptText"));
+    }
+
+    [Fact]
+    public void SpatialOneShotsAttachToActorsInsteadOfGlobalSoundEntities()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene, "Imp1");
+
+        // The spatial audio listener rides the player transform.
+        Assert.NotNull(h.Player.GetComponent<AudioListenerComponent>());
+
+        // Enemy alert plays a one-shot AT the enemy, spatialized, on the SFX bus.
+        var imp = h.Entity("Imp1");
+        var impPos = imp.GetComponent<TransformComponent>()!.WorldPosition;
+        Call(ScriptOf(imp, "DoomEnemy"), "Alert");
+        h.Frames(1);
+
+        var oneShots = h.Scene.Entities.GetSerializableEntities()
+            .Where(e => e != null && e.Name == "DoomSfxOneShot")
+            .ToList();
+        var alertShot = Assert.Single(oneShots);
+        var audio = alertShot.GetComponent<AudioComponent>()!;
+        Assert.True(audio.SpatialEnabled, "Actor sfx must be spatialized, not a fixed global sound entity");
+        Assert.Equal("sfx_enemy_alert", audio.SoundPath);
+        Assert.Equal("SFX", audio.Bus);
+        Assert.True(audio.MaxDistance > 0f);
+        Assert.Equal(impPos, alertShot.GetComponent<TransformComponent>()!.WorldPosition);
+        Assert.NotNull(alertShot.GetComponent<LifetimeComponent>());
+
+        // The live one-shot registry caps itself (oldest recycled) — no pooling.
+        var utilType = GameplayAssembly().GetType("DoomRuntimeUtil")!;
+        var playSpatial = utilType.GetMethod("PlaySpatialSfx", BindingFlags.Static | BindingFlags.Public)!;
+        for (int i = 0; i < 15; i++)
+            playSpatial.Invoke(null, new object?[] { h.Scene, "SfxHit", new Vector2(300f + i, 160f) });
+        h.Frames(1);
+        int liveCount = h.Scene.Entities.GetSerializableEntities()
+            .Count(e => e != null && e.Name == "DoomSfxOneShot");
+        Assert.True(liveCount <= 12, $"One-shot cap exceeded: {liveCount}");
+    }
+
+    [Fact]
+    public void FocusLossPausesGameplayAndMenuActionResumes()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+        var player = PlayerScript(h);
+
+        // Window focus loss auto-pauses: gameplay freezes, the shell overlay
+        // opens, and the pushed input context keeps only "Menu" alive.
+        h.Input.HasFocus = false;
+        h.Frames(1);
+        Assert.Contains("PAUSED", LabelText(h.Scene, "PauseTitle"));
+        Assert.Equal(string.Empty, LabelText(h.Scene, "PromptLabel"));
+        var pausedPos = h.PlayerTransform.WorldPosition;
+        h.Input.Keys.Add(Keys.W);
+        h.Frames(10);
+        h.Input.Keys.Remove(Keys.W);
+        Assert.Equal(pausedPos, h.PlayerTransform.WorldPosition);
+
+        // Regaining focus does not auto-resume; the Menu action (Esc) does.
+        h.Input.HasFocus = true;
+        h.Frames(1);
+        Assert.Contains("PAUSED", LabelText(h.Scene, "PauseTitle"));
+        h.Tap(Keys.Escape);
+        Assert.False(Prop<bool>(ScriptOf(h.Entity("Hud"), "DoomHud"), "IsShellActive"));
+
+        h.Input.Keys.Add(Keys.W);
+        h.Frames(5);
+        h.Input.Keys.Remove(Keys.W);
+        Assert.True(h.PlayerTransform.WorldPosition.X > pausedPos.X + 10f,
+            $"Movement should resume after unpausing (was {pausedPos})");
+
+        // Toggling the Menu action manually works too (dead/won players are
+        // never paused, so the end screen keeps control of the HUD).
+        h.Tap(Keys.Escape);
+        Assert.Contains("PAUSED", LabelText(h.Scene, "PauseTitle"));
+        h.Tap(Keys.Escape);
+        Assert.False(Prop<bool>(ScriptOf(h.Entity("Hud"), "DoomHud"), "IsShellActive"));
+    }
+
+    // ------------------------------------------------------------------
+    // Plan doc 35 §4.3 / §4.4 pilots — HealthComponent + TriggerVolumeComponent
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void PlayerHealthComponentClampsDamageAndFiresDeathNotificationOnce()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+        var playerScript = PlayerScript(h);
+        var player = h.Player;
+
+        // The player entity carries the shared HealthComponent (script-driven
+        // adoption) and it starts at full health.
+        var health = ComponentOf<HealthComponent>(player);
+        Assert.Equal(100, (int)health.CurrentHealth);
+        Assert.Equal(100, (int)health.MaxHealth);
+        Assert.Equal(100, Prop<int>(playerScript, "Health"));
+
+        int deaths = 0;
+        health.Died += () => deaths++;
+
+        // Damage flows through the component and clamps at zero; the lethal
+        // blow fires Died exactly once.
+        Call(playerScript, "TakeDamage", 30);
+        Assert.Equal(70, (int)health.CurrentHealth);
+        Assert.Equal(70, Prop<int>(playerScript, "Health"));
+
+        Call(playerScript, "TakeDamage", 500);
+        Assert.Equal(0, (int)health.CurrentHealth);
+        Assert.True(health.IsDead);
+        Assert.Equal(1, deaths);
+        Assert.True(Prop<bool>(playerScript, "IsDead"),
+            "Template death presentation must ride the one-shot death notification");
+
+        // Further damage on a dead component is ignored — no repeat notification.
+        Call(playerScript, "TakeDamage", 10);
+        Assert.Equal(1, deaths);
+        Assert.Equal(0, (int)health.CurrentHealth);
+
+        // Heal flows through the component too (template-local HUD refresh).
+        Call(playerScript, "AddHealth", 40);
+        Assert.Equal(40, (int)health.CurrentHealth);
+        Assert.False(health.IsDead);
+    }
+
+    [Fact]
+    public void EnemyHealthComponentClampsDamageAndDeathNotificationFiresOnce()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene, "Imp1");
+        var impEntity = h.Entity("Imp1");
+        var imp = ScriptOf(impEntity, "DoomEnemy");
+
+        var health = ComponentOf<HealthComponent>(impEntity);
+        Assert.Equal(30, (int)health.CurrentHealth);
+        Assert.Equal(30, (int)health.MaxHealth);
+
+        int deaths = 0;
+        health.Died += () => deaths++;
+
+        Call(imp, "TakeDamage", 10);
+        Assert.Equal(20, (int)health.CurrentHealth);
+        Assert.Equal(20, Prop<int>(imp, "CurrentHealth"));
+        Assert.False(Prop<bool>(imp, "IsDead"));
+
+        // Overkill damage clamps to zero and the one-shot notification runs the
+        // template teardown exactly once (kill count, sting, destroy).
+        Call(imp, "TakeDamage", 100);
+        Assert.Equal(0, (int)health.CurrentHealth);
+        Assert.True(health.IsDead);
+        Assert.Equal(1, deaths);
+        Assert.True(Prop<bool>(imp, "IsDead"));
+        Assert.False(h.Scene.Entities.HasEntity(impEntity.Id),
+            "Enemy death teardown (destroy) should run exactly once via the Died event");
+
+        // The dead component ignores further damage — no second notification.
+        Call(imp, "TakeDamage", 10);
+        Assert.Equal(1, deaths);
+    }
+
+    [Fact]
+    public void PickupTriggerVolumeIgnoresFilteredEntitiesAndCollectsExactlyOnce()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+        var playerScript = PlayerScript(h);
+        Call(playerScript, "TakeDamage", 40); // 60 → the health pickup is usable
+
+        var pickup = h.Entity("PickupHealth1");
+        var pickupScript = ScriptOf(pickup, "DoomPickup");
+        var volume = ComponentOf<TriggerVolumeComponent>(pickup);
+        Assert.Equal("DoomPlayer", volume.FilterComponentType);
+        var pickupPos = pickup.GetComponent<TransformComponent>()!.WorldPosition;
+
+        // A non-matching filtered entity (no DoomPlayer script) entering the
+        // volume does not trigger anything.
+        var outsider = h.Scene.Spawn("TriggerOutsider", pickupPos.X, pickupPos.Y, isRuntimeCreated: true);
+        h.Frames(2);
+        Assert.False(Prop<bool>(pickupScript, "IsCollected"));
+        Assert.Equal(60, Prop<int>(playerScript, "Health"));
+        Assert.Equal(0, volume.OccupantCount);
+        outsider.Destroy();
+        h.Frames(1);
+
+        // The player entering the volume collects the pickup exactly once:
+        // entity destroyed, health applied a single time.
+        h.TeleportPlayer(pickupPos.X, pickupPos.Y);
+        h.Frames(2);
+        Assert.True(Prop<bool>(pickupScript, "IsCollected"));
+        Assert.Equal(85, Prop<int>(playerScript, "Health"));
+        Assert.Null(h.Scene.Entities.FindByName("PickupHealth1"));
+    }
+
+    [Fact]
+    public void ExitTriggerVolumeTracksPlayerPresenceForThePrompt()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+        var playerScript = PlayerScript(h);
+        var exitEntity = h.Entity("ExitSwitch");
+        var exitScript = ScriptOf(exitEntity, "DoomExit");
+        var volume = ComponentOf<TriggerVolumeComponent>(exitEntity);
+        Assert.Equal("DoomPlayer", volume.FilterComponentType);
+        Assert.False(Prop<bool>(exitScript, "IsPlayerInRange"));
+
+        var exitPos = exitEntity.GetComponent<TransformComponent>()!.WorldPosition;
+
+        // Player entry fires the volume's enter event; the prompt rides it.
+        h.TeleportPlayer(exitPos.X - 20f, exitPos.Y);
+        Assert.True(Prop<bool>(exitScript, "IsPlayerInRange"));
+        Assert.Contains("[E]", Prop<string>(playerScript, "PromptText"));
+
+        // Player exit clears the presence (and the prompt on the next pass).
+        h.TeleportPlayer(exitPos.X - 400f, exitPos.Y);
+        h.Frames(2);
+        Assert.False(Prop<bool>(exitScript, "IsPlayerInRange"));
+        Assert.DoesNotContain("[E]", Prop<string>(playerScript, "PromptText"));
+    }
+
+    // ------------------------------------------------------------------
+    // Professional shell (plan doc 35 §8)
+    // ------------------------------------------------------------------
+
+    private static object HudOf(DoomHarness h) => HudScript(h);
+
+    private static GameObject RequireEntity(GameScene scene, string name)
+    {
+        var direct = scene.Entities.FindByName(name);
+        if (direct != null)
+            return direct;
+
+        foreach (var entity in scene.Entities.GetSerializableEntities())
+        {
+            if (entity == null)
+                continue;
+
+            if (entity.Name == name)
+                return entity;
+
+            foreach (var descendant in entity.GetAllChildren())
+            {
+                if (descendant != null && descendant.Name == name)
+                    return descendant;
+            }
+        }
+
+        throw new InvalidOperationException($"Entity '{name}' missing in {scene.SceneName}");
+    }
+
+    [Fact]
+    public void PauseOpensShellWithSlidersAndResumeRestoresExactly()
+    {
+        using var h = new DoomHarness();
+        var playerScript = ScriptOf(h.Player, "DoomPlayer");
+        var hud = HudOf(h);
+        var canvas = RequireEntity(h.Scene, "HUDCanvas").GetComponent<UICanvasComponent>()!;
+        h.SetPlayer(100f, 100f);
+        h.Frames(2);
+        var posBefore = h.PlayerTransform.WorldPosition;
+        Assert.False(Prop<bool>(playerScript, "IsPaused"));
+        Assert.False(canvas.FocusNavigationEnabled);
+
+        // Escape (Menu action) pauses through the scene runtime flag; the
+        // shell overlay opens with focus navigation enabled.
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+        Assert.True(Prop<bool>(playerScript, "IsPaused"));
+        Assert.True(Prop<bool>(hud, "IsShellActive"));
+        Assert.Equal("pause", Prop<string>(hud, "ShellScreen"));
+        Assert.True(canvas.FocusNavigationEnabled);
+        Assert.True(RequireEntity(h.Scene, "PausePanel").GetComponent<PanelComponent>()!.IsActive);
+        Assert.Contains("PAUSED", LabelText(h.Scene, "PauseTitle"));
+        // The hotkey settings readout keeps working on the pause panel.
+        Assert.Contains("FOV", LabelText(h.Scene, "PauseHotkeysLabel"));
+
+        // The scene is frozen: the player cannot move while paused.
+        h.PressFor(30, Keys.W);
+        Assert.Equal(posBefore, h.PlayerTransform.WorldPosition);
+
+        // Options screen: the landed focus-aware sliders drive the settings.
+        Call(hud, "ShellAction", "options");
+        h.Frames(1);
+        Assert.Equal("options", Prop<string>(hud, "ShellScreen"));
+        var fovSlider = RequireEntity(h.Scene, "PauseFovSlider").GetComponent<UISliderComponent>()!;
+        var sensSlider = RequireEntity(h.Scene, "PauseSensitivitySlider").GetComponent<UISliderComponent>()!;
+        var sfxSlider = RequireEntity(h.Scene, "PauseSfxSlider").GetComponent<UISliderComponent>()!;
+        Assert.Equal(DoomSettings_Fov(), fovSlider.Value, 3);
+        fovSlider.Value = 80f;
+        Assert.Equal(80f, DoomSettings_Fov(), 3);
+        Assert.Contains("FOV 80", LabelText(h.Scene, "PauseFovLabel"));
+        sensSlider.Value = 150f;
+        Assert.Equal(1.5f, DoomSettings_Sensitivity(), 3);
+        sfxSlider.Value = 50f;
+        Assert.Equal(0.5f, DoomSettings_SfxVolume(), 3);
+
+        Call(hud, "ShellAction", "back");
+        Call(hud, "ShellAction", "resume");
+        h.Frames(2);
+        Assert.False(Prop<bool>(playerScript, "IsPaused"));
+        Assert.Equal("none", Prop<string>(hud, "ShellScreen"));
+        Assert.False(canvas.FocusNavigationEnabled);
+        Assert.False(RequireEntity(h.Scene, "PausePanel").GetComponent<PanelComponent>()!.IsActive);
+
+        // Movement works again after the resume (yaw 0 = forward is +X).
+        h.PressFor(10, Keys.W);
+        Assert.True(h.PlayerTransform.WorldPosition.X > posBefore.X);
+    }
+
+    private static float DoomSettings_Fov()
+    {
+        var type = GameplayAssembly().GetType("DoomSettings")!;
+        return Convert.ToSingle(type.GetProperty("FovDegrees", BindingFlags.Public | BindingFlags.Static)!.GetValue(null));
+    }
+
+    private static float DoomSettings_Sensitivity()
+        => Convert.ToSingle(GameplayAssembly().GetType("DoomSettings")!
+            .GetProperty("MouseSensitivityMultiplier", BindingFlags.Public | BindingFlags.Static)!.GetValue(null));
+
+    private static float DoomSettings_SfxVolume()
+        => Convert.ToSingle(GameplayAssembly().GetType("DoomSettings")!
+            .GetProperty("SfxVolume", BindingFlags.Public | BindingFlags.Static)!.GetValue(null));
+
+    [Fact]
+    public void PauseOverlayIsKeyboardNavigableAndResumesViaFocus()
+    {
+        using var h = new DoomHarness();
+        var playerScript = ScriptOf(h.Player, "DoomPlayer");
+        var hud = HudOf(h);
+        var canvas = RequireEntity(h.Scene, "HUDCanvas").GetComponent<UICanvasComponent>()!;
+
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+        Assert.True(Prop<bool>(playerScript, "IsPaused"));
+
+        // One Down edge enters focus at the first shell button (draw order:
+        // the pause overlay is built before any other runtime HUD widget);
+        // Enter submits it — Resume — through the engine focus fallbacks.
+        h.PressFor(1, Keys.Down);
+        h.Frames(1);
+        var resumeButton = RequireEntity(h.Scene, "PauseResumeButton").GetComponent<ButtonComponent>()!;
+        Assert.Equal(resumeButton, canvas.FocusedElement);
+
+        h.PressFor(1, Keys.Enter);
+        h.Frames(2);
+        Assert.False(Prop<bool>(playerScript, "IsPaused"));
+        Assert.False(canvas.FocusNavigationEnabled);
+    }
+
+    [Fact]
+    public void PauseControlsScreenTextDerivesFromActiveBindings()
+    {
+        // The persistent rebind facility writes the session profile under the
+        // project root; only clean up what this test created.
+        var profilePath = Path.Combine(ProjectRoot(), "Config", "InputActionOverrides.yaml");
+        var profileExisted = File.Exists(profilePath);
+        var originalFireBindings = Input.Current?.ActionMap?.TryGet("Fire", out var fireAction) == true
+            ? fireAction.Bindings.Select(b => new InputBinding(b.Device, b.Code, b.Sign, b.Modifiers)).ToArray()
+            : Array.Empty<InputBinding>();
+        try
+        {
+            using var h = new DoomHarness();
+            var hud = HudOf(h);
+
+            h.PressFor(1, Keys.Escape);
+            h.Frames(2);
+            Call(hud, "ShellAction", "controls");
+            h.Frames(1);
+            var controlsText = LabelText(h.Scene, "PauseControlsText");
+            Assert.Contains("Move", controlsText);
+            Assert.Contains("Fire", controlsText);
+            Assert.Contains("Turn", controlsText);
+
+            // Rebinding through the shell capture updates the generated text
+            // and persists to the session rebind profile (doc 35 §7).
+            Call(hud, "ShellAction", "back");
+            Call(hud, "ShellAction", "options");
+            Call(hud, "ShellAction", "rebind-fire");
+            h.Frames(1);
+            Assert.Equal("Fire", Prop<string>(hud, "PendingRebindAction"));
+
+            h.PressFor(1, Keys.Escape); // Esc cancels, does not resume
+            h.Frames(2);
+            Assert.Null(Prop<string?>(hud, "PendingRebindAction"));
+            Assert.True(Prop<bool>(hud, "IsShellActive"));
+
+            Call(hud, "ShellAction", "rebind-fire");
+            h.PressFor(1, Keys.K);
+            h.Frames(2);
+            Assert.Null(Prop<string?>(hud, "PendingRebindAction"));
+            Call(hud, "ShellAction", "back");
+            Call(hud, "ShellAction", "controls");
+            h.Frames(1);
+            var rebound = LabelText(h.Scene, "PauseControlsText");
+            Assert.Contains("/ K /", rebound); // the keyboard slot now shows K
+            Assert.DoesNotContain("Space", rebound);
+            Assert.True(File.Exists(profilePath), "rebind override profile was not persisted");
+            var reboundFireCode = Input.Current!.ActionMap!.TryGet("Fire", out var reboundFire)
+                ? reboundFire.Bindings.FirstOrDefault(b => b.Device == InputDevice.Keyboard)?.Code ?? string.Empty
+                : string.Empty;
+            Assert.Equal("K", reboundFireCode);
+        }
+        finally
+        {
+            // Restore the authored Fire binding so later tests are unaffected,
+            // then remove the profile this test created.
+            if (originalFireBindings.Length > 0)
+                Input.RebindAction("Fire", originalFireBindings);
+            if (!profileExisted && File.Exists(profilePath))
+            {
+                File.Delete(profilePath);
+                var configDir = Path.GetDirectoryName(profilePath);
+                if (configDir != null && Directory.Exists(configDir) && !Directory.EnumerateFileSystemEntries(configDir).Any())
+                    Directory.Delete(configDir);
+            }
+        }
+    }
+
+    [Fact]
+    public void PauseQuitRequiresConfirmationAndStaysInEditorHosts()
+    {
+        using var h = new DoomHarness();
+        var hud = HudOf(h);
+
+        h.PressFor(1, Keys.Escape);
+        h.Frames(2);
+
+        // First press only arms the confirmation (doc 35 §8.5).
+        Call(hud, "ShellAction", "quit");
+        Assert.Contains("QUIT?", LabelText(h.Scene, "PauseQuitLabel"));
+        Assert.True(Prop<bool>(hud, "IsShellActive"));
+
+        // The headless test host is not the standalone desktop host, so the
+        // second press cannot exit the process — it reports and unpauses.
+        Call(hud, "ShellAction", "quit");
+        h.Frames(2);
+        Assert.False(Prop<bool>(hud, "IsShellActive"));
+        Assert.Contains("standalone desktop host", LabelText(h.Scene, "PauseQuitLabel"));
     }
 }

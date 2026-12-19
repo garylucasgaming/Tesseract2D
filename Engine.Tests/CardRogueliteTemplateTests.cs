@@ -41,7 +41,7 @@ public sealed class CardRogueliteTemplateTests
 
     private static void EnsureGameplayAssemblyBuilt()
     {
-        lock (typeof(CardRogueliteTemplateTests))
+        lock (TemplateBuildGate.BuildLock)
         {
             var root = ProjectRoot();
             var dll = GameplayAssemblyPath();
@@ -83,7 +83,10 @@ public sealed class CardRogueliteTemplateTests
         EnsureGameplayAssemblyBuilt();
         var dll = GameplayAssemblyPath();
         Assert.True(File.Exists(dll), $"Gameplay assembly not built at {dll}");
-        Assembly.LoadFrom(dll);
+        // Register this gameplay assembly as the project's context so file
+        // loads resolve same-named component types (EnemyDataComponent is
+        // also defined by other templates) against the owning project.
+        TypeResolver.RegisterContextAssembly(ProjectRoot(), Assembly.LoadFrom(dll));
     }
 
     private static Assembly GameplayAssembly()
@@ -114,12 +117,13 @@ public sealed class CardRogueliteTemplateTests
         public Vector2 MousePosition { get; set; }
         public bool LeftButtonDown { get; set; }
         public HashSet<Keys> Keys { get; } = new();
+        public Buttons PadButtons;
 
         public InputSnapshot Snapshot() => new(
             MousePosition,
             leftButtonDown: LeftButtonDown,
             new KeyboardState(Keys.ToArray()),
-            gamePadState: new GamePadState(),
+            gamePadState: new GamePadState(Vector2.Zero, Vector2.Zero, 0f, 0f, PadButtons),
             hasFocus: true);
     }
 
@@ -141,6 +145,23 @@ public sealed class CardRogueliteTemplateTests
 
         public GameObject Game => FindEntity(Scene, "Game")
             ?? throw new InvalidOperationException("Game entity missing in " + Scene.SceneName);
+
+        public object Shell
+        {
+            get
+            {
+                foreach (var entity in AllEntities(Scene))
+                {
+                    foreach (var component in entity.Components.Values)
+                    {
+                        if (component is ScriptComponent && component.GetType().Name == "RogueliteShell")
+                            return component;
+                    }
+                }
+
+                throw new InvalidOperationException("RogueliteShell entity missing in " + Scene.SceneName);
+            }
+        }
 
         public RogueliteHarness()
         {
@@ -216,6 +237,14 @@ public sealed class CardRogueliteTemplateTests
             Input.Keys.Add(key);
             Frames(1);
             Input.Keys.Remove(key);
+            Frames(1);
+        }
+
+        public void TapPad(Buttons button)
+        {
+            Input.PadButtons |= button;
+            Frames(1);
+            Input.PadButtons &= ~button;
             Frames(1);
         }
 
@@ -359,26 +388,19 @@ public sealed class CardRogueliteTemplateTests
         var nodes = new List<GameObject> { root };
         nodes.AddRange(root.GetAllChildren().Where(c => c != null));
         var uiNodes = nodes
-            .Where(n => n.GetComponent<UIElementComponent>() != null && n.GetComponent<TransformComponent>() != null)
+            .Where(n => n.GetComponent<UIElementComponent>() != null)
             .Distinct()
             .ToList();
         Assert.NotEmpty(uiNodes);
         foreach (var node in uiNodes)
         {
-            var transform = node.GetComponent<TransformComponent>()!;
-            if (visible)
-            {
-                // Armor badges are conditionally shown only while block > 0.
-                if (node.Name is "HeroShieldIcon" or "EnemyShieldIcon")
-                    continue;
-                Assert.True(transform.ScaleX > 0f && transform.ScaleY > 0f,
-                    $"{node.Name} should be visible (scale {transform.ScaleX},{transform.ScaleY})");
-            }
-            else
-            {
-                Assert.True(transform.ScaleX == 0f && transform.ScaleY == 0f,
-                    $"{node.Name} should be hidden (scale {transform.ScaleX},{transform.ScaleY})");
-            }
+            // Doc 35 sec.3.1: screens hide via element state (IsActive is
+            // honoured by both the canvas render and the hit-test), not scale
+            // zero -- the transforms stay unit-scaled. isEnabled is not
+            // asserted: presentation-only elements (labels, card art) stay
+            // disabled while visible.
+            var ui = node.GetComponent<UIElementComponent>()!;
+            Assert.Equal(visible, ui.IsActive);
         }
     }
 
@@ -1113,6 +1135,167 @@ public sealed class CardRogueliteTemplateTests
     }
 
     [Fact]
+    public void EightCardHandLayoutStaysInsideViewportWithoutClipping()
+    {
+        // Pure spacing formula (doc 35 sec.11 multi-resolution): cards keep
+        // the authored 166f spacing while the fan fits, then compress to
+        // (viewportWidth - 2*margin - cardWidth) / (count - 1).
+        Assert.Equal(166.0, (double)(float)CallStatic("CardView", "HandSpacingFor", 1, 1280f), 2);
+        Assert.Equal(166.0, (double)(float)CallStatic("CardView", "HandSpacingFor", 7, 1280f), 2);
+        var eightAt1280 = (float)CallStatic("CardView", "HandSpacingFor", 8, 1280f);
+        Assert.InRange(eightAt1280, 150f, 166f);
+        var eightAt960 = (float)CallStatic("CardView", "HandSpacingFor", 8, 960f);
+        Assert.True(eightAt960 < eightAt1280, "spacing must compress as the viewport narrows");
+        for (var i = 0; i < 8; i++)
+        {
+            var home = (Vector2)CallStatic("CardView", "HandHome", i, 8, 960f);
+            Assert.InRange(home.X - 82f, 22f, 960f);  // left edge clears the 24f side margin
+            Assert.InRange(home.X + 82f, 0f, 938f);   // right edge clears the 24f side margin
+        }
+
+        using var h = new RogueliteHarness();
+        h.ClickEntity("TitleButton");
+        h.ClickEntity("MapNode_goblin_scout");
+        h.Frames(4);
+        Assert.Equal("Combat", h.Screen);
+
+        // Draw to the 8-card HandLimit through the state's own draw rule.
+        var battle = h.Battle;
+        Call(battle, "DrawCards", 3, 8);
+        Assert.Equal(8, Prop<List<string>>(battle, "Hand").Count);
+        Call(h.Controller, "SpawnHandViews");
+        // The pre-draw views re-fan by lerp; let the fan settle exactly.
+        h.Frames(40);
+
+        var positions = new List<float>();
+        for (var i = 0; i < 8; i++)
+        {
+            var entity = FindEntity(h.Scene, "HandCard_" + i)
+                ?? throw new InvalidOperationException($"HandCard_{i} missing after hand sync");
+            var t = ComponentOf<TransformComponent>(entity);
+            Assert.InRange(t.WorldPosition.X - 82f, 0f, 1280f);  // left edge on screen
+            Assert.InRange(t.WorldPosition.X + 82f, 0f, 1280f);  // right edge on screen
+            positions.Add(t.WorldPosition.X);
+        }
+        // Even compression: every gap matches, and the fan stays centered.
+        var step = positions[1] - positions[0];
+        Assert.InRange(step, 8f, 166f);
+        for (var i = 2; i < 8; i++)
+            Assert.True(Math.Abs((positions[i] - positions[i - 1]) - step) < 0.5f,
+                $"uneven spacing at slot {i}: {positions[i] - positions[i - 1]} vs {step}");
+        Assert.InRange((positions[0] + positions[7]) * 0.5f, 638f, 642f);
+    }
+
+    [Fact]
+    public void StartNewRunClearsPendingDropAndRewardState()
+    {
+        using var h = new RogueliteHarness();
+        h.ClickEntity("TitleButton");
+        h.ClickEntity("MapNode_goblin_scout");
+        h.Frames(4);
+        Assert.Equal("Combat", h.Screen);
+        var ctl = h.Controller;
+        var hand = Prop<List<string>>(h.Battle, "Hand");
+        Assert.NotEmpty(hand);
+
+        // Simulate drop/reward intents queued in the input pass but not yet
+        // consumed when the run restarts (doc 35 sec.6.5).
+        SetProp(ctl, "_pendingDropRow", hand[0]);
+        SetProp(ctl, "_pendingRewardRow", "TwinSlash");
+        Prop<List<string>>(ctl, "_rewardChoices").Add("TwinSlash");
+        SetProp(ctl, "_rewardFromTreasure", true);
+
+        // Doc 35 sec.8: R arms the shell's restart-confirmation screen; a
+        // second deliberate R confirms the restart.
+        h.TapKey(Keys.R);
+        Assert.Equal("Combat", h.Screen);
+        Assert.True(Prop<bool>(h.Shell, "IsOpen"));
+        Assert.Equal("ConfirmRestart", PropObj(h.Shell, "Screen")!.ToString());
+
+        h.TapKey(Keys.R);
+        Assert.Equal("Map", h.Screen);
+
+        // No stale intent survives into the new run.
+        Assert.Equal(string.Empty, Prop<string>(ctl, "_pendingDropRow"));
+        Assert.Equal(string.Empty, Prop<string>(ctl, "_pendingRewardRow"));
+        Assert.Empty(Prop<IReadOnlyList<string>>(ctl, "RewardChoices"));
+        Assert.False(Prop<bool>(ctl, "_rewardFromTreasure"));
+
+        // The stale drop must not auto-play a card in the next combat.
+        h.ClickEntity("MapNode_goblin_scout");
+        h.Frames(6);
+        Assert.Equal("Combat", h.Screen);
+        Assert.Equal(0, Prop<int>(ctl, "CardsPlayed"));
+        Assert.Equal(Prop<List<string>>(h.Battle, "Hand").Count, Prop<int>(ctl, "HandCount"));
+    }
+
+    [Fact]
+    public void KeyboardAndGamepadNavigateHandSelectionAndSubmitPlaysSelectedCard()
+    {
+        using var h = new RogueliteHarness();
+        h.ClickEntity("TitleButton");
+        h.ClickEntity("MapNode_goblin_scout");
+        // Park the mouse off the hand fan: hover-to-focus sync (doc 35
+        // sec.3.4) legitimately selects a card the pointer rests on.
+        h.Input.MousePosition = new Vector2(5f, 5f);
+        h.Frames(4);
+        Assert.Equal("Combat", h.Screen);
+        var ctl = h.Controller;
+        Assert.Equal(-1, Prop<int>(ctl, "_handSelection"));
+
+        // Arrow keys step the selection; CardView renders the highlight.
+        h.TapKey(Keys.Right);
+        Assert.Equal(0, Prop<int>(ctl, "_handSelection"));
+        AssertSelectionAt(h, 0);
+        h.TapKey(Keys.Right);
+        Assert.Equal(1, Prop<int>(ctl, "_handSelection"));
+        h.TapKey(Keys.Left);
+        Assert.Equal(0, Prop<int>(ctl, "_handSelection"));
+        h.TapKey(Keys.Left);
+        Assert.Equal(0, Prop<int>(ctl, "_handSelection"));  // clamped at the left edge
+
+        // Gamepad d-pad drives the same template-local selection.
+        h.TapPad(Buttons.DPadRight);
+        Assert.Equal(1, Prop<int>(ctl, "_handSelection"));
+        h.TapPad(Buttons.DPadLeft);
+        Assert.Equal(0, Prop<int>(ctl, "_handSelection"));
+
+        // Walk to the right edge and confirm the clamp there.
+        var handCount = Prop<List<string>>(h.Battle, "Hand").Count;
+        for (var i = 0; i < handCount; i++)
+            h.TapKey(Keys.Right);
+        Assert.Equal(handCount - 1, Prop<int>(ctl, "_handSelection"));
+        AssertSelectionAt(h, handCount - 1);
+
+        // Confirm submits the selected card through the drop pipeline.
+        var row = Prop<List<string>>(h.Battle, "Hand")[handCount - 1];
+        var cost = ReadCard(h.Scene, row).Cost;
+        var playedBefore = Prop<int>(ctl, "CardsPlayed");
+
+        h.TapKey(Keys.Enter);
+        h.WaitIdle(240);
+
+        Assert.Equal("Combat", h.Screen);
+        Assert.Equal(playedBefore + 1, Prop<int>(ctl, "CardsPlayed"));
+        Assert.Contains(row, Prop<List<string>>(h.Battle, "DiscardPile"));
+        // The selection clamps to the shrunken hand instead of dangling.
+        var newCount = Prop<List<string>>(h.Battle, "Hand").Count;
+        Assert.InRange(Prop<int>(ctl, "_handSelection"), -1, newCount - 1);
+    }
+
+    private static void AssertSelectionAt(RogueliteHarness h, int expected)
+    {
+        var handCount = Prop<int>(h.Controller, "HandCount");
+        for (var i = 0; i < handCount; i++)
+        {
+            var entity = FindEntity(h.Scene, "HandCard_" + i);
+            if (entity == null)
+                continue;
+            Assert.Equal(i == expected, Prop<bool>(ScriptOf(entity, "CardView"), "IsSelected"));
+        }
+    }
+
+    [Fact]
     public void EndTurnButtonAndEKeyRunEnemyTurnsAndRefreshPlayerTurn()
     {
         using var h = new RogueliteHarness();
@@ -1372,7 +1555,6 @@ public sealed class CardRogueliteTemplateTests
         Assert.False(ComponentOf<ButtonComponent>(FindEntity(h.Scene, "MapNode_campfire")!).isEnabled);
         Assert.Contains("BOSS", LabelText(h.Scene, "MapNodeKind_lich_throne"));
         Assert.Contains("OPEN", LabelText(h.Scene, "MapNodeKind_lich_throne"));
-
         // Enter the boss room: relic grants 4 energy on turn 1, boss visuals active.
         h.ClickEntity("MapNode_lich_throne");
         Assert.Equal("Combat", h.Screen);
@@ -1846,5 +2028,99 @@ public sealed class CardRogueliteTemplateTests
         var end = text.IndexOf('\n', index);
         if (end < 0) end = text.Length;
         return text[start..end].Trim();
+    }
+
+    // ------------------------------------------------ shell pause menu (doc 35 sec.8)
+
+    private static UICanvasComponent? ShellCanvasOf(RogueliteHarness h)
+        => FindEntity(h.Scene, "PauseCanvas")?.GetComponent<UICanvasComponent>();
+
+    private static UICanvasComponent? GameCanvasOf(RogueliteHarness h)
+        => FindEntity(h.Scene, "UICanvas")?.GetComponent<UICanvasComponent>();
+
+    [Fact]
+    public void ShellPauseFocusNavigatesAndFreezesGameplayUntilResume()
+    {
+        using var h = new RogueliteHarness();
+        h.ClickEntity("TitleButton");
+        h.ClickEntity("MapNode_goblin_scout");
+        h.Frames(4);
+        Assert.Equal("Combat", h.Screen);
+        var ctl = h.Controller;
+
+        // P (authored Menu action) opens the overlay and pauses the game.
+        h.TapKey(Keys.P);
+        Assert.True(Prop<bool>(h.Shell, "IsOpen"));
+        Assert.Equal("Root", PropObj(h.Shell, "Screen")!.ToString());
+
+        // Gameplay input is gated: EndTurn cannot start the enemy turn while
+        // the overlay owns the scene.
+        for (var i = 0; i < 5; i++)
+        {
+            h.TapKey(Keys.E);
+            h.Frames(6);
+            Assert.False(h.IsBusy, "no card or enemy resolution may start while paused");
+        }
+
+        // Focus navigation: the first edge enters focus on Resume, Enter
+        // submits through the engine focus API and resumes.
+        h.TapKey(Keys.Down);
+        Assert.Equal("PauseBtnResume", ShellCanvasOf(h)!.FocusedElement?.gameObject?.Name);
+        h.TapKey(Keys.Enter);
+        h.Frames(2);
+        Assert.False(Prop<bool>(h.Shell, "IsOpen"));
+
+        // The encounter is live again: EndTurn runs the enemy turn (the
+        // combat log changes with the enemy's summary).
+        var logBefore = Prop<string>(ctl, "_combatLog");
+        h.TapKey(Keys.E);
+        h.WaitIdle(240);
+        h.WaitIdle(240);
+        Assert.NotEqual(logBefore, Prop<string>(ctl, "_combatLog"));
+    }
+
+    [Fact]
+    public void ShellQuitToTitleAndRewardPickRequireExplicitConfirmation()
+    {
+        using var h = new RogueliteHarness();
+        h.ClickEntity("TitleButton");
+        h.ClickEntity("MapNode_goblin_scout");
+        h.Frames(4);
+        FightCombat(h, useBlock: false);
+        Assert.Equal("Reward", h.Screen);
+        var ctl = h.Controller;
+        var rewardChoices = Prop<IReadOnlyList<string>>(ctl, "RewardChoices");
+
+        // Reward cards are the only focusable elements here (game buttons are
+        // pointer-driven), so the first focus edge lands on RewardCard_0 and
+        // Confirm picks it through the focus API.
+        h.Input.MousePosition = new Vector2(5f, 5f);
+        h.Frames(2);
+        h.TapKey(Keys.Down);
+        // The first focus edge lands on one of the reward cards (draw order);
+        // Confirm picks exactly that card through the focus API.
+        var focusedReward = GameCanvasOf(h)!.FocusedElement?.gameObject?.Name ?? "";
+        Assert.StartsWith("RewardCard_", focusedReward);
+        var pickedSlot = int.Parse(focusedReward[^1].ToString());
+        h.TapKey(Keys.Enter);
+        h.Frames(2);
+        Assert.Equal("Map", h.Screen);
+        Assert.Contains(rewardChoices[pickedSlot], Prop<IReadOnlyList<string>>(ctl, "Deck"));
+
+        // Quit: P opens the overlay; Quit -> confirm screen -> confirm.
+        h.TapKey(Keys.P);
+        h.TapKey(Keys.Down);   // focus enters on Resume
+        h.TapKey(Keys.Down);   // Restart Run
+        h.TapKey(Keys.Down);   // Quit to Title
+        h.TapKey(Keys.Enter);
+        Assert.Equal("ConfirmQuit", PropObj(h.Shell, "Screen")!.ToString());
+        Assert.Equal("Map", h.Screen);
+
+        h.TapKey(Keys.Down);
+        h.TapKey(Keys.Enter);
+        h.Frames(2);
+        Assert.Equal("Title", h.Screen);
+        Assert.Equal(string.Empty, Prop<string>(ctl, "CurrentRoomId"));
+        Assert.False(Prop<bool>(h.Shell, "IsOpen"));
     }
 }

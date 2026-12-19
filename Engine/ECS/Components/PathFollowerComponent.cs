@@ -24,8 +24,9 @@ namespace Engine.Core.ECS.Components
     /// routes, elevators. <c>PathFollowerSystem</c> advances the entity's
     /// <see cref="TransformComponent"/> along <see cref="Waypoints"/> at
     /// <see cref="MoveSpeed"/> px/s each frame; when the entity also carries a
-    /// Static/Kinematic <see cref="PhysicsBodyComponent"/>, the transform is
-    /// pushed into the body by <c>PhysicsSystem</c>'s pre-step sync (the same
+    /// Kinematic <see cref="PhysicsBodyComponent"/>, the transform is applied to
+    /// the body by <c>PhysicsSystem</c>'s pre-step sync as a one-tick carry
+    /// velocity, so the solver's friction carries standing riders (the same
     /// contract as the kinematic pathfinding system — entities moved this way
     /// must not have a Dynamic Aether body, or the post-step sync would
     /// overwrite the movement).

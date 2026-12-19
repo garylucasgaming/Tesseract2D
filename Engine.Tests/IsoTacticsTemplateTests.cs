@@ -39,7 +39,7 @@ public sealed class IsoTacticsTemplateTests
 
     private static void EnsureGameplayAssemblyBuilt()
     {
-        lock (typeof(IsoTacticsTemplateTests))
+        lock (TemplateBuildGate.BuildLock)
         {
             var root = ProjectRoot();
             var dll = GameplayAssemblyPath();
@@ -77,13 +77,12 @@ public sealed class IsoTacticsTemplateTests
         var dll = GameplayAssemblyPath();
         Assert.True(File.Exists(dll), $"Gameplay assembly not built at {dll}");
         var loaded = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "IsoTactics.Gameplay");
-        return loaded ?? Assembly.LoadFrom(dll);
-    }
-
-    private static void ResetRuntime()
-    {
-        var type = GameplayAssembly().GetType("IsoTacticsRuntime")!;
-        type.GetMethod("Reset", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, null);
+        var assembly = loaded ?? Assembly.LoadFrom(dll);
+        // Register this gameplay assembly as the project's context so file
+        // loads resolve same-named component types against the owning project
+        // (see TypeResolver).
+        TypeResolver.RegisterContextAssembly(ProjectRoot(), assembly);
+        return assembly;
     }
 
     private sealed class ScriptedInputSource : IInputSource
@@ -114,12 +113,11 @@ public sealed class IsoTacticsTemplateTests
         public InputScript Input { get; }
         public EngineContext Context { get; }
         public GameScene Scene => Host.Scene!;
-        public object Turn => IsoTacticsRuntimeActive();
+        public object Turn => TurnSystemOf(Scene);
 
-        public IsoHarness()
+        public IsoHarness(Action<GameScene>? beforeFirstFrame = null)
         {
             GameplayAssembly();
-            ResetRuntime();
             var root = ProjectRoot();
             Context = new EngineContext { CurrentProjectRoot = root, PlayState = true };
             Context.CurrentProjectManifest = ProjectManifestSerializer.Load(ProjectLayout.GetManifestPath(root));
@@ -129,6 +127,7 @@ public sealed class IsoTacticsTemplateTests
             var database = new DatabaseManager();
             database.LoadAllDatabasesFromFolder(Context.DatabasePath);
             Host.LoadScene(Path.Combine(root, "Content", "Assets", "Scenes", "SunderedBridge.scene"), database);
+            beforeFirstFrame?.Invoke(Host.Scene!);
             Host.Render();
             Host.RunFrames(3, 1f / 60f);
         }
@@ -154,16 +153,21 @@ public sealed class IsoTacticsTemplateTests
         public void Dispose()
         {
             Host.Shutdown();
-            ResetRuntime();
         }
     }
 
-    private static object IsoTacticsRuntimeActive()
+    /// <summary>
+    /// Resolves the scene-owned <c>TurnSystem</c> through the scene's
+    /// SystemsManager (the former static bridge is gone).
+    /// </summary>
+    private static object TurnSystemOf(GameScene scene)
     {
-        var type = GameplayAssembly().GetType("IsoTacticsRuntime")!;
-        var active = type.GetProperty("Active", BindingFlags.Public | BindingFlags.Static)!.GetValue(null);
-        Assert.NotNull(active);
-        return active!;
+        var turnType = GameplayAssembly().GetType("TurnSystem")!;
+        var systems = typeof(GameScene).GetProperty("Systems")!.GetValue(scene)!;
+        var getSystem = systems.GetType().GetMethod("GetSystem", new[] { typeof(Type) })!;
+        var turn = getSystem.Invoke(systems, new object?[] { turnType });
+        Assert.NotNull(turn);
+        return turn!;
     }
 
     private static object? PropObj(object target, string name)
@@ -188,6 +192,34 @@ public sealed class IsoTacticsTemplateTests
         var field = target.GetType().GetField(name, BindingFlags.Public | BindingFlags.Instance)
                     ?? throw new InvalidOperationException($"Field {name} not found on {target.GetType().Name}");
         field.SetValue(target, value);
+    }
+
+    private static void SetProp(object target, string name, object value)
+    {
+        var property = target.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)
+                       ?? throw new InvalidOperationException($"Property {name} not found on {target.GetType().Name}");
+        property.SetValue(target, value);
+    }
+
+    private sealed class LogCapture : IDisposable
+    {
+        public List<string> Errors { get; } = new();
+        public List<string> Warnings { get; } = new();
+
+        public LogCapture()
+        {
+            Log.OnLogMessage += Handler;
+        }
+
+        private void Handler(LogSeverity severity, string message)
+        {
+            if (severity == LogSeverity.Error)
+                Errors.Add(message);
+            else if (severity == LogSeverity.Warning)
+                Warnings.Add(message);
+        }
+
+        public void Dispose() => Log.OnLogMessage -= Handler;
     }
 
     private static object? Call(object target, string name, params object?[] args)
@@ -462,9 +494,16 @@ public sealed class IsoTacticsTemplateTests
         Assert.Equal("VICTORY", scene.Entities.FindByName("Hud_PhaseLabel")!.GetComponent<LabelComponent>()!.Text);
         Assert.Contains("raiders slain", scene.Entities.FindByName("Hud_EndStats")!.GetComponent<LabelComponent>()!.Text);
 
-        // ENTER on the battle-over overlay restarts the same encounter in place.
+        // ENTER on the battle-over overlay ARMS the restart confirmation, and
+        // a second deliberate ENTER confirms it (doc 35 §8: no auto-restart).
         harness.Tap(Keys.Enter);
         harness.Frames(3);
+        Assert.True(Prop<bool>(turn, "RestartConfirmPending"), "first press should arm the confirm prompt");
+        Assert.Equal("Victory", PhaseOf(turn));
+
+        harness.Tap(Keys.Enter);
+        harness.Frames(3);
+        Assert.False(Prop<bool>(turn, "RestartConfirmPending"));
         Assert.Equal("PlayerPhase", PhaseOf(turn));
         Assert.Equal(1, Prop<int>(turn, "Round"));
         Assert.Equal("Ranger", UnitName(ActiveUnit(turn)));
@@ -602,5 +641,318 @@ public sealed class IsoTacticsTemplateTests
         Assert.Contains(licenses, p => Path.GetFileName(p).Contains("kenney-fonts", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(licenses, p => Path.GetFileName(p).Contains("synthesized-audio", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(licenses, p => Path.GetFileName(p).Contains("generated-assets", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ---- doc 35 §6.7 additions -------------------------------------------
+
+    private static int ManhattanOf(Point a, Point b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
+
+    [Fact]
+    public void BackAction_FromActionMenu_ReturnsToMoveSelection_WithoutSpendingTurn()
+    {
+        using var harness = new IsoHarness();
+        harness.SpeedUpTurnSystem();
+        var turn = harness.Turn;
+
+        harness.Tap(Keys.Enter);
+        harness.Frames(2);
+        Assert.Equal("ChoosingAction", StepOf(turn));
+        Assert.Equal(0, Prop<int>(turn, "PlayerActionsTaken"));
+
+        // The advertised Back: ESC (authored Cancel action) leaves the menu
+        // and returns to move selection without ending the unit's turn.
+        harness.Tap(Keys.Escape);
+        harness.Frames(2);
+        Assert.Equal("SelectingMove", StepOf(turn));
+        Assert.Equal("PlayerPhase", PhaseOf(turn));
+        Assert.Equal("Ranger", UnitName(ActiveUnit(turn)));
+        Assert.Equal(0, Prop<int>(turn, "PlayerActionsTaken"));
+        Assert.NotEmpty(Prop<IReadOnlyList<Point>>(turn, "MoveCells"));
+        Assert.Contains("choose a destination", Prop<string>(turn, "Prompt"));
+
+        // The unit is still playable after backing out.
+        Assert.True((bool)Call(turn, "TryBeginPlayerMove", 2, 5)!);
+        harness.Frames(30);
+        Assert.Equal("ChoosingAction", StepOf(turn));
+    }
+
+    [Fact]
+    public void AttackRangeOverlay_HonorsMinimumRange()
+    {
+        using var harness = new IsoHarness();
+        var turn = harness.Turn;
+        var active = ActiveUnit(turn)!;
+        var from = new Point(UnitX(active), UnitY(active));
+        var stats = PropObj(active, "Stats")!;
+        var originalMin = Prop<int>(stats, "AttackRangeMin");
+        var originalMax = Prop<int>(stats, "AttackRangeMax");
+
+        try
+        {
+            // Baseline: the footprint is the authored attack band, and the
+            // unit's own tile is no longer part of it.
+            var region = ((System.Collections.IEnumerable)Call(turn, "BuildAttackRangeRegion", active, from.X, from.Y)!)
+                .Cast<Point>().ToList();
+            Assert.DoesNotContain(from, region);
+            Assert.All(region, p => Assert.InRange(ManhattanOf(p, from), originalMin, originalMax));
+
+            // Minimum range must exclude too-close tiles: the band is
+            // [min, max], matching IsoGrid.InAttackRange.
+            SetProp(stats, "AttackRangeMin", 3);
+            SetProp(stats, "AttackRangeMax", 5);
+            region = ((System.Collections.IEnumerable)Call(turn, "BuildAttackRangeRegion", active, from.X, from.Y)!)
+                .Cast<Point>().ToList();
+            Assert.All(region, p => Assert.InRange(ManhattanOf(p, from), 3, 5));
+            Assert.Contains(region, p => ManhattanOf(p, from) == 3);
+            Assert.Contains(region, p => ManhattanOf(p, from) == 5);
+        }
+        finally
+        {
+            SetProp(stats, "AttackRangeMin", originalMin);
+            SetProp(stats, "AttackRangeMax", originalMax);
+        }
+    }
+
+    [Fact]
+    public void TacticalUnit_MissingOrMistypedRow_FailsLoudly_NeverFabricatesEnemy()
+    {
+        GameplayAssembly();
+        var unitType = GameplayAssembly().GetType("TacticalUnit")!;
+        var scene = new GameScene();
+        var gameObject = new GameObject { Name = "TestUnit" };
+        var unit = (ScriptComponent)Activator.CreateInstance(unitType)!;
+        gameObject.AddComponent(unit);
+        SetField(unit, "UnitRow", "NotARow");
+
+        using var log = new LogCapture();
+        unitType.GetMethod("Initialize", BindingFlags.Public | BindingFlags.Instance)!
+            .Invoke(unit, new object?[] { scene });
+
+        // One loud diagnostic naming the entity and the broken row...
+        var error = Assert.Single(log.Errors);
+        Assert.Contains("TestUnit", error);
+        Assert.Contains("NotARow", error);
+
+        // ...no fabricated Enemy row, and the unit is not playable.
+        Assert.False(Prop<bool>(unit, "HasValidRow"));
+        Assert.False(Prop<bool>(unit, "IsInitialized"));
+        var stats = PropObj(unit, "Stats")!;
+        Assert.NotEqual("Enemy", Prop<string>(stats, "Team"));
+        Assert.Equal("New Unit", Prop<string>(stats, "DisplayName"));
+
+        // Initialize stays guarded: a second call does not log again.
+        unitType.GetMethod("Initialize", BindingFlags.Public | BindingFlags.Instance)!
+            .Invoke(unit, new object?[] { scene });
+        Assert.Single(log.Errors);
+    }
+
+    [Fact]
+    public void TurnSystem_SkipsUnitsWithBrokenRows_KeepsValidEncounter()
+    {
+        using var log = new LogCapture();
+        using var harness = new IsoHarness(beforeFirstFrame: scene =>
+        {
+            var brute = scene.Entities.FindByName("Brute")!;
+            var unitComp = brute.Components.Values.First(c => c.GetType().Name == "TacticalUnit");
+            SetField(unitComp, "UnitRow", "NotARow");
+        });
+
+        var turn = harness.Turn;
+        Assert.Equal("PlayerPhase", PhaseOf(turn));
+        Assert.Equal("SelectingMove", StepOf(turn));
+
+        // The broken entity never joins the encounter; the other six do.
+        var units = UnitObjects(turn);
+        Assert.Equal(6, units.Count);
+        Assert.DoesNotContain(units.Select(UnitName), n => n == "Brute");
+        var queue = ((System.Collections.IEnumerable)PropObj(turn, "RoundQueue")!).Cast<object>().Select(UnitName).ToList();
+        Assert.DoesNotContain(queue, n => n == "Brute");
+
+        // Both the row error and the skip warning are visible diagnostics.
+        Assert.Contains(log.Errors, m => m.Contains("Brute") && m.Contains("NotARow"));
+        Assert.Contains(log.Warnings, m => m.Contains("Skipped 1 unit") && m.Contains("Brute"));
+    }
+
+    [Fact]
+    public void FogOfWarSystem_UploadsMaskOnlyOnChange_AndDisposesDeterministically()
+    {
+        using var harness = new IsoHarness();
+        harness.SpeedUpTurnSystem();
+        var turn = harness.Turn;
+        var fogType = GameplayAssembly().GetType("FogOfWarSystem")!;
+        var fog = harness.Scene.Systems.GetSystem(fogType);
+        Assert.NotNull(fog);
+
+        // The mask contents register at least one change while the encounter
+        // starts up (units appear, ground is explored)...
+        harness.Frames(5);
+        var changes = Prop<int>(fog!, "MaskChangeCount");
+        Assert.True(changes >= 1, "fog mask never changed");
+
+        // ...then stays flat while nothing moves (no per-frame rebuilds).
+        harness.Frames(30);
+        Assert.Equal(changes, Prop<int>(fog!, "MaskChangeCount"));
+
+        // Moving a unit changes the mask, which must be detected.
+        Assert.True((bool)Call(turn, "TryBeginPlayerMove", 2, 5)!);
+        harness.Frames(40);
+        Assert.True(Prop<int>(fog!, "MaskChangeCount") > changes, "fog mask never rebuilt after a unit moved");
+
+        // Deterministic disposal: explicit, idempotent, texture released.
+        ((IDisposable)fog!).Dispose();
+        Assert.Null(PropObj(fog, "MaskTexture"));
+        ((IDisposable)fog).Dispose();
+    }
+
+    [Fact]
+    public void HudCanvas_ResponsiveLayoutSettings_SurviveSceneRoundTrip()
+    {
+        var scenePath = Path.Combine(ProjectRoot(), "Content", "Assets", "Scenes", "SunderedBridge.scene");
+        var scene = SceneSerializer.LoadScene(scenePath);
+        var canvas = scene.Entities.FindByName("HUDCanvas")!.GetComponent<UICanvasComponent>()!;
+        Assert.Equal(UIAspectMode.Stretch, canvas.AspectMode);
+        Assert.Equal(1280f, canvas.DesignResolutionX);
+        Assert.Equal(720f, canvas.DesignResolutionY);
+
+        // Scratch-copy round-trip: save to a temp file and reload -- the
+        // authored settings must serialize both ways.
+        var scratchDir = Path.Combine(Path.GetTempPath(), "IsoTacticsRoundTrip");
+        Directory.CreateDirectory(scratchDir);
+        var scratchPath = Path.Combine(scratchDir, "SunderedBridge_roundtrip.scene");
+        SceneSerializer.SaveScene(scene, scratchPath);
+        try
+        {
+            var reloaded = SceneSerializer.LoadScene(scratchPath);
+            var reloadedCanvas = reloaded.Entities.FindByName("HUDCanvas")!.GetComponent<UICanvasComponent>()!;
+            Assert.Equal(UIAspectMode.Stretch, reloadedCanvas.AspectMode);
+            Assert.Equal(1280f, reloadedCanvas.DesignResolutionX);
+            Assert.Equal(720f, reloadedCanvas.DesignResolutionY);
+        }
+        finally
+        {
+            File.Delete(scratchPath);
+        }
+    }
+
+    // -------------------------------------------------- shell pause menu (doc 35 §8)
+
+    private static object? ShellOf(GameScene scene)
+    {
+        foreach (var entity in scene.Entities.GetSerializableEntities())
+        {
+            if (entity == null)
+                continue;
+
+            foreach (var component in entity.Components.Values)
+            {
+                if (component is ScriptComponent && component.GetType().Name == "TacticalPauseMenu")
+                    return component;
+            }
+        }
+
+        return null;
+    }
+
+    private static void TapPad(IsoHarness harness, Buttons button)
+    {
+        harness.Input.GamePad = new GamePadState(Vector2.Zero, Vector2.Zero, 0f, 0f, button);
+        harness.Frames(2);
+        harness.Input.GamePad = default;
+        harness.Frames(2);
+    }
+
+    [Fact]
+    public void ShellPauseMenu_Opens_FreezesTurnSystem_AndResumes()
+    {
+        using var harness = new IsoHarness();
+        var turn = harness.Turn;
+        var shell = ShellOf(harness.Scene);
+        Assert.NotNull(shell);
+
+        Assert.False(Prop<bool>(shell!, "IsOpen"));
+
+        // P (authored Menu action) opens the overlay; the turn system pauses.
+        harness.Tap(Keys.P);
+        Assert.True(Prop<bool>(shell!, "IsOpen"));
+        Assert.True(Prop<bool>(turn, "Paused"));
+        var cursorX = Prop<int>(turn, "CursorX");
+
+        // Cursor keys do nothing while paused: the encounter is frozen.
+        harness.Tap(Keys.D);
+        harness.Tap(Keys.A);
+        Assert.Equal(cursorX, Prop<int>(turn, "CursorX"));
+
+        // Close with the focused Resume button: the first navigation edge
+        // enters focus on Resume, A submits through the engine focus API.
+        TapPad(harness, Buttons.DPadDown);
+        var canvas = harness.Scene.Entities.FindByName("PauseCanvas")!.GetComponent<UICanvasComponent>()!;
+        Assert.Equal("PauseBtnResume", canvas.FocusedElement?.gameObject?.Name);
+        TapPad(harness, Buttons.A);
+        harness.Frames(2);
+        Assert.False(Prop<bool>(shell!, "IsOpen"));
+        Assert.False(Prop<bool>(turn, "Paused"));
+
+        // The encounter is interactive again: a cursor key moves the cursor.
+        harness.Tap(Keys.D);
+        harness.Frames(2);
+        Assert.NotEqual(cursorX, Prop<int>(turn, "CursorX"));
+    }
+
+    [Fact]
+    public void ShellPauseMenu_RestartAndQuitRequireExplicitConfirmation()
+    {
+        using var harness = new IsoHarness();
+        harness.SpeedUpTurnSystem();
+        var turn = harness.Turn;
+        var shell = ShellOf(harness.Scene)!;
+
+        var generationBefore = Prop<int>(turn, "EncounterGeneration");
+        var quitCalls = 0;
+        var handlerField = shell.GetType().GetField("HostQuitHandler")!;
+        var previous = (Action?)handlerField.GetValue(null);
+        handlerField.SetValue(null, (Action)(() => quitCalls++));
+        try
+        {
+            // Open via the authored Menu action (P; gamepad Start binds it
+            // too) and walk to Restart: the first focus edge lands on
+            // Resume, the second on Restart.
+            harness.Tap(Keys.P);
+            harness.Tap(Keys.Down);
+            harness.Tap(Keys.Down);
+            harness.Tap(Keys.Enter);   // Restart -> confirm screen
+            Assert.Equal("ConfirmRestart", PropObj(shell, "Screen")!.ToString());
+            Assert.Equal(generationBefore, Prop<int>(turn, "EncounterGeneration"));
+
+            // Confirm: the encounter resets in place and the overlay closes
+            // (a confirmed restart hands control straight back).
+            harness.Tap(Keys.Down);
+            harness.Tap(Keys.Enter);
+            harness.Frames(3);
+            Assert.Equal("Closed", PropObj(shell, "Screen")!.ToString());
+            Assert.Equal(generationBefore + 1, Prop<int>(turn, "EncounterGeneration"));
+
+            // Quit: reopen the overlay, then a two-step confirmation raises
+            // the request through the host seam; the encounter resumes
+            // (nothing process-killing happens inside a template script).
+            harness.Tap(Keys.P);
+            harness.Tap(Keys.Down);    // focus enters on Resume
+            harness.Tap(Keys.Down);    // Restart
+            harness.Tap(Keys.Down);    // Quit
+            harness.Tap(Keys.Enter);   // confirm screen
+            Assert.Equal("ConfirmQuit", PropObj(shell, "Screen")!.ToString());
+            Assert.Equal(0, quitCalls);
+
+            harness.Tap(Keys.Down);
+            harness.Tap(Keys.Enter);
+            harness.Frames(2);
+            Assert.True(Prop<bool>(shell, "QuitRequested"));
+            Assert.Equal(1, quitCalls);
+            Assert.False(Prop<bool>(shell, "IsOpen"));
+            Assert.False(Prop<bool>(turn, "Paused"));
+        }
+        finally
+        {
+            handlerField.SetValue(null, previous);
+        }
     }
 }

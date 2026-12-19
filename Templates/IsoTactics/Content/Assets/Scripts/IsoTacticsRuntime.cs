@@ -9,19 +9,13 @@ using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
 
 /// <summary>
-/// Static bridge between the template's systems and scripts. The HUD looks up
-/// the live <see cref="TurnSystem"/> here; tests call <see cref="Reset"/> before
-/// constructing a fresh host so stale scene references never leak.
+/// Stateless helpers shared by the template's systems and scripts. The live
+/// <see cref="TurnSystem"/> is looked up through the scene's
+/// <c>SystemsManager.GetSystem&lt;T&gt;()</c> instead of a static bridge, so no
+/// scene references or state leak between hosts or sessions.
 /// </summary>
 public static class IsoTacticsRuntime
 {
-    public static TurnSystem? Active { get; internal set; }
-
-    public static void Reset()
-    {
-        Active = null;
-    }
-
     public static GameObject? FindEntity(GameScene? scene, string name)
     {
         if (scene?.Entities == null || string.IsNullOrEmpty(name))

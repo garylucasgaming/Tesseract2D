@@ -48,10 +48,10 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
-    RtsDataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Units
       RowName: Raider
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PathfinderComponent:
       MoveSpeed: 74
       MovementMode: Kinematic

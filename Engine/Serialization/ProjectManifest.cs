@@ -32,6 +32,14 @@ namespace Engine.Core.Serialization
         /// Tier 2 detail at ~4× the lighting fill cost. Default false = half-res.
         /// </summary>
         public bool LightmapFullResolution { get; set; }
+
+        /// <summary>
+        /// Keep the OS cursor visible while the simulation plays. Default true:
+        /// play forwards absolute mouse position without pointer lock. Projects
+        /// that need captured mouse look (FPS-style aiming) author false so the
+        /// editor viewport locks the cursor during play as before.
+        /// </summary>
+        public bool ShowCursorInPlay { get; set; } = true;
     }
 
     public sealed class EditorPreferencesDto

@@ -1,0 +1,208 @@
+﻿{
+  // BakeKit recipe â€” Survival Phase 3 asset migration (plan 34 Â§3.4, Â§6 Phase 3).
+  // Extends the Phase 2 scale-out set (recipes/survival.json) with everything the
+  // migration atlas needs:
+  //   * monster billboards for the units sheet (CaveCrawler/DeepStalker had no
+  //     model in the Phase 2 set â€” KayKit Skeletons stand-ins with real clips),
+  //   * building/workstation props (Wall/Workbench/Furnace/Campfire/Torch),
+  //   * pitch-90 square terrain tiles (Survival terrain draws as a flat square
+  //     16-unit grid, so floors bake straight top-down) incl. TEXTURED dungeon
+  //     glTF floor tiles via the TileBake `model`+`cellSize` path,
+  //   * construction/destroyed state stand-ins (dungeon wall_scaffold / rubble).
+  // Camera/look overrides identical to the Phase 2 Survival set (pitch 60 top-down
+  // units, warm light, softer outline); floors override pitch per-tile to 90.
+  "packsRoot": "D:\\Temp\\opencode\\plan34-packs",
+  "outputDir": "D:\\Temp\\opencode\\plan34-packs\\baked\\survival-migration",
+  "previewPath": "D:\\Temp\\opencode\\plan34-prototypes\\survival\\bake-preview-migration.png",
+
+  "pitchDegrees": 60,
+  "cameraYawDegrees": 0,
+  "supersample": 2,
+
+  "lightViewSpace": [-0.45, 0.62, 0.40],
+  "ambient": 0.66,
+  "diffuse": 0.50,
+  "lightColorR": 1.0,
+  "lightColorG": 0.95,
+  "lightColorB": 0.86,
+  "shadowAlpha": 0.25,
+  "shadowMaxDistance": 0.9,
+
+  "posterizeLevels": 6,
+  "paletteColors": 48,
+  "outlineColor": "#2b2430",
+  "outlineWidth": 1,
+
+  "units": [
+    // player + raid roster (same five as the Phase 2 proof set)
+    {
+      "name": "survivor",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_Tools.glb", "attackClip": "Chopping",
+      "attackTimes": [0.4, 0.7, 1.1],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "hunter",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatRanged.glb", "attackClip": "Ranged_Bow_Release",
+      "attackTimes": [0.25, 0.6, 1.0],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "scavenger",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_2H_Attack_Chop",
+      "attackTimes": [0.4, 1.0, 1.5],
+      "bodyHeight": 1.85,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/axe_2handed.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "skeleton_raider",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Chop",
+      "attackTimes": [0.3, 0.7, 1.0],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    // NEW: monster billboards for the CaveCrawler / DeepStalker / alt cells
+    {
+      "name": "cave_crawler",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Chop",
+      "attackTimes": [0.3, 0.7, 1.0],
+      "bodyHeight": 1.5,
+      "weapons": [
+        { "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "deep_stalker",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatRanged.glb", "attackClip": "Ranged_Magic_Shoot",
+      "attackTimes": [0.25, 0.6, 1.0],
+      "bodyHeight": 1.85,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/wand.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "crawler_alt",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Rogue.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Slice_Diagonal",
+      "attackTimes": [0.2, 0.55, 0.85],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf", "slotNode": "handslot.r" }
+      ]
+    }
+  ],
+
+  "props": [
+    // resource nodes (nodes sheet)
+    { "name": "tree_oak", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Tree_2_A_Color1.gltf", "scale": 0.7 },
+    { "name": "tree_pine", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Tree_1_A_Color1.gltf", "scale": 0.55 },
+    { "name": "tree_bare", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Tree_Bare_1_A_Color1.gltf", "scale": 0.7 },
+    { "name": "rock_large", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Rock_2_A_Color1.gltf" },
+    { "name": "bush_a", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Bush_1_A_Color1.gltf", "shadowAlpha": 0 },
+    { "name": "bush_b", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Bush_2_A_Color1.gltf", "shadowAlpha": 0 },
+    { "name": "bush_c", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Bush_4_A_Color1.gltf", "shadowAlpha": 0 },
+    { "name": "fiber_grass", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Grass_1_C_Color1.gltf", "scale": 1.4, "shadowAlpha": 0 },
+    { "name": "rock_a", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Rock_1_A_Color1.gltf", "shadowAlpha": 0 },
+    { "name": "rock_b", "model": "extracted/forest/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf/Rock_3_A_Color1.gltf", "shadowAlpha": 0 },
+    { "name": "ore_copper", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Copper_Nuggets.gltf", "shadowAlpha": 0 },
+    { "name": "ore_iron", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Iron_Nugget_Large.gltf", "shadowAlpha": 0 },
+    { "name": "ore_stone", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Stone_Chunks_Large.gltf", "shadowAlpha": 0 },
+    // camp / buildings (buildings sheet)
+    { "name": "camp_firelight", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/torch_lit.gltf" },
+    { "name": "bld_torch", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/torch.gltf" },
+    { "name": "bld_wall", "model": "extracted/medieval-builder/Models/objects/gltf/wall_straight.gltf.glb", "scale": 0.55 },
+    { "name": "bld_workbench", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/table_small.gltf" },
+    { "name": "bld_furnace_a", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/barrel_large_decorated.gltf" },
+    { "name": "bld_furnace_b", "model": "extracted/medieval-builder/Models/objects/gltf/mine.gltf.glb", "scale": 0.6 },
+    { "name": "bld_furnace_c", "model": "extracted/medieval-builder/Models/objects/gltf/well.gltf.glb", "scale": 0.6 },
+    // construction / destroyed state stand-ins (recorded gap: no damaged variants)
+    { "name": "state_scaffold", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_scaffold.gltf" },
+    { "name": "state_rubble", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/rubble_large.gltf" },
+    // hand items (recorded gap: no tool item models â€” kept for the item-icon lane)
+    { "name": "tool_axe", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/axe_1handed.gltf" },
+    { "name": "tool_dagger", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf" }
+  ],
+
+  // Terrain: square 32px cells. Floors bake straight top-down (pitch 90, yaw 0)
+  // so they tile seamlessly in the Survival square grid; walls keep the 60Â°
+  // recipe pitch so the face reads inside the cell. The dungeon floor models are
+  // TEXTURED glTF (they exercise the TileBake model path that the Phase 2
+  // README recorded as a gap).
+  "tiles": [
+    { "name": "t_grass", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_grass_detail", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_detail.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_grass_path", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_roadA.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_grass_pathB", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_roadB.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_sand", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_sand.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_sand_detail", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_sand_detail.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_stone", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_stone_detail", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock_detail.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_water", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_water_detail", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water_detail.obj", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    // textured dungeon floors (cave + brick floors + wooden planks)
+    { "name": "t_cave_floor_a", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_small_A.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_floor_b", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_small_B.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_floor_c", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_small_C.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_floor_rocky", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_large_rocky.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_floor_large", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_large.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_floor_weeds", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_small_weeds.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_tile_small", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_small.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_tile", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_large.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_tile_rocks", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_large_rocks.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_cave_tile_broken", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_small_broken_A.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_planks", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_wood_small.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    { "name": "t_planks_dark", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_wood_small_dark.gltf", "pitchDegrees": 90, "cellSize": 32, "scaleY": 0.01 },
+    // walls (face-on slabs at recipe pitch 60)
+    { "name": "t_cave_wall", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_cracked.gltf", "scale": 0.55 },
+    { "name": "t_cave_wall_plain", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall.gltf", "scale": 0.55 },
+    { "name": "t_wall_stone", "model": "extracted/medieval-builder/Models/objects/gltf/wall_straight.gltf.glb", "scale": 0.55 },
+    { "name": "t_state_scaffold", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_scaffold.gltf", "scale": 0.55 },
+    { "name": "t_state_rubble", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/rubble_large.gltf", "scale": 0.55 }
+  ],
+
+  "portraits": [
+    { "name": "survivor", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.55, "headCenterBelowTop": 0.55 },
+    { "name": "hunter", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "scavenger", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.58, "headCenterBelowTop": 0.60 },
+    { "name": "skeleton_raider", "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "cave_crawler", "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "deep_stalker", "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 }
+  ]
+}

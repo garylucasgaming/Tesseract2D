@@ -23,43 +23,60 @@ public class OrderProcessor : ScriptComponent
     public int LastMoveUsedFlowField { get; private set; }
 
     private float _orderSfxTimer;
+    private DateTime _restartArmedAt = DateTime.MinValue;
+    private const double RestartConfirmSeconds = 5;
 
     public override void Start()
     {
         if (!IsActive) IsActive = true;
-        RtsRuntime.EnsureScene(gameObject?.ContextScene);
+        RtsRuntime.Ensure(gameObject?.ContextScene);
     }
 
     public override void Update()
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true) return;
-        RtsRuntime.EnsureScene(scene);
+        var runtime = RtsRuntime.Ensure(scene);
+        if (runtime == null) return;
+
+        // Professional shell (plan doc 35 §8): while the pause overlay owns
+        // gameplay no order/command input is processed at all.
+        if (RtsRuntimeUtil.IsPaused(scene)) return;
 
         if (_orderSfxTimer > 0f) _orderSfxTimer -= FrameDt;
 
-        if (RtsRuntime.Phase != RtsPhase.Playing)
+        if (runtime.Phase != RtsPhase.Playing)
         {
+            // Restart on the end screens requires explicit confirmation
+            // (plan doc 35 §8.5): the first press only arms it.
             if (Input.WasPressed("Restart"))
             {
-                RtsRuntimeUtil.ShowMessage(scene, "Restarting skirmish...", 1f);
-                scene.RequestSceneChange(RestartSceneName);
+                var now = DateTime.UtcNow;
+                if ((now - _restartArmedAt).TotalSeconds > RestartConfirmSeconds)
+                {
+                    _restartArmedAt = now;
+                    RtsRuntimeUtil.ShowMessage(scene, "Press Restart again to confirm the restart", 3f);
+                }
+                else
+                {
+                    scene.RequestSceneChange(RestartSceneName);
+                }
             }
             return;
         }
 
         if (Input.WasPressed("ToggleFlow"))
         {
-            RtsRuntime.ToggleFlowFields();
-            LastOrder = RtsRuntime.UseFlowFields ? "ToggleFlow:Flow" : "ToggleFlow:AStar";
+            runtime.ToggleFlowFields();
+            LastOrder = runtime.UseFlowFields ? "ToggleFlow:Flow" : "ToggleFlow:AStar";
             OrdersIssued++;
             RtsRuntimeUtil.PlaySfx(scene, "SfxSelect");
         }
 
         if (Input.WasPressed("ToggleDebug"))
         {
-            RtsRuntime.ToggleDebugOverlay();
-            LastOrder = RtsRuntime.ShowDebugOverlay ? "ToggleDebug:On" : "ToggleDebug:Off";
+            runtime.ToggleDebugOverlay();
+            LastOrder = runtime.ShowDebugOverlay ? "ToggleDebug:On" : "ToggleDebug:Off";
             OrdersIssued++;
             RtsRuntimeUtil.PlaySfx(scene, "SfxSelect");
         }
@@ -84,7 +101,7 @@ public class OrderProcessor : ScriptComponent
                 CommandTrainArcher();
         }
 
-        if (RtsRuntimeUtil.RightPressedEdge())
+        if (RtsRuntimeUtil.CommandPressedEdge())
         {
             var input = Input.Current;
             if (input != null)
@@ -103,9 +120,9 @@ public class OrderProcessor : ScriptComponent
         }
     }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
-    private SelectionManager? Selection(GameScene scene) => RtsRuntimeUtil.FindComponent<SelectionManager>(scene) ?? SelectionManager.Active;
+    private SelectionManager? Selection(GameScene scene) => RtsRuntimeUtil.FindComponent<SelectionManager>(scene);
 
     private bool SelectionHasWorker(GameScene scene)
     {
@@ -342,7 +359,7 @@ public class OrderProcessor : ScriptComponent
 
         // Single-unit moves always use Tier 1/2 A*; multi-unit moves use the
         // F1-selected tier (shared flow field by default, per-unit A* when off).
-        var useFlow = units.Count > 1 && RtsRuntime.UseFlowFields;
+        var useFlow = units.Count > 1 && RtsRuntime.Ensure(scene)!.UseFlowFields;
         if (useFlow)
         {
             // One shared field: every follower samples the same gradient, and

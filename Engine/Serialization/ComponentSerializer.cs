@@ -318,6 +318,24 @@ namespace Engine.Core.Serialization
                 return exportedSlots;
             }
 
+            // Targeted: ParticleEmitterComponent burst schedule — flat dict
+            // per burst (the generic list path drops custom struct items,
+            // same reason as ShaderParameterValue above).
+            if(value is List<ParticleBurst> particleBursts)
+            {
+                var exportedBursts = new List<object>();
+                foreach(var burst in particleBursts)
+                {
+                    exportedBursts.Add(new Dictionary<string, object>
+                    {
+                        { "Time", burst.Time },
+                        { "Count", burst.Count }
+                    });
+                }
+
+                return exportedBursts;
+            }
+
             // Lists & Arrays of References or Values
             if(value is IList list)
             {
@@ -448,6 +466,14 @@ namespace Engine.Core.Serialization
             if(memberType == typeof(List<AudioEffectSlot>))
             {
                 value = ParseAudioEffectSlotList(raw);
+                return true;
+            }
+
+            // Targeted: ParticleEmitterComponent burst schedule (dictionary
+            // form per burst — mirrors the export branch above).
+            if(memberType == typeof(List<ParticleBurst>))
+            {
+                value = ParseParticleBurstList(raw);
                 return true;
             }
 
@@ -624,6 +650,35 @@ namespace Engine.Core.Serialization
 
                 slot.Normalize();
                 result.Add(slot);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Imports the ParticleEmitterComponent burst schedule from the flat
+        /// {Time, Count} dict form the export branch produces. Entries that
+        /// are not dicts are skipped; Count clamps at zero.
+        /// </summary>
+        private static List<ParticleBurst> ParseParticleBurstList(object raw)
+        {
+            var result = new List<ParticleBurst>();
+
+            if(raw is not IList list)
+                return result;
+
+            foreach(var item in list)
+            {
+                if(item is not IDictionary entry)
+                    continue;
+
+                var burst = new ParticleBurst
+                {
+                    Time = entry.Contains("Time") ? ToSingle(entry["Time"]) : 0f,
+                    Count = entry.Contains("Count") ? Math.Max(0, Convert.ToInt32(entry["Count"])) : 0
+                };
+
+                result.Add(burst);
             }
 
             return result;

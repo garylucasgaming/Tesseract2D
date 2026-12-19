@@ -1,0 +1,37 @@
+{
+  // BakeKit recipe — RTS minimap-representative top-down building silhouettes
+  // (plan 34 §3.6). Second pass over the RTS buildings with a straight-down
+  // orthographic camera (pitch 90, yaw 0, no shadow). Sprites are trimmed to
+  // content; migration lanes should downscale to the minimap cell size.
+  "packsRoot": "D:\\Temp\\opencode\\plan34-packs",
+  "outputDir": "D:\\Temp\\opencode\\plan34-packs\\baked\\rts-minimap",
+  "previewPath": "D:\\Temp\\opencode\\plan34-prototypes\\renderpipeline\\bake-preview-rts-minimap.png",
+
+  "pitchDegrees": 90,
+  "cameraYawDegrees": 0,
+  "supersample": 2,
+  "shadowAlpha": 0.0,
+  "posterizeLevels": 6,
+  "paletteColors": 24,
+  "outlineColor": "#241d2b",
+  "outlineWidth": 1,
+
+  "units": [],
+  "portraits": [],
+  "tiles": [],
+  "props": [
+    { "name": "mm_commandcenter", "model": "extracted/medieval-builder/Models/objects/gltf/castle.gltf.glb", "scale": 0.5 },
+    { "name": "mm_camp", "model": "extracted/medieval-builder/Models/objects/gltf/house.gltf.glb" },
+    { "name": "mm_barracks", "model": "extracted/medieval-builder/Models/objects/gltf/barracks.gltf.glb" },
+    { "name": "mm_archeryrange", "model": "extracted/medieval-builder/Models/objects/gltf/archeryrange.gltf.glb" },
+    { "name": "mm_watchtower", "model": "extracted/medieval-builder/Models/objects/gltf/watchtower.gltf.glb" },
+    { "name": "mm_mine", "model": "extracted/medieval-builder/Models/objects/gltf/mine.gltf.glb" },
+    { "name": "mm_lumbermill", "model": "extracted/medieval-builder/Models/objects/gltf/lumbermill.gltf.glb" },
+    { "name": "mm_market", "model": "extracted/medieval-builder/Models/objects/gltf/market.gltf.glb" },
+    { "name": "mm_farm", "model": "extracted/medieval-builder/Models/objects/gltf/farm_plot.gltf.glb" },
+    { "name": "mm_well", "model": "extracted/medieval-builder/Models/objects/gltf/well.gltf.glb" },
+    { "name": "mm_wall_straight", "model": "extracted/medieval-builder/Models/objects/gltf/wall_straight.gltf.glb" },
+    { "name": "mm_wall_gate", "model": "extracted/medieval-builder/Models/objects/gltf/wall_gate_closed.gltf.glb" },
+    { "name": "mm_crystal", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Gold_Nugget_Large.gltf", "hueShiftDegrees": 150 }
+  ]
+}

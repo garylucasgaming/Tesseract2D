@@ -60,7 +60,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxHit
@@ -101,7 +101,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxSpell
@@ -142,7 +142,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxPickup
@@ -183,7 +183,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: SfxQuest
@@ -224,7 +224,7 @@ Entities:
       MaxDistance: 1000
       RolloffExponent: 1
       DopplerLevel: 0
-      Bus: Master
+      Bus: SFX
       EffectSlots: []
 - Version: 1
   Name: HUDCanvas
@@ -385,6 +385,11 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
     PanelComponent:
       ChildElements: []
       Sprite:
@@ -459,6 +464,11 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
     PanelComponent:
       ChildElements: []
       Sprite:
@@ -533,6 +543,11 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
     PanelComponent:
       ChildElements: []
       Sprite:
@@ -607,6 +622,11 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
     PanelComponent:
       ChildElements: []
       Sprite:
@@ -670,9 +690,9 @@ Entities:
       Text: "HP: 100/100"
       TextSize: 76
       TextColor:
-        X: 1.0
-        Y: 0.45
-        Z: 0.45
+        X: 1
+        Y: 0.62
+        Z: 0.52
       FontAssetPath: Kenney Mini
       IsActive: true
       isHovered: false
@@ -731,9 +751,9 @@ Entities:
       Text: "MP: 50/50"
       TextSize: 76
       TextColor:
-        X: 0.45
-        Y: 0.85
-        Z: 1.0
+        X: 0.55
+        Y: 0.9
+        Z: 1
       FontAssetPath: Kenney Mini
       IsActive: true
       isHovered: false
@@ -1391,6 +1411,11 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
     PanelComponent:
       ChildElements: []
       Sprite:
@@ -1428,7 +1453,7 @@ Entities:
   Components:
     TransformComponent:
       Origin: TopLeft
-      X: 150
+      X: 240
       Y: 414
       XOffset: 150
       YOffset: 414
@@ -1454,9 +1479,9 @@ Entities:
       Text: ""
       TextSize: 80
       TextColor:
-        X: 1.0
-        Y: 0.92
-        Z: 0.45
+        X: 1
+        Y: 1
+        Z: 1
       FontAssetPath: Kenney Mini
       IsActive: true
       isHovered: false
@@ -1489,7 +1514,7 @@ Entities:
   Components:
     TransformComponent:
       Origin: TopLeft
-      X: 150
+      X: 240
       Y: 460
       XOffset: 150
       YOffset: 460
@@ -1550,7 +1575,7 @@ Entities:
   Components:
     TransformComponent:
       Origin: TopLeft
-      X: 150
+      X: 240
       Y: 548
       XOffset: 150
       YOffset: 548
@@ -1711,6 +1736,11 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
+      NineSliceEnabled: true
+      NineSliceLeft: 5
+      NineSliceTop: 5
+      NineSliceRight: 5
+      NineSliceBottom: 5
     PanelComponent:
       ChildElements: []
       Sprite:
@@ -1774,9 +1804,9 @@ Entities:
       Text: ""
       TextSize: 36
       TextColor:
-        X: 1.0
-        Y: 0.97
-        Z: 0.62
+        X: 1
+        Y: 0.98
+        Z: 0.92
       FontAssetPath: Kenney Mini
       IsActive: true
       isHovered: false
@@ -1954,15 +1984,15 @@ Entities:
     SwordSlotComponent:
       DatabaseName: Swords
       RowName: TravelersShortSword
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     ArmorSlotComponent:
       DatabaseName: Armor
       RowName: TravelerTunic
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     SpellSlotComponent:
       DatabaseName: Spells
       RowName: FireBolt
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PointLight2D:
       Color:
         X: 1
@@ -2078,10 +2108,10 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Enemies
       RowName: GreenSlime
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PathfinderComponent:
       MoveSpeed: 55
       MovementMode: Kinematic
@@ -2136,10 +2166,10 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Enemies
       RowName: BlueSlime
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PathfinderComponent:
       MoveSpeed: 55
       MovementMode: Kinematic
@@ -2194,10 +2224,10 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Enemies
       RowName: BoneGuard
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PathfinderComponent:
       MoveSpeed: 55
       MovementMode: Kinematic
@@ -2252,10 +2282,10 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Swords
       RowName: Frostbrand
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PickupActor:
       IsActive: true
     InteractionComponent:
@@ -2313,10 +2343,10 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Spells
       RowName: Spark
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PickupActor:
       IsActive: true
     InteractionComponent:
@@ -2374,10 +2404,10 @@ Entities:
       SprteOrigin:
         X: 0
         Y: 0
-    DataRowSlotComponent:
+    DataLinkComponent:
       DatabaseName: Relics
       RowName: SunSigil
-      RowId: 00000000-0000-0000-0000-000000000000
+      AssetID: 00000000-0000-0000-0000-000000000000
     PickupActor:
       IsActive: true
     InteractionComponent:
@@ -2526,6 +2556,9 @@ Entities:
       ChoicesLabel:
         $ref: Engine.Core.ECS.GameObject
         Id: 6f687651-bacb-4229-bc24-bbc6899137f6
+      PortraitSprite:
+        $ref: Engine.Core.ECS.GameObject
+        Id: f1000000-0000-4000-8000-000000000062
       IsActive: true
 - Version: 1
   Name: Hud
@@ -3281,6 +3314,82 @@ Entities:
         Z: 255
       SortingLayer: Default
       LayerDepth: 0.35
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: Shell
+  Id: 7a11e000-0000-4000-8000-000000000002
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    RpgShellMenu:
+      IsActive: true
+- Version: 1
+  Name: DialoguePortrait
+  Id: f1000000-0000-4000-8000-000000000062
+  ParentId: ea27e099-e4e8-4ea9-a98d-34ee66d0ef9a
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 140
+      Y: 430
+      XOffset: 140
+      YOffset: 430
+      SizeX: 38
+      SizeY: 38
+      ScaleX: 2
+      ScaleY: 2
+      Rotation: 0
+      WorldPosition:
+        X: 140
+        Y: 430
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 38
+        Y: 38
+      Scale:
+        X: 2
+        Y: 2
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ''
+      SliceIndex: -1
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: UI
+      LayerDepth: 0
       Effects: None
       UseSpriteOrigin: false
       SprteOrigin:

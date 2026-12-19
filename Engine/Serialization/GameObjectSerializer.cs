@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Engine.Core.ECS;
 using Engine.Core.Serialization;
 
@@ -25,7 +26,14 @@ public static class GameObjectSerializer
 
     public static GameObject ImportGameObject(EntityDataDto dto) => ImportGameObject(dto, strict: false);
 
-    public static GameObject ImportGameObject(EntityDataDto dto, bool strict)
+    /// <summary>
+    /// <paramref name="contextAssembly"/> is the gameplay assembly of the
+    /// project the scene file belongs to (see
+    /// <see cref="TypeResolver.FindContextAssemblyForPath"/>). It
+    /// disambiguates same-named component types when several projects'
+    /// assemblies are loaded in one process.
+    /// </summary>
+    public static GameObject ImportGameObject(EntityDataDto dto, bool strict, Assembly? contextAssembly = null)
     {
         SerializationVersion.Validate(dto.Version, "Scene entity", dto.Name);
 
@@ -66,7 +74,7 @@ public static class GameObjectSerializer
             string typeName = compKvp.Key;
 
             // Replaces the multi-assembly loop with the centralized TypeResolver
-            Type? compType = Engine.Core.Utilities.TypeResolver.FindType(typeName, typeof(GameComponent));
+            Type? compType = Engine.Core.Utilities.TypeResolver.FindType(typeName, typeof(GameComponent), contextAssembly);
 
             // Process and instantiate if a matching runtime target is recovered
             if(compType != null)

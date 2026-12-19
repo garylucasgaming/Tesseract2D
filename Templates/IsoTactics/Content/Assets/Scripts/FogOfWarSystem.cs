@@ -17,7 +17,7 @@ using Microsoft.Xna.Framework.Graphics;
 /// static Texture asset parameter (ShaderParameterBinder leaves uniforms it
 /// has no stored value for untouched).
 /// </summary>
-public class FogOfWarSystem : GameSystem
+public class FogOfWarSystem : GameSystem, IDisposable
 {
     public int MaskResolution = 160;
 
@@ -36,6 +36,28 @@ public class FogOfWarSystem : GameSystem
     private int _generation = -1;
     private Color[] _pixels = Array.Empty<Color>();
     private Texture2D? _maskTexture;
+
+    // Doc 35 §6.7: the CPU mask is recomputed every frame (cheap), but the
+    // texture upload only happens when the mask contents actually changed.
+    // A rolling FNV-1a checksum over the pixel buffer detects that cheaply
+    // and deterministically.
+    private uint _lastMaskChecksum;
+    private bool _hasLastMaskChecksum;
+    private uint _computedMaskChecksum;
+    private bool _maskChecksumValid;
+    private uint _uploadedChecksum;
+    private bool _hasUploadedChecksum;
+
+    /// <summary>How many times the mask contents actually changed since
+    /// startup (rolling FNV-1a checksum over the recomputed pixel buffer).
+    /// Stays flat while nothing moves; grows when units move or new ground is
+    /// explored. Tests assert the flat/increase behaviour without needing a
+    /// live GPU effect.</summary>
+    public int MaskChangeCount { get; private set; }
+
+    /// <summary>How many times the mask texture has been (re)uploaded to the
+    /// GPU. Only meaningful when an effect is bound (real hosts).</summary>
+    public int MaskPushCount { get; private set; }
 
     public FogOfWarSystem()
     {
@@ -57,7 +79,7 @@ public class FogOfWarSystem : GameSystem
         if (_shader == null || _overlayTransform == null || _map == null)
             return;
 
-        var turn = IsoTacticsRuntime.Active;
+        var turn = ContextScene?.Systems.GetSystem<TurnSystem>();
         if (turn == null || !turn.IsInitialized)
             return;
 
@@ -70,9 +92,7 @@ public class FogOfWarSystem : GameSystem
 
         ComputeMask(turn);
         PushMaskToShader();
-    }
-
-    private void ResolveOverlay()
+    }    private void ResolveOverlay()
     {
         _map = TurnSystem.GetActiveMap(ContextScene);
         if (_map == null || ContextScene == null)
@@ -118,9 +138,18 @@ public class FogOfWarSystem : GameSystem
     {
         var resolution = Math.Clamp(MaskResolution, 8, 256);
         if (_pixels.Length != resolution * resolution)
+        {
             _pixels = new Color[resolution * resolution];
+            _maskChecksumValid = false;
+            _hasLastMaskChecksum = false;
+        }
         if (_map == null || _explored == null || _overlayTransform == null)
+        {
+            _maskChecksumValid = false;
             return;
+        }
+        _maskChecksumValid = true;
+        var checksum = 2166136261u;
 
         var sizeX = Math.Max(1f, _overlayTransform.SizeX * Math.Abs(_overlayTransform.ScaleX));
         var sizeY = Math.Max(1f, _overlayTransform.SizeY * Math.Abs(_overlayTransform.ScaleY));
@@ -197,14 +226,28 @@ public class FogOfWarSystem : GameSystem
                     g = 0;
                 }
                 _pixels[idx] = new Color(r, g, (byte)0, (byte)255);
+                checksum = (checksum ^ ((uint)(r | (g << 8)) | (uint)(idx << 16))) * 16777619u;
             }
         }
+
+        _computedMaskChecksum = checksum;
     }
 
     private void PushMaskToShader()
     {
         var effect = _shader?.Effect;
         var device = effect?.GraphicsDevice;
+
+        if (_maskChecksumValid)
+        {
+            // Doc 35 §6.7: change detection is independent of the GPU path so
+            // tests and headless frames observe the same rebuild behaviour.
+            if (!_hasLastMaskChecksum || _computedMaskChecksum != _lastMaskChecksum)
+                MaskChangeCount++;
+            _lastMaskChecksum = _computedMaskChecksum;
+            _hasLastMaskChecksum = true;
+        }
+
         if (effect == null || device == null)
             return;
 
@@ -212,19 +255,41 @@ public class FogOfWarSystem : GameSystem
         if (resolution <= 0)
             return;
 
-        if (_maskTexture == null || _maskTexture.GraphicsDevice != device ||
-            _maskTexture.Width != resolution || _maskTexture.Height != resolution)
+        // Only re-upload when the recomputed mask is not byte-identical to
+        // the last uploaded one. The shader parameter is still assigned every
+        // frame so a recreated effect always binds the current texture.
+        var needsUpload = !_hasUploadedChecksum || _uploadedChecksum != _computedMaskChecksum ||
+                          _maskTexture == null || _maskTexture.GraphicsDevice != device ||
+                          _maskTexture.Width != resolution || _maskTexture.Height != resolution;
+        if (needsUpload)
         {
-            _maskTexture?.Dispose();
-            _maskTexture = new Texture2D(device, resolution, resolution, false, SurfaceFormat.Color);
+            if (_maskTexture == null || _maskTexture.GraphicsDevice != device ||
+                _maskTexture.Width != resolution || _maskTexture.Height != resolution)
+            {
+                _maskTexture?.Dispose();
+                _maskTexture = new Texture2D(device, resolution, resolution, false, SurfaceFormat.Color);
+            }
             _maskTexture.SetData(_pixels);
-        }
-        else
-        {
-            _maskTexture.SetData(_pixels);
+            _uploadedChecksum = _computedMaskChecksum;
+            _hasUploadedChecksum = true;
+            MaskPushCount++;
         }
 
         var parameter = effect.Parameters["FogMask"];
         parameter?.SetValue(_maskTexture);
+    }
+
+    /// <summary>
+    /// Deterministic disposal: <c>SystemsManager.ShutdownAll</c> calls this on
+    /// scene deactivate/unload and host shutdown, releasing the GPU mask
+    /// texture without waiting for a finalizer. Idempotent.
+    /// </summary>
+    public void Dispose()
+    {
+        _maskTexture?.Dispose();
+        _maskTexture = null;
+        _hasUploadedChecksum = false;
+        _hasLastMaskChecksum = false;
+        _maskChecksumValid = false;
     }
 }

@@ -224,6 +224,12 @@ public class BuildPlacer : ScriptComponent
         var footprint = GetFootprintCells(row, cell.X, cell.Y);
         var wallRow = SurvivalRuntimeUtil.FindRow<TileDataComponent>(scene, "TerrainTiles", "Wall");
 
+        // Record the original terrain rows before painting so the building
+        // can be torn down (raider destruction) without losing the ground.
+        var originalTiles = new List<string>(footprint.Count);
+        foreach(var point in footprint)
+            originalTiles.Add(source.GetTile(point.X, point.Y, z)?.DisplayName ?? string.Empty);
+
         foreach(var point in footprint)
         {
             if(wallRow != null)
@@ -258,6 +264,7 @@ public class BuildPlacer : ScriptComponent
         instance.MaxHp = Math.Max(1, row.MaxHp);
         instance.CurrentHp = instance.MaxHp;
         instance.Station = row.Station;
+        instance.OriginalTileRows = originalTiles;
 
         if(row.ProvidesLight)
         {

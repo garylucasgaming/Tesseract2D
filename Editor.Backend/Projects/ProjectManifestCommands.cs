@@ -138,6 +138,9 @@ public static class ProjectManifestCommands
                 ValidateTargetDimension(targetHeight, nameof(rendering.TargetHeight));
                 manifest.Rendering.TargetHeight = targetHeight;
             }
+
+            if (rendering.ShowCursorInPlay is { } showCursorInPlay)
+                manifest.Rendering.ShowCursorInPlay = showCursorInPlay;
         }
 
         if (draft.Editor is { } editor)
@@ -277,14 +280,15 @@ public sealed record ProjectManifestDto(
             ProjectManifestPhysicsDto.From(manifest.Physics));
 }
 
-/// <summary>Manifest rendering block the tool exposes (backend, target resolution).</summary>
+/// <summary>Manifest rendering block the tool exposes (backend, target resolution, play cursor).</summary>
 public sealed record ProjectManifestRenderingDto(
     string? GraphicsBackend,
     int? TargetWidth,
-    int? TargetHeight)
+    int? TargetHeight,
+    bool? ShowCursorInPlay)
 {
     public static ProjectManifestRenderingDto From(RenderingSettingsDto rendering)
-        => new(rendering.GraphicsBackend, rendering.TargetWidth, rendering.TargetHeight);
+        => new(rendering.GraphicsBackend, rendering.TargetWidth, rendering.TargetHeight, rendering.ShowCursorInPlay);
 }
 
 /// <summary>Simple scalar editor preferences from the manifest (no PanelState).</summary>

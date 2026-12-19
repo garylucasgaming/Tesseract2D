@@ -27,6 +27,69 @@ export function beginWindowDrag(event) {
   sendWindowControl('drag');
 }
 
+/**
+ * Tool-window header drag driven by pointer capture instead of the OS move
+ * loop. The page keeps receiving pointer events across native windows, so
+ * releasing over the editor shell can report the drop point back to the host
+ * (window-drag-end) and switch the tool into its docked DOM host.
+ */
+export function beginToolWindowDrag(event) {
+  if (event.button !== 0) return;
+  if (event.target.closest('button, input, select, textarea, a, [data-window-no-drag]')) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+
+  const surface = event.currentTarget;
+  const pointerId = event.pointerId;
+  const start = screenPoint(event);
+  sendWindowControl('move-drag', { phase: 'start', x: start.x, y: start.y });
+
+  let frame = 0;
+  let latest = start;
+
+  const flush = () => {
+    frame = 0;
+    sendWindowControl('move-drag', { phase: 'move', x: latest.x, y: latest.y });
+  };
+
+  const onMove = (moveEvent) => {
+    latest = screenPoint(moveEvent);
+    if (!frame) frame = requestAnimationFrame(flush);
+  };
+
+  const finish = (upEvent, applyFinal) => {
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+
+    if (applyFinal) {
+      const final = screenPoint(upEvent);
+      sendWindowControl('move-drag', { phase: 'move', x: final.x, y: final.y });
+      sendWindowControl('move-drag', { phase: 'end', x: final.x, y: final.y });
+    } else {
+      sendWindowControl('move-drag', { phase: 'end', x: start.x, y: start.y });
+    }
+
+    surface.removeEventListener('pointermove', onMove);
+    surface.removeEventListener('pointerup', onUp);
+    surface.removeEventListener('pointercancel', onCancel);
+
+    if (surface.hasPointerCapture?.(pointerId)) {
+      surface.releasePointerCapture(pointerId);
+    }
+  };
+
+  const onUp = (upEvent) => finish(upEvent, true);
+  const onCancel = () => finish(event, false);
+
+  surface.setPointerCapture?.(pointerId);
+  surface.addEventListener('pointermove', onMove);
+  surface.addEventListener('pointerup', onUp);
+  surface.addEventListener('pointercancel', onCancel);
+}
+
 export function minimizeWindow() {
   sendWindowControl('minimize');
 }

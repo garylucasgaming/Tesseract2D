@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Engine.Core.Collections;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
@@ -422,5 +423,285 @@ public class RaycastRenderSystemTests
 
         var system = scene.Systems.GetSystem<RaycastRenderSystem>()!;
         Assert.Same(textured, system.ResolveRaycastMap(scene));
+    }
+
+    // ------------------------------------------------------------------
+    // Per-column lighting (doc 30 plan)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void Attenuation_MatchesFalloffCurve()
+    {
+        Assert.Equal(1f, RaycastRenderSystem.Attenuation(0f, 256f, 2f), 4);
+        Assert.Equal(0.5f, RaycastRenderSystem.Attenuation(128f, 256f, 1f), 4);
+        Assert.Equal(0.25f, RaycastRenderSystem.Attenuation(128f, 256f, 2f), 4);
+        Assert.Equal(0f, RaycastRenderSystem.Attenuation(256f, 256f, 2f), 4);
+        Assert.Equal(0f, RaycastRenderSystem.Attenuation(320f, 256f, 1f), 4);
+    }
+
+    [Fact]
+    public void ConeFactor_AxisEdgeAndFullCircle()
+    {
+        // 90° cone (half = 45°) aimed +X from the origin.
+        var lightPos = new Vector2(0f, 0f);
+        var axis = new Vector2(1f, 0f);
+        float half = MathF.PI / 4f;
+
+        Assert.Equal(1f, RaycastRenderSystem.ConeFactor(lightPos, axis, half, 1f, new Vector2(100f, 0f)), 4);
+        Assert.Equal(0f, RaycastRenderSystem.ConeFactor(lightPos, axis, half, 1f, new Vector2(0f, 100f)), 4);
+
+        // 45° off-axis (the half-angle edge) with linear falloff → 0;
+        // halfway between axis and edge (22.5°) → 0.5.
+        float diag = 100f * MathF.Sqrt(0.5f);
+        Assert.Equal(0f, RaycastRenderSystem.ConeFactor(lightPos, axis, half, 1f, new Vector2(diag, diag)), 4);
+        float midDir = 100f;
+        var midPoint = new Vector2(midDir * MathF.Cos(MathF.PI / 8f), midDir * MathF.Sin(MathF.PI / 8f));
+        Assert.Equal(0.5f, RaycastRenderSystem.ConeFactor(lightPos, axis, half, 1f, midPoint), 4);
+
+        // A ≥360° cone lights everywhere, including behind the axis.
+        Assert.Equal(1f, RaycastRenderSystem.ConeFactor(lightPos, axis, MathF.PI, 1f, new Vector2(-100f, 0f)), 4);
+    }
+
+    [Fact]
+    public void ShadowBins_WallOccludesBehindAndLitInFront()
+    {
+        // Wall column x=5; light in cell (2,5) with a 512px radius. The bin
+        // pointing +X must stop at the wall (2.5 cells); a point in front of
+        // the wall stays lit and a point behind it is occluded.
+        var map = MakeMazeMap(10, 10, (5, 5), (5, 4), (5, 6));
+        var system = new RaycastRenderSystem();
+        var lightPos = new Vector2(2.5f * 32f, 5.5f * 32f);
+
+        var bins = system.AcquireShadowBins(new PointLight2D(), map, lightPos, 512f, 32);
+
+        // Bin 0 covers angle ≈ 0 (+X): first solid cell at x=5 → 2.5 cells.
+        Assert.Equal(2.5f, bins[0], 2);
+        // Bin pointing −X (angle π → bin index 64): exits the 10-wide grid
+        // (2.5 cells to x=0) without hitting anything → capped at the radius.
+        Assert.Equal(16f, bins[64], 3);
+
+        Assert.True(RaycastRenderSystem.IsPointLit(bins, MathF.PI * 2f / RaycastRenderSystem.ShadowBinCount, lightPos, new Vector2(3.5f * 32f, 5.5f * 32f), 32));
+        Assert.False(RaycastRenderSystem.IsPointLit(bins, MathF.PI * 2f / RaycastRenderSystem.ShadowBinCount, lightPos, new Vector2(6.5f * 32f, 5.5f * 32f), 32));
+    }
+
+    [Fact]
+    public void RaycastLighting_Sample_BlendsAmbientAdditiveAndMultiplicative()
+    {
+        var lighting = new RaycastRenderSystem.RaycastLighting { TileSize = 32 };
+        lighting.AmbientFloor = new Vector3(0.1f, 0.1f, 0.1f);
+
+        var torch = new RaycastRenderSystem.LightSource
+        {
+            Position = new Vector2(0f, 0f),
+            Color = Vector3.One,
+            Intensity = 1f,
+            Radius = 100f,
+            FalloffPower = 1f,
+            BlendMode = LightBlendMode.Additive,
+        };
+        lighting.Lights.Add(torch);
+
+        var filter = new RaycastRenderSystem.LightSource
+        {
+            Position = new Vector2(0f, 0f),
+            Color = new Vector3(1f, 0.5f, 0.5f),
+            Intensity = 1f,
+            Radius = 1000f,
+            FalloffPower = 1f,
+            BlendMode = LightBlendMode.Multiplicative,
+        };
+        lighting.Lights.Add(filter);
+
+        // Point at 50px from both: torch atten = 0.5, filter atten = 0.95.
+        // result = clamp(0.1 + 0.5) * (0.95, 0.475, 0.475).
+        var sample = lighting.Sample(new Vector2(50f, 0f));
+        Assert.Equal(0.6f * 0.95f, sample.X, 3);
+        Assert.Equal(0.6f * 0.475f, sample.Y, 3);
+
+        // Additive contributions clamp at white before the multiplicative
+        // region tint applies: 0.1 + 2·0.75 = 1.6 → clamped 1, then × (0.975, 0.4875, 0.4875).
+        torch.Intensity = 2f;
+        var hot = lighting.Sample(new Vector2(25f, 0f));
+        Assert.Equal(0.975f, hot.X, 3);
+        Assert.Equal(0.4875f, hot.Y, 3);
+    }
+
+    [Fact]
+    public void RaycastLighting_Sample_NoLightsIsBlack()
+    {
+        // The documented opt-in contract: EnableLighting with no lights in
+        // the scene shades the frame black (add an AmbientLight2D for a floor).
+        var lighting = new RaycastRenderSystem.RaycastLighting { TileSize = 32 };
+        Assert.Equal(Vector3.Zero, lighting.Sample(new Vector2(123f, 456f)));
+    }
+
+    [Fact]
+    public void BillboardShade_NormalizedTint_DoesNotSaturateToWhite()
+    {
+        // SpriteComponent.Colour is the 0–255 byte contract. Shading in byte
+        // space against the float Color ctor (0–1, clamps before ×255)
+        // saturated every billboard to white; the tint must be normalized
+        // before shading.
+        var view = new RaycastViewComponent { DistanceShading = 0f, ViewDistance = 960f };
+
+        var color = RaycastRenderSystem.BillboardShade(
+            view, new Vector3(255f, 118f, 105f), distPx: 0f, lighting: null, worldPos: Vector2.Zero);
+
+        // Mult 1 → byte-identical tint: (255, 118, 105), NOT white.
+        Assert.Equal(255, color.R);
+        Assert.Equal(118, color.G);
+        Assert.Equal(105, color.B);
+    }
+
+    [Fact]
+    public void BillboardShade_DarkLightingSample_DarkensNormalizedTint()
+    {
+        // With lighting enabled and no lights, only the ambient floor
+        // survives: each channel ≈ 0.15 × normalized tint.
+        var view = new RaycastViewComponent { DistanceShading = 0f, ViewDistance = 960f };
+        var lighting = new RaycastRenderSystem.RaycastLighting { TileSize = 32 };
+        lighting.AmbientFloor = new Vector3(0.15f, 0.15f, 0.15f);
+
+        var color = RaycastRenderSystem.BillboardShade(
+            view, new Vector3(255f, 118f, 105f), distPx: 0f, lighting: lighting, worldPos: new Vector2(123f, 456f));
+
+        // Color stores 8-bit channels: byte = floor(channel · 255), so
+        // 0.15·255 = 38.25 → 38, 0.15·118 = 17.7 → 17, 0.15·105 = 15.75 → 15.
+        Assert.Equal(38, color.R);
+        Assert.Equal(17, color.G);
+        Assert.Equal(15, color.B);
+    }
+
+    [Fact]
+    public void BillboardShade_DistanceShading_StillApplies()
+    {
+        // t = 480/960 = 0.5, DistanceShading 0.8 → shade = 1 − 0.8·0.5 = 0.6,
+        // applied to the normalized tint.
+        var view = new RaycastViewComponent { DistanceShading = 0.8f, ViewDistance = 960f };
+
+        var color = RaycastRenderSystem.BillboardShade(
+            view, new Vector3(255f, 118f, 105f), distPx: 480f, lighting: null, worldPos: Vector2.Zero);
+
+        // Byte = floor(channel · 255): 0.6·255 = 153, 0.6·118 = 70.8 → 70,
+        // 0.6·105 = 63.
+        Assert.Equal(153, color.R);
+        Assert.Equal(70, color.G);
+        Assert.Equal(63, color.B);
+    }
+
+    [Fact]
+    public void BuildLighting_GathersAmbientPointAndSpot()
+    {
+        var (scene, _) = SceneWithMap(play: true, activeTileSetPath: "walls");
+        var map = MakeMazeMap(10, 10, (5, 5), (5, 4), (5, 6));
+
+        var torchEntity = scene.Spawn("Torch", 80f, 176f);
+        var torch = torchEntity.AddComponent<PointLight2D>();
+        torch.Radius = 256f;
+        torch.CastShadows = true;
+
+        var spotEntity = scene.Spawn("Spot", 48f, 48f);
+        var spot = spotEntity.AddComponent<SpotLight2D>();
+        spot.ConeAngle = 90f;
+
+        var ambEntity = scene.Spawn("Ambient", 0f, 0f);
+        var ambient = ambEntity.AddComponent<AmbientLight2D>();
+        ambient.Color = new Vector3(0.1f, 0.1f, 0.1f);
+
+        var system = new RaycastRenderSystem();
+        var lighting = system.BuildLighting(scene, map, 32);
+
+        Assert.Equal(2, lighting.Lights.Count);
+        Assert.Equal(new Vector3(0.1f, 0.1f, 0.1f), lighting.AmbientFloor);
+
+        var pointSource = lighting.Lights.Single(l => !l.IsSpot);
+        Assert.Equal(new Vector2(80f, 176f), pointSource.Position);
+        Assert.NotNull(pointSource.Bins); // CastShadows → angular shadow map
+
+        var spotSource = lighting.Lights.Single(l => l.IsSpot);
+        Assert.Equal(MathF.PI / 4f, spotSource.ConeHalfRadians, 4);
+        Assert.Equal(new Vector2(1f, 0f), spotSource.ConeDir); // transform rotation 0 → +X axis
+        Assert.Null(spotSource.Bins); // CastShadows defaults false
+    }
+
+    [Fact]
+    public void RaycastLighting_Sample_ObeysShadowMap()
+    {
+        var map = MakeMazeMap(10, 10, (5, 5), (5, 4), (5, 6));
+        var system = new RaycastRenderSystem();
+        var torchPos = new Vector2(2.5f * 32f, 5.5f * 32f);
+
+        var lighting = new RaycastRenderSystem.RaycastLighting { TileSize = 32 };
+        lighting.Lights.Add(new RaycastRenderSystem.LightSource
+        {
+            Position = torchPos,
+            Color = Vector3.One,
+            Intensity = 1f,
+            Radius = 512f,
+            FalloffPower = 1f,
+            BlendMode = LightBlendMode.Additive,
+            Bins = system.AcquireShadowBins(new PointLight2D(), map, torchPos, 512f, 32),
+            BinStep = MathF.PI * 2f / RaycastRenderSystem.ShadowBinCount,
+        });
+
+        // In front of the wall: lit at the falloff value for 32px/512px.
+        var front = lighting.Sample(new Vector2(3.5f * 32f, 5.5f * 32f));
+        Assert.Equal(0.9375f, front.X, 3);
+
+        // Behind the wall: fully occluded → black.
+        var back = lighting.Sample(new Vector2(6.5f * 32f, 5.5f * 32f));
+        Assert.Equal(Vector3.Zero, back);
+    }
+
+    // ------------------------------------------------------------------
+    // Integrated raycast camera component
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void FindActiveView_PrefersIntegratedCameraComponent()
+    {
+        var (scene, _) = SceneWithMap(play: true, activeTileSetPath: "walls");
+
+        // Both view types present: the integrated camera wins deterministically.
+        var cameraEntity = scene.Spawn("RayCam", 128f, 64f);
+        var camera = cameraEntity.AddComponent<RaycastCameraComponent>();
+        var viewEntity = scene.Spawn("LegacyView", 0f, 0f);
+        viewEntity.AddComponent<RaycastViewComponent>();
+
+        var system = scene.Systems.GetSystem<RaycastRenderSystem>()!;
+        Assert.Same(camera, system.FindActiveView(scene));
+
+        // …and a disabled integrated camera falls back to the legacy view.
+        camera.isEnabled = false;
+        var legacy = viewEntity.GetComponent<RaycastViewComponent>()!;
+        Assert.Same(legacy, system.FindActiveView(scene));
+    }
+
+    [Fact]
+    public void ResolveEye_IntegratedCameraUsesOwnTransformPlusOffset()
+    {
+        var (scene, _) = SceneWithMap(play: true, activeTileSetPath: "walls");
+
+        var cameraEntity = scene.Spawn("RayCam", 128f, 64f);
+        var camera = cameraEntity.AddComponent<RaycastCameraComponent>();
+        camera.Offset = new Vector2(0f, 16f);
+
+        // The subclass IS a GameCameraComponent through the polymorphic
+        // GetComponent path — and the eye resolves from its own entity, with
+        // no CameraSystem-driven ActiveCamera needed.
+        Assert.Same(camera, cameraEntity.GetComponent<GameCameraComponent>());
+        Assert.Equal(new Vector2(128f, 80f), RaycastRenderSystem.ResolveEye(scene, camera));
+    }
+
+    [Fact]
+    public void OverrideActivates_WithIntegratedCameraComponent()
+    {
+        var (scene, _) = SceneWithMap(play: true, activeTileSetPath: "walls");
+
+        var cameraEntity = scene.Spawn("RayCam", 128f, 64f);
+        cameraEntity.AddComponent<RaycastCameraComponent>();
+
+        var system = scene.Systems.GetSystem<RaycastRenderSystem>()!;
+        Assert.True(system.IsFrameOverrideActive);
     }
 }

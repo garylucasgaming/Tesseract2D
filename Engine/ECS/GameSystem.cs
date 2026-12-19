@@ -34,6 +34,15 @@ namespace Engine.Core.ECS
         // Default to null for global systems that don't belong to a specific component
         public abstract IComponentQuery RequiredComponents{ get; set; }
 
+        /// <summary>
+        /// Global/infrastructure systems that iterate scene-level data
+        /// (tilemaps, nav meshes) rather than entity components run with a
+        /// null <see cref="RequiredComponents"/> by design. SystemsManager
+        /// must not warn about those — the warning is reserved for
+        /// mid-authoring user systems that forgot to assign a query.
+        /// </summary>
+        public virtual bool RequiresComponentQuery => true;
+
         public abstract void Update(HashSet<GameObject> gameObjects, float deltaTime);
 
         public virtual void Render(HashSet<GameObject> gameObjects, SpriteBatch spriteBatch, SpriteBatchState? batchState = null)

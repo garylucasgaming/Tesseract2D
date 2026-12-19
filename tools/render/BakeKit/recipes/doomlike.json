@@ -1,0 +1,105 @@
+{
+  // BakeKit recipe — Doomlike bake set (plan 34 §3.3, Phase 2 scale-out).
+  // Overrides vs the shared contract: face-on orthographic camera (pitch 0, yaw 0)
+  // for a readable raycast-FPS billboard/texture look, no ground shadow, heavier
+  // quantization (posterize 5, ≤24 colors).
+  "packsRoot": "D:\\Temp\\opencode\\plan34-packs",
+  "outputDir": "D:\\Temp\\opencode\\plan34-packs\\baked\\doomlike",
+  "previewPath": "D:\\Temp\\opencode\\plan34-prototypes\\renderpipeline\\bake-preview-doomlike.png",
+
+  "pitchDegrees": 0,
+  "cameraYawDegrees": 0,
+  "supersample": 2,
+  "shadowAlpha": 0.0,
+
+  "posterizeLevels": 5,
+  "paletteColors": 24,
+  "outlineColor": "#141019",
+  "outlineWidth": 1,
+
+  "units": [
+    {
+      "name": "skeleton_chaser",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Chop",
+      "attackTimes": [0.3, 0.7, 1.0],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "skeleton_swarm",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_Unarmed_Attack_Punch_A",
+      "attackTimes": [0.3, 0.6, 0.95],
+      "bodyHeight": 1.6
+    },
+    {
+      "name": "skeleton_caster",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatRanged.glb", "attackClip": "Ranged_Magic_Shoot",
+      "attackTimes": [0.25, 0.5, 0.8],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "cultist",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Stab",
+      "attackTimes": [0.4, 0.9, 1.4],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf", "slotNode": "handslot.r" }
+      ]
+    }
+  ],
+
+  "props": [
+    // wall face-on textures (orthographic, pitch 0)
+    { "name": "wall_plain", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall.gltf", "scale": 0.72},
+    { "name": "wall_cracked", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_cracked.gltf", "scale": 0.72},
+    { "name": "wall_broken", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_broken.gltf", "scale": 0.72},
+    { "name": "wall_doorway", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_doorway.gltf", "scale": 0.72},
+    { "name": "wall_gated", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_gated.gltf", "scale": 0.72},
+    { "name": "wall_window_closed", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_window_closed.gltf", "scale": 0.72},
+    { "name": "wall_arched", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_arched.gltf", "scale": 0.72},
+    // floor texture samples (plane models stood up face-on with pitchDegrees 90)
+    { "name": "floor_tile", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_large.gltf", "pitchDegrees": 90, "scale": 0.72 },
+    { "name": "floor_dirt", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_large.gltf", "pitchDegrees": 90, "scale": 0.72 },
+    // props / pickups
+    { "name": "prop_torch_lit", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/torch_lit.gltf" },
+    { "name": "prop_barrel", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/barrel_small.gltf" },
+    { "name": "prop_chest_gold", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/chest_gold.gltf" },
+    { "name": "prop_crates", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/box_stacked.gltf" },
+    { "name": "prop_coin", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/coin.gltf" },
+    { "name": "prop_banner_red", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/banner_red.gltf" },
+    { "name": "prop_rubble", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/rubble_large.gltf", "scale": 0.3},
+    { "name": "prop_candle_lit", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/candle_lit.gltf" },
+    // weapon-viewmodel source-art candidates (existing custom blaster stays in
+    // pass 1; these are coherence comparisons only) — angled presentation
+    { "name": "cand_sword", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf", "yawDegrees": -35, "pitchDegrees": -30 },
+    { "name": "cand_crossbow", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/crossbow_2handed.gltf", "yawDegrees": -35, "pitchDegrees": -30 }
+  ],
+
+  "tiles": [],
+  "portraits": [
+    { "name": "skeleton_chaser", "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "skeleton_caster", "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "cultist", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.55, "headCenterBelowTop": 0.55 }
+  ]
+}

@@ -4,7 +4,7 @@ using Engine.Core.ECS.Components;
 /// <summary>
 /// Database row describing a collectible relic: kind, passive power bonus and
 /// sprite slice/tint. Rows live in <c>Relics.database</c> and are bound to
-/// pickup entities via <see cref="DataRowSlotComponent"/>.
+/// pickup entities via <see cref="DataLinkComponent"/>.
 /// </summary>
 public class RelicDataComponent : DataComponent
 {

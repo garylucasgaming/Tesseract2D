@@ -433,9 +433,32 @@ Entities:
       - $ref: Engine.Core.ECS.GameComponent
         GameObjectId: e6a8d9ff-91c8-5e70-9ca9-0091ba7281e0
         ComponentType: LabelComponent
+      FocusNavigationEnabled: false
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
       Space: Screen
+      AspectMode: Stretch
+      DesignResolutionX: 1280
+      DesignResolutionY: 720
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
       CanvasDrawLayer: UI
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1006,6 +1029,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1060,6 +1088,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1114,6 +1147,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1127,11 +1165,12 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 84d0cebd-11b1-4ac1-8ce8-fd88c4bbcd65
+        AssetId: 3deb0b30-c710-48e1-a941-15d57a5ac333
       Hp: 0
       X: 0
       Y: 0
       IsInitialized: false
+      HasValidRow: false
       IsActive: true
 - Version: 1
   Name: Ranger
@@ -1174,6 +1213,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1187,11 +1231,12 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 8c55caa3-f6a9-4e31-9561-50aed0eaeab0
+        AssetId: f47c8aab-8f97-47e1-98c0-3c3f4763d978
       Hp: 0
       X: 0
       Y: 0
       IsInitialized: false
+      HasValidRow: false
       IsActive: true
 - Version: 1
   Name: Pyromancer
@@ -1234,6 +1279,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1247,11 +1297,12 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 9d4e29bd-b0cc-490a-b1d8-3e1b46da32f7
+        AssetId: c1a25731-4008-443f-975b-3703d56d0d21
       Hp: 0
       X: 0
       Y: 0
       IsInitialized: false
+      HasValidRow: false
       IsActive: true
 - Version: 1
   Name: Raider_A
@@ -1294,6 +1345,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1307,11 +1363,12 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 373c26a0-79b1-43f8-8584-c29235f48c5f
+        AssetId: c4d9a4d1-5bb7-4622-8e67-95ad8f815303
       Hp: 0
       X: 0
       Y: 0
       IsInitialized: false
+      HasValidRow: false
       IsActive: true
 - Version: 1
   Name: Raider_B
@@ -1354,6 +1411,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1367,11 +1429,12 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: a726dee5-3550-45f3-bd2d-67b6285c57e5
+        AssetId: 6b16e520-94c8-4e56-b517-8bd14549b81b
       Hp: 0
       X: 0
       Y: 0
       IsInitialized: false
+      HasValidRow: false
       IsActive: true
 - Version: 1
   Name: Hexbow
@@ -1414,6 +1477,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1427,11 +1495,12 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 52bf49eb-cf35-437f-a3e0-b889d8bcc913
+        AssetId: 920d1ce8-ac35-4a5f-8cc6-a89959b03e8e
       Hp: 0
       X: 0
       Y: 0
       IsInitialized: false
+      HasValidRow: false
       IsActive: true
 - Version: 1
   Name: Brute
@@ -1474,6 +1543,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1487,11 +1561,12 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: f57db6a4-f674-4712-898a-8ccb2480a71e
+        AssetId: 5be0aeb4-55bd-4901-a4c1-688dcdd98283
       Hp: 0
       X: 0
       Y: 0
       IsInitialized: false
+      HasValidRow: false
       IsActive: true
 - Version: 1
   Name: Prop_Arch
@@ -1505,8 +1580,8 @@ Entities:
       Y: 48
       XOffset: 0
       YOffset: 0
-      SizeX: 118
-      SizeY: 112
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1517,8 +1592,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 118
-        Y: 112
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1534,6 +1609,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1550,8 +1630,8 @@ Entities:
       Y: 480
       XOffset: 0
       YOffset: 0
-      SizeX: 118
-      SizeY: 104
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1562,8 +1642,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 118
-        Y: 104
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1579,6 +1659,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1595,8 +1680,8 @@ Entities:
       Y: 144
       XOffset: 0
       YOffset: 0
-      SizeX: 118
-      SizeY: 104
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1607,8 +1692,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 118
-        Y: 104
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1624,6 +1709,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1640,8 +1730,8 @@ Entities:
       Y: 480
       XOffset: 0
       YOffset: 0
-      SizeX: 84
-      SizeY: 117
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1652,8 +1742,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 84
-        Y: 117
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1669,6 +1759,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1685,8 +1780,8 @@ Entities:
       Y: 576
       XOffset: 0
       YOffset: 0
-      SizeX: 118
-      SizeY: 104
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1697,8 +1792,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 118
-        Y: 104
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1714,6 +1809,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1730,8 +1830,8 @@ Entities:
       Y: 624
       XOffset: 0
       YOffset: 0
-      SizeX: 84
-      SizeY: 117
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1742,8 +1842,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 84
-        Y: 117
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1759,6 +1859,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1775,8 +1880,8 @@ Entities:
       Y: 768
       XOffset: 0
       YOffset: 0
-      SizeX: 84
-      SizeY: 117
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1787,8 +1892,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 84
-        Y: 117
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1804,6 +1909,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1820,8 +1930,8 @@ Entities:
       Y: 528
       XOffset: 0
       YOffset: 0
-      SizeX: 76
-      SizeY: 66
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1832,8 +1942,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 76
-        Y: 66
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1849,6 +1959,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1865,8 +1980,8 @@ Entities:
       Y: 816
       XOffset: 0
       YOffset: 0
-      SizeX: 76
-      SizeY: 66
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1877,8 +1992,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 76
-        Y: 66
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1894,6 +2009,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1910,8 +2030,8 @@ Entities:
       Y: 192
       XOffset: 0
       YOffset: 0
-      SizeX: 112
-      SizeY: 112
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1922,8 +2042,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 112
-        Y: 112
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1939,6 +2059,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1955,8 +2080,8 @@ Entities:
       Y: 432
       XOffset: 0
       YOffset: 0
-      SizeX: 116
-      SizeY: 116
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -1967,8 +2092,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 116
-        Y: 116
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -1984,6 +2109,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2000,8 +2130,8 @@ Entities:
       Y: 624
       XOffset: 0
       YOffset: 0
-      SizeX: 76
-      SizeY: 66
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -2012,8 +2142,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 76
-        Y: 66
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -2029,6 +2159,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2045,8 +2180,8 @@ Entities:
       Y: 720
       XOffset: 0
       YOffset: 0
-      SizeX: 112
-      SizeY: 112
+      SizeX: 240
+      SizeY: 192
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -2057,8 +2192,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 112
-        Y: 112
+        X: 240
+        Y: 192
       Scale:
         X: 1
         Y: 1
@@ -2074,6 +2209,11 @@ Entities:
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2119,6 +2259,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2130,6 +2275,7 @@ Entities:
         GameObjectId: c75485c4-dccc-5fce-add2-59051a0b104a
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2184,6 +2330,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: EMBERWATCH
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 112
       TextColor:
         X: 1
@@ -2191,6 +2340,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2245,6 +2395,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: THE SUNDERED BRIDGE  |  TACTICAL SQUAD
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 39.2
       TextColor:
         X: 0.6
@@ -2252,6 +2405,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2306,6 +2460,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ROUND 1
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 78.4
       TextColor:
         X: 0.92
@@ -2313,6 +2470,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2367,6 +2525,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: PLAYER PHASE
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.36
@@ -2374,6 +2535,7 @@ Entities:
         Z: 0.83
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2428,6 +2590,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: OBJECTIVE
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 47.6
       TextColor:
         X: 1
@@ -2435,6 +2600,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2489,6 +2655,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Defeat all raiders
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 56
       TextColor:
         X: 0.92
@@ -2496,6 +2665,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2550,6 +2720,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Raiders remaining: 4'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 39.2
       TextColor:
         X: 1
@@ -2557,6 +2730,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2620,6 +2794,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2631,6 +2810,7 @@ Entities:
         GameObjectId: 05a3b400-913e-514c-8f15-c1e50d054c5e
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2685,6 +2865,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: SQUAD
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 61.6
       TextColor:
         X: 1
@@ -2692,6 +2875,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2746,6 +2930,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Initiative drives the turn order
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -2753,6 +2940,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2816,6 +3004,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2827,6 +3020,7 @@ Entities:
         GameObjectId: a55c94ce-750f-57e7-b222-6eb36643f009
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2890,6 +3084,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2901,6 +3100,7 @@ Entities:
         GameObjectId: 8be48376-783f-5ea0-89db-85133d76049c
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -2964,6 +3164,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2975,6 +3180,7 @@ Entities:
         GameObjectId: ae3b0abd-f1e5-5eb1-a419-33815ae47e9a
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3038,6 +3244,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3049,6 +3260,7 @@ Entities:
         GameObjectId: 439483b0-a368-556a-b538-6bdaac054ab6
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3112,6 +3324,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3123,6 +3340,7 @@ Entities:
         GameObjectId: 5022bdfd-48ee-51ac-8e3c-3e1107db63e9
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3177,6 +3395,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Warden
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 58.8
       TextColor:
         X: 0.92
@@ -3184,6 +3405,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3238,6 +3460,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Knight-Commander
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 33.6
       TextColor:
         X: 0.6
@@ -3245,6 +3470,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3308,6 +3534,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3319,6 +3550,7 @@ Entities:
         GameObjectId: 60a6e40b-4967-503b-913c-81bbae47ffd7
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3382,6 +3614,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3393,6 +3630,7 @@ Entities:
         GameObjectId: f9e48b40-abbd-5e15-aba1-12ae5a04d93d
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3456,6 +3694,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3467,6 +3710,7 @@ Entities:
         GameObjectId: a9b487b0-4a43-50ca-858f-970f75b11f46
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3530,6 +3774,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3541,6 +3790,7 @@ Entities:
         GameObjectId: 0765e47c-b47d-580e-811b-76e1994fd459
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3595,6 +3845,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 30/30
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 36.4
       TextColor:
         X: 0.92
@@ -3602,6 +3855,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3665,6 +3919,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3676,6 +3935,7 @@ Entities:
         GameObjectId: 04df5d30-db28-5b6a-8435-9c9108e66511
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3739,6 +3999,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3750,6 +4015,7 @@ Entities:
         GameObjectId: 126d7b72-32f7-5f08-85fc-e6b113716f6c
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3813,6 +4079,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3824,6 +4095,7 @@ Entities:
         GameObjectId: 7f27bd8f-48f5-5863-8755-6749ef31ed86
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3887,6 +4159,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3898,6 +4175,7 @@ Entities:
         GameObjectId: 76ff8b2a-4e54-5025-9e00-6c90f83a5317
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -3961,6 +4239,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -3972,6 +4255,7 @@ Entities:
         GameObjectId: 8e44476f-1642-5435-ba62-f37096e9195d
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4026,6 +4310,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Ranger
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 58.8
       TextColor:
         X: 0.92
@@ -4033,6 +4320,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4087,6 +4375,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Longbow Scout
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 33.6
       TextColor:
         X: 0.6
@@ -4094,6 +4385,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4157,6 +4449,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4168,6 +4465,7 @@ Entities:
         GameObjectId: 73db5dc7-6d39-5f05-96bb-e91cd75a9226
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4231,6 +4529,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4242,6 +4545,7 @@ Entities:
         GameObjectId: 59d82760-6e90-5999-9b9b-f067829164b0
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4305,6 +4609,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4316,6 +4625,7 @@ Entities:
         GameObjectId: d848797b-32be-5dfc-88c4-afc33f3efb7c
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4379,6 +4689,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4390,6 +4705,7 @@ Entities:
         GameObjectId: 60f1839b-fad0-5daf-beaf-d4977b59eb9e
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4444,6 +4760,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 20/20
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 36.4
       TextColor:
         X: 0.92
@@ -4451,6 +4770,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4514,6 +4834,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4525,6 +4850,7 @@ Entities:
         GameObjectId: 1ebdb814-edaa-5606-b5e0-58800d9a1374
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4588,6 +4914,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4599,6 +4930,7 @@ Entities:
         GameObjectId: 37084691-3ada-575a-a528-b7aaf6c7965e
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4662,6 +4994,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4673,6 +5010,7 @@ Entities:
         GameObjectId: a3e8518f-a1d5-5868-96b2-31360d4b957d
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4736,6 +5074,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4747,6 +5090,7 @@ Entities:
         GameObjectId: bc60845e-933a-5aaa-bb99-868fc6a3323a
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4810,6 +5154,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -4821,6 +5170,7 @@ Entities:
         GameObjectId: dfe43439-bab8-5a2d-a715-06e393112084
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4875,6 +5225,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Pyromancer
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 58.8
       TextColor:
         X: 0.92
@@ -4882,6 +5235,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -4936,6 +5290,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Ember Adept
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 33.6
       TextColor:
         X: 0.6
@@ -4943,6 +5300,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5006,6 +5364,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -5017,6 +5380,7 @@ Entities:
         GameObjectId: 33d2a622-46c0-5361-a4ab-88a131992d85
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5080,6 +5444,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -5091,6 +5460,7 @@ Entities:
         GameObjectId: 3b4ec628-fec4-58b2-b82a-a40974a96661
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5154,6 +5524,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -5165,6 +5540,7 @@ Entities:
         GameObjectId: ee2b8e33-5a49-5128-8dbd-0d45e604a1c9
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5228,6 +5604,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -5239,6 +5620,7 @@ Entities:
         GameObjectId: 300b0142-bde9-524f-a76d-a6f1e62f84f1
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5293,6 +5675,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 18/18
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 36.4
       TextColor:
         X: 0.92
@@ -5300,6 +5685,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5354,6 +5740,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ACTIVE UNIT
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 44.8
       TextColor:
         X: 1
@@ -5361,6 +5750,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5415,6 +5805,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Warden - Knight-Commander
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 44.8
       TextColor:
         X: 0.92
@@ -5422,6 +5815,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5476,6 +5870,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: HP 30/30  ATK 8  DEF 4  MOV 4  RNG 1
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 33.6
       TextColor:
         X: 0.92
@@ -5483,6 +5880,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5537,6 +5935,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Shield vanguard. Holds the bridge.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 28
       TextColor:
         X: 0.6
@@ -5544,6 +5945,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5598,6 +6000,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: CURSOR
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 39.2
       TextColor:
         X: 0.36
@@ -5605,6 +6010,7 @@ Entities:
         Z: 0.83
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5659,6 +6065,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Grass | walkable
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.92
@@ -5666,6 +6075,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5720,6 +6130,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: WASD / Arrows    Move cursor
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 28
       TextColor:
         X: 0.6
@@ -5727,6 +6140,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5781,6 +6195,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Enter / Click    Confirm move
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 28
       TextColor:
         X: 0.6
@@ -5788,6 +6205,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5842,6 +6260,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 1 Attack   2 / Space Wait   Tab Target
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 28
       TextColor:
         X: 0.6
@@ -5849,6 +6270,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5903,6 +6325,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Esc / Right-click    Back
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 28
       TextColor:
         X: 0.6
@@ -5910,6 +6335,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -5973,6 +6399,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -5984,6 +6415,7 @@ Entities:
         GameObjectId: 5888df3d-05d6-5c84-9531-47d7ad4dd6fa
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6038,6 +6470,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: TURN ORDER
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 58.8
       TextColor:
         X: 1
@@ -6045,6 +6480,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6099,6 +6535,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ROUND 1
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 36.4
       TextColor:
         X: 0.92
@@ -6106,6 +6545,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6169,6 +6609,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -6180,6 +6625,7 @@ Entities:
         GameObjectId: 2f504cd5-d004-5a44-9b51-4d62f153f8bf
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6243,6 +6689,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -6254,6 +6705,7 @@ Entities:
         GameObjectId: 884a7f41-d446-533c-83ad-1cef37c8f97b
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6317,6 +6769,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -6328,6 +6785,7 @@ Entities:
         GameObjectId: b0754bb6-1598-5fec-8cf2-9d50f3f1ada3
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6391,6 +6849,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -6402,6 +6865,7 @@ Entities:
         GameObjectId: 9ca036ed-82fb-5e92-b9fb-1c824e9ed8cf
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6456,6 +6920,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Ranger
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -6463,6 +6930,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6517,6 +6985,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Squad  |  INIT 11
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -6524,6 +6995,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6578,6 +7050,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 11
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -6585,6 +7060,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6648,6 +7124,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -6659,6 +7140,7 @@ Entities:
         GameObjectId: 0ddaef33-ede3-50c1-853c-e69e0a6012d1
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6722,6 +7204,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -6733,6 +7220,7 @@ Entities:
         GameObjectId: f65afcfd-f745-530f-9d02-a7efe5d72208
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6796,6 +7284,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -6807,6 +7300,7 @@ Entities:
         GameObjectId: 4ee86b34-d767-5cc8-9f42-b69f99ad3d51
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6870,6 +7364,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -6881,6 +7380,7 @@ Entities:
         GameObjectId: 86eef3ee-081f-58d2-b2eb-a1feff9a2019
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6935,6 +7435,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Raider
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -6942,6 +7445,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -6996,6 +7500,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Raider  |  INIT 9
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -7003,6 +7510,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7057,6 +7565,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 9
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -7064,6 +7575,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7127,6 +7639,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -7138,6 +7655,7 @@ Entities:
         GameObjectId: 859415b1-9acb-513e-a7ae-953e94431aed
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7201,6 +7719,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -7212,6 +7735,7 @@ Entities:
         GameObjectId: 72993764-b2bc-5f8d-8493-ebd13726de29
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7275,6 +7799,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -7286,6 +7815,7 @@ Entities:
         GameObjectId: 68362a76-9201-5888-b90c-e10402372c0a
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7349,6 +7879,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -7360,6 +7895,7 @@ Entities:
         GameObjectId: 8bac2846-13b8-5f79-91cc-a10fc3b0e8ea
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7414,6 +7950,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Raider
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -7421,6 +7960,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7475,6 +8015,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Raider  |  INIT 9
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -7482,6 +8025,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7536,6 +8080,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 9
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -7543,6 +8090,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7606,6 +8154,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -7617,6 +8170,7 @@ Entities:
         GameObjectId: 00e4a08f-e276-53d9-8285-da83b0bf5e2e
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7680,6 +8234,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -7691,6 +8250,7 @@ Entities:
         GameObjectId: 9e0dd4ec-349c-559c-80e1-277eca1da3c2
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7754,6 +8314,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -7765,6 +8330,7 @@ Entities:
         GameObjectId: 9dc791fe-3226-5ef6-8e80-d37a504a4f18
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7828,6 +8394,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -7839,6 +8410,7 @@ Entities:
         GameObjectId: e15971b4-c474-57e2-a111-52db99a25a24
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7893,6 +8465,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Warden
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -7900,6 +8475,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -7954,6 +8530,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Squad  |  INIT 8
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -7961,6 +8540,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8015,6 +8595,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 8
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -8022,6 +8605,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8085,6 +8669,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -8096,6 +8685,7 @@ Entities:
         GameObjectId: 916e5d37-fe16-5c70-9610-8f41c3f17ed0
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8159,6 +8749,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -8170,6 +8765,7 @@ Entities:
         GameObjectId: 22b785f7-5e25-5850-8994-f3a310eef88a
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8233,6 +8829,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -8244,6 +8845,7 @@ Entities:
         GameObjectId: d84dec07-2a11-54fa-9845-57442aac7491
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8307,6 +8909,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -8318,6 +8925,7 @@ Entities:
         GameObjectId: 5ae1047a-cfb1-5cfa-a924-71adfa5c7d9b
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8372,6 +8980,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Pyromancer
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -8379,6 +8990,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8433,6 +9045,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Squad  |  INIT 7
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -8440,6 +9055,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8494,6 +9110,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 7
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -8501,6 +9120,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8564,6 +9184,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -8575,6 +9200,7 @@ Entities:
         GameObjectId: 7b20860d-4dc5-5bcc-ad50-a28b6d776b7d
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8638,6 +9264,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -8649,6 +9280,7 @@ Entities:
         GameObjectId: 8cf2d1ff-35cb-5c02-b865-d6f7f25bf7b7
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8712,6 +9344,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -8723,6 +9360,7 @@ Entities:
         GameObjectId: 2d7cbefe-d995-5282-8a4a-e860ead4a398
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8786,6 +9424,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -8797,6 +9440,7 @@ Entities:
         GameObjectId: 5d25617f-8745-51d0-87e6-b3ef4f5897d8
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8851,6 +9495,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Hexbow
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -8858,6 +9505,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8912,6 +9560,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Raider  |  INIT 6
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -8919,6 +9570,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -8973,6 +9625,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 6
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -8980,6 +9635,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9034,6 +9690,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -9041,6 +9700,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9095,6 +9755,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: MISSION
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 44.8
       TextColor:
         X: 1
@@ -9102,6 +9765,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9156,6 +9820,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Cross the Sundered Bridge and break
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.92
@@ -9163,6 +9830,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9217,6 +9885,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: the raider warband holding the ford.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.92
@@ -9224,6 +9895,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9278,6 +9950,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Keep every squadmate alive if you can.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 30.8
       TextColor:
         X: 0.6
@@ -9285,6 +9960,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9348,6 +10024,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -9359,6 +10040,7 @@ Entities:
         GameObjectId: 20544974-fb6f-5da5-a6da-1dac769f120b
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9413,6 +10095,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -9420,6 +10105,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9483,6 +10169,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -9494,6 +10185,7 @@ Entities:
         GameObjectId: 86867707-263c-52af-ac88-ea000235378c
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9548,6 +10240,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Warden: choose a destination'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 44.8
       TextColor:
         X: 0.92
@@ -9555,6 +10250,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9609,6 +10305,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Click a blue tile, or press ENTER on your unit to stay and act
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 33.6
       TextColor:
         X: 0.6
@@ -9616,6 +10315,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9679,6 +10379,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -9690,6 +10395,7 @@ Entities:
         GameObjectId: bf3e6775-44ac-59f5-90fe-9b7cf3d5a78e
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9744,6 +10450,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ATTACK  [1]
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -9751,6 +10460,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9814,6 +10524,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -9825,6 +10540,7 @@ Entities:
         GameObjectId: ca8ce976-1262-5782-bef4-88990d8fe6a1
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9879,6 +10595,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: WAIT  [2]
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.92
@@ -9886,6 +10605,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -9940,6 +10660,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 78.4
       TextColor:
         X: 1
@@ -9947,6 +10670,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10001,6 +10725,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 78.4
       TextColor:
         X: 1
@@ -10008,6 +10735,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10062,6 +10790,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: ''
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 78.4
       TextColor:
         X: 1
@@ -10069,6 +10800,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10132,6 +10864,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -10143,6 +10880,7 @@ Entities:
         GameObjectId: 443b2bc4-7455-56aa-8d76-0de8a6d80df4
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10206,6 +10944,11 @@ Entities:
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -10217,6 +10960,7 @@ Entities:
         GameObjectId: 82de7c01-6e55-5c7f-9aee-12df71746d70
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10271,6 +11015,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: VICTORY
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 162.4
       TextColor:
         X: 1
@@ -10278,6 +11025,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Blocks
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10332,6 +11080,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: The Sundered Bridge is held.
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 53.2
       TextColor:
         X: 0.92
@@ -10339,6 +11090,7 @@ Entities:
         Z: 0.99
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10393,6 +11145,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Round 3  |  4 raiders slain  |  2 survivors
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 0.6
@@ -10400,6 +11155,7 @@ Entities:
         Z: 0.77
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10454,6 +11210,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Press ENTER or R to play again
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 42
       TextColor:
         X: 1
@@ -10461,6 +11220,7 @@ Entities:
         Z: 0.44
       FontAssetPath: Kenney Future
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -10483,3 +11243,36 @@ Entities:
         TargetGameObjectId: 00000000-0000-0000-0000-000000000000
         TargetComponentTypeName: ''
         MethodName: ''
+- Version: 1
+  Name: Shell
+  Id: 7a22e000-0000-4000-8000-000000000001
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 4
+      SizeY: 4
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 4
+        Y: 4
+      Scale:
+        X: 1
+        Y: 1
+    TacticalPauseMenu:
+      QuitRequested: false
+      Screen: Closed
+      IsActive: true

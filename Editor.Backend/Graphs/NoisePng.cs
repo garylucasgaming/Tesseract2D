@@ -34,6 +34,17 @@ internal static class NoisePng
         return Encode(pixels: rgb24, width, height, colorType: 2, stride: width * 3);
     }
 
+    /// <summary>Truecolor + alpha variant (color type 6, four interleaved
+    /// samples) used by the pixel-art exports (cells, tilemap composites and
+    /// sprite sheets carry transparent pixels).</summary>
+    public static byte[] EncodeRgba32(ReadOnlySpan<byte> rgba32, int width, int height)
+    {
+        if (rgba32.Length != width * height * 4)
+            throw new ArgumentException($"Expected {width * height * 4} rgba bytes, got {rgba32.Length}.", nameof(rgba32));
+
+        return Encode(pixels: rgba32, width, height, colorType: 6, stride: width * 4);
+    }
+
     private static byte[] Encode(ReadOnlySpan<byte> pixels, int width, int height, byte colorType, int stride)
     {
         using var output = new MemoryStream();

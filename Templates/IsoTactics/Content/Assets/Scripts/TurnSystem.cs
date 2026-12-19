@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
+using Engine.Core.ECS.Components.UI;
 using Engine.Core.GamePlay;
 using Engine.Core.Gameplay;
 using Engine.Core.Gameplay.Pathfinding;
@@ -54,6 +55,13 @@ public class TurnSystem : GameSystem
     public float EnemyThinkSeconds = 0.55f;
     public float AttackDuration = 0.42f;
     public float AttackHitTime = 0.14f;
+
+    // ---- doc 35 §8 professional shell ------------------------------------
+    /// <summary>Freezes the whole encounter while the shell pause menu owns the scene.</summary>
+    public bool Paused { get; set; }
+
+    /// <summary>True after one restart press on the battle-over screen; the second press confirms (no auto-restart loops).</summary>
+    public bool RestartConfirmPending { get; private set; }
 
     public override IComponentQuery RequiredComponents { get; set; }
 
@@ -133,11 +141,37 @@ public class TurnSystem : GameSystem
     private bool _mouseCellValid;
     private Point _mouseCell;
     private Point _lastMouseScreen = new(-999, -999);
+    private float _prevMoveX;
+    private float _prevMoveY;
+    private bool _noValidUnitsLogged;
     private float _animTime;
     private Viewport _viewport;
     private readonly Dictionary<string, AudioComponent> _audioCache = new();
 
     private Texture2D? _pixelLine;
+
+    // ---- authored action maps (doc 35 §6.7) ------------------------------
+    // All gameplay verbs resolve through the session's GameplayInput map so
+    // keyboard, mouse and gamepad stay in one rebinding path. Every helper
+    // keeps a raw fallback so the template stays playable in map-less hosts
+    // (sessions without a GameplayInput.inputactions file).
+    private static bool HasActionMap => Input.Current?.ActionMap != null;
+
+    private static bool ActionPressed(string action, params Keys[] fallbackKeys)
+    {
+        if (HasActionMap)
+            return Input.WasPressed(action);
+        foreach (var key in fallbackKeys)
+            if (Input.WasPressed(key))
+                return true;
+        return false;
+    }
+
+    private static bool PrimaryPressed()
+        => HasActionMap ? Input.WasPressed("Primary") : Input.WasPressed(MouseButton.Left);
+
+    private static bool SecondaryPressed()
+        => HasActionMap ? Input.WasPressed("Secondary") : Input.WasPressed(MouseButton.Right);
 
     public TurnSystem()
     {
@@ -180,6 +214,10 @@ public class TurnSystem : GameSystem
     public override void Update(HashSet<GameObject> gameObjects, float deltaTime)
     {
         if (ContextScene == null || ContextScene.Context?.PlayState != true)
+            return;
+
+        // Doc 35 §8: frozen while the shell pause menu owns the scene.
+        if (Paused)
             return;
 
         _animTime += deltaTime;
@@ -246,12 +284,36 @@ public class TurnSystem : GameSystem
             return;
 
         _units.Clear();
-        _units.AddRange(found.OrderBy(u => u.gameObject?.Name ?? string.Empty, StringComparer.Ordinal));
+        var ordered = found.OrderBy(u => u.gameObject?.Name ?? string.Empty, StringComparer.Ordinal).ToList();
+        foreach (var unit in ordered)
+            unit.Initialize(ContextScene!);
+
+        // Doc 35 §6.7: units whose database row is missing or mistyped were
+        // already logged by TacticalUnit.Initialize; exclude them here so the
+        // encounter, initiative queue and HUD never see a fabricated unit.
+        var valid = ordered.Where(u => u.HasValidRow).ToList();
+        if (valid.Count == 0)
+        {
+            if (!_noValidUnitsLogged)
+            {
+                _noValidUnitsLogged = true;
+                Engine.Core.Utilities.Log.Error(
+                    "[IsoTactics] No unit has a valid Units.database row; the tactical encounter cannot start.");
+            }
+            return;
+        }
+        var skipped = ordered.Count - valid.Count;
+        if (skipped > 0)
+        {
+            Engine.Core.Utilities.Log.Warning(
+                $"[IsoTactics] Skipped {skipped} unit(s) with missing or mistyped database rows: " +
+                string.Join(", ", ordered.Where(u => !u.HasValidRow).Select(u => u.gameObject?.Name ?? "<unnamed>")));
+        }
+        _units.AddRange(valid);
         _navigation = new NavigationGrid(_map);
 
         foreach (var unit in _units)
         {
-            unit.Initialize(ContextScene!);
             var sprite = unit.gameObject.GetComponent<SpriteComponent>();
             if (sprite != null && sprite.SliceIndex != unit.Stats.PortraitIndex)
                 sprite.SliceIndex = unit.Stats.PortraitIndex;
@@ -259,7 +321,6 @@ public class TurnSystem : GameSystem
 
 
         IsInitialized = true;
-        IsoTacticsRuntime.Active = this;
         ResetEncounter();
     }
 
@@ -271,6 +332,7 @@ public class TurnSystem : GameSystem
 
         EncounterGeneration++;
         Round = 1;
+        RestartConfirmPending = false;
         _queueIndex = 0;
         ActiveUnit = null;
         TargetPreviewUnit = null;
@@ -415,15 +477,14 @@ public class TurnSystem : GameSystem
             return;
 
         UpdatePointerCell();
-        var leftClick = Input.WasPressed(MouseButton.Left);
-        var rightClick = Input.WasPressed(MouseButton.Right);
+        var leftClick = PrimaryPressed();
+        var rightClick = SecondaryPressed();
 
         if (Step == TacticalStep.SelectingMove)
         {
-            if (Input.WasPressed(Keys.Tab))
-            {
-                // Reserved: no-op so Tab never leaks into movement.
-            }
+            // Tab is deliberately unhandled here (bound to CycleNext, which is
+            // only consulted while SelectingTarget) so it never leaks into
+            // movement.
             HandleCursorKeys();
 
             if (rightClick && (CursorX != ActiveUnit.X || CursorY != ActiveUnit.Y))
@@ -434,7 +495,7 @@ public class TurnSystem : GameSystem
 
             RefreshPathPreview();
 
-            var enter = Input.WasPressed(Keys.Enter) || Input.WasPressed(Keys.Space);
+            var enter = ActionPressed("Confirm", Keys.Enter, Keys.Space);
             if (enter)
             {
                 if (CursorX == ActiveUnit.X && CursorY == ActiveUnit.Y)
@@ -456,24 +517,29 @@ public class TurnSystem : GameSystem
         }
         else if (Step == TacticalStep.ChoosingAction)
         {
-            if (Input.WasPressed(Keys.D1) || Input.WasPressed(Keys.NumPad1) || Input.WasPressed(Keys.A))
+            if (ActionPressed("Attack", Keys.D1, Keys.NumPad1, Keys.A))
             {
                 TryChooseAttack();
                 return;
             }
-            if (Input.WasPressed(Keys.D2) || Input.WasPressed(Keys.NumPad2) || Input.WasPressed(Keys.Space) || Input.WasPressed(Keys.S))
+            if (ActionPressed("Wait", Keys.D2, Keys.NumPad2, Keys.Space, Keys.S))
             {
                 ChooseWait();
                 return;
             }
+            if (ActionPressed("Cancel", Keys.Escape) || rightClick)
+            {
+                BackToMoveSelection();
+                return;
+            }
             if (leftClick)
             {
-                if (PointInButton(Input.MousePosition, 492f, 685f, 176f, 44f))
+                if (HudButtonClicked(HudButton.Attack))
                 {
                     TryChooseAttack();
                     return;
                 }
-                if (PointInButton(Input.MousePosition, 788f, 685f, 176f, 44f))
+                if (HudButtonClicked(HudButton.Wait))
                 {
                     ChooseWait();
                     return;
@@ -482,14 +548,14 @@ public class TurnSystem : GameSystem
         }
         else if (Step == TacticalStep.SelectingTarget)
         {
-            if (Input.WasPressed(Keys.Escape) || rightClick)
+            if (ActionPressed("Cancel", Keys.Escape) || rightClick)
             {
                 CancelTargetSelection();
                 return;
             }
-            if (Input.WasPressed(Keys.Tab) || Input.WasPressed(Keys.E))
+            if (ActionPressed("CycleNext", Keys.Tab, Keys.E))
                 CycleTarget(1);
-            if (Input.WasPressed(Keys.Q))
+            if (ActionPressed("CyclePrev", Keys.Q))
                 CycleTarget(-1);
 
             // Moving the mouse onto one of the highlighted targets selects it.
@@ -504,7 +570,7 @@ public class TurnSystem : GameSystem
                 }
             }
 
-            var enter = Input.WasPressed(Keys.Enter) || Input.WasPressed(Keys.Space);
+            var enter = ActionPressed("Confirm", Keys.Enter, Keys.Space);
             if (enter)
                 ConfirmAttackTarget(SelectedTarget);
 
@@ -519,35 +585,93 @@ public class TurnSystem : GameSystem
 
     private void HandleBattleOverInput()
     {
-        if (Input.WasPressed(Keys.Enter) || Input.WasPressed(Keys.R) || Input.WasPressed(Keys.Space) ||
-            Input.WasPressed(MouseButton.Left))
+        // Doc 35 §8: win/lose restart requires EXPLICIT confirmation — the
+        // first press arms the confirm prompt, a second deliberate press
+        // restarts, Cancel backs out. No auto-restart loops.
+        if (ActionPressed("Cancel", Keys.Escape))
         {
-            ResetEncounter();
+            RestartConfirmPending = false;
+            return;
         }
+
+        if (ActionPressed("Restart", Keys.R) || ActionPressed("Confirm", Keys.Enter, Keys.Space) ||
+            PrimaryPressed())
+        {
+            if (RestartConfirmPending)
+            {
+                ResetEncounter();
+                return;
+            }
+
+            RestartConfirmPending = true;
+        }
+
+        SubPrompt = RestartConfirmPending
+            ? "Press R / ENTER again to confirm restarting the encounter   (Esc: back)"
+            : string.Empty;
     }
 
     private void HandleCursorKeys()
     {
         var changed = false;
-        if (Input.WasPressed(Keys.A) || Input.WasPressed(Keys.Left))
+        if (HasActionMap)
         {
-            CursorX--;
-            changed = true;
+            // Authored MoveX/MoveY axes (keyboard, arrows, left stick, d-pad)
+            // with a rising-edge step so a held direction advances one cell
+            // per press, matching the former key-edge behaviour.
+            var axisX = Input.GetAxis("MoveX");
+            var axisY = Input.GetAxis("MoveY");
+            var dirX = axisX <= -0.5f ? -1 : axisX >= 0.5f ? 1 : 0;
+            var dirY = axisY <= -0.5f ? -1 : axisY >= 0.5f ? 1 : 0;
+            var prevX = _prevMoveX <= -0.5f ? -1 : _prevMoveX >= 0.5f ? 1 : 0;
+            var prevY = _prevMoveY <= -0.5f ? -1 : _prevMoveY >= 0.5f ? 1 : 0;
+            _prevMoveX = axisX;
+            _prevMoveY = axisY;
+
+            if (dirX == -1 && prevX != -1)
+            {
+                CursorX--;
+                changed = true;
+            }
+            else if (dirX == 1 && prevX != 1)
+            {
+                CursorX++;
+                changed = true;
+            }
+            if (dirY == -1 && prevY != -1)
+            {
+                CursorY--;
+                changed = true;
+            }
+            else if (dirY == 1 && prevY != 1)
+            {
+                CursorY++;
+                changed = true;
+            }
         }
-        else if (Input.WasPressed(Keys.D) || Input.WasPressed(Keys.Right))
+        else
         {
-            CursorX++;
-            changed = true;
-        }
-        if (Input.WasPressed(Keys.W) || Input.WasPressed(Keys.Up))
-        {
-            CursorY--;
-            changed = true;
-        }
-        else if (Input.WasPressed(Keys.S) || Input.WasPressed(Keys.Down))
-        {
-            CursorY++;
-            changed = true;
+            // Map-less fallback: the original raw keyboard edges.
+            if (Input.WasPressed(Keys.A) || Input.WasPressed(Keys.Left))
+            {
+                CursorX--;
+                changed = true;
+            }
+            else if (Input.WasPressed(Keys.D) || Input.WasPressed(Keys.Right))
+            {
+                CursorX++;
+                changed = true;
+            }
+            if (Input.WasPressed(Keys.W) || Input.WasPressed(Keys.Up))
+            {
+                CursorY--;
+                changed = true;
+            }
+            else if (Input.WasPressed(Keys.S) || Input.WasPressed(Keys.Down))
+            {
+                CursorY++;
+                changed = true;
+            }
         }
 
         if (_map != null && (changed || CursorX < 0 || CursorY < 0 || CursorX >= _map.Width || CursorY >= _map.Height))
@@ -610,6 +734,65 @@ public class TurnSystem : GameSystem
     private static bool PointInButton(Vector2 p, float cx, float cy, float w, float h)
         => p.X >= cx - w * 0.5f && p.X <= cx + w * 0.5f && p.Y >= cy - h * 0.5f && p.Y <= cy + h * 0.5f;
 
+    // ---- HUD action-bar hit testing --------------------------------------
+    // The Attack/Wait buttons live on the HUDCanvas, so their screen rect
+    // follows the canvas's authored responsive layout (doc 35 §3.2). The
+    // canvas + button transforms are resolved once and reused; the authored
+    // centres are mapped through UICanvasLayoutMath exactly like the canvas
+    // render and UIInputSystem hit-test passes.
+    private enum HudButton { Attack, Wait }
+
+    private UICanvasComponent? _hudCanvas;
+    private TransformComponent? _hudBtnAttack;
+    private TransformComponent? _hudBtnWait;
+    private bool _hudResolved;
+
+    private void ResolveHudCanvas()
+    {
+        if (_hudResolved || ContextScene == null)
+            return;
+        var canvasEntity = IsoTacticsRuntime.FindEntity(ContextScene, "HUDCanvas");
+        if (canvasEntity == null)
+            return;
+        _hudCanvas = canvasEntity.GetComponent<UICanvasComponent>();
+        _hudBtnAttack = IsoTacticsRuntime.FindEntity(ContextScene, "Hud_BtnAttackBg")?.GetComponent<TransformComponent>();
+        _hudBtnWait = IsoTacticsRuntime.FindEntity(ContextScene, "Hud_BtnWaitBg")?.GetComponent<TransformComponent>();
+        _hudResolved = true;
+    }
+
+    /// <summary>
+    /// True when the current pointer press landed on the HUD action-bar
+    /// button. When the canvas or button entity is missing the test falls
+    /// back to the authored 1280x720 rect so the menu stays clickable.
+    /// </summary>
+    private bool HudButtonClicked(HudButton button)
+    {
+        ResolveHudCanvas();
+        var transform = button == HudButton.Attack ? _hudBtnAttack : _hudBtnWait;
+        var cx = transform?.X ?? (button == HudButton.Attack ? 492f : 788f);
+        var cy = transform?.Y ?? (button == HudButton.Attack ? 685f : 685f);
+        var w = transform?.SizeX ?? 176f;
+        var h = transform?.SizeY ?? 44f;
+
+        Vector2 scale = Vector2.One;
+        Vector2 offset = Vector2.Zero;
+        var canvas = _hudCanvas;
+        if (canvas != null)
+        {
+            var vp = ResolveViewport();
+            var layout = UICanvasLayoutMath.ComputeLayout(canvas, vp,
+                ContextScene?.Context.PlayState == true);
+            if (layout.Active)
+            {
+                scale = layout.Scale;
+                offset = layout.Offset;
+            }
+        }
+
+        var center = new Vector2(cx, cy) * scale + offset;
+        return PointInButton(Input.MousePosition, center.X, center.Y, w * scale.X, h * scale.Y);
+    }
+
     private void RefreshPathPreview()
     {
         _pathPreview.Clear();
@@ -632,8 +815,29 @@ public class TurnSystem : GameSystem
         _availableTargets.Clear();
         RefreshAttackCells(ActiveUnit.X, ActiveUnit.Y, ActiveUnit);
         Prompt = $"{ActiveUnit.DisplayName}: choose an action";
-        SubPrompt = "1 / A  Attack      2 / Space  Wait";
+        SubPrompt = "1 / A  Attack      2 / Space  Wait      Esc  Back";
         PlaySfx("SfxSelect", 0.45f);
+    }
+
+    /// <summary>
+    /// The advertised Back action for the initial action menu: leave
+    /// <see cref="TacticalStep.ChoosingAction"/> and return the unit to move
+    /// selection without spending the turn. Move cells were never cleared on
+    /// entry, so the previous reachable set is still valid.
+    /// </summary>
+    public bool BackToMoveSelection()
+    {
+        if (Phase != TacticalPhase.PlayerPhase || Step != TacticalStep.ChoosingAction || ActiveUnit == null)
+            return false;
+
+        Step = TacticalStep.SelectingMove;
+        _availableTargets.Clear();
+        _attackCells.Clear();
+        RefreshPathPreview();
+        Prompt = $"{ActiveUnit.DisplayName}: choose a destination";
+        SubPrompt = "Cyan = move range, coral = attack range - click a cyan-outlined tile";
+        PlaySfx("SfxSelect", 0.35f);
+        return true;
     }
 
     public bool TryChooseAttack()
@@ -679,7 +883,7 @@ public class TurnSystem : GameSystem
         _availableTargets.Clear();
         RefreshAttackCells(ActiveUnit.X, ActiveUnit.Y, ActiveUnit);
         Prompt = $"{ActiveUnit.DisplayName}: choose an action";
-        SubPrompt = "1 / A  Attack      2 / Space  Wait";
+        SubPrompt = "1 / A  Attack      2 / Space  Wait      Esc  Back";
     }
 
     private void CycleTarget(int direction)
@@ -1044,6 +1248,7 @@ public class TurnSystem : GameSystem
             _ => "SfxSlash",
         };
         PlaySfx(cue, 0.75f);
+        attacker.BeginStrike(target.GetWorldPosition());
     }
 
     private void TickAttack(float deltaTime)
@@ -1107,6 +1312,7 @@ public class TurnSystem : GameSystem
         _attacker = null;
         _attackTarget = null;
         _attackDamageApplied = false;
+        attacker?.EndStrike();
 
         if (attacker != null && _map != null)
             attacker.SetWorldPosition(IsoGrid.CellCenter(_map, attacker.X, attacker.Y));
@@ -1341,23 +1547,25 @@ public class TurnSystem : GameSystem
     }
 
     /// <summary>
-    /// Outer footprint for the attack-range indicator: the unit's tile plus
-    /// every in-bounds cell up to AttackRangeMax steps away (Manhattan distance,
-    /// matching combat targeting). Used only for the coral boundary outline.
+    /// Attack-range footprint for the coral boundary outline: every in-bounds
+    /// cell inside the unit's attack band (Manhattan distance, matching
+    /// combat targeting in <see cref="IsoGrid.InAttackRange"/>). Cells closer
+    /// than <c>AttackRangeMin</c> are excluded, so minimum-range units no
+    /// longer paint too-close tiles.
     /// </summary>
-    private HashSet<Point> BuildAttackRangeRegion(TacticalUnit attacker, int fromX, int fromY)
+    public HashSet<Point> BuildAttackRangeRegion(TacticalUnit attacker, int fromX, int fromY)
     {
-        var region = new HashSet<Point> { new Point(fromX, fromY) };
+        var region = new HashSet<Point>();
         if (_map == null)
             return region;
-        var maxRange = Math.Max(1, attacker.Stats.AttackRangeMax);
+        var minRange = Math.Max(1, attacker.Stats.AttackRangeMin);
+        var maxRange = Math.Max(minRange, attacker.Stats.AttackRangeMax);
         for (var y = 0; y < _map.Height; y++)
         {
             for (var x = 0; x < _map.Width; x++)
             {
-                if (x == fromX && y == fromY)
-                    continue;
-                if (IsoGrid.Manhattan(x, y, fromX, fromY) <= maxRange)
+                var distance = IsoGrid.Manhattan(x, y, fromX, fromY);
+                if (distance >= minRange && distance <= maxRange)
                     region.Add(new Point(x, y));
             }
         }

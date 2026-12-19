@@ -1,0 +1,6194 @@
+{
+  "recipeFile": "doomlike.json",
+  "recipe": "{\r\n  \"packsRoot\": \"D:\\\\Temp\\\\opencode\\\\plan34-packs\",\r\n  \"outputDir\": \"D:\\\\Temp\\\\opencode\\\\plan34-packs\\\\baked\\\\doomlike\",\r\n  \"pitchDegrees\": 0,\r\n  \"cameraYawDegrees\": 0,\r\n  \"supersample\": 2,\r\n  \"lightViewSpace\": [\r\n    -0.5206924,\r\n    0.71739846,\r\n    0.46283773\r\n  ],\r\n  \"ambient\": 0.62,\r\n  \"diffuse\": 0.55,\r\n  \"lightColorR\": 1,\r\n  \"lightColorG\": 0.97,\r\n  \"lightColorB\": 0.9,\r\n  \"shadowAlpha\": 0,\r\n  \"shadowMaxDistance\": 1.6,\r\n  \"posterizeLevels\": 5,\r\n  \"paletteColors\": 24,\r\n  \"outlineColor\": \"#141019\",\r\n  \"outlineWidth\": 1,\r\n  \"hueShiftDegrees\": 0,\r\n  \"previewPath\": \"D:\\\\Temp\\\\opencode\\\\plan34-prototypes\\\\renderpipeline\\\\bake-preview-doomlike.png\",\r\n  \"directions\": [\r\n    \"s\",\r\n    \"sw\",\r\n    \"w\",\r\n    \"nw\",\r\n    \"n\",\r\n    \"ne\",\r\n    \"e\",\r\n    \"se\"\r\n  ],\r\n  \"directionYawOffsetDegrees\": 0,\r\n  \"units\": [\r\n    {\r\n      \"name\": \"skeleton_chaser\",\r\n      \"model\": \"extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb\",\r\n      \"animationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb\",\r\n      \"attackAnimationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb\",\r\n      \"idleClip\": \"Idle_A\",\r\n      \"idleTimes\": [\r\n        0.25,\r\n        0.85\r\n      ],\r\n      \"attackArm\": \"upperarm.r\",\r\n      \"attackClip\": \"Melee_1H_Attack_Chop\",\r\n      \"attackTimes\": [\r\n        0.3,\r\n        0.7,\r\n        1\r\n      ],\r\n      \"hueShiftDegrees\": 0,\r\n      \"attackAxis\": [\r\n        1,\r\n        0,\r\n        0\r\n      ],\r\n      \"attackPhasesDegrees\": [\r\n        70,\r\n        -55,\r\n        15\r\n      ],\r\n      \"bodyHeight\": 1.8,\r\n      \"weapons\": [\r\n        {\r\n          \"model\": \"extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf\",\r\n          \"slotNode\": \"handslot.r\",\r\n          \"rotationDegrees\": [],\r\n          \"offset\": []\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"name\": \"skeleton_swarm\",\r\n      \"model\": \"extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb\",\r\n      \"animationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb\",\r\n      \"attackAnimationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb\",\r\n      \"idleClip\": \"Idle_A\",\r\n      \"idleTimes\": [\r\n        0.25,\r\n        0.85\r\n      ],\r\n      \"attackArm\": \"upperarm.r\",\r\n      \"attackClip\": \"Melee_Unarmed_Attack_Punch_A\",\r\n      \"attackTimes\": [\r\n        0.3,\r\n        0.6,\r\n        0.95\r\n      ],\r\n      \"hueShiftDegrees\": 0,\r\n      \"attackAxis\": [\r\n        1,\r\n        0,\r\n        0\r\n      ],\r\n      \"attackPhasesDegrees\": [\r\n        70,\r\n        -55,\r\n        15\r\n      ],\r\n      \"bodyHeight\": 1.6\r\n    },\r\n    {\r\n      \"name\": \"skeleton_caster\",\r\n      \"model\": \"extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb\",\r\n      \"animationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb\",\r\n      \"attackAnimationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatRanged.glb\",\r\n      \"idleClip\": \"Idle_A\",\r\n      \"idleTimes\": [\r\n        0.25,\r\n        0.85\r\n      ],\r\n      \"attackArm\": \"upperarm.r\",\r\n      \"attackClip\": \"Ranged_Magic_Shoot\",\r\n      \"attackTimes\": [\r\n        0.25,\r\n        0.5,\r\n        0.8\r\n      ],\r\n      \"hueShiftDegrees\": 0,\r\n      \"attackAxis\": [\r\n        1,\r\n        0,\r\n        0\r\n      ],\r\n      \"attackPhasesDegrees\": [\r\n        70,\r\n        -55,\r\n        15\r\n      ],\r\n      \"bodyHeight\": 1.8,\r\n      \"weapons\": [\r\n        {\r\n          \"model\": \"extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf\",\r\n          \"slotNode\": \"handslot.r\",\r\n          \"rotationDegrees\": [],\r\n          \"offset\": []\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"name\": \"cultist\",\r\n      \"model\": \"extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb\",\r\n      \"animationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb\",\r\n      \"attackAnimationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb\",\r\n      \"idleClip\": \"Idle_A\",\r\n      \"idleTimes\": [\r\n        0.25,\r\n        0.85\r\n      ],\r\n      \"attackArm\": \"upperarm.r\",\r\n      \"attackClip\": \"Melee_1H_Attack_Stab\",\r\n      \"attackTimes\": [\r\n        0.4,\r\n        0.9,\r\n        1.4\r\n      ],\r\n      \"hueShiftDegrees\": 0,\r\n      \"attackAxis\": [\r\n        1,\r\n        0,\r\n        0\r\n      ],\r\n      \"attackPhasesDegrees\": [\r\n        70,\r\n        -55,\r\n        15\r\n      ],\r\n      \"bodyHeight\": 1.8,\r\n      \"weapons\": [\r\n        {\r\n          \"model\": \"extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf\",\r\n          \"slotNode\": \"handslot.r\",\r\n          \"rotationDegrees\": [],\r\n          \"offset\": []\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"props\": [\r\n    {\r\n      \"name\": \"wall_plain\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"wall_cracked\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_cracked.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"wall_broken\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_broken.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"wall_doorway\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_doorway.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"wall_gated\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_gated.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"wall_window_closed\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_window_closed.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"wall_arched\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_arched.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"floor_tile\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_large.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 90,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"floor_dirt\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_large.gltf\",\r\n      \"scale\": 0.72,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 90,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"prop_torch_lit\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/torch_lit.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"prop_barrel\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/barrel_small.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"prop_chest_gold\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/chest_gold.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"prop_crates\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/box_stacked.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"prop_coin\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/coin.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"prop_banner_red\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/banner_red.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"prop_rubble\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/rubble_large.gltf\",\r\n      \"scale\": 0.3,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"prop_candle_lit\",\r\n      \"model\": \"extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/candle_lit.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": 0,\r\n      \"pitchDegrees\": 0,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"cand_sword\",\r\n      \"model\": \"extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": -35,\r\n      \"pitchDegrees\": -30,\r\n      \"hueShiftDegrees\": 0\r\n    },\r\n    {\r\n      \"name\": \"cand_crossbow\",\r\n      \"model\": \"extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/crossbow_2handed.gltf\",\r\n      \"scale\": 1,\r\n      \"yawDegrees\": -35,\r\n      \"pitchDegrees\": -30,\r\n      \"hueShiftDegrees\": 0\r\n    }\r\n  ],\r\n  \"tiles\": [],\r\n  \"portraits\": [\r\n    {\r\n      \"name\": \"skeleton_chaser\",\r\n      \"model\": \"extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb\",\r\n      \"animationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb\",\r\n      \"idleClip\": \"Idle_A\",\r\n      \"idleTime\": 0.25,\r\n      \"headHalfHeight\": 0.5,\r\n      \"headCenterBelowTop\": 0.52\r\n    },\r\n    {\r\n      \"name\": \"skeleton_caster\",\r\n      \"model\": \"extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb\",\r\n      \"animationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb\",\r\n      \"idleClip\": \"Idle_A\",\r\n      \"idleTime\": 0.25,\r\n      \"headHalfHeight\": 0.5,\r\n      \"headCenterBelowTop\": 0.52\r\n    },\r\n    {\r\n      \"name\": \"cultist\",\r\n      \"model\": \"extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb\",\r\n      \"animationModel\": \"extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb\",\r\n      \"idleClip\": \"Idle_A\",\r\n      \"idleTime\": 0.25,\r\n      \"headHalfHeight\": 0.55,\r\n      \"headCenterBelowTop\": 0.55\r\n    }\r\n  ]\r\n}",
+  "sprites": [
+    {
+      "name": "skeleton_chaser__idle_a__s",
+      "file": "units/skeleton_chaser__idle_a__s.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_a",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_a__sw",
+      "file": "units/skeleton_chaser__idle_a__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_a",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_a__w",
+      "file": "units/skeleton_chaser__idle_a__w.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_a",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_a__nw",
+      "file": "units/skeleton_chaser__idle_a__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_a",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_a__n",
+      "file": "units/skeleton_chaser__idle_a__n.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_a",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_a__ne",
+      "file": "units/skeleton_chaser__idle_a__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_a",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_a__e",
+      "file": "units/skeleton_chaser__idle_a__e.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_a",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_a__se",
+      "file": "units/skeleton_chaser__idle_a__se.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_a",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_b__s",
+      "file": "units/skeleton_chaser__idle_b__s.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_b",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_b__sw",
+      "file": "units/skeleton_chaser__idle_b__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_b",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_b__w",
+      "file": "units/skeleton_chaser__idle_b__w.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_b",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_b__nw",
+      "file": "units/skeleton_chaser__idle_b__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_b",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_b__n",
+      "file": "units/skeleton_chaser__idle_b__n.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_b",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_b__ne",
+      "file": "units/skeleton_chaser__idle_b__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_b",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_b__e",
+      "file": "units/skeleton_chaser__idle_b__e.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_b",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__idle_b__se",
+      "file": "units/skeleton_chaser__idle_b__se.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "idle_b",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_a__s",
+      "file": "units/skeleton_chaser__attack_a__s.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_a",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_a__sw",
+      "file": "units/skeleton_chaser__attack_a__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_a",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_a__w",
+      "file": "units/skeleton_chaser__attack_a__w.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_a",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_a__nw",
+      "file": "units/skeleton_chaser__attack_a__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_a",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_a__n",
+      "file": "units/skeleton_chaser__attack_a__n.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_a",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_a__ne",
+      "file": "units/skeleton_chaser__attack_a__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_a",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_a__e",
+      "file": "units/skeleton_chaser__attack_a__e.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_a",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_a__se",
+      "file": "units/skeleton_chaser__attack_a__se.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_a",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_b__s",
+      "file": "units/skeleton_chaser__attack_b__s.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_b",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_b__sw",
+      "file": "units/skeleton_chaser__attack_b__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_b",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_b__w",
+      "file": "units/skeleton_chaser__attack_b__w.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_b",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_b__nw",
+      "file": "units/skeleton_chaser__attack_b__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_b",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_b__n",
+      "file": "units/skeleton_chaser__attack_b__n.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_b",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_b__ne",
+      "file": "units/skeleton_chaser__attack_b__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_b",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_b__e",
+      "file": "units/skeleton_chaser__attack_b__e.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_b",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_b__se",
+      "file": "units/skeleton_chaser__attack_b__se.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_b",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_c__s",
+      "file": "units/skeleton_chaser__attack_c__s.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_c",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_c__sw",
+      "file": "units/skeleton_chaser__attack_c__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_c",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_c__w",
+      "file": "units/skeleton_chaser__attack_c__w.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_c",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_c__nw",
+      "file": "units/skeleton_chaser__attack_c__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_c",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_c__n",
+      "file": "units/skeleton_chaser__attack_c__n.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_c",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_c__ne",
+      "file": "units/skeleton_chaser__attack_c__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_c",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_c__e",
+      "file": "units/skeleton_chaser__attack_c__e.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_c",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_chaser__attack_c__se",
+      "file": "units/skeleton_chaser__attack_c__se.png",
+      "kind": "unit",
+      "unit": "skeleton_chaser",
+      "frame": "attack_c",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 60.02,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Chop'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf"
+    },
+    {
+      "name": "skeleton_swarm__idle_a__s",
+      "file": "units/skeleton_swarm__idle_a__s.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_a",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_a__sw",
+      "file": "units/skeleton_swarm__idle_a__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_a",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_a__w",
+      "file": "units/skeleton_swarm__idle_a__w.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_a",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_a__nw",
+      "file": "units/skeleton_swarm__idle_a__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_a",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_a__n",
+      "file": "units/skeleton_swarm__idle_a__n.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_a",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_a__ne",
+      "file": "units/skeleton_swarm__idle_a__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_a",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_a__e",
+      "file": "units/skeleton_swarm__idle_a__e.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_a",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_a__se",
+      "file": "units/skeleton_swarm__idle_a__se.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_a",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_b__s",
+      "file": "units/skeleton_swarm__idle_b__s.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_b",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_b__sw",
+      "file": "units/skeleton_swarm__idle_b__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_b",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_b__w",
+      "file": "units/skeleton_swarm__idle_b__w.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_b",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_b__nw",
+      "file": "units/skeleton_swarm__idle_b__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_b",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_b__n",
+      "file": "units/skeleton_swarm__idle_b__n.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_b",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_b__ne",
+      "file": "units/skeleton_swarm__idle_b__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_b",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_b__e",
+      "file": "units/skeleton_swarm__idle_b__e.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_b",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__idle_b__se",
+      "file": "units/skeleton_swarm__idle_b__se.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "idle_b",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_a__s",
+      "file": "units/skeleton_swarm__attack_a__s.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_a",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_a__sw",
+      "file": "units/skeleton_swarm__attack_a__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_a",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_a__w",
+      "file": "units/skeleton_swarm__attack_a__w.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_a",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_a__nw",
+      "file": "units/skeleton_swarm__attack_a__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_a",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_a__n",
+      "file": "units/skeleton_swarm__attack_a__n.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_a",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_a__ne",
+      "file": "units/skeleton_swarm__attack_a__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_a",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_a__e",
+      "file": "units/skeleton_swarm__attack_a__e.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_a",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_a__se",
+      "file": "units/skeleton_swarm__attack_a__se.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_a",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_b__s",
+      "file": "units/skeleton_swarm__attack_b__s.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_b",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_b__sw",
+      "file": "units/skeleton_swarm__attack_b__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_b",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_b__w",
+      "file": "units/skeleton_swarm__attack_b__w.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_b",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_b__nw",
+      "file": "units/skeleton_swarm__attack_b__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_b",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_b__n",
+      "file": "units/skeleton_swarm__attack_b__n.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_b",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_b__ne",
+      "file": "units/skeleton_swarm__attack_b__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_b",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_b__e",
+      "file": "units/skeleton_swarm__attack_b__e.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_b",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_b__se",
+      "file": "units/skeleton_swarm__attack_b__se.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_b",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_c__s",
+      "file": "units/skeleton_swarm__attack_c__s.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_c",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_c__sw",
+      "file": "units/skeleton_swarm__attack_c__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_c",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_c__w",
+      "file": "units/skeleton_swarm__attack_c__w.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_c",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_c__nw",
+      "file": "units/skeleton_swarm__attack_c__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_c",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_c__n",
+      "file": "units/skeleton_swarm__attack_c__n.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_c",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_c__ne",
+      "file": "units/skeleton_swarm__attack_c__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_c",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_c__e",
+      "file": "units/skeleton_swarm__attack_c__e.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_c",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_swarm__attack_c__se",
+      "file": "units/skeleton_swarm__attack_c__se.png",
+      "kind": "unit",
+      "unit": "skeleton_swarm",
+      "frame": "attack_c",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.86,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_Unarmed_Attack_Punch_A'; weapons: "
+    },
+    {
+      "name": "skeleton_caster__idle_a__s",
+      "file": "units/skeleton_caster__idle_a__s.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_a",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_a__sw",
+      "file": "units/skeleton_caster__idle_a__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_a",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_a__w",
+      "file": "units/skeleton_caster__idle_a__w.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_a",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_a__nw",
+      "file": "units/skeleton_caster__idle_a__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_a",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_a__n",
+      "file": "units/skeleton_caster__idle_a__n.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_a",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_a__ne",
+      "file": "units/skeleton_caster__idle_a__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_a",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_a__e",
+      "file": "units/skeleton_caster__idle_a__e.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_a",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_a__se",
+      "file": "units/skeleton_caster__idle_a__se.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_a",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_b__s",
+      "file": "units/skeleton_caster__idle_b__s.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_b",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_b__sw",
+      "file": "units/skeleton_caster__idle_b__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_b",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_b__w",
+      "file": "units/skeleton_caster__idle_b__w.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_b",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_b__nw",
+      "file": "units/skeleton_caster__idle_b__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_b",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_b__n",
+      "file": "units/skeleton_caster__idle_b__n.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_b",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_b__ne",
+      "file": "units/skeleton_caster__idle_b__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_b",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_b__e",
+      "file": "units/skeleton_caster__idle_b__e.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_b",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__idle_b__se",
+      "file": "units/skeleton_caster__idle_b__se.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "idle_b",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_a__s",
+      "file": "units/skeleton_caster__attack_a__s.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_a",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_a__sw",
+      "file": "units/skeleton_caster__attack_a__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_a",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_a__w",
+      "file": "units/skeleton_caster__attack_a__w.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_a",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_a__nw",
+      "file": "units/skeleton_caster__attack_a__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_a",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_a__n",
+      "file": "units/skeleton_caster__attack_a__n.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_a",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_a__ne",
+      "file": "units/skeleton_caster__attack_a__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_a",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_a__e",
+      "file": "units/skeleton_caster__attack_a__e.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_a",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_a__se",
+      "file": "units/skeleton_caster__attack_a__se.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_a",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_b__s",
+      "file": "units/skeleton_caster__attack_b__s.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_b",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_b__sw",
+      "file": "units/skeleton_caster__attack_b__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_b",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_b__w",
+      "file": "units/skeleton_caster__attack_b__w.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_b",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_b__nw",
+      "file": "units/skeleton_caster__attack_b__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_b",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_b__n",
+      "file": "units/skeleton_caster__attack_b__n.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_b",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_b__ne",
+      "file": "units/skeleton_caster__attack_b__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_b",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_b__e",
+      "file": "units/skeleton_caster__attack_b__e.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_b",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_b__se",
+      "file": "units/skeleton_caster__attack_b__se.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_b",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_c__s",
+      "file": "units/skeleton_caster__attack_c__s.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_c",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_c__sw",
+      "file": "units/skeleton_caster__attack_c__sw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_c",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_c__w",
+      "file": "units/skeleton_caster__attack_c__w.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_c",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_c__nw",
+      "file": "units/skeleton_caster__attack_c__nw.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_c",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_c__n",
+      "file": "units/skeleton_caster__attack_c__n.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_c",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_c__ne",
+      "file": "units/skeleton_caster__attack_c__ne.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_c",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_c__e",
+      "file": "units/skeleton_caster__attack_c__e.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_c",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "skeleton_caster__attack_c__se",
+      "file": "units/skeleton_caster__attack_c__se.png",
+      "kind": "unit",
+      "unit": "skeleton_caster",
+      "frame": "attack_c",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 59.15,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Ranged_Magic_Shoot'; weapons: extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Staff.gltf"
+    },
+    {
+      "name": "cultist__idle_a__s",
+      "file": "units/cultist__idle_a__s.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_a",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_a__sw",
+      "file": "units/cultist__idle_a__sw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_a",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_a__w",
+      "file": "units/cultist__idle_a__w.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_a",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_a__nw",
+      "file": "units/cultist__idle_a__nw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_a",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_a__n",
+      "file": "units/cultist__idle_a__n.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_a",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_a__ne",
+      "file": "units/cultist__idle_a__ne.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_a",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_a__e",
+      "file": "units/cultist__idle_a__e.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_a",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_a__se",
+      "file": "units/cultist__idle_a__se.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_a",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_b__s",
+      "file": "units/cultist__idle_b__s.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_b",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_b__sw",
+      "file": "units/cultist__idle_b__sw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_b",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_b__w",
+      "file": "units/cultist__idle_b__w.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_b",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_b__nw",
+      "file": "units/cultist__idle_b__nw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_b",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_b__n",
+      "file": "units/cultist__idle_b__n.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_b",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_b__ne",
+      "file": "units/cultist__idle_b__ne.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_b",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_b__e",
+      "file": "units/cultist__idle_b__e.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_b",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__idle_b__se",
+      "file": "units/cultist__idle_b__se.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "idle_b",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Idle_A'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_a__s",
+      "file": "units/cultist__attack_a__s.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_a",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_a__sw",
+      "file": "units/cultist__attack_a__sw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_a",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_a__w",
+      "file": "units/cultist__attack_a__w.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_a",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_a__nw",
+      "file": "units/cultist__attack_a__nw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_a",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_a__n",
+      "file": "units/cultist__attack_a__n.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_a",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_a__ne",
+      "file": "units/cultist__attack_a__ne.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_a",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_a__e",
+      "file": "units/cultist__attack_a__e.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_a",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_a__se",
+      "file": "units/cultist__attack_a__se.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_a",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_b__s",
+      "file": "units/cultist__attack_b__s.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_b",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_b__sw",
+      "file": "units/cultist__attack_b__sw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_b",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_b__w",
+      "file": "units/cultist__attack_b__w.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_b",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_b__nw",
+      "file": "units/cultist__attack_b__nw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_b",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_b__n",
+      "file": "units/cultist__attack_b__n.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_b",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_b__ne",
+      "file": "units/cultist__attack_b__ne.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_b",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_b__e",
+      "file": "units/cultist__attack_b__e.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_b",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_b__se",
+      "file": "units/cultist__attack_b__se.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_b",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_c__s",
+      "file": "units/cultist__attack_c__s.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_c",
+      "direction": "s",
+      "directionIndex": 0,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_c__sw",
+      "file": "units/cultist__attack_c__sw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_c",
+      "direction": "sw",
+      "directionIndex": 1,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_c__w",
+      "file": "units/cultist__attack_c__w.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_c",
+      "direction": "w",
+      "directionIndex": 2,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_c__nw",
+      "file": "units/cultist__attack_c__nw.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_c",
+      "direction": "nw",
+      "directionIndex": 3,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_c__n",
+      "file": "units/cultist__attack_c__n.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_c",
+      "direction": "n",
+      "directionIndex": 4,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_c__ne",
+      "file": "units/cultist__attack_c__ne.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_c",
+      "direction": "ne",
+      "directionIndex": 5,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_c__e",
+      "file": "units/cultist__attack_c__e.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_c",
+      "direction": "e",
+      "directionIndex": 6,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "cultist__attack_c__se",
+      "file": "units/cultist__attack_c__se.png",
+      "kind": "unit",
+      "unit": "cultist",
+      "frame": "attack_c",
+      "direction": "se",
+      "directionIndex": 7,
+      "width": 128,
+      "height": 176,
+      "pixelsPerUnit": 71.69,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 64,
+        "y": 168,
+        "normalizedX": 0.5,
+        "normalizedY": 0.95454544
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "posed via 'Melee_1H_Attack_Stab'; weapons: extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf"
+    },
+    {
+      "name": "wall_plain",
+      "file": "props/wall_plain.png",
+      "kind": "prop",
+      "unit": "wall_plain",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 260,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 257,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "wall_cracked",
+      "file": "props/wall_cracked.png",
+      "kind": "prop",
+      "unit": "wall_cracked",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 260,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 257,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_cracked.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "wall_broken",
+      "file": "props/wall_broken.png",
+      "kind": "prop",
+      "unit": "wall_broken",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 260,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 257,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_broken.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "wall_doorway",
+      "file": "props/wall_doorway.png",
+      "kind": "prop",
+      "unit": "wall_doorway",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 260,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 257,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_doorway.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "wall_gated",
+      "file": "props/wall_gated.png",
+      "kind": "prop",
+      "unit": "wall_gated",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 260,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 257,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_gated.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "wall_window_closed",
+      "file": "props/wall_window_closed.png",
+      "kind": "prop",
+      "unit": "wall_window_closed",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 260,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 257,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_window_closed.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "wall_arched",
+      "file": "props/wall_arched.png",
+      "kind": "prop",
+      "unit": "wall_arched",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 260,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 257,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_arched.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "floor_tile",
+      "file": "props/floor_tile.png",
+      "kind": "prop",
+      "unit": "floor_tile",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 150,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 130,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_tile_large.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "floor_dirt",
+      "file": "props/floor_dirt.png",
+      "kind": "prop",
+      "unit": "floor_dirt",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 260,
+      "height": 150,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 130,
+        "y": 130,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/floor_dirt_large.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "prop_torch_lit",
+      "file": "props/prop_torch_lit.png",
+      "kind": "prop",
+      "unit": "prop_torch_lit",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 54,
+      "height": 87,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 27,
+        "y": 67,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/torch_lit.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "prop_barrel",
+      "file": "props/prop_barrel.png",
+      "kind": "prop",
+      "unit": "prop_barrel",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 94,
+      "height": 96,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 47,
+        "y": 93,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/barrel_small.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "prop_chest_gold",
+      "file": "props/prop_chest_gold.png",
+      "kind": "prop",
+      "unit": "prop_chest_gold",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 156,
+      "height": 121,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 78,
+        "y": 118,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/chest_gold.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "prop_crates",
+      "file": "props/prop_crates.png",
+      "kind": "prop",
+      "unit": "prop_crates",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 312,
+      "height": 297,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 157,
+        "y": 294,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/box_stacked.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "prop_coin",
+      "file": "props/prop_coin.png",
+      "kind": "prop",
+      "unit": "prop_coin",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 38,
+      "height": 18,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 19,
+        "y": 9,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/coin.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "prop_banner_red",
+      "file": "props/prop_banner_red.png",
+      "kind": "prop",
+      "unit": "prop_banner_red",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 138,
+      "height": 257,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 69,
+        "y": 300,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/banner_red.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "prop_rubble",
+      "file": "props/prop_rubble.png",
+      "kind": "prop",
+      "unit": "prop_rubble",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 221,
+      "height": 99,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 111,
+        "y": 96,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/rubble_large.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "prop_candle_lit",
+      "file": "props/prop_candle_lit.png",
+      "kind": "prop",
+      "unit": "prop_candle_lit",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 36,
+      "height": 98,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 18,
+        "y": 95,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/candle_lit.gltf",
+        "pack": "dungeon",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "cand_sword",
+      "file": "props/cand_sword.png",
+      "kind": "prop",
+      "unit": "cand_sword",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 46,
+      "height": 130,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 23,
+        "y": 110,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf",
+        "pack": "adventurers",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "cand_crossbow",
+      "file": "props/cand_crossbow.png",
+      "kind": "prop",
+      "unit": "cand_crossbow",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 96,
+      "height": 81,
+      "pixelsPerUnit": 88,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 71,
+        "y": 61,
+        "normalizedX": 0.5,
+        "normalizedY": 0.9375
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/crossbow_2handed.gltf",
+        "pack": "adventurers",
+        "clip": null
+      },
+      "derivation": null
+    },
+    {
+      "name": "skeleton_chaser",
+      "file": "portraits/skeleton_chaser.png",
+      "kind": "portrait",
+      "unit": "skeleton_chaser",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 96,
+      "height": 96,
+      "pixelsPerUnit": 96,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 48,
+        "y": 48,
+        "normalizedX": 0.5,
+        "normalizedY": 0.5
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "front-facing (yaw 0, pitch 0) head crop"
+    },
+    {
+      "name": "skeleton_caster",
+      "file": "portraits/skeleton_caster.png",
+      "kind": "portrait",
+      "unit": "skeleton_caster",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 96,
+      "height": 96,
+      "pixelsPerUnit": 96,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 48,
+        "y": 48,
+        "normalizedX": 0.5,
+        "normalizedY": 0.5
+      },
+      "source": {
+        "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Mage.glb",
+        "pack": "skeletons",
+        "clip": "Idle_A"
+      },
+      "derivation": "front-facing (yaw 0, pitch 0) head crop"
+    },
+    {
+      "name": "cultist",
+      "file": "portraits/cultist.png",
+      "kind": "portrait",
+      "unit": "cultist",
+      "frame": "",
+      "direction": "",
+      "directionIndex": 0,
+      "width": 96,
+      "height": 96,
+      "pixelsPerUnit": 87.27,
+      "camera": {
+        "pitchDegrees": 0,
+        "yawDegrees": 0,
+        "orthographic": true
+      },
+      "litFromViewSpace": [
+        -0.5206924,
+        0.71739846,
+        0.46283773
+      ],
+      "pivot": {
+        "x": 48,
+        "y": 48,
+        "normalizedX": 0.5,
+        "normalizedY": 0.5
+      },
+      "source": {
+        "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
+        "pack": "adventurers",
+        "clip": "Idle_A"
+      },
+      "derivation": "front-facing (yaw 0, pitch 0) head crop"
+    }
+  ]
+}

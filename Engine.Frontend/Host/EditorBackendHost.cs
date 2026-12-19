@@ -15,6 +15,8 @@ using Editor.Backend.Graphs;
 using Editor.Backend.Input;
 using Editor.Backend.Logging;
 using Editor.Backend.Maps;
+using Editor.Backend.PixelArt;
+using Editor.Backend.Particles;
 using Editor.Backend.Properties;
 using Editor.Backend.Projects;
 using Editor.Backend.Scenes;
@@ -185,6 +187,8 @@ public sealed class EditorBackendHost : IDisposable
         _scriptWatcher = new GameplayScriptWatcher(DispatchFromWatcher);
         _shaderWatcher = new ShaderSourceWatcher(DispatchFromWatcher);
         SpritesheetCommands.Register(Catalog, new SpritesheetToolService(SceneSession));
+        // Pixel art editor (Phase 1): pixelgrid.v1 documents, validation, PNG export.
+        PixelArtCommands.Register(Catalog, new PixelArtToolService(SceneSession));
         CurveCommands.Register(Catalog, new CurveToolService(SceneSession));
         TimelineCommands.Register(Catalog, new TimelineToolService(SceneSession));
         GraphCommands.Register(Catalog, new GraphToolService(SceneSession));
@@ -218,6 +222,20 @@ public sealed class EditorBackendHost : IDisposable
         // the .fx source on disk and edits the typed values on the live
         // ShaderComponent (seed/prune against the annotation).
         ShaderParameterCommands.Register(Catalog, new ShaderParameterService(SceneSession));
+        // Particles tool (T2): bursts are a List<ParticleBurst> collection, which
+        // the token-based property.set cannot edit; the dedicated particles.bursts.*
+        // commands read/write the typed list on the live component.
+        ParticleCommands.Register(Catalog, new ParticleBurstService(SceneSession));
+        // Particles tool (T3): preview playback controls — play/pause/stop/
+        // restart/status + scrub seek on the selected emitter's runtime flags
+        // (editor-mode-only, never serialized scene state).
+        ParticlePlaybackCommands.Register(Catalog, new ParticlePlaybackService(SceneSession));
+        // Particles tool (T5): starter preset library — plain JSON files in the
+        // bundle folder (ThemePresetService pattern), applied to the selected
+        // GameObject (creates the emitter component when absent).
+        ParticlePresetCommands.Register(Catalog, new ParticlePresetService(
+            Path.Combine(AppContext.BaseDirectory, "Tools", "builtins", "particles", "presets"),
+            SceneSession));
         PropertyCommands.Register(Catalog, Properties, (entityId, componentTypeName) =>
             SceneSession.TryGetComponent(entityId, componentTypeName, out var component) ? component : null,
             resolveEntity);

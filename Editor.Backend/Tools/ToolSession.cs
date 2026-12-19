@@ -17,6 +17,7 @@ public sealed class ToolSession
     private readonly object _gate = new();
     private readonly Dictionary<string, ToolWindowDto> _windows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _generationById = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _previousGenerationById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, bool> _visibilityById = new(StringComparer.Ordinal);
     private UserSettingsDto _settingsDto = new();
     private long _generation;
@@ -40,6 +41,7 @@ public sealed class ToolSession
             _settingsDto = loaded;
             _windows.Clear();
             _generationById.Clear();
+            _previousGenerationById.Clear();
             _visibilityById.Clear();
 
             foreach (var manifest in _registry.Manifests)
@@ -61,10 +63,44 @@ public sealed class ToolSession
                 var geometry = ResolveGeometry(manifest, savedGeometry ?? manifest.DefaultGeometry);
                 var generation = ++_generation;
                 _generationById[id] = generation;
-                _windows[id] = CreateWindow(manifest, geometry, generation, IsVisible(id));
+                var hasDockState = TryReadDockState(id, out var docked, out var dockPlacement);
+                var isDocked = manifest.Dockable && (!hasDockState || docked);
+                var dock = isDocked ? NormalizeDock(dockPlacement ?? manifest.Dock) : manifest.Dock;
+                _windows[id] = CreateWindow(manifest, geometry, generation, IsVisible(id), isDocked, dock);
             }
         }
     }
+
+    private bool TryReadDockState(string id, out bool docked, out string? dockPlacement)
+    {
+        docked = false;
+        dockPlacement = null;
+        if (!_settingsDto.DockStateById.TryGetValue(id, out var state) ||
+            string.IsNullOrWhiteSpace(state))
+        {
+            return false;
+        }
+
+        if (!state.StartsWith("docked", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        docked = true;
+        var separator = state.IndexOf(':');
+        if (separator >= 0 && separator + 1 < state.Length)
+            dockPlacement = state[(separator + 1)..];
+        return true;
+    }
+
+    private static string NormalizeDock(string? dock)
+        => dock?.Trim().ToLowerInvariant() switch
+        {
+            "left" => "left",
+            "bottom" => "bottom",
+            _ => "right",
+        };
+
+    private static string EncodeDockState(bool docked, string? dock)
+        => docked ? $"docked:{NormalizeDock(dock)}" : "native";
 
     public IReadOnlyList<ToolWindowDto> ListWindows()
     {
@@ -80,6 +116,20 @@ public sealed class ToolSession
     public bool IsOpen(string id)
         => ListWindows().Any(window => string.Equals(window.Id, id, StringComparison.Ordinal));
 
+    public bool IsDocked(string id)
+    {
+        lock (_gate)
+        {
+            if (_windows.TryGetValue(id, out var window))
+                return window.IsDocked;
+
+            return TryReadDockState(id, out var docked, out _) && docked;
+        }
+    }
+
+    public bool IsDockable(string id)
+        => _registry.TryGet(id, out var manifest) && manifest.Dockable;
+
     public bool IsVisible(string id)
     {
         lock (_gate)
@@ -90,7 +140,11 @@ public sealed class ToolSession
         }
     }
 
-    public ToolWindowDto Open(string id, WindowGeometryDto? geometry = null)
+    public ToolWindowDto Open(
+        string id,
+        WindowGeometryDto? geometry = null,
+        bool? docked = null,
+        string? dock = null)
     {
         lock (_gate)
         {
@@ -104,13 +158,24 @@ public sealed class ToolSession
             var resolvedGeometry = ResolveGeometry(
                 manifest,
                 geometry ?? existing?.Geometry ?? savedGeometry ?? manifest.DefaultGeometry);
+            var hasSavedDockState = TryReadDockState(id, out var savedDocked, out var savedDockPlacement);
+            // Docked DOM is the primary host; a saved "native" choice is an
+            // explicit pop-out preference and stays native when reopened.
+            var isDocked = manifest.Dockable &&
+                (docked ?? existing?.IsDocked ?? (!hasSavedDockState || savedDocked));
+            var resolvedDock = NormalizeDock(
+                isDocked
+                    ? dock ?? existing?.Dock ?? savedDockPlacement ?? manifest.Dock
+                    : manifest.Dock);
             var opened = existing is null
-                ? CreateWindow(manifest, resolvedGeometry, generation, isVisible: true)
+                ? CreateWindow(manifest, resolvedGeometry, generation, isVisible: true, isDocked, resolvedDock)
                 : existing with
                 {
                     Generation = generation,
                     Geometry = resolvedGeometry,
                     IsVisible = true,
+                    IsDocked = isDocked,
+                    Dock = resolvedDock,
                 };
 
             _windows[id] = opened;
@@ -126,8 +191,44 @@ public sealed class ToolSession
             }
 
             _settingsDto.VisibilityById[id] = true;
+            _settingsDto.DockStateById[id] = EncodeDockState(isDocked, resolvedDock);
             SaveSettings();
             return opened;
+        }
+    }
+
+    /// <summary>
+    /// Switches an open tool between its native window host and the editor's
+    /// DOM dock, optionally updating its dock placement. Bumps the generation
+    /// so the retired native close is ignored by close bookkeeping while still
+    /// allowed to persist its floating geometry.
+    /// </summary>
+    public ToolWindowDto? UpdateHost(string id, bool docked, string? dock = null)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new ArgumentException("A tool id is required.", nameof(id));
+        }
+
+        lock (_gate)
+        {
+            if (!_windows.TryGetValue(id, out var window))
+                return null;
+
+            if (docked && _registry.TryGet(id, out var manifest) && !manifest.Dockable)
+                throw new InvalidOperationException($"Tool '{id}' is float-only and cannot be docked.");
+
+            var resolvedDock = docked ? NormalizeDock(dock ?? window.Dock) : NormalizeDock(window.Dock);
+            if (window.IsDocked != docked || window.Dock != resolvedDock)
+            {
+                var generation = NextGeneration(id);
+                window = window with { Generation = generation, IsDocked = docked, Dock = resolvedDock };
+                _windows[id] = window;
+            }
+
+            _settingsDto.DockStateById[id] = EncodeDockState(docked, resolvedDock);
+            SaveSettings();
+            return window;
         }
     }
 
@@ -151,7 +252,9 @@ public sealed class ToolSession
 
             var resolvedGeometry = geometry.WithMinimumSize(manifest.MinWidth, manifest.MinHeight);
 
-            if (generation.HasValue && IsStaleGeneration(id, generation.Value))
+            if (generation.HasValue &&
+                IsStaleGeneration(id, generation.Value) &&
+                !IsPreviousGeneration(id, generation.Value))
             {
                 return false;
             }
@@ -206,6 +309,8 @@ public sealed class ToolSession
             }
 
             _windows.Remove(id);
+            _generationById.Remove(id);
+            _previousGenerationById.Remove(id);
             _visibilityById[id] = false;
             _settingsDto.OpenBuiltInToolIds.RemoveAll(openId => string.Equals(openId, id, StringComparison.Ordinal));
             _settingsDto.VisibilityById[id] = false;
@@ -226,10 +331,12 @@ public sealed class ToolSession
             {
                 _windows.Remove(id);
                 _generationById.Remove(id);
+                _previousGenerationById.Remove(id);
                 _visibilityById.Remove(id);
                 _settingsDto.OpenBuiltInToolIds.RemoveAll(openId => string.Equals(openId, id, StringComparison.Ordinal));
                 _settingsDto.WindowGeometryById.Remove(id);
                 _settingsDto.VisibilityById.Remove(id);
+                _settingsDto.DockStateById.Remove(id);
             }
 
             foreach (var manifest in _registry.Manifests)
@@ -244,8 +351,14 @@ public sealed class ToolSession
     private bool IsStaleGeneration(string id, long generation)
         => _generationById.TryGetValue(id, out var current) && current != generation;
 
+    private bool IsPreviousGeneration(string id, long generation)
+        => _previousGenerationById.TryGetValue(id, out var previous) && previous == generation;
+
     private long NextGeneration(string id)
     {
+        if (_generationById.TryGetValue(id, out var previous))
+            _previousGenerationById[id] = previous;
+
         var generation = ++_generation;
         _generationById[id] = generation;
         return generation;
@@ -275,12 +388,14 @@ public sealed class ToolSession
         ToolManifestDto manifest,
         WindowGeometryDto? geometry,
         long generation,
-        bool isVisible)
+        bool isVisible,
+        bool isDocked,
+        string dock)
         => new(
             manifest.Id,
             manifest.Title,
             manifest.Surface,
-            manifest.Dock,
+            dock,
             manifest.Icon,
             isVisible,
             geometry,
@@ -289,6 +404,8 @@ public sealed class ToolSession
             Generation = generation,
             MinWidth = manifest.MinWidth,
             MinHeight = manifest.MinHeight,
+            IsDocked = isDocked,
+            IsDockable = manifest.Dockable,
         };
 
     private void SaveSettings()
@@ -306,6 +423,9 @@ public sealed class ToolSession
                 _settingsDto.WindowGeometryById, StringComparer.Ordinal);
             fresh.VisibilityById = new Dictionary<string, bool>(
                 _settingsDto.VisibilityById, StringComparer.Ordinal);
+            fresh.DockStateById = new Dictionary<string, string>(
+                _settingsDto.DockStateById, StringComparer.Ordinal);
+            fresh.DockLayoutJson = _settingsDto.DockLayoutJson;
             _settingsDto = fresh;
         }
 

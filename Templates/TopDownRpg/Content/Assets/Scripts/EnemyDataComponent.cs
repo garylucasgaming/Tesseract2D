@@ -5,7 +5,7 @@ using Engine.Core.ECS.Components;
 /// Database row describing an enemy archetype: health, damage, movement and
 /// chase/attack tuning, elemental weakness/resistance and sprite slice/tint.
 /// Rows live in <c>Enemies.database</c> and are bound via
-/// <see cref="DataRowSlotComponent"/> (or the typed slot subclasses).
+/// <see cref="DataLinkComponent"/> (or the typed slot subclasses).
 /// </summary>
 public class EnemyDataComponent : DataComponent
 {

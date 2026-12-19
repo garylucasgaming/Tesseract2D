@@ -100,7 +100,7 @@ Actions:
   Type: Button
   Bindings:
   - Device: Keyboard
-    Code: S
+    Code: X
     Sign: 1
     Modifiers: []
   - Device: Gamepad
@@ -237,6 +237,20 @@ Actions:
     Modifiers: []
   - Device: Keyboard
     Code: NumPad3
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Menu
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: P
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: LeftShoulder
     Sign: 1
     Modifiers: []
   Deadzone: 0.2

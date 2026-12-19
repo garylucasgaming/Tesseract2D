@@ -34,7 +34,13 @@ public class DialogueBox : ScriptComponent
 
     private DialogueRunnerComponent? _runner;
     private PlayerControllerComponent? _playerController;
+    private CharacterControllerComponent? _playerCharacter;
     private bool _playerControllerDisabled;
+    private bool _playerControllerWasEnabled;
+    private bool _playerCharacterWasEnabled;
+    private float _playerVelocityX;
+    private float _playerVelocityY;
+    private bool _playerMotorCaptured;
     private bool _isOpen;
     private bool _skipInputFrame;
     private int _selectedChoice;
@@ -42,6 +48,15 @@ public class DialogueBox : ScriptComponent
 
     private GameObject? _capturedPanel;
     private Vector2 _panelOpenScale = Vector2.One;
+
+    /// <summary>
+    /// Optional dialogue portrait sprite (HUDCanvas child). Faceset art is not
+    /// part of the current asset set, so the portrait stays hidden; the binding
+    /// is kept for scale bookkeeping alongside the dialogue panel.
+    /// </summary>
+    public GameObject? PortraitSprite;
+    private Vector2 _portraitOpenScale = Vector2.One;
+    private bool _portraitVisible;
 
     public override void Start()
     {
@@ -72,6 +87,7 @@ public class DialogueBox : ScriptComponent
 
         DisablePlayerController();
         CapturePanelScale();
+        UpdatePortraitFromSpeaker(runner.gameObject);
         ShowPanel();
         SyncLabels();
     }
@@ -79,7 +95,10 @@ public class DialogueBox : ScriptComponent
     public override void Update()
     {
         EnsureReferences();
-        TuneFonts();
+        // doc 35 sec. 3.3: font tracking is recorded at config time
+        // (EnsureReferences resolving a label applies it immediately) and the
+        // engine applies it to the loaded SpriteFont at font-load time -- no
+        // per-frame TuneFonts walk here anymore.
         if (!_isOpen)
             return;
 
@@ -164,6 +183,10 @@ public class DialogueBox : ScriptComponent
                       RpgRuntimeUtil.FindEntity(scene, "TextLabel");
         ChoicesLabel ??= RpgRuntimeUtil.FindEntity(scene, "DialogueChoicesLabel") ??
                          RpgRuntimeUtil.FindEntity(scene, "ChoicesLabel");
+
+        // doc 35 sec. 3.3: track labels once when their refs resolve (idempotent;
+        // the engine applies FontSpacing to the font at load time).
+        TuneFonts();
     }
 
     private void TuneFonts()
@@ -270,6 +293,11 @@ public class DialogueBox : ScriptComponent
             _panelOpenScale = transform.Scale;
         else
             _panelOpenScale = Vector2.One;
+
+        var portrait = PortraitSprite?.GetComponent<TransformComponent>();
+        // sticky: keep the last non-zero portrait scale (HidePanel zeroes it)
+        if (portrait != null && portrait.Scale.LengthSquared() > 0.0001f)
+            _portraitOpenScale = portrait.Scale;
     }
 
     private void ShowPanel()
@@ -277,6 +305,9 @@ public class DialogueBox : ScriptComponent
         var transform = DialoguePanel?.GetComponent<TransformComponent>();
         if (transform != null)
             transform.Scale = _panelOpenScale;
+        var portrait = PortraitSprite?.GetComponent<TransformComponent>();
+        if (portrait != null)
+            portrait.Scale = _portraitVisible ? _portraitOpenScale : Vector2.Zero;
     }
 
     private void HidePanel()
@@ -284,33 +315,92 @@ public class DialogueBox : ScriptComponent
         var transform = DialoguePanel?.GetComponent<TransformComponent>();
         if (transform != null)
             transform.Scale = Vector2.Zero;
+        var portrait = PortraitSprite?.GetComponent<TransformComponent>();
+        if (portrait != null)
+            portrait.Scale = Vector2.Zero;
     }
 
+    /// <summary>
+    /// Portrait hook for the speaking NPC. No faceset art ships with the
+    /// current asset set, so the portrait always stays hidden (its scale is
+    /// kept in sync with the panel by the caller).
+    /// </summary>
+    private void UpdatePortraitFromSpeaker(GameObject? speaker)
+    {
+        _portraitVisible = false;
+    }
+
+    /// <summary>
+    /// Freezes the player's motor while dialogue is modal: disables the
+    /// PlayerControllerComponent, disables its CharacterControllerComponent and
+    /// zeroes the captured velocity (and the physics body's, since a disabled
+    /// controller no longer resyncs it) so the player stops immediately. The
+    /// prior enabled states and velocity are captured and restored exactly by
+    /// <see cref="EnablePlayerController"/>.
+    /// </summary>
     private void DisablePlayerController()
     {
         var player = RpgRuntimeUtil.FindEntity(gameObject?.ContextScene, "Player");
         _playerController = player?.GetComponent<PlayerControllerComponent>();
+        _playerCharacter = player?.GetComponent<CharacterControllerComponent>();
+        _playerMotorCaptured = false;
+
         if (_playerController != null)
         {
+            _playerControllerWasEnabled = _playerController.isEnabled;
             _playerController.isEnabled = false;
             _playerControllerDisabled = true;
         }
+
+        if (_playerCharacter != null)
+        {
+            _playerCharacterWasEnabled = _playerCharacter.isEnabled;
+            _playerVelocityX = _playerCharacter.VelocityX;
+            _playerVelocityY = _playerCharacter.VelocityY;
+            _playerCharacter.isEnabled = false;
+            _playerCharacter.VelocityX = 0f;
+            _playerCharacter.VelocityY = 0f;
+
+            // A physics-driven player keeps its body velocity when the
+            // controller stops syncing it, so zero the body too.
+            var body = player?.GetComponent<PhysicsBodyComponent>()?.physicsBody;
+            if (body != null)
+                body.LinearVelocity = Vector2.Zero;
+
+            _playerMotorCaptured = true;
+        }
     }
 
+    /// <summary>Restores the exact controller/velocity state captured on open.</summary>
     private void EnablePlayerController()
     {
-        if (!_playerControllerDisabled)
+        if (!_playerControllerDisabled && !_playerMotorCaptured)
             return;
 
-        if (_playerController == null || _playerController.gameObject == null)
+        if (_playerController == null || _playerController.gameObject == null ||
+            _playerCharacter == null && _playerControllerDisabled)
         {
             var player = RpgRuntimeUtil.FindEntity(gameObject?.ContextScene, "Player");
-            _playerController = player?.GetComponent<PlayerControllerComponent>();
+            if (_playerController == null || _playerController.gameObject == null)
+                _playerController = player?.GetComponent<PlayerControllerComponent>();
+            if (_playerCharacter == null)
+                _playerCharacter = player?.GetComponent<CharacterControllerComponent>();
         }
 
-        if (_playerController != null)
-            _playerController.isEnabled = true;
+        if (_playerController != null && _playerControllerDisabled)
+            _playerController.isEnabled = _playerControllerWasEnabled;
+
+        if (_playerCharacter != null && _playerMotorCaptured)
+        {
+            _playerCharacter.isEnabled = _playerCharacterWasEnabled;
+            _playerCharacter.VelocityX = _playerVelocityX;
+            _playerCharacter.VelocityY = _playerVelocityY;
+            // No body write here: CharacterControllerSystem resyncs the body
+            // from the restored velocity on the next frame it is enabled.
+        }
+
         _playerControllerDisabled = false;
+        _playerMotorCaptured = false;
     }
 
     private void SyncLabels()

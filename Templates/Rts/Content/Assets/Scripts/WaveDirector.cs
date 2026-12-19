@@ -41,7 +41,7 @@ public class WaveDirector : ScriptComponent
     {
         if (!IsActive) IsActive = true;
         var scene = gameObject?.ContextScene;
-        RtsRuntime.EnsureScene(scene);
+        RtsRuntime.Ensure(scene);
         Initialize(scene);
     }
 
@@ -67,9 +67,11 @@ public class WaveDirector : ScriptComponent
     {
         var scene = gameObject?.ContextScene;
         if (scene?.Context?.PlayState != true) return;
-        RtsRuntime.EnsureScene(scene);
+        if (RtsRuntimeUtil.IsPaused(scene)) return; // shell pause gates the wave director
+        var runtime = RtsRuntime.Ensure(scene);
+        if (runtime == null) return;
         Initialize(scene);
-        if (_waves.Count == 0 || RtsRuntime.Phase != RtsPhase.Playing) return;
+        if (_waves.Count == 0 || runtime.Phase != RtsPhase.Playing) return;
 
         CountActiveEnemies(scene);
         TickSpawnQueue(scene);
@@ -82,7 +84,7 @@ public class WaveDirector : ScriptComponent
         }
     }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
     /// <summary>Test/cheat hook: start the next scheduled wave immediately.</summary>
     public void TriggerNextWaveNow()
@@ -99,7 +101,9 @@ public class WaveDirector : ScriptComponent
         _wavesStarted++;
         CurrentWaveIndex = _wavesStarted - 1;
         _activeWave = wave;
-        RtsRuntime.WavesStarted = Math.Max(RtsRuntime.WavesStarted, _wavesStarted);
+        var runtime = RtsRuntime.Ensure(scene);
+        if (runtime != null)
+            runtime.WavesStarted = Math.Max(runtime.WavesStarted, _wavesStarted);
         ActiveWaveName.ToString();
 
         _spawnQueue.Clear();

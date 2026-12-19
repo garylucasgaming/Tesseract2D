@@ -66,6 +66,11 @@ namespace Engine.Core.Gameplay
 
         public override IComponentQuery RequiredComponents { get; set; } = null!;
 
+        // Global infrastructure system: iterates scene maps, not entities
+        // (same shape as TileMapRenderSystem). A null query is the supported
+        // "no entities" state in SystemsManager (empty warm cache).
+        public override bool RequiresComponentQuery => false;
+
         public TileMapColliderSystem()
         {
             // Global infrastructure system: it iterates scene maps, not entities

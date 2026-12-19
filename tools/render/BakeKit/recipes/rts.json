@@ -1,0 +1,151 @@
+{
+  // BakeKit recipe — RTS bake set (plan 34 §3.6, Phase 2 scale-out).
+  // Standard recipe defaults (pitch 30 / yaw 45) unchanged; real attack clips from
+  // the KayKit Character Animations pack replace the procedural swing.
+  "packsRoot": "D:\\Temp\\opencode\\plan34-packs",
+  "outputDir": "D:\\Temp\\opencode\\plan34-packs\\baked\\rts",
+  "previewPath": "D:\\Temp\\opencode\\plan34-prototypes\\renderpipeline\\bake-preview-rts.png",
+
+  "pitchDegrees": 30,
+  "cameraYawDegrees": 45,
+  "supersample": 2,
+  "posterizeLevels": 6,
+  "paletteColors": 48,
+  "outlineColor": "#241d2b",
+  "outlineWidth": 1,
+
+  "units": [
+    {
+      "name": "worker",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Stab",
+      "attackTimes": [0.4, 0.9, 1.4],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "soldier",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Slice_Diagonal",
+      "attackTimes": [0.2, 0.55, 0.85],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf", "slotNode": "handslot.r" },
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/shield_round_color.gltf", "slotNode": "handslot.l" }
+      ]
+    },
+    {
+      "name": "archer",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatRanged.glb", "attackClip": "Ranged_Bow_Release",
+      "attackTimes": [0.25, 0.6, 1.0],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "raider",
+      "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Chop",
+      "attackTimes": [0.3, 0.7, 1.0],
+      "bodyHeight": 1.8,
+      "weapons": [
+        { "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/assets/gltf/Skeleton_Blade.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      "name": "brute",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25, 0.85],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_2H_Attack_Chop",
+      "attackTimes": [0.4, 1.0, 1.5],
+      "bodyHeight": 1.85,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/axe_2handed.gltf", "slotNode": "handslot.r" }
+      ]
+    },
+    {
+      // faction recolor proof: same soldier model + gear, hue-rotated 180°
+      // (red tabard/shield -> blue). KayKit characters are gradient-atlas
+      // textured, so a hue rotate on the bake re-maps the faction bands.
+      "name": "faction_sample",
+      "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb",
+      "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "idleClip": "Idle_A",
+      "idleTimes": [0.25],
+      "attackAnimationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_CombatMelee.glb", "attackClip": "Melee_1H_Attack_Slice_Diagonal",
+      "attackTimes": [0.2, 0.55, 0.85],
+      "bodyHeight": 1.8,
+      "hueShiftDegrees": 180,
+      "weapons": [
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf", "slotNode": "handslot.r" },
+        { "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Assets/gltf/shield_round_color.gltf", "slotNode": "handslot.l" }
+      ]
+    }
+  ],
+
+  "props": [
+    // buildings (CommandCenter/Camp/Barracks/... analogues)
+    { "name": "bld_commandcenter", "model": "extracted/medieval-builder/Models/objects/gltf/castle.gltf.glb", "scale": 0.5 },
+    { "name": "bld_camp", "model": "extracted/medieval-builder/Models/objects/gltf/house.gltf.glb" },
+    { "name": "bld_barracks", "model": "extracted/medieval-builder/Models/objects/gltf/barracks.gltf.glb" },
+    { "name": "bld_archeryrange", "model": "extracted/medieval-builder/Models/objects/gltf/archeryrange.gltf.glb" },
+    { "name": "bld_watchtower", "model": "extracted/medieval-builder/Models/objects/gltf/watchtower.gltf.glb" },
+    { "name": "bld_mine", "model": "extracted/medieval-builder/Models/objects/gltf/mine.gltf.glb" },
+    { "name": "bld_lumbermill", "model": "extracted/medieval-builder/Models/objects/gltf/lumbermill.gltf.glb" },
+    { "name": "bld_market", "model": "extracted/medieval-builder/Models/objects/gltf/market.gltf.glb" },
+    { "name": "bld_farm", "model": "extracted/medieval-builder/Models/objects/gltf/farm_plot.gltf.glb" },
+    { "name": "bld_well", "model": "extracted/medieval-builder/Models/objects/gltf/well.gltf.glb" },
+    // walls
+    { "name": "wall_straight", "model": "extracted/medieval-builder/Models/objects/gltf/wall_straight.gltf.glb" },
+    { "name": "wall_gate_closed", "model": "extracted/medieval-builder/Models/objects/gltf/wall_gate_closed.gltf.glb" },
+    // building-state stand-ins (no per-building damaged/construction variants exist)
+    { "name": "state_construction_scaffold", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/wall_scaffold.gltf", "scale": 0.55 },
+    { "name": "state_rubble", "model": "extracted/dungeon/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf/rubble_large.gltf", "scale": 0.38 },
+    // resource props
+    { "name": "res_gold", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Gold_Nuggets.gltf" },
+    { "name": "res_iron", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Iron_Nugget_Large.gltf" },
+    { "name": "res_copper", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Copper_Nuggets.gltf" },
+    { "name": "res_stone", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Stone_Bricks_Stack_Medium.gltf" },
+    { "name": "res_wood", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Wood_Log_Stack.gltf" },
+    { "name": "res_planks", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Wood_Planks_Stack_Medium.gltf" },
+    // crystal node analogue (no true crystal model in the free family —
+    // gold nuggets hue-rotated to cyan; depleted node = stone chunks)
+    { "name": "node_crystal_healthy", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Gold_Nugget_Large.gltf", "hueShiftDegrees": 150 },
+    { "name": "node_crystal_depleted", "model": "extracted/resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/gltf/Stone_Chunks_Small.gltf", "hueShiftDegrees": 150 }
+  ],
+
+  "tiles": [
+    { "name": "tile_forest", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest.obj" },
+    { "name": "tile_roadA", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_roadA.obj" },
+    { "name": "tile_roadB", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_forest_roadB.obj" },
+    { "name": "tile_rock", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_rock.obj" },
+    { "name": "tile_sand", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_sand.obj" },
+    { "name": "tile_water", "obj": "extracted/medieval-builder/Models/tiles/square/obj/square_water.obj" }
+  ],
+
+  "portraits": [
+    { "name": "worker", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.55, "headCenterBelowTop": 0.55 },
+    { "name": "soldier", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "archer", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "raider", "model": "extracted/skeletons/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.50, "headCenterBelowTop": 0.52 },
+    { "name": "brute", "model": "extracted/adventurers/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb", "animationModel": "extracted/character-animations/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium/Rig_Medium_General.glb", "idleClip": "Idle_A", "idleTime": 0.25, "headHalfHeight": 0.58, "headCenterBelowTop": 0.60 }
+  ]
+}

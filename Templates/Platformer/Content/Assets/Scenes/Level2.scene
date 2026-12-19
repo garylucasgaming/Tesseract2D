@@ -113,9 +113,9 @@ Entities:
         Y: 0
       TexturePath: 'ui_panel_title'
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: ''
       SliceIndex: 0
     PanelComponent:
@@ -346,9 +346,9 @@ Entities:
         Y: 0
       TexturePath: 'ui_panel_win'
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: ''
       SliceIndex: 0
     PanelComponent:
@@ -463,7 +463,7 @@ Entities:
         Y: 1
     LabelComponent:
       ChildElements: []
-      Text: 'Next: Level 3 - Deep Caverns'
+      Text: 'Next: Level 3 - Midnight Graveyard'
       TextSize: 56
       TextColor:
         X: 0.85
@@ -540,9 +540,9 @@ Entities:
         Y: 0
       TexturePath: 'ui_panel_lose'
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: ''
       SliceIndex: 0
     PanelComponent:
@@ -696,7 +696,7 @@ Entities:
         Y: 1
     LabelComponent:
       ChildElements: []
-      Text: 'Coins: 0 / 5'
+      Text: 'Stars: 0 / 5'
       TextSize: 64
       TextColor:
         X: 1
@@ -785,9 +785,9 @@ Entities:
         Y: 0
       TexturePath: 'water_shimmer'
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: ''
       SliceIndex: 0
     ShaderComponent:
@@ -840,9 +840,9 @@ Entities:
         Y: 0
       TexturePath: 'water_shimmer'
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: ''
       SliceIndex: 0
     ShaderComponent:
@@ -1110,9 +1110,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'player'
       SliceIndex: 0
     ShaderComponent:
@@ -1232,9 +1232,9 @@ Entities:
         Y: 0
       SnapToPixels: true
       BackgroundColor:
-        X: 0.2
-        Y: 0.4
-        Z: 0.62
+        X: 0.78
+        Y: 0.74
+        Z: 0.31
         W: 1
 - Name: 'Coin1'
   Version: 1
@@ -1277,9 +1277,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'characters'
       SliceIndex: 13
     ShaderComponent:
@@ -1367,9 +1367,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'characters'
       SliceIndex: 13
     ShaderComponent:
@@ -1457,9 +1457,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'characters'
       SliceIndex: 13
     ShaderComponent:
@@ -1547,9 +1547,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'characters'
       SliceIndex: 13
     ShaderComponent:
@@ -1637,9 +1637,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'characters'
       SliceIndex: 13
     ShaderComponent:
@@ -1727,9 +1727,9 @@ Entities:
         Y: 0
       TexturePath: 'platform_4'
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: ''
       SliceIndex: 0
     PhysicsBodyComponent:
@@ -1794,9 +1794,9 @@ Entities:
         Y: 0
       TexturePath: 'platform_3'
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: ''
       SliceIndex: 0
     PhysicsBodyComponent:
@@ -1868,9 +1868,9 @@ Entities:
         Y: 0
       TexturePath: 'platform_3'
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: ''
       SliceIndex: 0
     PhysicsBodyComponent:
@@ -1947,9 +1947,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'characters'
       SliceIndex: 11
     AnimationComponent:
@@ -2192,9 +2192,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'tiles'
       SliceIndex: 4
     PhysicsBodyComponent:

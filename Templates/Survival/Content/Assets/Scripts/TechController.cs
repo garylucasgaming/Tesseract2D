@@ -48,6 +48,11 @@ public class TechController : ScriptComponent
             return;
         EnsureStarted();
 
+        // Professional shell (plan doc 35 §8): tech points are spent only
+        // through gameplay input, which the pause context disables.
+        if(SurvivalRuntimeUtil.IsPaused(scene))
+            return;
+
         if(Input.WasPressed("CycleTech"))
             CycleSelectedTech();
         if(Input.WasPressed("BuyTech"))

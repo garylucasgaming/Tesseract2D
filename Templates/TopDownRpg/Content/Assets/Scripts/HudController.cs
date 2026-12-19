@@ -34,20 +34,22 @@ public class HudController : ScriptComponent
     public string PromptText => _promptText;
     public string MessageText => _messageText;
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
     private string _promptText = string.Empty;
     private string _messageText = string.Empty;
     private float _messageRemaining;
+
+    // Cached actor reference: the player entity is stable for the lifetime of
+    // a scene, so its transform is resolved once instead of per frame.
+    private TransformComponent? _playerTransform;
 
     public override void Start()
     {
         if (!IsActive)
             IsActive = true;
         EnsureReferences();
-        TuneAllLabels();
-        SetLabelText(PromptLabel, string.Empty);
-        SetLabelText(MessageLabel, string.Empty);
+        SetLabelText(PromptLabel, string.Empty);        SetLabelText(MessageLabel, string.Empty);
         SetLabelText(ControlsLabel,
             "Move: WASD / Arrows   Attack: Z / J   Cast: X / K\n" +
             "Interact: E / Enter   Change Gear: Q Sword  R Armor  F Spell");
@@ -154,7 +156,9 @@ public class HudController : ScriptComponent
             return;
 
         EnsureReferences();
-        TuneAllLabels();
+        // doc 35 sec. 3.3: label tracking is recorded when refs resolve
+        // (EnsureReferences) and applied by the engine at font-load time; no
+        // per-frame tune walk here anymore.
 
         if (!string.IsNullOrEmpty(_messageText))
         {
@@ -175,8 +179,9 @@ public class HudController : ScriptComponent
         InteractionComponent? best = null;
         float bestDistanceSq = float.MaxValue;
 
-        var playerEntity = RpgRuntimeUtil.FindEntity(scene, "Player");
-        var playerTransform = playerEntity?.GetComponent<TransformComponent>();
+        if (_playerTransform == null || _playerTransform.gameObject == null)
+            _playerTransform = RpgRuntimeUtil.FindEntity(scene, "Player")?.GetComponent<TransformComponent>();
+        var playerTransform = _playerTransform;
         Vector2 playerPosition = playerTransform?.WorldPosition ?? Vector2.Zero;
 
         foreach (var entity in scene.Entities.GetSerializableEntities())
@@ -268,6 +273,10 @@ public class HudController : ScriptComponent
         SwordIcon ??= RpgRuntimeUtil.FindEntity(scene, "SwordIcon");
         ArmorIcon ??= RpgRuntimeUtil.FindEntity(scene, "ArmorIcon");
         SpellIcon ??= RpgRuntimeUtil.FindEntity(scene, "SpellIcon");
+
+        // doc 35 sec. 3.3: record label tracking once when refs resolve
+        // (idempotent; the engine applies FontSpacing at font-load time).
+        TuneAllLabels();
     }
 
     private void TuneAllLabels()

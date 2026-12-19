@@ -12,11 +12,25 @@ namespace Engine.Core.ECS.Components.UI
     {
 
         private bool _isActive = true;
+        private UIAnchorMode _anchorMode = UIAnchorMode.None;
 
         public bool IsActive
         {
             get => _isActive;
             set => _isActive = value;
+        }
+
+        /// <summary>
+        /// doc 35 sec. 3.2: which point of the canvas's screen rect (safe-area
+        /// rect when the owning canvas enables safe area) this element's pivot
+        /// is pinned to. The authored position is then an offset from that
+        /// point. <c>None</c> (default) keeps positions relative to the canvas
+        /// top-left exactly as before, so existing scenes are unaffected.
+        /// </summary>
+        public UIAnchorMode AnchorMode
+        {
+            get => _anchorMode;
+            set => _anchorMode = value;
         }
 
 

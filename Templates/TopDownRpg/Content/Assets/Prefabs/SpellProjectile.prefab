@@ -1,0 +1,62 @@
+Version: 1
+PrefabId: 6dac47b8-2ffb-4d10-b3ad-3d6ca171df75
+Name: SpellProjectile
+RootId: 46157485-d613-4aff-8aa8-5444967a67f2
+Entities:
+- Name: SpellProjectile
+  Version: 1
+  Id: 46157485-d613-4aff-8aa8-5444967a67f2
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: false
+      TexturePath: ''
+      SpriteSheetPath: dungeon_tiles
+      SliceIndex: 0
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Default
+      LayerDepth: 0.2
+      Effects: None
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    SpellProjectile:
+      IsActive: true
+      DirectionX: 0
+      DirectionY: 1
+      Speed: 190
+      Range: 160
+      Lifetime: 1
+      SheetPath: dungeon_tiles
+      IconSlice: 0
+      TintR: 1
+      TintG: 1
+      TintB: 1

@@ -36,6 +36,34 @@ Actions:
   Deadzone: 0.2
   Invert: false
   Sensitivity: 1
+- Name: HandLeft
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Left
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadLeft
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: HandRight
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: Right
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: DPadRight
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
 - Name: Restart
   Type: Button
   Bindings:
@@ -45,6 +73,20 @@ Actions:
     Modifiers: []
   - Device: Gamepad
     Code: Y
+    Sign: 1
+    Modifiers: []
+  Deadzone: 0.2
+  Invert: false
+  Sensitivity: 1
+- Name: Menu
+  Type: Button
+  Bindings:
+  - Device: Keyboard
+    Code: P
+    Sign: 1
+    Modifiers: []
+  - Device: Gamepad
+    Code: Back
     Sign: 1
     Modifiers: []
   Deadzone: 0.2

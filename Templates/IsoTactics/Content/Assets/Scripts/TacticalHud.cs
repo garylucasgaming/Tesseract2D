@@ -200,7 +200,7 @@ public class TacticalHud : ScriptComponent
     public override void Update()
     {
         TuneFonts();
-        var turn = IsoTacticsRuntime.Active;
+        var turn = gameObject?.ContextScene?.Systems.GetSystem<TurnSystem>();
         if (turn == null || !turn.IsInitialized)
             return;
 
@@ -228,27 +228,41 @@ public class TacticalHud : ScriptComponent
 
     public override void OnDisable()
     {
-        if (_turn != null && ReferenceEquals(IsoTacticsRuntime.Active, _turn))
-            IsoTacticsRuntime.Active = null;
     }
 
     /// <summary>
     /// The content pipeline's TTF sprite fonts ship with collapsed glyph
     /// advances (the same quirk TopDownRpg works around); adding a small native
     /// Spacing keeps words legible once labels are scaled up by TextSize/48.
-    /// Fonts arrive during the first UI render pass, so this runs every frame
-    /// until each label's font has been tuned.
+    ///
+    /// doc 35 sec. 3.3: records the spacing on each label (FontSpacing); the
+    /// engine applies it to the loaded SpriteFont once at font-load time
+    /// (UICanvasComponent.LoadSprites), so this no longer runs per frame --
+    /// label refs are stable scene lookups, and the setter is idempotent.
     /// </summary>
+    private bool _fontTrackingApplied;
+
     private void TuneFonts()
     {
+        // doc 35 sec. 3.3: run until every HUD label exists and carries its
+        // tracking, then stop -- no per-frame walk afterwards.
+        if (_fontTrackingApplied)
+            return;
+
+        var allApplied = true;
         foreach (var name in AllNames())
         {
             var label = LabelOf(name);
-            if (label == null || label.Font == null)
+            if (label == null)
+            {
+                allApplied = false;
                 continue;
-            if (Math.Abs(label.Font.Spacing - 2f) > 0.0001f)
-                label.Font.Spacing = 2f;
+            }
+            if (Math.Abs(label.FontSpacing - 2f) > 0.0001f)
+                label.FontSpacing = 2f;
         }
+        if (allApplied)
+            _fontTrackingApplied = true;
     }
 
     private void SeedRoster(TurnSystem turn)
@@ -559,7 +573,7 @@ public class TacticalHud : ScriptComponent
                 Show(name, false);
                 continue;
             }
-            popup.Age += 1f / 60f;
+            popup.Age += DeltaTime;
             if (popup.Age >= 1.15f)
             {
                 popup.Active = false;
@@ -611,7 +625,9 @@ public class TacticalHud : ScriptComponent
         var slain = turn.Units.Count(u => !u.IsPlayer && !u.IsAlive);
         var survivors = turn.Units.Count(u => u.IsPlayer && u.IsAlive);
         SetText("Hud_EndStats", $"Round {turn.Round}   |   {slain} raiders slain   |   {survivors} survivors", Muted);
-        SetText("Hud_EndHint", "Press ENTER or R to play again", Gold);
+        SetText("Hud_EndHint", turn.RestartConfirmPending
+            ? "Press R or ENTER again to confirm the restart"
+            : "Press ENTER or R to restart (twice to confirm)", Gold);
     }
 
     private void HideAllEndOverlay()

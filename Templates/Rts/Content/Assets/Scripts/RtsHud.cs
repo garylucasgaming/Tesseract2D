@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Components.UI;
+using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 
 /// <summary>
 /// Presenter for the RTS HUD: resource counter (Kenney Blocks), wave timer,
@@ -24,6 +26,30 @@ public class RtsHud : ScriptComponent
     public bool EndOverlayVisible => IsShown("Hud_EndDim");
     public string LastCommandVisibility { get; private set; } = string.Empty;
 
+    // ------------------------------------------------------------------
+    // Professional shell state (plan doc 35 §8)
+    // ------------------------------------------------------------------
+
+    private bool _shellBuilt;
+    private bool _paused;
+    private string _shellScreen = "pause";
+    private GameObject? _pauseRoot;
+    private GameObject? _optionsRoot;
+    private GameObject? _controlsRoot;
+    private readonly Dictionary<string, LabelComponent?> _shellLabels = new(StringComparer.OrdinalIgnoreCase);
+    private string? _rebindAction;
+    private DateTime _quitArmedAt = DateTime.MinValue;
+    private const double QuitConfirmSeconds = 5;
+
+    /// <summary>Test hook: true while the pause overlay owns gameplay.</summary>
+    public bool IsPaused => _paused;
+
+    /// <summary>Test hook: which shell screen is open ("pause" / "options" / "controls"), or "none".</summary>
+    public string ShellScreen => _paused ? _shellScreen : "none";
+
+    /// <summary>Test hook: the action currently waiting for a rebind key, or null.</summary>
+    public string? PendingRebindAction => _rebindAction;
+
     private static readonly Color White = new(238, 244, 252);
     private static readonly Color Gold = new(250, 204, 108);
     private static readonly Color Muted = new(160, 174, 196);
@@ -35,7 +61,7 @@ public class RtsHud : ScriptComponent
     public override void Start()
     {
         if (!IsActive) IsActive = true;
-        RtsRuntime.EnsureScene(gameObject?.ContextScene);
+        RtsRuntime.Ensure(gameObject?.ContextScene);
         Warm();
         HideAllEndOverlay();
         // Hide context buttons until a selection exists.
@@ -60,7 +86,7 @@ public class RtsHud : ScriptComponent
         SetText("Hud_Controls",
             "LMB Select/Drag | Shift Add | R Restart\n" +
             "RMB Move/Harvest/Attack | B Build\n" +
-            "1/2/3 Train | S Stop | F1 Flow/A*\n" +
+            "1/2/3 Train | X Stop | F1 Flow/A*\n" +
             "F2 Debug Overlay | Q/E Zoom | WASD Pan");
         SetText("Hud_Title", "SKIRMISH");
         SetText("Hud_CrystalTitle", "CRYSTALS");
@@ -80,6 +106,10 @@ public class RtsHud : ScriptComponent
                 _baseScaleY[name] = transform.ScaleY <= 0.0001f ? 1f : transform.ScaleY;
             }
         }
+
+        // doc 35 sec. 3.3: record each label's tracking once when its ref
+        // resolves (idempotent; the engine applies FontSpacing at font-load time).
+        TuneFonts();
     }
 
     private static IEnumerable<string> Names()
@@ -186,13 +216,37 @@ public class RtsHud : ScriptComponent
     public override void Update()
     {
         var scene = gameObject?.ContextScene;
-        if (scene?.Context?.PlayState != true) return;
-        RtsRuntime.EnsureScene(scene);
+        if (scene?.Context?.PlayState != true)
+        {
+            // Play ended / editor stopped: never leave the pause context pushed
+            // across a scene change or editor stop (doc 35 §8).
+            if (_paused)
+                ResumeShell(scene);
+            return;
+        }
+        RtsRuntime.Ensure(scene);
         Warm();
-        TuneFonts();
+        // doc 35 sec. 3.3: label tracking is recorded by Warm() when refs
+        // resolve and applied by the engine at font-load time; no per-frame
+        // tune walk here anymore.
 
-        if (RtsRuntime.MessageRemaining > 0f)
-            RtsRuntime.MessageRemaining -= FrameDt;
+        // Shell/menu ownership (plan doc 35 §8): the Menu action pauses while
+        // the skirmish is playing; while paused the shell overlay owns input
+        // and the frozen HUD is not refreshed.
+        if (_paused)
+        {
+            UpdateShellPaused(scene);
+            return;
+        }
+
+        if (RtsRuntime.Find(scene)?.Phase == RtsPhase.Playing && Input.WasPressed("Menu"))
+        {
+            PauseShell(scene);
+            return;
+        }
+
+        if (Runtime!.MessageRemaining > 0f)
+            Runtime.MessageRemaining -= FrameDt;
 
         UpdateTopBar(scene);
         UpdateSelection(scene);
@@ -201,23 +255,46 @@ public class RtsHud : ScriptComponent
         UpdateEndOverlay();
     }
 
-    private const float FrameDt = 1f / 60f;
+    private float FrameDt => DeltaTime;
 
+    private bool _fontTrackingApplied;
+
+    /// <summary>
+    /// The scene-owned match state for this HUD's scene.
+    /// </summary>
+    private RtsRuntime? Runtime => RtsRuntime.Ensure(gameObject?.ContextScene);
+
+    /// <summary>
+    /// doc 35 sec. 3.3: records readable tracking on each HUD label. Runs
+    /// until every label exists and carries its tracking, then stops -- no
+    /// per-frame walk afterwards (the engine applies FontSpacing to the
+    /// loaded SpriteFont at font-load time).
+    /// </summary>
     private void TuneFonts()
     {
+        if (_fontTrackingApplied)
+            return;
+
+        var allApplied = true;
         foreach (var name in Names())
         {
             var label = LabelOf(name);
-            if (label == null) continue;
+            if (label == null)
+            {
+                allApplied = false;
+                continue;
+            }
             var isBlocks = !string.IsNullOrEmpty(label.FontAssetPath) &&
                            label.FontAssetPath.IndexOf("Blocks", StringComparison.OrdinalIgnoreCase) >= 0;
             RtsRuntimeUtil.TuneReadableFont(label, isBlocks ? 1f : 1.5f);
         }
+        if (allApplied)
+            _fontTrackingApplied = true;
     }
 
     private void UpdateTopBar(GameScene scene)
     {
-        SetText("Hud_CrystalCount", RtsRuntime.Crystals.ToString(), Gold);
+        SetText("Hud_CrystalCount", Runtime!.Crystals.ToString(), Gold);
         SetText("Hud_CrystalTitle", "CRYSTALS", Muted);
 
         var waves = RtsRuntimeUtil.FindComponent<WaveDirector>(scene);
@@ -248,7 +325,7 @@ public class RtsHud : ScriptComponent
 
     private void UpdateSelection(GameScene scene)
     {
-        var selection = RtsRuntimeUtil.FindComponent<SelectionManager>(scene) ?? SelectionManager.Active;
+        var selection = RtsRuntimeUtil.FindComponent<SelectionManager>(scene);
         var selected = selection?.Selected;
         if (selected == null || selected.Count == 0)
         {
@@ -333,7 +410,7 @@ public class RtsHud : ScriptComponent
 
     private void UpdateCommandCard(GameScene scene)
     {
-        var selection = RtsRuntimeUtil.FindComponent<SelectionManager>(scene) ?? SelectionManager.Active;
+        var selection = RtsRuntimeUtil.FindComponent<SelectionManager>(scene);
         var selected = selection?.Selected;
         var hasWorker = false;
         Producer? producer = null;
@@ -361,14 +438,14 @@ public class RtsHud : ScriptComponent
         var archerCost = (RtsRuntimeUtil.FindRow(scene, "Units", "Archer") as RtsUnitDataComponent)?.Cost ?? 70;
 
         SetButton("Hud_CmdBuild", "Hud_CmdBuildLabel", hasWorker,
-            $"BUILD [B] {barracksCost}", RtsRuntime.Crystals >= barracksCost ? Gold : Bad);
-        SetButton("Hud_CmdStop", "Hud_CmdStopLabel", hasAny, "STOP [S]", White);
+            $"BUILD [B] {barracksCost}", Runtime!.Crystals >= barracksCost ? Gold : Bad);
+        SetButton("Hud_CmdStop", "Hud_CmdStopLabel", hasAny, "STOP [X]", White);
         SetButton("Hud_CmdTrainWorker", "Hud_CmdTrainWorkerLabel", hasAny && canWorker,
-            $"WORKER [1] {workerCost}", RtsRuntime.Crystals >= workerCost ? White : Bad);
+            $"WORKER [1] {workerCost}", Runtime.Crystals >= workerCost ? White : Bad);
         SetButton("Hud_CmdTrainSoldier", "Hud_CmdTrainSoldierLabel", hasAny && canSoldier,
-            $"SOLDIER [2] {soldierCost}", RtsRuntime.Crystals >= soldierCost ? White : Bad);
+            $"SOLDIER [2] {soldierCost}", Runtime.Crystals >= soldierCost ? White : Bad);
         SetButton("Hud_CmdTrainArcher", "Hud_CmdTrainArcherLabel", hasAny && canArcher,
-            $"ARCHER [3] {archerCost}", RtsRuntime.Crystals >= archerCost ? White : Bad);
+            $"ARCHER [3] {archerCost}", Runtime.Crystals >= archerCost ? White : Bad);
 
         LastCommandVisibility = $"{(hasWorker ? 1 : 0)}{(hasAny ? 1 : 0)}{(canWorker ? 1 : 0)}{(canSoldier ? 1 : 0)}{(canArcher ? 1 : 0)}";
     }
@@ -394,16 +471,17 @@ public class RtsHud : ScriptComponent
                 placer.PlacementValid ? Good : Bad);
         }
 
-        var messageVisible = !string.IsNullOrEmpty(RtsRuntime.Message) && RtsRuntime.MessageRemaining > 0f;
+        var messageVisible = !string.IsNullOrEmpty(Runtime!.Message) && Runtime.MessageRemaining > 0f;
         Show("Hud_MessagePanel", messageVisible);
         Show("Hud_Message", messageVisible);
         if (messageVisible)
-            SetText("Hud_Message", RtsRuntime.Message, Gold);
+            SetText("Hud_Message", Runtime.Message, Gold);
     }
 
     private void UpdateEndOverlay()
     {
-        if (RtsRuntime.Phase == RtsPhase.Playing)
+        var phase = Runtime!.Phase;
+        if (phase == RtsPhase.Playing)
         {
             HideAllEndOverlay();
             return;
@@ -413,7 +491,7 @@ public class RtsHud : ScriptComponent
         Show("Hud_EndTitle", true);
         Show("Hud_EndSub", true);
         Show("Hud_EndHint", true);
-        if (RtsRuntime.Phase == RtsPhase.Victory)
+        if (phase == RtsPhase.Victory)
         {
             SetText("Hud_EndTitle", "VICTORY", Gold);
             SetText("Hud_EndSub", "Enemy camp destroyed - the fords are yours.", White);
@@ -423,12 +501,401 @@ public class RtsHud : ScriptComponent
             SetText("Hud_EndTitle", "DEFEAT", Bad);
             SetText("Hud_EndSub", "The Command Center has fallen.", White);
         }
-        SetText("Hud_EndHint", "Press R to restart the skirmish", Gold);
+        SetText("Hud_EndHint", "Press R twice to restart the skirmish (explicit confirm)", Gold);
     }
 
     private void HideAllEndOverlay()
     {
         foreach (var name in new[] { "Hud_EndDim", "Hud_EndPanel", "Hud_EndTitle", "Hud_EndSub", "Hud_EndHint" })
             Show(name, false);
+    }
+
+    // ------------------------------------------------------------------
+    // Professional shell: pause / options / controls / quit (plan doc 35 §8)
+    // ------------------------------------------------------------------
+
+    private void UpdateShellPaused(GameScene scene)
+    {
+        // Rebind capture owns the keyboard while pending: Esc cancels the
+        // capture instead of resuming (the Menu edge is skipped this frame).
+        if (_rebindAction != null)
+        {
+            UpdateRebindCapture(scene, _rebindAction);
+            return;
+        }
+
+        if (Input.WasPressed("Menu"))
+            ResumeShell(scene);
+    }
+
+    /// <summary>Entry point for every shell button click (via RtsShellButtonComponent).</summary>
+    public void ShellAction(string action)
+    {
+        if (!_paused || string.IsNullOrWhiteSpace(action))
+            return;
+
+        var scene = gameObject?.ContextScene;
+        switch (action)
+        {
+            case "resume":
+                ResumeShell(scene);
+                return;
+            case "options":
+            case "controls":
+            case "back":
+                ShowShellScreen(action == "back" ? "pause" : action);
+                return;
+            case "master-down":
+                RtsShellSettings.AdjustMasterVolume(-0.1f);
+                RtsRuntimeUtil.ApplyShellAudioSettings(scene);
+                RefreshShellLabels();
+                return;
+            case "master-up":
+                RtsShellSettings.AdjustMasterVolume(0.1f);
+                RtsRuntimeUtil.ApplyShellAudioSettings(scene);
+                RefreshShellLabels();
+                return;
+            case "rebind-stop":
+                StartRebind("Stop");
+                return;
+            case "rebind-restart":
+                StartRebind("Restart");
+                return;
+            case "quit":
+                TryQuit(scene);
+                return;
+        }
+    }
+
+    private void StartRebind(string actionName)
+    {
+        _rebindAction = actionName;
+        RefreshShellLabels();
+    }
+
+    /// <summary>
+    /// Capture mode for keyboard rebinding through the engine's persistent
+    /// rebind facility (plan doc 35 §7: InputManager.RebindAction persists to
+    /// the session's rebind profile).
+    /// </summary>
+    private void UpdateRebindCapture(GameScene scene, string actionName)
+    {
+        if (Input.WasPressed(Keys.Escape))
+        {
+            _rebindAction = null;
+            RefreshShellLabels();
+            return;
+        }
+
+        foreach (Keys key in Enum.GetValues<Keys>())
+        {
+            if (key == Keys.None || !Input.WasPressed(key))
+                continue;
+
+            RtsRuntimeUtil.RebindFirstKeyboardBinding(actionName, key);
+            _rebindAction = null;
+            RefreshShellLabels();
+            return;
+        }
+    }
+
+    private void TryQuit(GameScene? scene)
+    {
+        var now = DateTime.UtcNow;
+        if ((now - _quitArmedAt).TotalSeconds > QuitConfirmSeconds)
+        {
+            // Explicit confirmation (doc 35 §8.5): the first press only arms.
+            _quitArmedAt = now;
+            RefreshShellLabels();
+            SetShellLabel(scene, "PauseQuitLabel", "QUIT? press Quit again to confirm");
+            return;
+        }
+
+        // Quit behavior appropriate to the host: the project's standalone
+        // DesktopGL host exits the process; inside an editor play session the
+        // shell only unpauses (the editor owns the play session's lifetime).
+        var entry = System.Reflection.Assembly.GetEntryAssembly();
+        if (entry != null && string.Equals(entry.GetName().Name, "Rts.Desktop", StringComparison.OrdinalIgnoreCase))
+        {
+            Environment.Exit(0);
+            return;
+        }
+
+        SetShellLabel(scene, "PauseQuitLabel", "Quit is available in the standalone desktop host");
+        ResumeShell(scene);
+    }
+
+    /// <summary>Gameplay pause: freezes the simulation scripts and opens the shell overlay.</summary>
+    private void PauseShell(GameScene? scene)
+    {
+        if (_paused)
+            return;
+        _paused = true;
+        _rebindAction = null;
+        RtsRuntimeUtil.SetPaused(scene, true);
+
+        // Engine input context (plan doc 35 §7): only the menu action stays
+        // enabled, so no gameplay press edge can fire while the overlay is up.
+        Input.PushContext("RtsPause", "Menu");
+
+        // The authored command-card buttons are hidden via zero scale (not the
+        // §3.1 active flag), so they would still be focus candidates; exclude
+        // them from focus navigation while the shell owns input, and restore
+        // the authored default on resume.
+        foreach (var name in CommandCardButtons)
+        {
+            var button = RtsRuntimeUtil.FindEntity(scene, name)?.GetComponent<ButtonComponent>();
+            if (button != null)
+                button.IsActive = false;
+        }
+
+        // Engine focus fallbacks (§3.4): arrows/Tab/d-pad move focus between
+        // the shell buttons and Enter/Space/A activates the focused one. The
+        // HUD canvas only enables it while the overlay is up.
+        var canvas = ShellCanvas(scene);
+        if (canvas != null)
+            canvas.FocusNavigationEnabled = true;
+
+        RtsRuntimeUtil.ApplyShellAudioSettings(scene);
+        EnsureShellUi();
+        ShowShellScreen("pause");
+    }
+
+    /// <summary>Resumes exactly: overlay hidden, focus navigation off, actions re-enabled.</summary>
+    private void ResumeShell(GameScene? scene)
+    {
+        if (!_paused)
+            return;
+        _paused = false;
+        _rebindAction = null;
+        RtsRuntimeUtil.SetPaused(scene, false);
+        Input.PopContext(); // Unbalanced pops are safe no-ops in the engine.
+
+        var canvas = ShellCanvas(scene);
+        if (canvas != null)
+            canvas.FocusNavigationEnabled = false;
+        SetShellRootVisible(_pauseRoot, false);
+        SetShellRootVisible(_optionsRoot, false);
+        SetShellRootVisible(_controlsRoot, false);
+
+        // Restore the authored command-card buttons' active default (their
+        // visibility stays scale-driven exactly as before).
+        foreach (var name in CommandCardButtons)
+        {
+            var button = RtsRuntimeUtil.FindEntity(scene, name)?.GetComponent<ButtonComponent>();
+            if (button != null)
+                button.IsActive = true;
+        }
+    }
+
+    private static readonly string[] CommandCardButtons =
+        { "Hud_CmdBuild", "Hud_CmdStop", "Hud_CmdTrainWorker", "Hud_CmdTrainSoldier", "Hud_CmdTrainArcher" };
+
+    private UICanvasComponent? ShellCanvas(GameScene? scene)
+        => RtsRuntimeUtil.FindEntity(scene, "HUDCanvas")?.GetComponent<UICanvasComponent>();
+
+    private void EnsureShellUi()
+    {
+        if (_shellBuilt)
+            return;
+        var scene = gameObject?.ContextScene;
+        if (scene?.Entities == null)
+            return;
+        var canvasEntity = RtsRuntimeUtil.FindEntity(scene, "HUDCanvas");
+        var canvas = ShellCanvas(scene);
+        if (canvasEntity == null || canvas == null)
+            return;
+        _shellBuilt = true;
+
+        const string font = "Kenney Future Narrow";
+        var titleColor = new Color(250, 204, 108);
+        var textColor = White;
+
+        // -- Pause overlay (first in canvas draw order so focus navigation
+        //    enters it before any other runtime HUD button). --
+        _pauseRoot = SpawnShellPanel(scene, canvasEntity, "PausePanel", new Vector2(400, 160), new Vector2(480, 400));
+        AddShellLabel(scene, _pauseRoot, "PauseTitle", "PAUSED", new Vector2(40, 24), new Vector2(400, 60), font, 48f, titleColor);
+        AddShellButton(scene, canvas, _pauseRoot, "PauseResumeButton", "RESUME", "resume", new Vector2(40, 110), new Vector2(400, 50), font, textColor);
+        AddShellButton(scene, canvas, _pauseRoot, "PauseOptionsButton", "OPTIONS", "options", new Vector2(40, 170), new Vector2(400, 50), font, textColor);
+        AddShellButton(scene, canvas, _pauseRoot, "PauseControlsButton", "CONTROLS", "controls", new Vector2(40, 230), new Vector2(400, 50), font, textColor);
+        AddShellButton(scene, canvas, _pauseRoot, "PauseQuitButton", "QUIT", "quit", new Vector2(40, 290), new Vector2(400, 50), font, textColor);
+        AddShellLabel(scene, _pauseRoot, "PauseQuitLabel", string.Empty, new Vector2(40, 352), new Vector2(400, 36), font, 26f, titleColor);
+
+        // -- Options screen: volume rows + keyboard rebinding rows. --
+        _optionsRoot = SpawnShellPanel(scene, canvasEntity, "PauseOptionsPanel", new Vector2(340, 140), new Vector2(600, 480));
+        AddShellLabel(scene, _optionsRoot, "PauseOptionsTitle", "OPTIONS", new Vector2(30, 20), new Vector2(540, 56), font, 44f, titleColor);
+        AddShellButton(scene, canvas, _optionsRoot, "PauseMasterDownButton", "-", "master-down", new Vector2(60, 100), new Vector2(64, 56), font, textColor);
+        AddShellLabel(scene, _optionsRoot, "PauseMasterLabel", string.Empty, new Vector2(150, 108), new Vector2(300, 40), font, 38f, textColor);
+        AddShellButton(scene, canvas, _optionsRoot, "PauseMasterUpButton", "+", "master-up", new Vector2(476, 100), new Vector2(64, 56), font, textColor);
+        AddShellButton(scene, canvas, _optionsRoot, "PauseRebindStopButton", "REBIND STOP", "rebind-stop", new Vector2(60, 180), new Vector2(480, 56), font, textColor);
+        AddShellButton(scene, canvas, _optionsRoot, "PauseRebindRestartButton", "REBIND RESTART", "rebind-restart", new Vector2(60, 250), new Vector2(480, 56), font, textColor);
+        AddShellLabel(scene, _optionsRoot, "PauseRebindLabel", string.Empty, new Vector2(60, 318), new Vector2(480, 30), font, 26f, titleColor);
+        AddShellButton(scene, canvas, _optionsRoot, "PauseOptionsBackButton", "BACK", "back", new Vector2(60, 360), new Vector2(480, 56), font, textColor);
+
+        // -- Controls screen: text generated from the ACTIVE bindings. --
+        _controlsRoot = SpawnShellPanel(scene, canvasEntity, "PauseControlsPanel", new Vector2(240, 100), new Vector2(800, 520));
+        AddShellLabel(scene, _controlsRoot, "PauseControlsTitle", "CONTROLS", new Vector2(30, 16), new Vector2(740, 56), font, 44f, titleColor);
+        AddShellLabel(scene, _controlsRoot, "PauseControlsText", string.Empty, new Vector2(30, 84), new Vector2(740, 346), font, 22f, textColor);
+        AddShellButton(scene, canvas, _controlsRoot, "PauseControlsBackButton", "BACK", "back", new Vector2(160, 446), new Vector2(480, 56), font, textColor);
+
+        // Everything starts hidden; PauseShell/ShowShellScreen opens it.
+        SetShellRootVisible(_pauseRoot, false);
+        SetShellRootVisible(_optionsRoot, false);
+        SetShellRootVisible(_controlsRoot, false);
+    }
+
+    private GameObject SpawnShellPanel(GameScene scene, GameObject canvas, string name, Vector2 position, Vector2 size)
+    {
+        var entity = scene.Spawn(name, canvas, isRuntimeCreated: true);
+        var transform = entity.GetComponent<TransformComponent>()!;
+        transform.Origin = TransformComponent.TransformOrigin.TopLeft;
+        transform.WorldPosition = position;
+        transform.LocalPosition = position; // the HUD canvas sits at (0,0)
+        transform.Size = size;
+        transform.Scale = Vector2.One;
+
+        // Sprite first: PanelComponent.OnEnabled reuses an existing sprite.
+        var sprite = entity.AddComponent<SpriteComponent>();
+        sprite.isUI = true;
+        sprite.TexturePath = "ui_panel";
+        entity.AddComponent<PanelComponent>();
+        return entity;
+    }
+
+    private void AddShellButton(
+        GameScene scene,
+        UICanvasComponent canvas,
+        GameObject parent,
+        string name,
+        string text,
+        string action,
+        Vector2 position,
+        Vector2 size,
+        string font,
+        Color color)
+    {
+        var entity = scene.Spawn(name, parent, isRuntimeCreated: true);
+        var transform = entity.GetComponent<TransformComponent>()!;
+        transform.Origin = TransformComponent.TransformOrigin.TopLeft;
+        transform.WorldPosition = position;
+        transform.LocalPosition = position;
+        transform.Size = size;
+        transform.Scale = Vector2.One;
+
+        var sprite = entity.AddComponent<SpriteComponent>();
+        sprite.isUI = true;
+        sprite.TexturePath = "ui_button";
+
+        var button = entity.AddComponent<ButtonComponent>();
+        button.Clicked = new GameEvent
+        {
+            TargetGameObject = entity,
+            TargetComponentTypeName = "RtsShellButtonComponent",
+            MethodName = "Click",
+        };
+        // UICanvasComponent rebuilds ChildElements during Render; register
+        // immediately too so headless input dispatch and first-frame clicks
+        // see the runtime button.
+        canvas.ChildElements.Add(button);
+
+        var label = entity.AddComponent<LabelComponent>();
+        label.FontAssetPath = font;
+        label.TextSize = 40f;
+        label.TextColor = new Vector3(color.R, color.G, color.B);
+        label.Text = text;
+        RtsRuntimeUtil.TuneReadableFont(label, 1.5f); // doc 35 sec. 3.3: tracking at config time
+
+        var shellButton = entity.AddComponent<RtsShellButtonComponent>();
+        shellButton.Action = action;
+    }
+
+    private void AddShellLabel(
+        GameScene scene,
+        GameObject parent,
+        string name,
+        string text,
+        Vector2 position,
+        Vector2 size,
+        string font,
+        float textSize,
+        Color color)
+    {
+        var entity = scene.Spawn(name, parent, isRuntimeCreated: true);
+        var transform = entity.GetComponent<TransformComponent>()!;
+        transform.Origin = TransformComponent.TransformOrigin.TopLeft;
+        transform.WorldPosition = position;
+        transform.LocalPosition = position;
+        transform.Size = size;
+        transform.Scale = Vector2.One;
+
+        var sprite = entity.AddComponent<SpriteComponent>();
+        sprite.isUI = true;
+        sprite.TexturePath = "ui_panel";
+
+        var label = entity.AddComponent<LabelComponent>();
+        label.FontAssetPath = font;
+        label.TextSize = textSize;
+        label.TextColor = new Vector3(color.R, color.G, color.B);
+        label.Text = text;
+        RtsRuntimeUtil.TuneReadableFont(label, 1.5f); // doc 35 sec. 3.3: tracking at config time
+    }
+
+    /// <summary>Shows exactly one shell screen (or none while unpaused).</summary>
+    private void ShowShellScreen(string screen)
+    {
+        _shellScreen = screen;
+        SetShellRootVisible(_pauseRoot, _paused && screen == "pause");
+        SetShellRootVisible(_optionsRoot, _paused && screen == "options");
+        SetShellRootVisible(_controlsRoot, _paused && screen == "controls");
+        RefreshShellLabels();
+    }
+
+    /// <summary>
+    /// Shell visibility gate: the inactive root PanelComponent excludes the
+    /// whole subtree from the render pass (IsVisible), the hit-test and the
+    /// focus-candidate list (IsInteractive), so hidden shell buttons can never
+    /// be clicked or reached by focus navigation.
+    /// </summary>
+    private static void SetShellRootVisible(GameObject? root, bool visible)
+    {
+        var panel = root?.GetComponent<PanelComponent>();
+        if (panel != null)
+            panel.IsActive = visible;
+    }
+
+    /// <summary>Rebuilds the shell label texts for the current screen.</summary>
+    private void RefreshShellLabels()
+    {
+        var scene = gameObject?.ContextScene;
+        SetShellLabel(scene, "PauseMasterLabel", VolumeLabelText("Master", RtsShellSettings.MasterVolume));
+        SetShellLabel(scene, "PauseRebindLabel",
+            _rebindAction != null ? $"Press a key to rebind {_rebindAction} (Esc cancels)" : string.Empty);
+        SetShellLabel(scene, "PauseQuitLabel",
+            _quitArmedAt > DateTime.MinValue && (DateTime.UtcNow - _quitArmedAt).TotalSeconds <= QuitConfirmSeconds
+                ? "QUIT? press Quit again to confirm"
+                : string.Empty);
+
+        // Controls screen generated from the ACTIVE bindings (doc 35 §8.4).
+        var controlsText = RtsRuntimeUtil.BuildShellControlsText();
+        if (!string.IsNullOrWhiteSpace(controlsText))
+            SetShellLabel(scene, "PauseControlsText", controlsText);
+    }
+
+    private static string VolumeLabelText(string name, float volume)
+        => $"{name} {MathF.Round(volume * 100f)}%";
+
+    private void SetShellLabel(GameScene? scene, string entityName, string text)
+    {
+        if (_shellLabels.TryGetValue(entityName, out var label) && label != null)
+        {
+            label.Text = text;
+            return;
+        }
+
+        // Re-resolve once (shell UI is built lazily; after that labels are cached).
+        var found = RtsRuntimeUtil.FindEntity(scene, entityName)?.GetComponent<LabelComponent>();
+        _shellLabels[entityName] = found;
+        if (found != null)
+            found.Text = text;
     }
 }

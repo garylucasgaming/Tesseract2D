@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text.Json;
 using Engine.Core.Utilities;
 using Engine.Frontend.Bridge;
 using Engine.Frontend.Interop;
@@ -254,8 +255,155 @@ public sealed class LauncherWindow : IDisposable
         if (_controller.TryHandleReturnToLauncher(message))
             return;
 
+        if (TryHandleViewportServices(message))
+            return;
+
         _ = _bridge.HandleAsync(message);
     }
+
+    /// <summary>
+    /// Handles viewport compositor/stream/input messages. These are shell-level
+    /// transport controls rather than backend catalog commands.
+    /// </summary>
+    private bool TryHandleViewportServices(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || message[0] != '{')
+            return false;
+
+        try
+        {
+            using var document = JsonDocument.Parse(message);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("type", out var typeElement) ||
+                typeElement.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+
+            var type = typeElement.GetString();
+            switch (type)
+            {
+                case "viewport-snapshot-request":
+                {
+                    _coordinator.FrameHub?.RequestSnapshot();
+                    return true;
+                }
+
+                case "viewport-compositor":
+                {
+                    if (root.TryGetProperty("enabled", out var enabled) &&
+                        enabled.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    {
+                        _coordinator.SetComposited(enabled.GetBoolean());
+                    }
+
+                    return true;
+                }
+
+                case "viewport-input":
+                {
+                    HandleViewportInput(root);
+                    return true;
+                }
+
+                case "viewport-focus":
+                {
+                    // Play-mode entry focus: hand keyboard focus to the viewport
+                    // child so game input flows without an extra click.
+                    if (_coordinator.TryGetViewportHandle(out var viewportHandle))
+                        Win32Window.Focus(viewportHandle);
+                    return true;
+                }
+
+                default:
+                    return false;
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private void HandleViewportInput(JsonElement root)
+    {
+        var forwarder = _coordinator.InputForwarder;
+        if (forwarder is null)
+            return;
+
+        if (!root.TryGetProperty("kind", out var kindElement) ||
+            kindElement.ValueKind != JsonValueKind.String)
+        {
+            return;
+        }
+
+        switch (kindElement.GetString())
+        {
+            case "mouse":
+            {
+                var x = ReadFloat(root, "x");
+                var y = ReadFloat(root, "y");
+                var buttons = ReadInt(root, "buttons");
+                forwarder.SetMouse(
+                    x,
+                    y,
+                    (buttons & 1) != 0,
+                    (buttons & 2) != 0,
+                    (buttons & 4) != 0);
+                break;
+            }
+            case "wheel":
+                forwarder.AddWheel(ReadInt(root, "delta"));
+                break;
+            case "mouse-delta":
+            {
+                // Pointer-lock relative movement (movementX/movementY).
+                var dx = ReadFloat(root, "dx");
+                var dy = ReadFloat(root, "dy");
+                var buttons = ReadInt(root, "buttons");
+                forwarder.AddMouseDelta(
+                    dx,
+                    dy,
+                    (buttons & 1) != 0,
+                    (buttons & 2) != 0,
+                    (buttons & 4) != 0);
+                break;
+            }
+            case "key":
+            {
+                var name = root.TryGetProperty("name", out var nameElement) &&
+                    nameElement.ValueKind == JsonValueKind.String
+                    ? nameElement.GetString()
+                    : null;
+                var down = root.TryGetProperty("down", out var downElement) &&
+                    downElement.ValueKind == JsonValueKind.True;
+                forwarder.SetKey(name, down);
+                break;
+            }
+            case "clear":
+                forwarder.Clear();
+                break;
+        }
+    }
+
+    private static float ReadFloat(JsonElement root, string name)
+        => root.TryGetProperty(name, out var element) &&
+           element.ValueKind == JsonValueKind.Number &&
+           element.TryGetDouble(out var value)
+            ? (float)value
+            : 0f;
+
+    private static int ReadInt(JsonElement root, string name)
+        => root.TryGetProperty(name, out var element) &&
+           element.ValueKind == JsonValueKind.Number &&
+           element.TryGetInt32(out var value)
+            ? value
+            : 0;
 
     private void OnWindowCreated()
     {

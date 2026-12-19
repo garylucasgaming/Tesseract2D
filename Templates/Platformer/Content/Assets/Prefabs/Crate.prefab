@@ -43,9 +43,9 @@ Entities:
         Y: 0
       TexturePath: ''
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SpriteSheetPath: 'tiles'
       SliceIndex: 4
     PhysicsBodyComponent:

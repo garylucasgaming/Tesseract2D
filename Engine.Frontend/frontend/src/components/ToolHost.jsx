@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { sendCommand, subscribe } from '../bridge.js';
+import { sendCommand, subscribe, subscribeMessages } from '../bridge.js';
 import { applyUserCss, loadUserCss, readUserCssPayload, themePayloadObject } from '../theme.js';
-import { beginWindowDrag, raiseWindow } from '../windowControls.js';
+import { beginToolWindowDrag, raiseWindow } from '../windowControls.js';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
 import AssetsBrowserTool from './AssetsBrowserTool.jsx';
@@ -15,8 +15,10 @@ import CurveEditorTool from './CurveEditorTool.jsx';
 import DatabaseTool from './DatabaseTool.jsx';
 import DialogueEditorTool from './DialogueEditorTool.jsx';
 import NoiseEditorTool from './NoiseEditorTool.jsx';
+import ParticleTool from './ParticleTool.jsx';
 import HierarchyTool from './HierarchyTool.jsx';
 import InputActionsTool from './InputActionsTool.jsx';
+import PixelArtTool from './PixelArtTool.jsx';
 import InspectorTool from './InspectorTool.jsx';
 import ManagersSystemsTool from './ManagersSystemsTool.jsx';
 import MixerTool from './MixerTool.jsx';
@@ -32,7 +34,7 @@ import TilemapTool from './TilemapTool.jsx';
 import TimelineEditorTool from './TimelineEditorTool.jsx';
 import ToolPlaceholder from './ToolPlaceholder.jsx';
 
-const REAL_TOOL_BODIES = {
+export const REAL_TOOL_BODIES = {
   assets: AssetsBrowserTool,
   'ai-setup': AiSetupTool,
   'animation-tree': AnimationTreeTool,
@@ -43,11 +45,13 @@ const REAL_TOOL_BODIES = {
   database: DatabaseTool,
   'dialogue-editor': DialogueEditorTool,
   'noise-editor': NoiseEditorTool,
+  particles: ParticleTool,
   hierarchy: HierarchyTool,
   'input-actions': InputActionsTool,
   inspector: InspectorTool,
   'managers-systems': ManagersSystemsTool,
   mixer: MixerTool,
+  'pixel-art': PixelArtTool,
   'scene-graph': SceneGraphTool,
   preferences: PreferencesTool,
   profiler: ProfilerTool,
@@ -125,6 +129,19 @@ export default function ToolHost() {
   }, []);
 
   useEffect(() => {
+    if (!toolId) return undefined;
+
+    // The native drag reports where it was released. When the drop landed on
+    // the editor shell, move this tool to the docked DOM host there.
+    return subscribeMessages((envelope) => {
+      if (envelope?.type !== 'window-drag-end' || !envelope.dock) return;
+      if (manifest?.dockable === false) return;
+      sendCommand('tools.host.set', { id: toolId, docked: true, dock: envelope.dock })
+        .catch((failure) => setError(failure?.message || 'Dock failed.'));
+    });
+  }, [toolId, manifest]);
+
+  useEffect(() => {
     if (!toolId) return;
 
     sendCommand('tools.list')
@@ -145,12 +162,28 @@ export default function ToolHost() {
       <WindowResizeGrips />
       <div className="tool-window">
       <header className="tool-header panel-edge" onPointerDown={raiseWindow}>
-        <div className="window-drag-region" onPointerDown={beginWindowDrag} aria-hidden="true" />
+        <div className="window-drag-region" onPointerDown={beginToolWindowDrag} aria-hidden="true" />
         <span className="brand-mark" aria-hidden="true" />
         <div>
           <span className="micro-label cyan">TOOL WINDOW</span>
           <h2>{manifest?.title || toolId || 'Unknown tool'}</h2>
         </div>
+        {manifest?.dockable !== false && (
+        <button
+          type="button"
+          className="tool-header-action"
+          data-window-no-drag
+          title="Dock this tool into the editor shell"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => {
+            if (!toolId) return;
+            sendCommand('tools.host.set', { id: toolId, docked: true })
+              .catch((failure) => setError(failure?.message || 'Dock failed.'));
+          }}
+        >
+          Dock
+        </button>
+        )}
         <WindowControls />
       </header>
       <main className="tool-content">

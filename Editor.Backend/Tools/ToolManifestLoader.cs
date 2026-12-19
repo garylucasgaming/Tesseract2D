@@ -79,6 +79,7 @@ public static class ToolManifestLoader
             ApiVersion = 1,
             Surface = surface!,
             Dock = dock!,
+            Dockable = file.Dockable ?? true,
             Permissions = ValidateStringList(file.Permissions, path, "permissions"),
             Commands = ValidateStringList(file.Commands, path, "commands"),
             Events = ValidateStringList(file.Events, path, "events"),
@@ -276,6 +277,8 @@ public static class ToolManifestLoader
         public string? Surface { get; set; }
 
         public string? Dock { get; set; }
+
+        public bool? Dockable { get; set; }
 
         public List<string>? Permissions { get; set; }
 

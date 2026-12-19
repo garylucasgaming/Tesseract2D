@@ -42,6 +42,12 @@ public static class IsoGrid
     public static int Manhattan(int ax, int ay, int bx, int by)
         => Math.Abs(ax - bx) + Math.Abs(ay - by);
 
+    /// <summary>
+    /// Single source of truth for combat reach: distance must fall inside
+    /// [AttackRangeMin, AttackRangeMax]. The coral attack-range overlay
+    /// (TurnSystem.BuildAttackRangeRegion) mirrors this same band so too-close
+    /// tiles are excluded everywhere.
+    /// </summary>
     public static bool InAttackRange(TacticalUnit attacker, int fromX, int fromY, TacticalUnit target)
     {
         if (!attacker.IsAlive || !target.IsAlive)

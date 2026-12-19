@@ -21,6 +21,7 @@ $testResultsDirectory = Join-Path (Join-Path $repoRoot 'artifacts') 'test-result
 New-Item -ItemType Directory -Path $testResultsDirectory -Force | Out-Null
 
 $projects = @(
+    'tools/render/BakeKit/BakeKit.csproj',
     'Engine/Engine.Core.csproj',
     'Engine.Content/Engine.Content.csproj',
     'Editor.Backend/Editor.Backend.csproj',

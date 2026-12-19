@@ -101,9 +101,32 @@ Entities:
       - $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 4f5912f4-2a30-4fb4-a0cb-56dabbefecd1
         ComponentType: LabelComponent
+      FocusNavigationEnabled: false
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
       Space: Screen
+      AspectMode: None
+      DesignResolutionX: 0
+      DesignResolutionY: 0
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
       CanvasDrawLayer: UI
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -190,12 +213,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: 0
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -207,6 +235,7 @@ Entities:
         GameObjectId: f7738af8-3d71-4b04-a9e5-bb696eb56fac
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -261,6 +290,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: SKYBOUND
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 192
       TextColor:
         X: 1
@@ -268,6 +300,7 @@ Entities:
         Z: 0.35
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -322,6 +355,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Level 1 - Green Hills
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 72
       TextColor:
         X: 0.85
@@ -329,6 +365,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -383,6 +420,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'A/D or Arrows: Move   Space/A: Jump'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 56
       TextColor:
         X: 1
@@ -390,6 +430,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -444,6 +485,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Enter or Gamepad Start: Begin'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 64
       TextColor:
         X: 0.7
@@ -451,6 +495,7 @@ Entities:
         Z: 0.75
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -537,12 +582,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: 0
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -554,6 +604,7 @@ Entities:
         GameObjectId: 2842c904-626e-4778-8e1f-893f2505abdb
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -608,6 +659,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: LEVEL CLEAR!
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 176
       TextColor:
         X: 0.55
@@ -615,6 +669,7 @@ Entities:
         Z: 0.6
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -669,6 +724,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Green Hills cleared!
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 72
       TextColor:
         X: 1
@@ -676,6 +734,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -730,6 +789,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: 'Next: Level 2 - Waterworks'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 56
       TextColor:
         X: 0.85
@@ -737,6 +799,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -823,12 +886,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: 0
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: UI
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -840,6 +908,7 @@ Entities:
         GameObjectId: 34e504bd-435e-4c62-98a4-52e770ad99a6
         ComponentType: SpriteComponent
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -894,6 +963,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: TRY AGAIN
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 176
       TextColor:
         X: 1
@@ -901,6 +973,7 @@ Entities:
         Z: 0.42
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -955,6 +1028,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Watch out for hazards!
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 72
       TextColor:
         X: 1
@@ -962,6 +1038,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1016,6 +1093,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Press Start to restart
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 64
       TextColor:
         X: 0.95
@@ -1023,6 +1103,7 @@ Entities:
         Z: 0.85
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1076,7 +1157,10 @@ Entities:
         Y: 1
     LabelComponent:
       ChildElements: []
-      Text: 'Coins: 0 / 4'
+      Text: 'Stars: 0 / 4'
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 64
       TextColor:
         X: 1
@@ -1084,6 +1168,7 @@ Entities:
         Z: 0.55
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1138,6 +1223,9 @@ Entities:
     LabelComponent:
       ChildElements: []
       Text: Level 1 - Green Hills
+      MaxWidth: 0
+      WrapText: false
+      FontSpacing: 0
       TextSize: 56
       TextColor:
         X: 0.9
@@ -1145,6 +1233,7 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Pixel
       IsActive: true
+      AnchorMode: None
       isHovered: false
       isClicked: false
       Hovered:
@@ -1455,12 +1544,17 @@ Entities:
       SpriteSheetPath: player
       SliceIndex: 0
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1590,9 +1684,9 @@ Entities:
         Y: 0
       SnapToPixels: true
       BackgroundColor:
-        X: 0.36
-        Y: 0.58
-        Z: 0.84
+        X: 0.78
+        Y: 0.74
+        Z: 0.31
         W: 1
 - Version: 1
   Name: Coin1
@@ -1630,12 +1724,17 @@ Entities:
       SpriteSheetPath: characters
       SliceIndex: 13
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1723,12 +1822,17 @@ Entities:
       SpriteSheetPath: characters
       SliceIndex: 13
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1816,12 +1920,17 @@ Entities:
       SpriteSheetPath: characters
       SliceIndex: 13
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -1909,12 +2018,17 @@ Entities:
       SpriteSheetPath: characters
       SliceIndex: 13
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2002,12 +2116,17 @@ Entities:
       SpriteSheetPath: ''
       SliceIndex: 0
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2071,12 +2190,17 @@ Entities:
       SpriteSheetPath: tiles
       SliceIndex: 4
       Colour:
-        X: 1
-        Y: 1
-        Z: 1
+        X: 255
+        Y: 255
+        Z: 255
       SortingLayer: Default
       LayerDepth: 0
       Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
       UseSpriteOrigin: false
       SprteOrigin:
         X: 0
@@ -2218,4 +2342,5 @@ Entities:
         Id: 073c5150-a539-4b06-bb4c-65c74f4b222d
       NextScene: Level2
       AutoAdvanceDelay: 0.85
+      AutoAdvanceAfterDelay: false
       IsActive: true

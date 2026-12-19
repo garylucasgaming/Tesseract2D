@@ -50,7 +50,30 @@ public static class ToolCommands
             {
                 var request = Deserialize<OpenToolRequest>(input);
                 RequireId(request.Id);
-                return Serialize(session.Open(request.Id!, request.Geometry));
+                return Serialize(session.Open(request.Id!, request.Geometry, request.Docked, request.Dock));
+            });
+
+        catalog.Register(
+            CreateMetadata(
+                "tools.host.set",
+                "Move Tool Host",
+                new[] { "id", "docked" },
+                new[] { EditorEventTypes.ToolOpened },
+                "tools:manage",
+                requiresEditorMode: true),
+            (input, _) =>
+            {
+                var request = Deserialize<HostToolRequest>(input);
+                RequireId(request.Id);
+                RequireKnownTool(registry, request.Id!);
+                if (request.Docked is not { } docked)
+                {
+                    throw new InvalidOperationException("A 'docked' boolean is required.");
+                }
+
+                var updated = session.UpdateHost(request.Id!, docked, request.Dock)
+                    ?? throw new InvalidOperationException($"Tool '{request.Id}' is not open.");
+                return Serialize(updated);
             });
 
         catalog.Register(
@@ -132,6 +155,9 @@ public static class ToolCommands
                 IsOpen = window is not null,
                 IsVisible = window?.IsVisible ?? session.IsVisible(manifest.Id),
                 Geometry = window?.Geometry,
+                IsDocked = window?.IsDocked ?? (window is null && session.IsDocked(manifest.Id)),
+                IsDockable = manifest.Dockable,
+                Dock = window?.Dock ?? manifest.Dock,
             };
         }).ToArray());
     }
@@ -184,6 +210,19 @@ public static class ToolCommands
         public string? Id { get; set; }
 
         public WindowGeometryDto? Geometry { get; set; }
+
+        public bool? Docked { get; set; }
+
+        public string? Dock { get; set; }
+    }
+
+    private sealed class HostToolRequest
+    {
+        public string? Id { get; set; }
+
+        public bool? Docked { get; set; }
+
+        public string? Dock { get; set; }
     }
 
     private sealed class CloseToolRequest

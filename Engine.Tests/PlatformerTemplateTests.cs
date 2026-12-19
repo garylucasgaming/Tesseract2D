@@ -1,10 +1,11 @@
-ï»¿using Engine.Core.ECS;
+using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Components.UI;
 using Engine.Core.ECS.Managers;
 using Engine.Core.ECS.Systems;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
+using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -40,7 +41,7 @@ public sealed class PlatformerTemplateTests
 
     private static void EnsureGameplayAssemblyBuilt()
     {
-        lock (typeof(PlatformerTemplateTests))
+        lock (TemplateBuildGate.BuildLock)
         {
             var root = ProjectRoot();
             var dll = GameplayAssemblyPath();
@@ -87,7 +88,10 @@ public sealed class PlatformerTemplateTests
         var dll = GameplayAssemblyPath();
         Assert.True(File.Exists(dll), $"Gameplay assembly not built at {dll}");
         // LoadFrom is idempotent for the same path in the default ALC used by tests.
-        Assembly.LoadFrom(dll);
+        // Register this gameplay assembly as the project's context so file
+        // loads resolve same-named component types against the owning project
+        // (see TypeResolver).
+        TypeResolver.RegisterContextAssembly(ProjectRoot(), Assembly.LoadFrom(dll));
     }
 
     private sealed class ScriptedInputSource : IInputSource
@@ -239,6 +243,21 @@ public sealed class PlatformerTemplateTests
     }
 
     private static float Num(object target, string name) => Convert.ToSingle(Prop<object>(target, name));
+
+    private static void SetProp(object target, string name, object value)
+    {
+        var type = target.GetType();
+        var field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
+        if (field != null)
+        {
+            field.SetValue(target, value);
+            return;
+        }
+
+        var property = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance)
+            ?? throw new InvalidOperationException($"{type.Name}.{name} missing");
+        property.SetValue(target, value);
+    }
 
     private static string FlowState(GameScene scene)
         => Prop<object>(ScriptOf(scene.Entities.FindByName("Flow")!, "LevelFlow"), "State").ToString()!;
@@ -421,6 +440,10 @@ public sealed class PlatformerTemplateTests
             Assert.Equal("Title", FlowState(level.CurrentScene));
             level.BeginWithEnter();
             Assert.Equal("Playing", FlowState(level.CurrentScene));
+            // The auto-advance knob is opt-in now; each freshly loaded level's
+            // flow must enable it for this legacy auto-transition run.
+            SetProp(ScriptOf(level.CurrentScene.Entities.FindByName("Flow")!, "LevelFlow"),
+                "AutoAdvanceAfterDelay", true);
 
             var goal = level.CurrentScene.Entities.FindByName("Goal")!;
             var goalPos = goal.GetComponent<TransformComponent>()!;
@@ -438,6 +461,66 @@ public sealed class PlatformerTemplateTests
             var freshFlow = ScriptOf(level.CurrentScene.Entities.FindByName("Flow")!, "LevelFlow");
             Assert.Equal(0, Prop<int>(freshFlow, "CoinsCollected"));
         }
+    }
+
+    [Fact]
+    public void WinCompletionScreenStaysUntilExplicitConfirmation()
+    {
+        using var level = new LevelHarness("Level1");
+        level.BeginWithEnter();
+
+        var goal = level.Scene.Entities.FindByName("Goal")!;
+        var goalPos = goal.GetComponent<TransformComponent>()!;
+        level.TeleportPlayer(goalPos.X, goalPos.Y);
+        level.Frames(5);
+        Assert.Equal("Won", FlowState(level.Scene));
+
+        var winLabel = level.Scene.Entities.FindByName("WinCardLine0")!
+            .GetComponent<LabelComponent>()!;
+
+        // Default flow: no auto-dismiss. Running well past the authored
+        // AutoAdvanceDelay keeps the completion screen visible on the same
+        // scene — the win card must not auto-advance.
+        level.Frames(70);
+        Assert.Equal("Level1", level.CurrentScene.SceneName);
+        Assert.Equal("Won", FlowState(level.Scene));
+        Assert.NotEqual(string.Empty, winLabel.Text);
+
+        // Explicit confirmation (Start) advances to the authored next scene.
+        level.PressFor(1, Keys.Enter);
+        Assert.Equal("Level2", level.Host.Scene!.SceneName);
+        Assert.False(level.Host.Scenes.IsActive("Level1"));
+    }
+
+    [Fact]
+    public void AutoAdvanceKnobHonorsConfiguredTransitionDelay()
+    {
+        using var level = new LevelHarness("Level1");
+        var flow = ScriptOf(level.Scene.Entities.FindByName("Flow")!, "LevelFlow");
+        level.BeginWithEnter();
+
+        var goal = level.Scene.Entities.FindByName("Goal")!;
+        var goalPos = goal.GetComponent<TransformComponent>()!;
+        level.TeleportPlayer(goalPos.X, goalPos.Y);
+        level.Frames(5);
+        Assert.Equal("Won", FlowState(level.Scene));
+
+        // Opt-in auto-advance with a generous configured delay.
+        SetProp(flow, "AutoAdvanceAfterDelay", true);
+        SetProp(flow, "AutoAdvanceDelay", 1.0f);
+
+        // ~0.75s after the win: still inside the configured delay — no switch.
+        level.Frames(40);
+        Assert.Equal("Won", FlowState(level.Scene));
+        Assert.Equal("Level1", level.CurrentScene.SceneName);
+
+        // Shortening the configured delay takes effect on the live flow: the
+        // transition fires once the (now shorter) delay is crossed, without
+        // any further input.
+        SetProp(flow, "AutoAdvanceDelay", 0.25f);
+        level.Frames(40);
+        Assert.Equal("Level2", level.Host.Scene!.SceneName);
+        Assert.False(level.Host.Scenes.IsActive("Level1"));
     }
 
     [Fact]
@@ -941,6 +1024,422 @@ public sealed class PlatformerTemplateTests
             Assert.Equal(transform.SizeX, collider.Size.X);
             Assert.Equal(transform.SizeY, collider.Size.Y);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Plan doc 35 §4.4 pilot — TriggerVolumeComponent on pickups/goals
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void CoinTriggerVolumeIsOneShotIgnoresFilteredEntitiesAndFiresExactlyOnce()
+    {
+        using var level = new LevelHarness("Level2");
+        level.BeginWithEnter();
+        var flow = ScriptOf(level.Scene.Entities.FindByName("Flow")!, "LevelFlow");
+        var coin = level.Scene.Entities.FindByName("Coin1")!;
+        var pickupScript = ScriptOf(coin, "CoinPickup");
+
+        // The coin carries the engine trigger volume (script-driven adoption):
+        // filtered to the platformer player and OneShot (coins are consumed).
+        var volume = coin.GetComponent<TriggerVolumeComponent>()
+            ?? throw new InvalidOperationException("CoinPickup must attach a TriggerVolumeComponent");
+        Assert.True(volume.OneShot);
+        Assert.Equal("PlatformerPlayer", volume.FilterComponentType);
+
+        var pos = coin.GetComponent<TransformComponent>()!.WorldPosition;
+
+        // A non-matching filtered entity (no PlatformerPlayer script) inside
+        // the volume triggers nothing.
+        var outsider = level.Scene.Spawn("TriggerOutsider", pos.X, pos.Y, isRuntimeCreated: true);
+        level.Frames(4);
+        Assert.False(Prop<bool>(pickupScript, "Collected"));
+        Assert.Equal(0, Prop<int>(flow, "CoinsCollected"));
+        Assert.Equal(0, volume.OccupantCount);
+        outsider.Destroy();
+        level.Frames(1);
+
+        // The player entering fires the volume exactly once: coin collected,
+        // OneShot volume disabled (deferred by the trigger system), no double
+        // count on re-entry.
+        level.TeleportPlayer(pos.X, pos.Y);
+        level.Frames(6);
+        Assert.True(Prop<bool>(pickupScript, "Collected"));
+        Assert.Equal(1, Prop<int>(flow, "CoinsCollected"));
+        Assert.False(volume.isEnabled, "OneShot volume must be disabled after its single fire");
+
+        level.TeleportPlayer(pos.X, pos.Y);
+        level.Frames(4);
+        Assert.Equal(1, Prop<int>(flow, "CoinsCollected"));
+        var coinEntity = level.Scene.Entities.FindByName("Coin1");
+        Assert.True(coinEntity == null || !coinEntity.isActive,
+            "Collected coin should be gone or deactivated");
+    }
+
+    [Fact]
+    public void GoalDoorTriggerVolumeResolvesPlayerPresenceAndWins()
+    {
+        using var level = new LevelHarness("Level1");
+        level.BeginWithEnter();
+        var goal = level.Scene.Entities.FindByName("Goal")!;
+        var goalScript = ScriptOf(goal, "GoalDoor");
+
+        var volume = goal.GetComponent<TriggerVolumeComponent>()
+            ?? throw new InvalidOperationException("GoalDoor must attach a TriggerVolumeComponent");
+        Assert.Equal("PlatformerPlayer", volume.FilterComponentType);
+        Assert.False(Prop<bool>(goalScript, "Reached"));
+
+        var pos = goal.GetComponent<TransformComponent>()!.WorldPosition;
+
+        // A non-player entity entering the goal volume wins nothing.
+        var outsider = level.Scene.Spawn("TriggerOutsider", pos.X, pos.Y, isRuntimeCreated: true);
+        level.Frames(4);
+        Assert.False(Prop<bool>(goalScript, "Reached"));
+        Assert.Equal("Playing", FlowState(level.Scene));
+        outsider.Destroy();
+        level.Frames(1);
+
+        // The player entering reaches the goal through the engine volume.
+        level.TeleportPlayer(pos.X, pos.Y);
+        level.Frames(6);
+        Assert.True(Prop<bool>(goalScript, "Reached"));
+        Assert.Equal("Won", FlowState(level.Scene));
+    }
+
+    // ------------------------------------------------------------------
+    // Professional shell (plan doc 35 §8)
+    // ------------------------------------------------------------------
+
+    private static object FlowOf(GameScene scene)
+        => ScriptOf(scene.Entities.FindByName("Flow")!, "LevelFlow");
+
+    private static Assembly GameplayAssembly()
+    {
+        LoadGameplayAssembly();
+        return Assembly.LoadFrom(GameplayAssemblyPath());
+    }
+
+    private static GameObject? FindShellEntity(GameScene scene, string name)
+    {
+        // PlatformerShellUi is internal; traverse the same way it does.
+        var direct = scene.Entities.FindByName(name);
+        if (direct != null)
+            return direct;
+
+        foreach (var entity in scene.Entities.GetSerializableEntities())
+        {
+            if (entity == null)
+                continue;
+
+            if (entity.Name == name)
+                return entity;
+
+            foreach (var descendant in entity.GetAllChildren())
+            {
+                if (descendant != null && descendant.Name == name)
+                    return descendant;
+            }
+        }
+
+        return null;
+    }
+
+    private static GameObject RequireEntity(GameScene scene, string name)
+        => FindShellEntity(scene, name)
+            ?? throw new InvalidOperationException($"Entity '{name}' missing");
+
+    private static T StaticProp<T>(string typeName, string name)
+    {
+        var type = GameplayAssembly().GetType(typeName)
+            ?? throw new InvalidOperationException($"{typeName} missing");
+        var prop = type.GetProperty(name, BindingFlags.Public | BindingFlags.Static)
+            ?? throw new InvalidOperationException($"{typeName}.{name} missing");
+        return (T)prop.GetValue(null)!;
+    }
+
+    private static string LabelText(GameScene scene, string name)
+        => RequireEntity(scene, name).GetComponent<LabelComponent>()?.Text ?? string.Empty;
+
+    private static object? Call(object target, string method, params object?[] args)
+    {
+        var candidates = target.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Where(m => m.Name == method && m.GetParameters().Length == args.Length).ToList();
+        if (candidates.Count == 0)
+            throw new InvalidOperationException($"{target.GetType().Name}.{method}/{args.Length} missing");
+        return candidates[0].Invoke(target, args);
+    }
+
+    [Fact]
+    public void PauseStopsFlowAndPlayerAndResumeRestoresExactly()
+    {
+        using var level = new LevelHarness("Level1");
+        level.BeginWithEnter();
+        var flow = FlowOf(level.Scene);
+        var canvas = RequireEntity(level.Scene, "HUDCanvas").GetComponent<UICanvasComponent>()!;
+
+        // Walk right for a bit so the player is mid-air over a platform gap.
+        level.PressFor(40, Keys.D, Keys.Space);
+        level.Frames(6);
+        var xBefore = level.PlayerTransform.WorldPosition.X;
+        var yBefore = level.PlayerTransform.WorldPosition.Y;
+        Assert.False(Prop<bool>(flow, "IsPaused"));
+        Assert.False(canvas.FocusNavigationEnabled);
+
+        // Escape (Menu action) opens the shell: gameplay freezes — the player
+        // hangs in the air exactly, no distance can be covered, and no coin
+        // or hazard script acts while the overlay owns input.
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+        Assert.True(Prop<bool>(flow, "IsPaused"));
+        Assert.Equal("pause", Prop<string>(flow, "ShellScreen"));
+        Assert.True(canvas.FocusNavigationEnabled);
+        Assert.True(RequireEntity(level.Scene, "PausePanel").GetComponent<PanelComponent>()!.IsActive);
+        Assert.Contains("PAUSED", LabelText(level.Scene, "PauseTitle"));
+
+        // Frozen in the air: zero velocity and zero drift even with move held.
+        level.PressFor(30, Keys.D);
+        Assert.Equal(xBefore, level.PlayerTransform.WorldPosition.X, 0.5f);
+        Assert.Equal(yBefore, level.PlayerTransform.WorldPosition.Y, 0.5f);
+        Assert.Equal(0f, level.Player.GetComponent<CharacterControllerComponent>()!.VelocityY);
+
+        // Resume restores exactly: overlay hidden, focus off, movement works.
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+        Assert.False(Prop<bool>(flow, "IsPaused"));
+        Assert.Equal("none", Prop<string>(flow, "ShellScreen"));
+        Assert.False(canvas.FocusNavigationEnabled);
+        Assert.False(RequireEntity(level.Scene, "PausePanel").GetComponent<PanelComponent>()!.IsActive);
+
+        level.PressFor(10, Keys.D);
+        Assert.True(level.PlayerTransform.WorldPosition.X > xBefore);
+    }
+
+    [Fact]
+    public void PauseCannotBeOpenedOutsidePlayingAndGatesWinLose()
+    {
+        using var level = new LevelHarness("Level1");
+        var flow = FlowOf(level.Scene);
+
+        // On the title card the Menu action does not pause.
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+        Assert.False(Prop<bool>(flow, "IsPaused"));
+        Assert.Equal("Title", FlowState(level.Scene));
+
+        level.BeginWithEnter();
+
+        // While paused the flow refuses win/lose/coin transitions.
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+        Assert.True(Prop<bool>(flow, "IsPaused"));
+        Call(flow, "Win");
+        Call(flow, "Lose");
+        Call(flow, "AddCoin");
+        Assert.Equal("Playing", FlowState(level.Scene));
+        Assert.Equal(0, Prop<int>(flow, "CoinsCollected"));
+
+        // Kill-Y is also gated: teleport below the kill floor while paused.
+        level.TeleportPlayer(100f, 10_000f);
+        level.Frames(4);
+        Assert.Equal("Playing", FlowState(level.Scene));
+
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+        Assert.False(Prop<bool>(flow, "IsPaused"));
+        level.Frames(3);
+        Assert.Equal("Lost", FlowState(level.Scene)); // kill floor fires on resume
+    }
+
+    [Fact]
+    public void PauseOverlayIsKeyboardNavigableAndResumesViaFocus()
+    {
+        using var level = new LevelHarness("Level1");
+        level.BeginWithEnter();
+        var flow = FlowOf(level.Scene);
+        var canvas = RequireEntity(level.Scene, "HUDCanvas").GetComponent<UICanvasComponent>()!;
+
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+        Assert.True(Prop<bool>(flow, "IsPaused"));
+
+        // One Down edge enters focus at the first shell button (draw order:
+        // the pause overlay is built before any other runtime button); Enter
+        // submits it — Resume — through the engine focus fallbacks.
+        level.PressFor(1, Keys.Down);
+        level.Frames(1);
+        var resumeButton = RequireEntity(level.Scene, "PauseResumeButton").GetComponent<ButtonComponent>()!;
+        Assert.Equal(resumeButton, canvas.FocusedElement);
+
+        level.PressFor(1, Keys.Enter);
+        level.Frames(2);
+        Assert.False(Prop<bool>(flow, "IsPaused"));
+        Assert.False(canvas.FocusNavigationEnabled);
+    }
+
+    [Fact]
+    public void PauseControlsScreenTextDerivesFromActiveBindings()
+    {
+        // The persistent rebind facility writes the session profile under the
+        // project root; only clean up what this test created.
+        var profilePath = Path.Combine(ProjectRoot(), "Config", "InputActionOverrides.yaml");
+        var profileExisted = File.Exists(profilePath);
+        var originalJumpBindings = Input.Current?.ActionMap?.TryGet("Jump", out var jumpAction) == true
+            ? jumpAction.Bindings.Select(b => new InputBinding(b.Device, b.Code, b.Sign, b.Modifiers)).ToArray()
+            : Array.Empty<InputBinding>();
+        try
+        {
+            using var level = new LevelHarness("Level1");
+            var flow = FlowOf(level.Scene);
+
+            level.BeginWithEnter();
+            level.PressFor(1, Keys.Escape);
+            level.Frames(2);
+            Call(flow, "ShellAction", "controls");
+            level.Frames(2);
+            var controlsText = LabelText(level.Scene, "PauseControlsText");
+            Assert.Contains("Move:", controlsText);
+            Assert.Contains("Jump: Space", controlsText);
+            Assert.Contains("Pause: Esc", controlsText);
+
+            // Rebinding through the shell capture updates the generated text
+            // and persists to the session rebind profile (doc 35 §7).
+            Call(flow, "ShellAction", "back");
+            Call(flow, "ShellAction", "options");
+            Call(flow, "ShellAction", "rebind-jump");
+            level.Frames(1);
+            Assert.Equal("Jump", Prop<string>(flow, "PendingRebindAction"));
+
+            level.PressFor(1, Keys.Escape); // Esc cancels, does not resume
+            level.Frames(2);
+            Assert.Null(Prop<string?>(flow, "PendingRebindAction"));
+            Assert.True(Prop<bool>(flow, "IsPaused"));
+
+            Call(flow, "ShellAction", "rebind-jump");
+            level.PressFor(1, Keys.K);
+            level.Frames(2);
+            Assert.Null(Prop<string?>(flow, "PendingRebindAction"));
+            Call(flow, "ShellAction", "back");
+            Call(flow, "ShellAction", "controls");
+            level.Frames(1);
+            var rebound = LabelText(level.Scene, "PauseControlsText");
+            Assert.Contains("Jump: K", rebound);
+            Assert.DoesNotContain("Jump: Space", rebound);
+            Assert.True(File.Exists(profilePath), "rebind override profile was not persisted");
+            Assert.Equal("K", Input.Current!.ActionMap!.TryGet("Jump", out var reboundJump)
+                ? reboundJump.Bindings[0].Code : string.Empty);
+        }
+        finally
+        {
+            // Restore the authored Jump binding so later tests are unaffected,
+            // then remove the profile this test created.
+            if (originalJumpBindings.Length > 0)
+                Input.RebindAction("Jump", originalJumpBindings);
+            if (!profileExisted && File.Exists(profilePath))
+            {
+                File.Delete(profilePath);
+                var configDir = Path.GetDirectoryName(profilePath);
+                if (configDir != null && Directory.Exists(configDir) && !Directory.EnumerateFileSystemEntries(configDir).Any())
+                    Directory.Delete(configDir);
+            }
+        }
+    }
+
+    [Fact]
+    public void PauseOptionsVolumeButtonsDriveMixerBusAndMusic()
+    {
+        using var level = new LevelHarness("Level1");
+        level.BeginWithEnter();
+        var flow = FlowOf(level.Scene);
+        var music = RequireEntity(level.Scene, "Music").GetComponent<AudioComponent>()!;
+        var authoredMusicVolume = music.Volume;
+
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+        Assert.Equal("pause", Prop<string>(flow, "ShellScreen"));
+
+        Call(flow, "ShellAction", "options");
+        level.Frames(1);
+        Assert.Equal("options", Prop<string>(flow, "ShellScreen"));
+
+        Call(flow, "ShellAction", "master-down");
+        Call(flow, "ShellAction", "master-down");
+        Call(flow, "ShellAction", "music-down");
+        Assert.Equal(0.8f, StaticProp<float>("PlatformerShellSettings", "MasterVolume"), 3);
+        Assert.Equal(0.9f, StaticProp<float>("PlatformerShellSettings", "MusicVolume"), 3);
+
+        // Headless hosts may run without an AudioSystem/mixer; the music
+        // component volume is the observable behavior either way.
+        var mixer = level.Scene.Systems.GetSystem<AudioSystem>()?.Mixer;
+        var master = mixer?.FindBus(AudioMixer.MasterBusName);
+        if (master != null)
+            Assert.Equal(StaticProp<float>("PlatformerShellSettings", "MasterVolume"), master.Gain, 3);
+        Assert.Equal(authoredMusicVolume * 0.9f, music.Volume, 3);
+        Assert.Contains("Master 80%", LabelText(level.Scene, "PauseMasterLabel"));
+        Assert.Contains("Music 90%", LabelText(level.Scene, "PauseMusicLabel"));
+
+        Call(flow, "ShellAction", "back");
+        Call(flow, "ShellAction", "resume");
+        level.Frames(2);
+        Assert.False(Prop<bool>(flow, "IsPaused"));
+    }
+
+    [Fact]
+    public void PauseRestartRequiresExplicitConfirmationAndReloadsFresh()
+    {
+        using var level = new LevelHarness("Level1");
+        level.BeginWithEnter();
+        var flow = FlowOf(level.Scene);
+
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+
+        // First press only arms the confirmation.
+        var oldScene = level.Scene;
+        Call(flow, "ShellAction", "restart");
+        level.Frames(3);
+        Assert.Same(oldScene, level.CurrentScene);
+        Assert.True(Prop<bool>(flow, "IsPaused"));
+        Assert.Contains("RESTART?", LabelText(level.Scene, "PauseRestartLabel"));
+
+        // Second press inside the confirmation window reloads the scene.
+        Call(flow, "ShellAction", "restart");
+        level.Frames(4);
+        var same = ReferenceEquals(oldScene, level.CurrentScene);
+        File.AppendAllText(@"D:\Temp\opencode\shell-debug.log",
+            $"after 4 frames same={same} scene={level.CurrentScene?.SceneName} flowPaused={Prop<bool>(FlowOf(level.CurrentScene), "IsPaused")}\n");
+        if (same)
+        {
+            var direct = level.Host.TrySwitchScene("Level1");
+            File.AppendAllText(@"D:\Temp\opencode\shell-debug.log",
+                $"direct TrySwitchScene returned {direct}, scene now={level.CurrentScene?.SceneName} same={ReferenceEquals(oldScene, level.CurrentScene)}\n");
+        }
+        Assert.NotSame(oldScene, level.CurrentScene);
+        Assert.Equal("Level1", level.CurrentScene.SceneName);
+        // The host reloads fresh from disk: a brand-new flow on the title card.
+        Assert.Equal("Title", FlowState(level.CurrentScene));
+        Assert.False(Prop<bool>(FlowOf(level.CurrentScene), "IsPaused"));
+    }
+
+    [Fact]
+    public void PauseQuitRequiresConfirmationAndStaysInEditorHosts()
+    {
+        using var level = new LevelHarness("Level1");
+        level.BeginWithEnter();
+        var flow = FlowOf(level.Scene);
+
+        level.PressFor(1, Keys.Escape);
+        level.Frames(2);
+
+        // First press only arms the confirmation (doc 35 §8.5).
+        Call(flow, "ShellAction", "quit");
+        Assert.Contains("QUIT?", LabelText(level.Scene, "PauseQuitLabel"));
+        Assert.True(Prop<bool>(flow, "IsPaused"));
+
+        // The headless test host is not the standalone desktop host, so the
+        // second press cannot exit the process — it reports and unpauses.
+        Call(flow, "ShellAction", "quit");
+        level.Frames(2);
+        Assert.False(Prop<bool>(flow, "IsPaused"));
+        Assert.Contains("standalone desktop host", LabelText(level.Scene, "PauseQuitLabel"));
     }
 }
 

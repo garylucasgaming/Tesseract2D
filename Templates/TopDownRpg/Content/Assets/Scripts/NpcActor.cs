@@ -40,7 +40,7 @@ public class NpcActor : ScriptComponent
         if (gameObject == null)
             return;
 
-        var slot = gameObject.GetComponent<DataRowSlotComponent>();
+        var slot = gameObject.GetComponent<DataLinkComponent>();
         _row = slot?.GetRow<NpcDataComponent>();
         if (_row == null)
             return;

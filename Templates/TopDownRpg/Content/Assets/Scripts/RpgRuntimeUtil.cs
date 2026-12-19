@@ -5,16 +5,48 @@ using Engine.Core.Collections;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Components.UI;
+using Engine.Core.GamePlay;
+using Engine.Core.Gameplay;
+using Engine.Core.Gameplay.Pathfinding;
 using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
 
 /// <summary>
 /// Shared null-safe helpers for TopDownRpg scripts: entity lookup (including
 /// HUD canvas descendants), database row lookup, dialogue-open checks, sound
-/// playback and owned-list deduplication.
+/// playback, owned-list deduplication and the per-scene pause flag owned by
+/// <see cref="RpgShellMenu"/> (doc 35 §8 professional shell).
 /// </summary>
 internal static class RpgRuntimeUtil
 {
+    // ------------------------------------------------------------------
+    // Per-scene pause state (doc 35 §8): keyed on the scene instance so two
+    // hosts (editor preview + play mode, or two game hosts) never share a
+    // pause flag. Gameplay scripts check <see cref="IsPaused"/> at the top of
+    // their frame update, exactly like the PlayState guard next to it.
+    // ------------------------------------------------------------------
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameScene, ShellPauseState> PauseStates = new();
+
+    private sealed class ShellPauseState
+    {
+        public bool Paused;
+    }
+
+    /// <summary>True while the shell menu (pause overlay) owns the scene.</summary>
+    public static bool IsPaused(GameScene? scene)
+        => scene != null && PauseStates.TryGetValue(scene, out var state) && state.Paused;
+
+    /// <summary>Sets the scene pause flag; called by <see cref="RpgShellMenu"/>.</summary>
+    public static void SetPaused(GameScene? scene, bool paused)
+    {
+        if (scene == null)
+            return;
+
+        var state = PauseStates.GetOrCreateValue(scene);
+        state.Paused = paused;
+    }
+
     public static GameObject? FindEntity(GameScene? scene, string name)
     {
         if (scene?.Entities == null || string.IsNullOrEmpty(name))
@@ -173,21 +205,23 @@ internal static class RpgRuntimeUtil
     /// glyph advances are tighter than the TTF metrics (and spaces collapse to a
     /// single pixel), so a small native-pixel Spacing keeps letters and words
     /// clearly separated regardless of TextSize.
+    ///
+    /// doc 35 sec. 3.3: config-time, not per-frame -- this now records the
+    /// spacing on the label (LabelComponent.FontSpacing) and the engine applies
+    /// it to the loaded SpriteFont once at font-load time
+    /// (UICanvasComponent.LoadSprites). Safe to call any time: it is idempotent
+    /// and never writes the font directly.
     /// </summary>
-    public static void TuneReadableFont(GameObject? labelObject, float spacing = 2f)
-    {
-        var label = labelObject?.GetComponent<LabelComponent>();
-        TuneReadableFont(label, spacing);
-    }
-
     public static void TuneReadableFont(LabelComponent? label, float spacing = 2f)
     {
-        var font = label?.Font;
-        if (font == null)
+        if (label == null)
             return;
-        if (Math.Abs(font.Spacing - spacing) > 0.0001f)
-            font.Spacing = spacing;
+        if (Math.Abs(label.FontSpacing - spacing) > 0.0001f)
+            label.FontSpacing = spacing;
     }
+
+    public static void TuneReadableFont(GameObject? labelObject, float spacing = 2f)
+        => TuneReadableFont(labelObject?.GetComponent<LabelComponent>(), spacing);
 
     /// <summary>Plays a pooled combat effect (slash, enemy bite or hit spark).</summary>
     public static bool SpawnCombatFx(
@@ -223,6 +257,106 @@ internal static class RpgRuntimeUtil
         if (audio == null && !string.IsNullOrEmpty(fallbackName))
             audio = FindEntity(scene, fallbackName)?.GetComponent<AudioComponent>();
         audio?.Play();
+    }
+
+    // ------------------------------------------------------------------
+    // Map solidity / occlusion helpers (doc 35 §6.1): the template's melee,
+    // spell and projectile hit checks must not pass through solid tiles.
+    // They query the scene's ActiveMap collider flags through the existing
+    // MapGridMath projection — no new physics layer.
+    // ------------------------------------------------------------------
+
+    /// <summary>The scene's active map, or null when the scene has no maps.</summary>
+    public static Map? GetMap(GameScene? scene)
+    {
+        if (scene == null || scene.SceneMaps.Count == 0)
+            return null;
+        return scene.ActiveMap;
+    }
+
+    /// <summary>True when the world point lands on a collider-solid map cell.</summary>
+    public static bool IsWorldCellSolid(GameScene? scene, Vector2 world)
+    {
+        var map = GetMap(scene);
+        if (map == null)
+            return false;
+
+        var relative = world - map.Origin;
+        if (!MapGridMath.TryWorldToCell(
+                map.GridType, relative.X, relative.Y,
+                map.Width, map.Height, map.TileSize, map.TileSize,
+                out var x, out var y))
+            return false;
+
+        return map.IsCellColliderSolid(x, y);
+    }
+
+    /// <summary>
+    /// True when the segment from <paramref name="from"/> to <paramref
+    /// name="to"/> crosses any collider-solid map cell. Sampled at half-tile
+    /// steps so fast movers cannot tunnel through a thin solid cell.
+    /// </summary>
+    public static bool SegmentCrossesSolid(GameScene? scene, Vector2 from, Vector2 to)
+    {
+        var map = GetMap(scene);
+        if (map == null)
+            return false;
+
+        var delta = to - from;
+        float length = delta.Length();
+        if (length <= 0.0001f)
+            return IsWorldCellSolid(scene, from);
+
+        float step = Math.Max(2f, map.TileSize * 0.5f);
+        int samples = (int)Math.Ceiling(length / step);
+        for (int i = 0; i <= samples; i++)
+        {
+            if (IsWorldCellSolid(scene, from + delta * ((float)i / samples)))
+                return true;
+        }
+
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    // Prefab spawning (doc 35 §7): runtime combat actors come from authored
+    // .prefab assets instead of runtime component composition. Mirrors the
+    // RTS template's SpawnPrefab pattern.
+    // ------------------------------------------------------------------
+
+    public static string GetProjectRoot(GameScene? scene)
+    {
+        var root = scene?.Context?.CurrentProjectRoot;
+        if (!string.IsNullOrWhiteSpace(root))
+            return root!;
+        return scene?.ProjectPath ?? string.Empty;
+    }
+
+    public static string PrefabPath(GameScene? scene, string prefabName)
+        => System.IO.Path.Combine(GetProjectRoot(scene), "Content", "Assets", "Prefabs", prefabName + ".prefab");
+
+    /// <summary>
+    /// Spawns an authored prefab from Content/Assets/Prefabs at a world
+    /// position; returns null (with a warning) when the prefab file is
+    /// missing so callers can refund/abort instead of throwing.
+    /// </summary>
+    public static GameObject? SpawnPrefab(GameScene? scene, string prefabName, Vector2 worldPosition)
+    {
+        if (scene == null)
+            return null;
+
+        var path = PrefabPath(scene, prefabName);
+        if (!System.IO.File.Exists(path))
+        {
+            Engine.Core.Utilities.Log.Warning($"[Rpg] Missing prefab '{prefabName}' at {path}");
+            return null;
+        }
+
+        var entity = PrefabRuntime.InstantiatePrefab(scene, path, isRuntimeCreated: true);
+        var transform = entity.GetComponent<TransformComponent>();
+        if (transform != null)
+            transform.WorldPosition = worldPosition;
+        return entity;
     }
 
     public static void AddUnique(List<string> list, string? value)

@@ -273,11 +273,17 @@ export default function AssetsBrowserTool() {
       refresh();
     });
 
-    // Open inside the project's Content folder by default (the content root in
-    // ProjectLayout defaults); projects whose manifest overrides the content
-    // root, or with no Content folder yet, fall back to the project root.
-    void refresh('Content').then((listed) => {
-      if (!listed && mountedRef.current) void refresh('');
+    // Open inside the project's Assets folder by default — every new project
+    // and template seeds Content/Assets as the assets root, and there is rarely
+    // a reason to browse elsewhere (the breadcrumbs and "open containing
+    // folder" still reach the rest). Older projects without it fall back to
+    // the content root, then the project root.
+    void refresh('Content/Assets').then((listed) => {
+      if (!listed && mountedRef.current) {
+        void refresh('Content').then((contentListed) => {
+          if (!contentListed && mountedRef.current) void refresh('');
+        });
+      }
     });
 
     // The tool window may have been opened BY a navigation request; that event

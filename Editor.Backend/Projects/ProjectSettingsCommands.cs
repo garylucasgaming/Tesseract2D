@@ -11,7 +11,8 @@ namespace Editor.Backend.Projects;
 /// <c>project.rendering.get</c>/<c>project.rendering.set</c> expose the
 /// manifest's authored target resolution (<c>Rendering.TargetWidth/Height</c> —
 /// the aspect ratio the viewport letterboxes to) and the lightmap resolution
-/// setting (<c>Rendering.LightmapFullResolution</c>), applying changes to the
+/// setting (<c>Rendering.LightmapFullResolution</c>) and the play cursor
+/// setting (<c>Rendering.ShowCursorInPlay</c>), applying changes to the
 /// live host context as well as disk, and <c>project.save</c> persists the
 /// manifest. None of these mutate the scene.
 /// </summary>
@@ -71,7 +72,8 @@ public static class ProjectSettingsCommands
         return new ProjectRenderingDto(
             manifest.Rendering.TargetWidth,
             manifest.Rendering.TargetHeight,
-            manifest.Rendering.LightmapFullResolution);
+            manifest.Rendering.LightmapFullResolution,
+            manifest.Rendering.ShowCursorInPlay);
     }
 
     private static ProjectRenderingDto SetRendering(EditorSceneSession session, SetRenderingRequest request)
@@ -87,13 +89,16 @@ public static class ProjectSettingsCommands
         // resolution pair).
         if (request.LightmapFullResolution is { } lightmapFullResolution)
             manifest.Rendering.LightmapFullResolution = lightmapFullResolution;
+        if (request.ShowCursorInPlay is { } showCursorInPlay)
+            manifest.Rendering.ShowCursorInPlay = showCursorInPlay;
 
         session.ApplyProjectManifest(manifest);
         session.SaveProjectManifest();
         return new ProjectRenderingDto(
             request.TargetWidth,
             request.TargetHeight,
-            manifest.Rendering.LightmapFullResolution);
+            manifest.Rendering.LightmapFullResolution,
+            manifest.Rendering.ShowCursorInPlay);
     }
     private static ProjectSaveDto SaveProject(EditorSceneSession session)
     {
@@ -141,12 +146,20 @@ public static class ProjectSettingsCommands
         /// <summary>Null keeps the authored value (older callers send only the
         /// resolution pair).</summary>
         public bool? LightmapFullResolution { get; set; }
+
+        /// <summary>Null keeps the authored value (older callers send only the
+        /// resolution pair).</summary>
+        public bool? ShowCursorInPlay { get; set; }
     }
 }
 
-/// <summary>Authored viewport target resolution and lighting resolution
-/// setting from the project manifest.</summary>
-public sealed record ProjectRenderingDto(int TargetWidth, int TargetHeight, bool LightmapFullResolution);
+/// <summary>Authored viewport target resolution, lighting resolution and play
+/// cursor settings from the project manifest.</summary>
+public sealed record ProjectRenderingDto(
+    int TargetWidth,
+    int TargetHeight,
+    bool LightmapFullResolution,
+    bool ShowCursorInPlay);
 
 /// <summary>Result of <c>project.save</c>.</summary>
 public sealed record ProjectSaveDto(string RootPath, string ManifestPath);

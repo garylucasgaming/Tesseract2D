@@ -246,8 +246,10 @@ namespace Engine.Core.ECS.Systems
                     if(sc.isUI)
                         continue;
 
-                    Vector3 sv = sc.Colour;
-                    Color c = new Color(sv.X, sv.Y, sv.Z);
+                    // Byte-backed 0–255 contract: the float Color ctor expects
+                    // 0–1 and would saturate authored tints (e.g. 255,118,105
+                    // → white). Centralized conversion keeps the authored tint.
+                    Color c = sc.ToRenderColor();
 
                     // 1. Determine the raw dimensions of the texture we are sampling.
                     // If the sprite component has a specific source rectangle (e.g. for spritesheets),
@@ -433,8 +435,9 @@ namespace Engine.Core.ECS.Systems
 
             Vector2 finalScale = baseScale * transform.Scale;
 
-            Vector3 sv = sc.Colour;
-            Color c = new Color(sv.X, sv.Y, sv.Z);
+            // Same byte-contract conversion as DrawSprites — the float ctor
+            // saturates 0–255 values.
+            Color c = sc.ToRenderColor();
 
             // SpriteBatch expects the origin in source-texture pixels and then
             // scales it by draw scale; passing the Size-based world offset here

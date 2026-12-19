@@ -1,10 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sendCommand, sendMessage, subscribe, subscribeMessages } from '../bridge.js';
 import { applyThemeFx, applyThemeOverrides, applyUserCss, loadUserCss, readThemeOverrides, readUserCssPayload, themePayloadObject } from '../theme.js';
 import { beginWindowDrag } from '../windowControls.js';
 import WindowControls from './WindowControls.jsx';
 import WindowResizeGrips from './WindowResizeGrips.jsx';
 import ToolsStrip from './ToolsStrip.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
+import { REAL_TOOL_BODIES } from './ToolHost.jsx';
+import {
+  activateDockTool,
+  createDockLayout,
+  DOCK_EDGES,
+  dockZoneForPoint,
+  moveDockTool,
+  normalizeDockLayout,
+  reconcileDockLayout,
+  resizeDockEdge,
+  resizeDockGroups,
+  setDockGroupActive,
+  splitDockGroup,
+} from '../dockLayout.js';
 
 function simulationAvailability(mode) {
   return {
@@ -44,20 +59,47 @@ function ViewportModeButton({ mode, label, simulationMode, tilemapOpen, onSelect
 
 export default function EditorShell() {
   const slotRef = useRef(null);
+  // Pointer-lock state tracked outside React state: pointer-move forwarding
+  // runs per event, and the stream image must not re-render on lock changes.
+  const pointerLockedRef = useRef(false);
   const refreshRequestRef = useRef(0);
   const [project, setProject] = useState(null);
   const [tools, setTools] = useState([]);
   const [pinnedIds, setPinnedIds] = useState([]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // The composited WebView viewport is the primary presentation: MonoGame
+  // frames stream into this DOM image, so overlays/modals and docking behave
+  // like ordinary web UI. The native child HWND remains an explicit fallback.
+  const [composited, setComposited] = useState(true);
+  const [dockLayout, setDockLayout] = useState(() => createDockLayout());
+  const [dockLayoutHydrated, setDockLayoutHydrated] = useState(false);
+  const [dockDrag, setDockDrag] = useState(null);
+  // Live dock-zone preview for floating tool-window drags: the native side
+  // broadcasts which workspace strip (if any) a release would dock into
+  // (window-drag-preview); null means the drop would float. Drives the same
+  // strip highlight the tab-drag overlay uses.
+  const [floatDragZone, setFloatDragZone] = useState(null);
+  const workspaceRef = useRef(null);
+  const pendingActivateToolRef = useRef('');
+  const lastSavedLayoutRef = useRef('');
+  const dockLayoutSaveRef = useRef(Promise.resolve());
+  const overlayOpenRef = useRef(false);
+  const streamImgRef = useRef(null);
+  const snapshotImgRef = useRef(null);
+  const snapshotFallbackRef = useRef(0);
   const [error, setError] = useState('');
   const [simulationMode, setSimulationMode] = useState('Editor');
   const [viewportMode, setViewportMode] = useState('Translate');
   const [targetWidth, setTargetWidth] = useState('');
   const [targetHeight, setTargetHeight] = useState('');
+  // Project rendering setting: cursor visible during play (no pointer lock).
+  // Default true; mouse-look projects author false in the manifest.
+  const [showCursorInPlay, setShowCursorInPlay] = useState(true);
   // Unsaved-changes guard for returning to the launcher: DirtyStateChanged is
   // the backend's single dirty signal (scene/project writes and saves).
   const [dirty, setDirty] = useState(false);
   const [exitPrompt, setExitPrompt] = useState(false);
+  const overlayOpen = paletteOpen || exitPrompt;
   // One-click AI setup: the shell has no dedicated button; the `ai-setup` tool
   // window opens from the ALL TOOLS palette / pinned strip via the same
   // openTool path, and the tool body dispatches `ai.setup` itself and renders
@@ -65,16 +107,126 @@ export default function EditorShell() {
   const tilemapOpen = tools.some((tool) => tool.id === 'tilemap' && tool.isOpen);
   const { canPlay, canPause, canStop } = simulationAvailability(simulationMode);
 
-  // The native viewport is an owned top-level window that covers the slot, so
-  // the ALL TOOLS palette cannot overlay it with CSS. While the palette is open
-  // the shell asks the host to hide the viewport HWND; every close path (Esc,
-  // outside click, tool opened) flips the state and restores it.
+  // Frame-hub messages: live compositor frames update the stream image
+  // directly (no React re-render per frame), and occlusion snapshots populate
+  // the frozen image before the native viewport HWND is hidden.
+  useEffect(() => subscribeMessages((envelope) => {
+    if (envelope?.type === 'viewport-frame') {
+      const image = streamImgRef.current;
+      if (image && typeof envelope.jpegBase64 === 'string') {
+        image.src = `data:image/jpeg;base64,${envelope.jpegBase64}`;
+      }
+      return;
+    }
+
+    if (envelope?.type === 'viewport-snapshot') {
+      const image = snapshotImgRef.current;
+      if (image && typeof envelope.jpegBase64 === 'string') {
+        image.src = `data:image/jpeg;base64,${envelope.jpegBase64}`;
+      }
+      if (overlayOpenRef.current) {
+        window.clearTimeout(snapshotFallbackRef.current);
+        sendMessage({ type: 'viewport-occlusion', occluded: true });
+      }
+    }
+  }), []);
+
+  // Native viewport child HWNDs paint above everything WebView2 draws in their
+  // rectangle. When an overlay covers the native viewport, request a frozen
+  // frame snapshot first and hide the HWND once it arrives; the overlay then
+  // renders over the snapshot instead of a blank placeholder. In composited
+  // mode the viewport is already DOM content, so overlays work directly.
   useEffect(() => {
-    sendMessage({ type: 'viewport-occlusion', occluded: paletteOpen });
-    return () => {
-      if (paletteOpen) sendMessage({ type: 'viewport-occlusion', occluded: false });
-    };
-  }, [paletteOpen]);
+    overlayOpenRef.current = overlayOpen;
+    window.clearTimeout(snapshotFallbackRef.current);
+    if (!overlayOpen || composited) {
+      sendMessage({ type: 'viewport-occlusion', occluded: false });
+      return undefined;
+    }
+
+    sendMessage({ type: 'viewport-snapshot-request' });
+    // If no frame arrives (viewport stopped/not started), hide the HWND anyway
+    // so the overlay stays usable.
+    snapshotFallbackRef.current = window.setTimeout(() => {
+      if (overlayOpenRef.current) {
+        sendMessage({ type: 'viewport-occlusion', occluded: true });
+      }
+    }, 800);
+
+    return () => window.clearTimeout(snapshotFallbackRef.current);
+  }, [overlayOpen, composited]);
+
+  function toggleComposited() {
+    setComposited((current) => !current);
+  }
+
+  useEffect(() => {
+    sendMessage({ type: 'viewport-compositor', enabled: composited });
+  }, [composited]);
+
+  useEffect(() => () => {
+    // Leaving the editor (launcher/close) releases the native viewport and stops
+    // frame capture until the next editor activation requests it again.
+    sendMessage({ type: 'viewport-compositor', enabled: false });
+  }, []);
+
+  // Pointer-lock lifecycle: the browser exits the lock on Esc (like Unity's
+  // cursor release), and any lock loss drops held game input so the engine
+  // never keeps stale keys/buttons.
+  useEffect(() => {
+    function handleLockChange() {
+      const locked = document.pointerLockElement === slotRef.current;
+      pointerLockedRef.current = locked;
+      if (!locked) {
+        sendMessage({ type: 'viewport-input', kind: 'clear' });
+      }
+    }
+    document.addEventListener('pointerlockchange', handleLockChange);
+    return () => document.removeEventListener('pointerlockchange', handleLockChange);
+  }, []);
+
+  const forwardPointer = useCallback((event) => {
+    const slot = slotRef.current;
+    if (!slot) return;
+    // While pointer-locked, movementX/Y are the only meaningful signal and
+    // clientX/Y stop tracking the cursor, so forward relative deltas.
+    if (pointerLockedRef.current) {
+      sendMessage({
+        type: 'viewport-input',
+        kind: 'mouse-delta',
+        dx: Math.round(event.movementX || 0),
+        dy: Math.round(event.movementY || 0),
+        buttons: event.buttons,
+      });
+      return;
+    }
+    const rect = slot.getBoundingClientRect();
+    sendMessage({
+      type: 'viewport-input',
+      kind: 'mouse',
+      x: Math.round(event.clientX - rect.left),
+      y: Math.round(event.clientY - rect.top),
+      buttons: event.buttons,
+    });
+  }, []);
+
+  function forwardKey(event, down) {
+    if (!composited) return;
+    if (event.key === 'Tab') return;
+    // Unity-style Ctrl+P stop chord: while the sim is running the viewport
+    // owns keyboard focus, so the chord must stop it here instead of
+    // forwarding the key into the game (or reaching a webview print dialog).
+    if (event.ctrlKey && !event.altKey && !event.metaKey &&
+        event.key.toLowerCase() === 'p' && simulationMode !== 'Editor') {
+      if (down) {
+        event.preventDefault();
+        void stopSimulation();
+      }
+      return;
+    }
+    sendMessage({ type: 'viewport-input', kind: 'key', name: event.key, down });
+    event.preventDefault();
+  }
 
   const refreshTools = useCallback(async () => {
     const request = ++refreshRequestRef.current;
@@ -89,7 +241,22 @@ export default function EditorShell() {
     Promise.all([sendCommand('settings.load'), sendCommand('tools.list')])
       .then(([settings, list]) => {
         if (!active || request !== refreshRequestRef.current) return;
-        setTools(Array.isArray(list) ? list : []);
+        const initialTools = Array.isArray(list) ? list : [];
+        setTools(initialTools);
+        let parsedLayout = null;
+        if (typeof settings?.dockLayoutJson === 'string' && settings.dockLayoutJson.trim()) {
+          try {
+            parsedLayout = normalizeDockLayout(JSON.parse(settings.dockLayoutJson));
+          } catch {
+            parsedLayout = null;
+          }
+        }
+        const baseLayout = parsedLayout ?? createDockLayout();
+        setDockLayout(reconcileDockLayout(baseLayout, initialTools));
+        lastSavedLayoutRef.current = typeof settings?.dockLayoutJson === 'string'
+          ? settings.dockLayoutJson
+          : '';
+        setDockLayoutHydrated(true);
         setPinnedIds(Array.isArray(settings?.pinnedToolIds) ? settings.pinnedToolIds : []);
         applyThemeOverrides(readThemeOverrides(settings?.themeColors));
         applyThemeFx(settings?.themeFx);
@@ -101,6 +268,37 @@ export default function EditorShell() {
       .catch((failure) => setError(failure.message));
     return () => { active = false; };
   }, []);
+
+  // Keep the dock workspace reconciled with the backend open/docked tool list.
+  useEffect(() => {
+    if (!dockLayoutHydrated) return;
+    const pendingActivate = pendingActivateToolRef.current;
+    pendingActivateToolRef.current = '';
+    setDockLayout((current) => {
+      const reconciled = reconcileDockLayout(current, tools);
+      return pendingActivate ? activateDockTool(reconciled, pendingActivate) : reconciled;
+    });
+  }, [tools, dockLayoutHydrated]);
+
+  // Persist dock layout (groups, tabs, sizes) into user settings, debounced so
+  // live resize drags do not issue a save per pointer move.
+  useEffect(() => {
+    if (!dockLayoutHydrated) return undefined;
+    const serialized = JSON.stringify(dockLayout);
+    if (serialized === lastSavedLayoutRef.current) return undefined;
+
+    const timer = window.setTimeout(() => {
+      lastSavedLayoutRef.current = serialized;
+      dockLayoutSaveRef.current = dockLayoutSaveRef.current
+        .then(async () => {
+          const fresh = await sendCommand('settings.load');
+          await sendCommand('settings.save', { settings: { ...fresh, dockLayoutJson: serialized } });
+        })
+        .catch((failure) => setError(failure.message));
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [dockLayout, dockLayoutHydrated]);
 
   // Chip state can desync while the strip is hidden; opening the ALL TOOLS
   // palette is a cheap reconciliation point, so re-sync the tools list there.
@@ -137,6 +335,7 @@ export default function EditorShell() {
         if (!active) return;
         setTargetWidth(String(rendering?.targetWidth ?? ''));
         setTargetHeight(String(rendering?.targetHeight ?? ''));
+        setShowCursorInPlay(rendering?.showCursorInPlay !== false);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -171,6 +370,14 @@ export default function EditorShell() {
         setTargetWidth(String(payload.targetWidth));
         setTargetHeight(String(payload.targetHeight));
       }
+      // Both event shapes carry the cursor setting: project.rendering.set
+      // returns it top-level, project.manifest.save nests it under rendering.
+      const rendering = payload?.rendering && typeof payload.rendering === 'object'
+        ? payload.rendering
+        : payload;
+      if (rendering && Object.prototype.hasOwnProperty.call(rendering, 'showCursorInPlay')) {
+        setShowCursorInPlay(rendering.showCursorInPlay !== false);
+      }
     }
     if (envelope.name === 'ToolsReloaded' || envelope.name === 'ToolClosed') {
       refreshTools().catch((failure) => setError(failure.message));
@@ -179,6 +386,12 @@ export default function EditorShell() {
     // it and the tools.create it performs (ToolManifestsChanged) must refresh
     // the strip here instead of the removed onCreated callback plumbing.
     if (envelope.name === 'ToolOpened' || envelope.name === 'ToolManifestsChanged') {
+      if (envelope.name === 'ToolOpened') {
+        const opened = envelope.payload;
+        if (opened?.isDocked && opened.id) {
+          pendingActivateToolRef.current = opened.id;
+        }
+      }
       refreshTools().catch((failure) => setError(failure.message));
     }
     if (envelope.name === 'DirtyStateChanged') {
@@ -232,6 +445,15 @@ export default function EditorShell() {
       window.removeEventListener('resize', reportSlot);
     };
   }, []);
+
+  // Floating tool windows broadcast their live dock-zone while dragged
+  // (WindowControl.BuildDragPreviewMessage → window-drag-preview). The zone
+  // decision lives native-side with the same predicate as the drop, so the
+  // lit strip and the actual release outcome always agree.
+  useEffect(() => subscribeMessages((envelope) => {
+    if (envelope?.type !== 'window-drag-preview') return;
+    setFloatDragZone(envelope.phase === 'end' ? null : envelope.edge || null);
+  }), []);
 
   async function openTool(id) {
     setError('');
@@ -297,6 +519,347 @@ export default function EditorShell() {
       .sort((a, b) => a.pinOrder - b.pinOrder);
   }, [tools, pinnedIds]);
 
+  async function setToolDocked(id, docked, dock) {
+    setError('');
+    try {
+      await sendCommand('tools.host.set', dock ? { id, docked, dock } : { id, docked });
+      await refreshTools();
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+
+  const dockedToolById = useMemo(() => {
+    const map = new Map();
+    for (const tool of tools) {
+      if (tool.isOpen && tool.isDocked) map.set(tool.id, tool);
+    }
+    return map;
+  }, [tools]);
+
+  // Groups that actually have a renderable docked tool. Rendering and grid
+  // sizing both derive from this so a pane emptied by a move can never leave
+  // a phantom slot or a reserved-but-empty dock column.
+  const renderableDockGroups = useMemo(() => {
+    const byEdge = { left: [], right: [], bottom: [] };
+    for (const edge of DOCK_EDGES) {
+      byEdge[edge] = dockLayout[edge].groups.filter((group) =>
+        group.tools.some((id) => dockedToolById.has(id)));
+    }
+    return byEdge;
+  }, [dockLayout, dockedToolById]);
+
+  const dockGridStyle = useMemo(() => {
+    const hasLeft = renderableDockGroups.left.length > 0;
+    const hasRight = renderableDockGroups.right.length > 0;
+    const hasBottom = renderableDockGroups.bottom.length > 0;
+
+    const columns = [];
+    let viewportColumn = 0;
+    if (hasLeft) {
+      columns.push(`${dockLayout.left.size}px`);
+      viewportColumn = 1;
+    }
+    columns.push('minmax(0, 1fr)');
+    if (hasRight) columns.push(`${dockLayout.right.size}px`);
+
+    const rows = hasBottom ? ['minmax(0, 1fr)', `${dockLayout.bottom.size}px`] : ['minmax(0, 1fr)'];
+    const matrix = rows.map(() => Array(columns.length).fill('.'));
+    for (let row = 0; row < rows.length; row++) {
+      if (hasLeft) matrix[row][0] = 'left';
+      if (hasRight) matrix[row][columns.length - 1] = 'right';
+    }
+    matrix[0][viewportColumn] = 'viewport';
+    if (hasBottom) matrix[1][viewportColumn] = 'bottom';
+
+    return {
+      gridTemplateColumns: columns.join(' '),
+      gridTemplateRows: rows.join(' '),
+      gridTemplateAreas: matrix.map((row) => `"${row.join(' ')}"`).join(' '),
+    };
+  }, [dockLayout, renderableDockGroups]);
+
+  function startEdgeResize(event, edge) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const surface = event.currentTarget;
+    const pointerId = event.pointerId;
+    const horizontal = edge !== 'bottom';
+    const sign = edge === 'left' ? 1 : -1;
+    let last = horizontal ? event.clientX : event.clientY;
+
+    const onMove = (moveEvent) => {
+      const coordinate = horizontal ? moveEvent.clientX : moveEvent.clientY;
+      const delta = (coordinate - last) * sign;
+      last = coordinate;
+      if (delta === 0) return;
+      setDockLayout((current) => resizeDockEdge(current, edge, current[edge].size + delta));
+    };
+    const finish = () => {
+      surface.removeEventListener('pointermove', onMove);
+      surface.removeEventListener('pointerup', finish);
+      surface.removeEventListener('pointercancel', finish);
+      if (surface.hasPointerCapture?.(pointerId)) surface.releasePointerCapture(pointerId);
+    };
+
+    surface.setPointerCapture?.(pointerId);
+    surface.addEventListener('pointermove', onMove);
+    surface.addEventListener('pointerup', finish);
+    surface.addEventListener('pointercancel', finish);
+  }
+
+  function startGroupResize(event, edge, leftGroupIndex) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const surface = event.currentTarget;
+    const pointerId = event.pointerId;
+    const container = surface.parentElement;
+    const horizontal = edge === 'bottom';
+    let last = horizontal ? event.clientX : event.clientY;
+
+    const onMove = (moveEvent) => {
+      const coordinate = horizontal ? moveEvent.clientX : moveEvent.clientY;
+      const delta = coordinate - last;
+      last = coordinate;
+      if (delta === 0) return;
+      const rect = container?.getBoundingClientRect();
+      const total = horizontal ? rect?.width || 1 : rect?.height || 1;
+      setDockLayout((current) => resizeDockGroups(current, edge, leftGroupIndex, delta, total));
+    };
+    const finish = () => {
+      surface.removeEventListener('pointermove', onMove);
+      surface.removeEventListener('pointerup', finish);
+      surface.removeEventListener('pointercancel', finish);
+      if (surface.hasPointerCapture?.(pointerId)) surface.releasePointerCapture(pointerId);
+    };
+
+    surface.setPointerCapture?.(pointerId);
+    surface.addEventListener('pointermove', onMove);
+    surface.addEventListener('pointerup', finish);
+    surface.addEventListener('pointercancel', finish);
+  }
+
+  function computeDockTarget(event) {
+    const element = document.elementFromPoint(event.clientX, event.clientY);
+    const groupElement = element?.closest?.('[data-dock-group]');
+    if (groupElement) {
+      const edge = groupElement.dataset.dockEdge;
+      const groupId = groupElement.dataset.dockGroup;
+      const rect = groupElement.getBoundingClientRect();
+      const horizontal = edge === 'bottom';
+      const coordinate = horizontal ? event.clientX : event.clientY;
+      const start = horizontal ? rect.left : rect.top;
+      const length = horizontal ? rect.width : rect.height;
+      const fraction = length > 0 ? (coordinate - start) / length : 0.5;
+      if (fraction <= 0.25) {
+        return {
+          edge,
+          groupId,
+          mode: 'before',
+          label: horizontal ? 'Split left' : 'Split above',
+        };
+      }
+      if (fraction >= 0.75) {
+        return {
+          edge,
+          groupId,
+          mode: 'after',
+          label: horizontal ? 'Split right' : 'Split below',
+        };
+      }
+      return { edge, groupId, mode: 'tab', label: 'Add as tab' };
+    }
+
+    // Outside any dock panel: only the workspace's outer strips accept a
+    // drop (same 15% geometry as the native floating-window drag predicate,
+    // dockZoneForPoint in dockLayout.js). Everything else — including the
+    // viewport center — releases the tool as a floating window.
+    const rect = workspaceRef.current?.getBoundingClientRect?.() || null;
+    const zone = dockZoneForPoint(event.clientX, event.clientY, rect);
+    if (zone.mode === 'edge') {
+      return { edge: zone.edge, mode: 'edge', label: `Dock ${zone.edge}` };
+    }
+    return { edge: null, mode: 'float', label: 'Release to float' };
+  }
+
+  function handleDockDrop(tool, target) {
+    if (!target) return;
+    if (target.mode === 'float') {
+      setToolDocked(tool.id, false);
+      return;
+    }
+
+    const currentEdge = tool.dock === 'left' || tool.dock === 'bottom' ? tool.dock : 'right';
+    setDockLayout((current) => moveDockTool(current, tool.id, target));
+    if (target.edge !== currentEdge) {
+      setToolDocked(tool.id, true, target.edge);
+    }
+  }
+
+  function startDockTabDrag(event, tool, edge, groupId) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const surface = event.currentTarget;
+    const pointerId = event.pointerId;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let moved = false;
+
+    const onMove = (moveEvent) => {
+      if (!moved && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 4) {
+        moved = true;
+      }
+      if (!moved) return;
+      const target = computeDockTarget(moveEvent);
+      setDockDrag({
+        toolId: tool.id,
+        label: target.label,
+        // Only an edge-level drop lights a strip; group hits (tab/split) and
+        // float releases leave the overlay unlit.
+        edge: target.mode === 'edge' ? target.edge : null,
+        x: moveEvent.clientX,
+        y: moveEvent.clientY,
+      });
+    };
+
+    const finish = (upEvent, cancelled) => {
+      surface.removeEventListener('pointermove', onMove);
+      surface.removeEventListener('pointerup', onUp);
+      surface.removeEventListener('pointercancel', onCancel);
+      if (surface.hasPointerCapture?.(pointerId)) {
+        surface.releasePointerCapture(pointerId);
+      }
+      setDockDrag(null);
+      if (cancelled) return;
+      if (!moved) {
+        setDockLayout((current) => setDockGroupActive(current, edge, groupId, tool.id));
+        return;
+      }
+      handleDockDrop(tool, computeDockTarget(upEvent));
+    };
+
+    const onUp = (upEvent) => finish(upEvent, false);
+    const onCancel = (cancelEvent) => finish(cancelEvent, true);
+
+    surface.setPointerCapture?.(pointerId);
+    surface.addEventListener('pointermove', onMove);
+    surface.addEventListener('pointerup', onUp);
+    surface.addEventListener('pointercancel', onCancel);
+  }
+
+  function renderDockEdge(edge) {
+    const edgeLayout = dockLayout[edge];
+    if (!edgeLayout || edgeLayout.groups.length === 0) return null;
+    let lastRenderedIndex = -1;
+    return (
+      <aside
+        key={edge}
+        className={`dock-panel dock-${edge} panel-edge`}
+        style={{ gridArea: edge }}
+        aria-label={`Docked tools (${edge})`}
+      >
+        {edgeLayout.groups.map((group, groupIndex) => {
+          const groupTools = group.tools
+            .map((id) => dockedToolById.get(id))
+            .filter(Boolean);
+          if (groupTools.length === 0) return null;
+          // The resizer sits between the previous *rendered* pane and this one;
+          // its index must point at the previous rendered model group so the
+          // resize weights hit the panes the user actually sees.
+          const resizerLeftIndex = lastRenderedIndex;
+          lastRenderedIndex = groupIndex;
+          const showResizer = resizerLeftIndex >= 0;
+          const activeTool = groupTools.find((tool) => tool.id === group.active) || groupTools[0];
+          const ToolBody = REAL_TOOL_BODIES[activeTool.id];
+          return (
+            <Fragment key={group.id}>
+              {showResizer && (
+                <div
+                  className={`dock-group-resizer ${edge === 'bottom' ? 'vertical' : 'horizontal'}`}
+                  title="Drag to resize split panes"
+                  onPointerDown={(event) => startGroupResize(event, edge, resizerLeftIndex)}
+                />
+              )}
+              <div
+                className="dock-group"
+                data-dock-group={group.id}
+                data-dock-edge={edge}
+                style={{ flexGrow: group.weight, flexBasis: 0 }}
+              >
+                <div className="dock-tabs" role="tablist">
+                  {groupTools.map((tool) => (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={tool.id === activeTool.id}
+                      className={`dock-tab${tool.id === activeTool.id ? ' is-active' : ''}`}
+                      title={`${tool.title || tool.id} — drag onto a pane to tab/split, or outside to float`}
+                      onPointerDown={(event) => startDockTabDrag(event, tool, edge, group.id)}
+                    >
+                      {tool.title || tool.id}
+                    </button>
+                  ))}
+                  <div className="dock-tab-actions">
+                    <button
+                      type="button"
+                      className="dock-tab-action"
+                      disabled={groupTools.length < 2}
+                      title={groupTools.length < 2
+                        ? 'Open another tool in this dock to split it'
+                        : 'Split the active tool into a new pane'}
+                      onClick={() => setDockLayout((current) => splitDockGroup(current, edge, group.id))}
+                    >
+                      Split
+                    </button>
+                    <button
+                      type="button"
+                      className="dock-tab-action"
+                      title="Pop this tool out into its own window"
+                      onClick={() => setToolDocked(activeTool.id, false)}
+                    >
+                      Pop out
+                    </button>
+                    <button
+                      type="button"
+                      className="dock-tab-action"
+                      title="Close this tool"
+                      aria-label="Close docked tool"
+                      onClick={() => closeTool(activeTool.id)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+                <div className="dock-content tool-window">
+                  <ErrorBoundary key={activeTool.id}>
+                    {ToolBody ? (
+                      <ToolBody />
+                    ) : (
+                      <div className="panel tool-content">
+                        <p className="muted">
+                          {`No docked view is available for ${activeTool.title || activeTool.id}. Pop it out to use its window.`}
+                        </p>
+                      </div>
+                    )}
+                  </ErrorBoundary>
+                </div>
+              </div>
+            </Fragment>
+          );
+        })}
+        <div
+          className={`dock-resize-handle dock-resize-${edge}`}
+          title="Drag to resize dock"
+          onPointerDown={(event) => startEdgeResize(event, edge)}
+        />
+      </aside>
+    );
+  }
+
   const openToolCount = tools.filter((tool) => tool.isOpen).length;
 
   // The command responses carry the authoritative SimulationStateDto — trust
@@ -309,6 +872,14 @@ export default function EditorShell() {
     try {
       const state = await sendCommand('simulation.play');
       setSimulationMode(normalizeSimulationMode(state?.mode));
+      // Unity "Play Focused": entering play shifts keyboard focus to the
+      // viewport so game input works without an extra click. In native view
+      // the bridge focuses the child HWND instead.
+      if (composited) {
+        slotRef.current?.focus?.();
+      } else {
+        sendMessage({ type: 'viewport-focus' });
+      }
     } catch (failure) {
       setError(failure.message);
     }
@@ -329,6 +900,9 @@ export default function EditorShell() {
     try {
       const state = await sendCommand('simulation.stop');
       setSimulationMode(normalizeSimulationMode(state?.mode));
+      // Leaving play releases the cursor lock (if held); the lock-change
+      // handler clears any held game input.
+      if (document.pointerLockElement) document.exitPointerLock?.();
     } catch (failure) {
       setError(failure.message);
     }
@@ -514,6 +1088,15 @@ export default function EditorShell() {
             <span className="micro-label cyan">EDITOR</span>
             <button
               type="button"
+              className={`simulation-button${composited ? ' is-active' : ''}`}
+              title="Render the MonoGame viewport inside the editor webview so DOM overlays and modals can cover it"
+              aria-pressed={composited}
+              onClick={toggleComposited}
+            >
+              {composited ? 'Native View' : 'Composite View'}
+            </button>
+            <button
+              type="button"
               className="simulation-button"
               aria-label="Save Scene"
               onClick={saveScene}
@@ -596,19 +1179,129 @@ export default function EditorShell() {
         </div>
       </div>
 
-      <main className="workspace editor-workspace">
-        <section className="viewport-slot panel-edge" ref={slotRef} id="viewport-slot">
+      <main className="workspace editor-workspace" style={dockGridStyle} ref={workspaceRef}>
+        {renderDockEdge('left')}
+        <section
+          style={{ gridArea: 'viewport' }}
+          className={`viewport-slot panel-edge${composited || (overlayOpen && !composited) ? ' has-media' : ''}`}
+          ref={slotRef}
+          id="viewport-slot"
+          tabIndex={composited ? 0 : undefined}
+          onPointerDown={(event) => {
+            if (!composited) return;
+            // Forward the click before any capture/lock side effects: those
+            // can throw or complete asynchronously, and a skipped forward
+            // would lose the press edge for the engine.
+            forwardPointer(event);
+            event.currentTarget.focus();
+            // While pointer-locked, capture is implicit and setPointerCapture
+            // is pointless; skip the whole lock/capture path.
+            if (!pointerLockedRef.current) {
+              try {
+                event.currentTarget.setPointerCapture?.(event.pointerId);
+              } catch {
+                // Capture is best-effort.
+              }
+              // Unity-style re-lock: clicking into the playing viewport captures
+              // the cursor again after an Esc release (requestPointerLock needs
+              // a user gesture, which pointerdown provides). Projects with
+              // "show cursor in play" keep the cursor visible instead: no lock,
+              // so absolute mouse position keeps streaming to the engine.
+              if (simulationMode === 'Playing' && !showCursorInPlay) {
+                try {
+                  const lock = event.currentTarget.requestPointerLock?.();
+                  if (lock?.catch) lock.catch(() => {});
+                } catch {
+                  // Lock can be rejected (gesture timing/permissions/blocked
+                  // shortly after an Esc release); plain forwarded input keeps
+                  // working either way.
+                }
+              }
+            }
+          }}
+          onPointerMove={(event) => {
+            if (composited) forwardPointer(event);
+          }}
+          onPointerUp={(event) => {
+            if (!composited) return;
+            forwardPointer(event);
+            if (pointerLockedRef.current) return;
+            try {
+              if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+            } catch {
+              // Best-effort release; the capture dies with the gesture anyway.
+            }
+          }}
+          onWheel={(event) => {
+            if (!composited) return;
+            event.preventDefault();
+            sendMessage({ type: 'viewport-input', kind: 'wheel', delta: Math.round(-event.deltaY) });
+          }}
+          onKeyDown={(event) => forwardKey(event, true)}
+          onKeyUp={(event) => forwardKey(event, false)}
+          onBlur={() => {
+            if (composited) sendMessage({ type: 'viewport-input', kind: 'clear' });
+          }}
+          onContextMenu={(event) => {
+            if (composited) event.preventDefault();
+          }}
+        >
+          {composited && (
+            <img
+              ref={streamImgRef}
+              className="viewport-stream"
+              alt=""
+              draggable={false}
+            />
+          )}
+          {overlayOpen && !composited && (
+            <img
+              ref={snapshotImgRef}
+              className="viewport-snapshot"
+              alt=""
+              draggable={false}
+            />
+          )}
           <div className="viewport-crosshair" aria-hidden="true" />
           <div className="viewport-placeholder">
             <span className="micro-label cyan">NATIVE VIEWPORT SLOT</span>
             <strong>MONOGAME DESKTOPGL</strong>
-            <span className="muted">Owned window follows this panel</span>
+            <span className="muted">Native child window follows this panel</span>
           </div>
           <div className="viewport-corner top-left" />
           <div className="viewport-corner top-right" />
           <div className="viewport-corner bottom-left" />
           <div className="viewport-corner bottom-right" />
         </section>
+        {renderDockEdge('right')}
+        {renderDockEdge('bottom')}
+        {(dockDrag || floatDragZone) && (
+          // Visual-only drop zones over the workspace (pointer-events: none —
+          // hit testing is coordinate-based via dockZoneForPoint). A strip
+          // lights up when the live drag point sits inside it.
+          <div className="dock-zones" aria-hidden="true">
+            {['left', 'right', 'bottom'].map((edge) => {
+              const lit = (dockDrag?.edge || floatDragZone) === edge;
+              return (
+                <div
+                  key={edge}
+                  className={`dock-zone dock-zone-${edge}${lit ? ' dock-zone-lit' : ''}`}
+                />
+              );
+            })}
+          </div>
+        )}
+        {dockDrag && (
+          <div
+            className="dock-drag-badge"
+            style={{ left: Math.min(dockDrag.x + 14, (window.innerWidth || 0) - 150), top: dockDrag.y + 14 }}
+            aria-hidden="true"
+          >
+            {dockDrag.label}
+          </div>
+        )}
       </main>
 
       <footer className="shell-status">

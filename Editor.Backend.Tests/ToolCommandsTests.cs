@@ -185,6 +185,57 @@ public class ToolCommandsTests
         Assert.Equal(700, hierarchy.Geometry!.Width);
     }
 
+    [Fact]
+    public async Task ToolsHostSetSwitchesHostBumpsGenerationAndPersistsDockState()
+    {
+        using var harness = new Harness();
+        await harness.Session.InitializeAsync();
+        var opened = await Dispatch(harness, "tools.open", new { id = BuiltInToolIds.Inspector });
+        Assert.True(opened.Success);
+        // Docked DOM is the primary host by default for dockable tools.
+        Assert.True(opened.Output.GetProperty("isDocked").GetBoolean());
+        Assert.Equal("right", opened.Output.GetProperty("dock").GetString());
+        var firstGeneration = opened.Output.GetProperty("generation").GetInt64();
+
+        var docked = await Dispatch(harness, "tools.host.set", new { id = BuiltInToolIds.Inspector, docked = true, dock = "bottom" });
+        Assert.True(docked.Success);
+        Assert.Equal(new[] { EditorEventTypes.ToolOpened }, docked.Events.Select(e => e.Type).ToArray());
+        Assert.True(docked.Output.GetProperty("isDocked").GetBoolean());
+        Assert.Equal("bottom", docked.Output.GetProperty("dock").GetString());
+        var dockedGeneration = docked.Output.GetProperty("generation").GetInt64();
+        Assert.True(dockedGeneration > firstGeneration);
+
+        var listed = await Dispatch(harness, "tools.list", new { });
+        var inspector = Find(listed.Output, BuiltInToolIds.Inspector);
+        Assert.True(inspector.GetProperty("isDocked").GetBoolean());
+        Assert.Equal("bottom", inspector.GetProperty("dock").GetString());
+        var settings = await harness.Settings.LoadAsync();
+        Assert.Equal("docked:bottom", settings.DockStateById[BuiltInToolIds.Inspector]);
+
+        // A late native close from the previous host still persists geometry.
+        var lateGeometry = new WindowGeometryDto(44, 55, 640, 480);
+        Assert.True(harness.Session.UpdateGeometry(BuiltInToolIds.Inspector, lateGeometry, firstGeneration));
+        Assert.Equal(640, harness.Session.ListWindows().Single().Geometry!.Width);
+
+        var native = await Dispatch(harness, "tools.host.set", new { id = BuiltInToolIds.Inspector, docked = false });
+        Assert.True(native.Success);
+        Assert.False(native.Output.GetProperty("isDocked").GetBoolean());
+        Assert.Equal(640, native.Output.GetProperty("geometry").GetProperty("width").GetInt32());
+
+        // Reopening (or restoring) the tool keeps the stored dock placement.
+        var redocked = await Dispatch(harness, "tools.open", new { id = BuiltInToolIds.Inspector, docked = true });
+        Assert.True(redocked.Success);
+        Assert.Equal("bottom", redocked.Output.GetProperty("dock").GetString());
+
+        // Closing and reopening a tool remembers its last dock placement.
+        var closed = await Dispatch(harness, "tools.close", new { id = BuiltInToolIds.Inspector });
+        Assert.True(closed.Success);
+        var reopened = await Dispatch(harness, "tools.open", new { id = BuiltInToolIds.Inspector });
+        Assert.True(reopened.Success);
+        Assert.True(reopened.Output.GetProperty("isDocked").GetBoolean());
+        Assert.Equal("bottom", reopened.Output.GetProperty("dock").GetString());
+    }
+
     [Theory]
     [InlineData("tools.open")]
     [InlineData("tools.close")]
@@ -214,7 +265,7 @@ public class ToolCommandsTests
         await harness.Session.InitializeAsync();
         var descriptions = await harness.Catalog.DescribeAsync();
         var toolDescriptions = descriptions.Where(d => d.Id.StartsWith("tools.", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(5, toolDescriptions.Length);
+        Assert.Equal(6, toolDescriptions.Length);
         Assert.All(toolDescriptions, description =>
         {
             Assert.False(description.Undoable);
