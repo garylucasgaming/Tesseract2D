@@ -41,6 +41,10 @@ public sealed class ToolHeaderAndCommandContractTests
         ("particles", "ParticleTool", "ParticleTool.jsx"),
         ("tilemap", "TilemapTool", "TilemapTool.jsx"),
         ("tool-wizard", "CreateToolWizard", "CreateToolWizard.jsx"),
+        // Networking tools (beta 3): in-editor host/connect sandbox and the
+        // multiplayer settings panel.
+        ("multiplayer-test", "MultiplayerTestTool", "MultiplayerTestTool.jsx"),
+        ("multiplayer-settings", "MultiplayerSettingsTool", "MultiplayerSettingsTool.jsx"),
     };
 
     [Fact]

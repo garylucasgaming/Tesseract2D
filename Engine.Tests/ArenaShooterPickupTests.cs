@@ -101,7 +101,7 @@ public sealed class ArenaShooterPickupTests
         public object Spawner { get; }
         public object Weapon { get; }
         public object Health =>
-            Player.Components.Values.First(c => c.GetType().Name == "HealthComponent");
+            Player.Components.Values.First(c => c.GetType().Name == "HealthSystem");
         public int HealthCurrentHp => Prop<int>(Health, "CurrentHp");
         public int HealthTakeDamage(int amount) => (int)Invoke(Health, "TakeDamage", amount)!;
 
@@ -295,7 +295,7 @@ public sealed class ArenaShooterPickupTests
         Assert.Equal("Shotgun", h.CurrentWeaponName);
         Assert.Equal("Pierce", h.ActiveModifier);
         Assert.Equal(shotgunAmmoBefore + 6, h.Ammo("Shotgun"));
-        Assert.Contains(h.Logs, l => l.Contains("picked up Weapon_Shotgun (Shotgun already held, +6 Shotgun ammo)"));
+        Assert.Contains(h.Logs, l => l.Contains("picked up Weapon_Shotgun (Shotgun already owned, +6 Shotgun ammo)"));
 
         var smgGrant = h.SpawnPickup("Weapon_SMG", h.PlayerPosition + offset);
         h.Frames(2);

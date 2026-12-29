@@ -11,7 +11,7 @@ using GameComponent = Engine.Core.ECS.GameComponent;
 /// <see cref="ArenaGameCoordinator"/> (players) and <see cref="EnemySpawner"/>
 /// (enemies); it is not serialized.
 /// </summary>
-public class HealthComponent : GameComponent
+public class HealthSystem : GameComponent
 {
     /// <summary>Owner tag used by HUD/log plumbing ("Player", enemy row name).</summary>
     public string OwnerName { get; set; } = "";
@@ -21,7 +21,7 @@ public class HealthComponent : GameComponent
     public bool IsDead { get; private set; }
 
     /// <summary>Fires exactly once when HP reaches 0 (before Revive resets it).</summary>
-    public event Action<HealthComponent>? Died;
+    public event Action<HealthSystem>? Died;
 
     public void Configure(int maxHp, string ownerName)
     {

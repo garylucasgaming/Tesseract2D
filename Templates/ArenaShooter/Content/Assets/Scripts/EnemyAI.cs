@@ -37,7 +37,7 @@ public class ArenaEnemyBrain : GameComponent
     public string RowName { get; set; } = "";
 
     public ArenaEnemyDataComponent? Row { get; private set; }
-    public HealthComponent? Health { get; private set; }
+    public HealthSystem? Health { get; private set; }
     public float Scale { get; private set; } = 1f;
     public bool IsDead { get; private set; }
     public string LastMessage { get; private set; } = string.Empty;
@@ -75,9 +75,9 @@ public class ArenaEnemyBrain : GameComponent
             transform.Size = new Vector2(size, size);
         }
 
-        Health = gameObject.GetComponent<HealthComponent>();
+        Health = gameObject.GetComponent<HealthSystem>();
         if(Health == null)
-            Health = gameObject.AddComponent<HealthComponent>();
+            Health = gameObject.AddComponent<HealthSystem>();
         Health.Configure(Math.Max(1, row.MaxHp), row.DisplayName);
         Health.Died += OnHealthDepleted;
     }
@@ -238,7 +238,7 @@ public class ArenaEnemyBrain : GameComponent
         return Health.TakeDamage(amount);
     }
 
-    private void OnHealthDepleted(HealthComponent health)
+    private void OnHealthDepleted(HealthSystem health)
     {
         if(IsDead)
             return;

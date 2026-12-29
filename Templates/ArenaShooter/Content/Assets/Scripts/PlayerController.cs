@@ -61,7 +61,7 @@ public class PlayerController : GameComponent
     /// (the director ticks the weapon cooldowns server-side instead).</summary>
     public bool IsServerGhost { get; set; }
 
-    public HealthComponent? Health { get; set; }
+    public HealthSystem? Health { get; set; }
     public WeaponSystem? Weapon { get; set; }
 
     /// <summary>Current aim direction from the synced aim pair (zero-safe).</summary>
@@ -101,7 +101,7 @@ public class PlayerController : GameComponent
 
     /// <summary>
     /// Dead-state probe. Networked player replicas on foreign clients carry no
-    /// HealthComponent (the server evented their HP through the hub instead),
+    /// HealthSystem (the server evented their HP through the hub instead),
     /// so "no health" means "unknown, treat as alive" — the only callers are
     /// local tick loops and the server's own AI, where health always exists.
     /// </summary>

@@ -545,7 +545,7 @@ public class ArenaGameCoordinator : ScriptComponent
             transform.WorldPosition = Vector2.Zero;
         }
 
-        var health = player.AddComponent<HealthComponent>();
+        var health = player.AddComponent<HealthSystem>();
         health.Configure(PlayerMaxHp, PlayerEntityName);
         health.Died += OnPlayerHealthDepleted;
 
@@ -597,7 +597,7 @@ public class ArenaGameCoordinator : ScriptComponent
         }
     }
 
-    private void OnPlayerHealthDepleted(HealthComponent health)
+    private void OnPlayerHealthDepleted(HealthSystem health)
     {
         var alive = 0;
         foreach(var player in Players)

@@ -337,6 +337,16 @@ public class EditorBackendHostTests : IDisposable
             // native WebView EyeDropper stays preferred when present).
             "eyedropper.capture",
             "eyedropper.sampleAt",
+            // Multiplayer networking tools (beta 3): settings read/write, the
+            // in-editor host/connect test sandbox, and the NetworkComponent
+            // inspector bridge.
+            "multiplayer.settings.get",
+            "multiplayer.settings.set",
+            "multiplayer.test.listSpawned",
+            "multiplayer.test.spawnClients",
+            "multiplayer.test.stopAll",
+            "network.component.get",
+            "network.component.update",
         };
 
         // SG1: derived from the expected-ID array so a registered command

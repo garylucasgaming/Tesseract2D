@@ -77,7 +77,7 @@ public class ArenaNetDirector : GlobalManager
         public GameObject? Entity;
         public PlayerController? Controller;
         public string DisplayName = string.Empty;
-        public HealthComponent? Health;
+        public HealthSystem? Health;
         public WeaponSystem? Weapon;
         public bool Down;
         public float RespawnTimer;
@@ -469,7 +469,7 @@ public class ArenaNetDirector : GlobalManager
         if(network != null)
             network.Ownership = NetworkComponent.NetworkOwnership.PlayerOwner;
 
-        var health = entity.AddComponent<HealthComponent>();
+        var health = entity.AddComponent<HealthSystem>();
         health.Configure(ArenaGameCoordinator.PlayerMaxHp, "Player");
 
         var controller = entity.AddComponent<PlayerController>();

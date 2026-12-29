@@ -46,7 +46,7 @@ public class WeaponSystem : GameComponent
 
     public string WeaponsDatabaseName { get; set; } = "Weapons";
 
-    public HealthComponent? Health { get; set; }
+    public HealthSystem? Health { get; set; }
 
     public const int MaxWeaponSlots = 3;
 
