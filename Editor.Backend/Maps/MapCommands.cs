@@ -283,6 +283,46 @@ public static class MapCommands
                 enabled = new { type = "boolean" },
             });
 
+        // R1 raycast geometry opt-in: marks a map as one raycast sector.
+        RegisterWrite(
+            catalog,
+            "map.raycastGeometry.setEnabled",
+            "Set Map Raycast Geometry",
+            new[] { "mapName", "enabled" },
+            input => JsonSerializer.SerializeToElement(
+                service.SetRaycastGeometry(
+                    input.Deserialize<MapSetRaycastGeometryRequest>(InputOptions) ?? new MapSetRaycastGeometryRequest()),
+                OutputOptions),
+            properties: new
+            {
+                mapName = new { type = "string" },
+                enabled = new { type = "boolean" },
+            });
+
+        // R1 sector fields: world-px origin/floor/ceiling heights plus the
+        // HasCeiling open-sky flag.
+        RegisterWrite(
+            catalog,
+            "map.sector.set",
+            "Set Map Sector",
+            new[] { "mapName" },
+            input => JsonSerializer.SerializeToElement(
+                service.SetSector(input.Deserialize<MapSectorRequest>(InputOptions) ?? new MapSectorRequest()),
+                OutputOptions),
+            schemaDescription:
+            "Writes the map's raycast sector fields. Heights are world pixels; " +
+            "hasCeiling=false encodes open sky. Omitted fields keep their " +
+            "current values.",
+            properties: new
+            {
+                mapName = new { type = "string" },
+                originX = new { type = "number" },
+                originY = new { type = "number" },
+                floorHeight = new { type = "number" },
+                hasCeiling = new { type = "boolean" },
+                ceilingHeight = new { type = "number" },
+            });
+
         RegisterWrite(
             catalog,
             "map.tile.select",

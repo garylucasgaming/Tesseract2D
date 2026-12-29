@@ -34,6 +34,24 @@ public class ShellOptionsTests
     }
 
     [Fact]
+    public void EditorHtmlUriCarriesFrameServerPortAsQuery()
+    {
+        var options = CreateOptions() with { FrameServerPort = 49152 };
+
+        Assert.Equal(
+            "file:///D:/T2D/wwwroot/index.html?mode=editor&framePort=49152",
+            options.EditorHtmlUri.AbsoluteUri);
+    }
+
+    [Fact]
+    public void EditorHtmlUriOmitsFramePortWhenUnknown()
+    {
+        var options = CreateOptions() with { FrameServerPort = 0 };
+
+        Assert.DoesNotContain("framePort", options.EditorHtmlUri.AbsoluteUri);
+    }
+
+    [Fact]
     public void ToolHtmlUriEscapesToolIdInQuery()
     {
         var options = CreateOptions();

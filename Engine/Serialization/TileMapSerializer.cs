@@ -59,6 +59,15 @@ namespace Engine.Core.Serialization
         public float ScrollFactorX { get; set; } = 1f;
         public float ScrollFactorY { get; set; } = 1f;
 
+        // Raycast sector fields (R1). Heights are world px; HasCeiling=false
+        // encodes open sky. Defaults keep legacy map YAML (which omits these
+        // fields) loading unchanged: not raycast geometry, floor at 0, no
+        // ceiling, ceiling height at one standard tile.
+        public bool IsRaycastGeometry { get; set; }
+        public float FloorHeight { get; set; }
+        public bool HasCeiling { get; set; }
+        public float CeilingHeight { get; set; } = Map.DefaultCeilingHeight;
+
         // Per-map draw-time tint/opacity. Defaults keep legacy YAML (white,
         // fully opaque) loading unchanged.
         public float TintR { get; set; } = 1f;
@@ -132,6 +141,10 @@ namespace Engine.Core.Serialization
                     SprMargin = map.SprMargin,
                     OriginX = map.Origin.X,
                     OriginY = map.Origin.Y,
+                    IsRaycastGeometry = map.IsRaycastGeometry,
+                    FloorHeight = map.FloorHeight,
+                    HasCeiling = map.HasCeiling,
+                    CeilingHeight = map.CeilingHeight,
                     ScrollFactorX = map.ScrollFactor.X,
                     ScrollFactorY = map.ScrollFactor.Y,
                     TintR = map.Tint.R / 255f,
@@ -260,6 +273,10 @@ namespace Engine.Core.Serialization
                 map.SprSpacing = dto.SprSpacing;
                 map.SprMargin = dto.SprMargin;
                 map.Origin = new Microsoft.Xna.Framework.Vector2(dto.OriginX, dto.OriginY);
+                map.IsRaycastGeometry = dto.IsRaycastGeometry;
+                map.FloorHeight = dto.FloorHeight;
+                map.HasCeiling = dto.HasCeiling;
+                map.CeilingHeight = dto.CeilingHeight;
                 map.ScrollFactor = new Microsoft.Xna.Framework.Vector2(dto.ScrollFactorX, dto.ScrollFactorY);
                 map.Tint = new Microsoft.Xna.Framework.Color(
                     (byte)MathF.Round(Math.Clamp(dto.TintR, 0f, 1f) * 255f),

@@ -499,6 +499,13 @@ public sealed class GameplayScriptService
     /// are read into memory streams first (so the on-disk file never stays locked
     /// by the editor) and loaded into a fresh collectible context.
     /// </summary>
+    /// <remarks>
+    /// The collectible context has no default probing, so gameplay projects that
+    /// reference additional project/NuGet assemblies would throw
+    /// <c>ReflectionTypeLoadException</c> during type scans; the <c>Resolving</c>
+    /// handler below binds those dependencies from the gameplay output directory
+    /// (then the editor's own base directory) instead.
+    /// </remarks>
     private Assembly LoadAssembly(string dllPath)
     {
         if (!File.Exists(dllPath))
@@ -511,6 +518,43 @@ public sealed class GameplayScriptService
         var pdbBytes = File.Exists(pdbPath) ? File.ReadAllBytes(pdbPath) : null;
 
         var context = new AssemblyLoadContext($"GameplayContext_{Guid.NewGuid():N}", isCollectible: true);
+
+        // Per-context miss cache: a failed probe is not retried for this context,
+        // so repeated type scans stay off the filesystem. A hit is loaded from
+        // memory to match the unlocked-DLL discipline above.
+        var probedMisses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        context.Resolving += (loadContext, assemblyName) =>
+        {
+            var name = assemblyName.Name;
+            if (string.IsNullOrEmpty(name) || !probedMisses.Add(name))
+            {
+                return null;
+            }
+
+            var probeDirs = new[]
+            {
+                Path.GetDirectoryName(Path.GetFullPath(dllPath)),
+                AppContext.BaseDirectory,
+            };
+            foreach (var probeDir in probeDirs)
+            {
+                if (string.IsNullOrEmpty(probeDir))
+                {
+                    continue;
+                }
+
+                var candidate = Path.Combine(probeDir, $"{name}.dll");
+                if (!File.Exists(candidate))
+                {
+                    continue;
+                }
+
+                return loadContext.LoadFromStream(new MemoryStream(File.ReadAllBytes(candidate)));
+            }
+
+            return null;
+        };
+
         Assembly assembly;
         using (var dllStream = new MemoryStream(dllBytes))
         using (var pdbStream = pdbBytes is null ? null : new MemoryStream(pdbBytes))

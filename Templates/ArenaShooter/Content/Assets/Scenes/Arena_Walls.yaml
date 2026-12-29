@@ -1,0 +1,623 @@
+Version: 1
+MapName: Walls
+Width: 25
+Height: 21
+TileSize: 96
+LayerOrder: 1
+TilesetPath: desert_tiles
+IsEnabled: true
+TileDatabaseName: Tiles
+TileRulesetPath: ''
+SprSheetPath: Content/Assets/Spritesheets/desert_tiles.sprsheet
+SprCellWidth: 16
+SprCellHeight: 16
+SprSpacing: 0
+SprMargin: 0
+OriginX: -1200
+OriginY: -1008
+ScrollFactorX: 1
+ScrollFactorY: 1
+TintR: 1
+TintG: 1
+TintB: 1
+Opacity: 1
+GridType: Square
+CollisionEnabled: false
+GridFlattened:
+- 51
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 69
+- 70
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 88
+- 87
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 71
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 0
+- 69
+- 70
+- 69
+- 53
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 52
+- 51
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+- 70
+TileProperties: {}
+TileIndexDataDictionary:
+  69:
+    DisplayName: Wall
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: a923a372-0977-449c-a567-a2fef721a182
+  51:
+    DisplayName: Wall
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: a923a372-0977-449c-a567-a2fef721a182
+  52:
+    DisplayName: Wall
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: a923a372-0977-449c-a567-a2fef721a182
+  34:
+    DisplayName: Wall
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: a923a372-0977-449c-a567-a2fef721a182
+  70:
+    DisplayName: Wall
+    TileSize: 16
+    TileType: Stone
+    hasCollider: true
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: a923a372-0977-449c-a567-a2fef721a182

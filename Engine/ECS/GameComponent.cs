@@ -40,6 +40,7 @@ namespace Engine.Core.ECS
 
         [Browsable(false)]
         [Ignore]
+        [Sync]
         public bool isEnabled
         {
             get => _isEnabled;

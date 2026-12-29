@@ -36,6 +36,21 @@ namespace Engine.Core.ECS.Components
         private float _rotation = 0.0f;
         private TransformOrigin _origin = TransformOrigin.TopLeft;
 
+        // Doc 36 R4: raycast elevation + mover body height (world px). Both
+        // serialize and are inert outside the raycast sector/collision path,
+        // so flat 2D scenes keep their exact behavior. Tween state is runtime
+        // only (private fields are never exported by ComponentSerializer).
+        private float _z = 0.0f;
+        private float _bodyHeight = DefaultBodyHeight;
+        private float _zTweenTarget = 0.0f;
+        private bool _zTweenActive = false;
+
+        /// <summary>Default mover body height in world px (one standard 32 px tile).</summary>
+        public const float DefaultBodyHeight = 32f;
+
+        /// <summary>Default Z tween speed in world px per second (step-up smoothing).</summary>
+        public const float DefaultZTweenSpeed = 160f;
+
         // IGNORE: Computed cache or duplicate structural state.
         
         private Vector2 _originVector = Vector2.Zero;
@@ -200,6 +215,11 @@ namespace Engine.Core.ECS.Components
 
 
         [Angle(radians: true)]
+        // Owner-writable: PlayerOwner movement is client-predicted and the
+        // owner's ClientSync carries its transform (the prediction reconciliation
+        // path). Server-owned transforms stay server-authoritative — ownership
+        // of the object gates the write, not the field.
+        [Sync(OwnerWritable = true)]
         public float Rotation
         {
             get => _rotation;
@@ -215,6 +235,10 @@ namespace Engine.Core.ECS.Components
      
         [Header("Transform")]
         [Unit("px")]
+        // Owner-writable: see the note on Rotation above (owner movement /
+        // prediction reconciliation). All other [Sync] fields on PlayerOwner
+        // objects stay server-authoritative unless marked OwnerWritable.
+        [Sync(OwnerWritable = true)]
         public Vector2 WorldPosition
         {
             get => new Vector2(_x, _y);
@@ -266,6 +290,7 @@ namespace Engine.Core.ECS.Components
         [Min(0)]
         [Step(0.1)]
         [Precision(2)]
+        [Sync(OwnerWritable = true)]
         public Vector2 Scale
         {
             get => new Vector2(_scaleX, _scaleY);
@@ -318,6 +343,88 @@ namespace Engine.Core.ECS.Components
                     break;
             }
             return new Vector2(x, y);
+        }
+
+        /// <summary>
+        /// World elevation in pixels (doc 36 R4, §7 BodyHeight resolution).
+        /// Default 0; inert outside the raycast sector/collision path. Setting
+        /// this directly cancels any active step-up tween.
+        /// </summary>
+        [Header("Elevation")]
+        [Unit("px")]
+        public float Z
+        {
+            get => _z;
+            set
+            {
+                _z = value;
+                _zTweenTarget = value;
+                _zTweenActive = false;
+                NotifyChange();
+            }
+        }
+
+        /// <summary>
+        /// Mover body height in world pixels (feet Z to head Z + BodyHeight).
+        /// Defaults to one standard 32 px tile; used by the raycast span-gated
+        /// collision rule (doc 36 R4). Inert for flat 2D scenes.
+        /// </summary>
+        [Min(0)]
+        [Unit("px")]
+        public float BodyHeight
+        {
+            get => _bodyHeight;
+            set
+            {
+                _bodyHeight = value;
+                NotifyChange();
+            }
+        }
+
+        /// <summary>Active step-up/down tween target (runtime only, not serialized).</summary>
+        public float ZTweenTarget => _zTweenTarget;
+
+        /// <summary>True while the engine Z tween is still approaching its target (runtime only).</summary>
+        public bool IsZTweening => _zTweenActive;
+
+        /// <summary>
+        /// Starts (or retargets) a linear Z tween toward <paramref name="target"/>
+        /// (used by the raycast step-up mover path). Immediate when already there.
+        /// </summary>
+        public void SetZTweenTarget(float target)
+        {
+            _zTweenTarget = target;
+            if(MathF.Abs(target - _z) <= 1e-4f)
+            {
+                _z = target;
+                _zTweenActive = false;
+                return;
+            }
+            _zTweenActive = true;
+        }
+
+        /// <summary>
+        /// Advances the active Z tween by <paramref name="deltaSeconds"/> at
+        /// <paramref name="speedPxPerSecond"/>; snaps and clears when within reach.
+        /// </summary>
+        public void TickZTween(float deltaSeconds, float speedPxPerSecond = DefaultZTweenSpeed)
+        {
+            if(!_zTweenActive || deltaSeconds <= 0f)
+                return;
+
+            float speed = speedPxPerSecond > 0f ? speedPxPerSecond : DefaultZTweenSpeed;
+            float diff = _zTweenTarget - _z;
+            float step = speed * deltaSeconds;
+            if(MathF.Abs(diff) <= step)
+            {
+                _z = _zTweenTarget;
+                _zTweenActive = false;
+            }
+            else
+            {
+                _z += MathF.Sign(diff) * step;
+            }
+            NotifyChange();
         }
 
         public Vector2 GetOriginOffset() => GetOriginOffsetUnscaled() * Scale;

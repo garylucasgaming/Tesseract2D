@@ -1,0 +1,20 @@
+Version: 1
+Name: particles
+TexturePath: particles
+CellWidth: 128
+CellHeight: 128
+Spacing: 0
+Margin: 0
+Slices:
+- Name: muzzle_flash
+  Index: 0
+- Name: spark
+  Index: 1
+- Name: smoke_puff
+  Index: 2
+- Name: flash_circle
+  Index: 3
+- Name: dust
+  Index: 4
+- Name: fire
+  Index: 5

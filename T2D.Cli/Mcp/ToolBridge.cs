@@ -1634,6 +1634,293 @@ public sealed class ToolBridge
     }
 
     // ---------------------------------------------------------------------
+    // Curated tools — pixel art (Editor.Backend/PixelArt/PixelArtCommands.cs).
+    // The pixelgrid.v1 asset family: everything works on asset files, never
+    // the live scene. Note the path argument is 'relativePath' everywhere
+    // (the command DTO field), and ASCII rows must use tokens from the
+    // document's palette ('.' is the reserved transparent token).
+    // ---------------------------------------------------------------------
+
+    /// <summary>Lists the project's pixel-art documents.</summary>
+    [Description("List the pixel-art (pixelgrid.v1) documents of the open project: paths, names, cell size, cell/tile counts, validation state. Read-only.")]
+    public async Task<CallToolResult> PixelArtList(CancellationToken cancellation)
+        => await Run("pixelart.list", cancellation).ConfigureAwait(false);
+
+    /// <summary>Reads one pixel-art document.</summary>
+    [Description("Read one pixel-art document by project-relative path from pixelart_list: the full pixelgrid.v1 document JSON (palette, tiles, cells, tilemap, animations) plus its validation errors. Use this output as the shape template for pixelart_save. Read-only.")]
+    public async Task<CallToolResult> PixelArtGet(
+        [Description("Project-relative pixel-art document path from pixelart_list, e.g. 'Content/Assets/PixelArt/Slime.pxgrid.yaml'")] string relativePath,
+        CancellationToken cancellation)
+        => await Run("pixelart.get", new { relativePath }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Summarizes one pixel-art document.</summary>
+    [Description("Summarize one pixel-art document by project-relative path: palette tokens + hex colors, cell/tile ids with sizes, tilemap dimensions, animation clips (mode, frame count, timing, loop), and validation errors. Use this as the reference for which tokens/cell ids exist. Read-only.")]
+    public async Task<CallToolResult> PixelArtInfo(
+        [Description("Project-relative pixel-art document path from pixelart_list")] string relativePath,
+        CancellationToken cancellation)
+        => await Run("pixelart.info", new { relativePath }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Creates a new pixel-art document.</summary>
+    [Description("Create a new pixel-art (pixelgrid.v1) document: name, cellWidth/cellHeight in pixels, and the grid dimensions cols/rows in cells. Writes the asset file and returns the full document (shape template for pixelart_save) plus its validation errors.")]
+    public async Task<CallToolResult> PixelArtCreate(
+        [Description("Document name (becomes the asset file name)")] string name,
+        [Description("Cell width in pixels")] int cellWidth,
+        [Description("Cell height in pixels")] int cellHeight,
+        [Description("Grid columns (cells)")] int cols,
+        [Description("Grid rows (cells)")] int rows,
+        CancellationToken cancellation = default)
+        => await Run("pixelart.create", new { name, cellWidth, cellHeight, cols, rows }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Saves (creates or replaces) a pixel-art document.</summary>
+    [Description("Save (create or replace) a pixel-art document at project-relative relativePath. document is the full pixelgrid.v1 JSON — palette (token → #RRGGBB hex or null for transparent), tiles, cells (ASCII token rows), tilemap placements, animations. Use the JSON returned by pixelart_get as the shape template; every ASCII row token must exist in the document's palette ('.' is the reserved transparent token). Writes the asset file only when validation passes.")]
+    public async Task<CallToolResult> PixelArtSave(
+        [Description("Project-relative pixel-art document path to write, e.g. 'Content/Assets/PixelArt/Slime.pxgrid.yaml'")] string relativePath,
+        [Description("Full pixelgrid.v1 document JSON (pixelart_get output is the template)")] JsonElement document,
+        CancellationToken cancellation)
+        => await Run("pixelart.save", new { relativePath, document = JsonNode.Parse(document.GetRawText()) }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Validates an unsaved pixel-art document.</summary>
+    [Description("Validate a pixelgrid.v1 document JSON without saving it and return its structured issues. Run before pixelart_save to pre-check edits. Read-only.")]
+    public async Task<CallToolResult> PixelArtValidate(
+        [Description("Full pixelgrid.v1 document JSON to validate")] JsonElement document,
+        CancellationToken cancellation)
+        => await Run("pixelart.validate", new { document = JsonNode.Parse(document.GetRawText()) }, cancellation).ConfigureAwait(false);
+
+    /// <summary>Patches one cell of a pixel-art document.</summary>
+    [Description("Patch one cell of a pixel-art document: replace its ASCII token rows with tokens from the document's palette ('.' is the reserved transparent token; pixelart_info lists tokens). createIfMissing appends a new cell with the given id instead of failing. Writes the asset file; the response is the re-validated summary (pixelart_info shape).")]
+    public async Task<CallToolResult> PixelArtPatchCell(
+        [Description("Project-relative pixel-art document path from pixelart_list")] string relativePath,
+        [Description("Id of the cell to patch")] int cellId,
+        [Description("ASCII rows as a JSON array of strings, e.g. [\"..#\", \".#.\"]")] JsonElement rows,
+        [Description("Create the cell when it does not exist yet; omit for false")] bool? createIfMissing = null,
+        CancellationToken cancellation = default)
+    {
+        var input = new JsonObject
+        {
+            ["relativePath"] = relativePath,
+            ["cellId"] = cellId,
+            ["rows"] = JsonNode.Parse(rows.GetRawText()),
+        };
+        if (createIfMissing is { } createValue)
+        {
+            input["createIfMissing"] = createValue;
+        }
+
+        return await Run("pixelart.patchCell", input, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Patches one tile-bank entry of a pixel-art document.</summary>
+    [Description("Patch one tile-bank entry of a pixel-art document: replace its ASCII token rows (tokens from the document's palette; pixelart_info lists them), optionally resizing it with size [width, height] in pixels. tileId is a string id (e.g. 'moss_top'); createIfMissing appends the tile instead of failing. Writes the asset file; the response is the re-validated summary.")]
+    public async Task<CallToolResult> PixelArtPatchTile(
+        [Description("Project-relative pixel-art document path from pixelart_list")] string relativePath,
+        [Description("Tile-bank id, e.g. 'moss_top'")] string tileId,
+        [Description("ASCII rows as a JSON array of strings")] JsonElement rows,
+        [Description("Optional tile size [width, height] in pixels; omit to keep cell_size")] JsonElement? size = null,
+        [Description("Create the tile when it does not exist yet; omit for false")] bool? createIfMissing = null,
+        CancellationToken cancellation = default)
+    {
+        var input = new JsonObject
+        {
+            ["relativePath"] = relativePath,
+            ["tileId"] = tileId,
+            ["rows"] = JsonNode.Parse(rows.GetRawText()),
+        };
+        if (size is { ValueKind: JsonValueKind.Array })
+        {
+            input["size"] = JsonNode.Parse(size.Value.GetRawText());
+        }
+
+        if (createIfMissing is { } createValue)
+        {
+            input["createIfMissing"] = createValue;
+        }
+
+        return await Run("pixelart.patchTile", input, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Patches (adds or updates) one animation clip.</summary>
+    [Description("Add or update one animation clip of a pixel-art document: name plus timing/frames. range is [startCellId, endCellId] inclusive OR frames is a JSON array of cell ids; fps is frames per second OR frameMs per-frame duration (omit both to keep the existing timing); loop is 'loop', 'ping_pong' or 'once'. Omitted fields keep the existing clip's values, so a name-only call re-reads for changes. Writes the asset file; the response is the re-validated summary.")]
+    public async Task<CallToolResult> PixelArtPatchAnimation(
+        [Description("Project-relative pixel-art document path from pixelart_list")] string relativePath,
+        [Description("Animation clip name to add or update")] string name,
+        [Description("Optional frame range [startCellId, endCellId] inclusive")] JsonElement? range = null,
+        [Description("Optional JSON array of cell ids to play")] JsonElement? frames = null,
+        [Description("Optional frames per second")] double? fps = null,
+        [Description("Optional per-frame duration in milliseconds")] int? frameMs = null,
+        [Description("'loop', 'ping_pong' or 'once'; omit to keep the current mode")] string? loop = null,
+        CancellationToken cancellation = default)
+    {
+        var input = new JsonObject
+        {
+            ["relativePath"] = relativePath,
+            ["name"] = name,
+        };
+        if (range is { ValueKind: JsonValueKind.Array })
+        {
+            input["range"] = JsonNode.Parse(range.Value.GetRawText());
+        }
+
+        if (frames is { ValueKind: JsonValueKind.Array })
+        {
+            input["frames"] = JsonNode.Parse(frames.Value.GetRawText());
+        }
+
+        if (fps is { } fpsValue)
+        {
+            input["fps"] = fpsValue;
+        }
+
+        if (frameMs is { } frameMsValue)
+        {
+            input["frameMs"] = frameMsValue;
+        }
+
+        if (loop is not null)
+        {
+            input["loop"] = loop;
+        }
+
+        return await Run("pixelart.patchAnimation", input, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Patches the document's palette.</summary>
+    [Description("Patch the palette of a pixel-art document: exactly one of add (new token: 'a' → '#RRGGBB'), set (recolor/re-token an existing token) or removeToken (delete a token). Tokens are the single characters used in ASCII rows. Writes the asset file; the response is the re-validated summary (pixelart_info shape).")]
+    public async Task<CallToolResult> PixelArtPatchPalette(
+        [Description("Project-relative pixel-art document path from pixelart_list")] string relativePath,
+        [Description("New token to add, e.g. 'r'; pair with addHex")] string? addToken = null,
+        [Description("Hex color for addToken, e.g. '#FF0000' (null means transparent)")] string? addHex = null,
+        [Description("Existing token to recolor, e.g. 'r'; pair with setHex")] string? setToken = null,
+        [Description("Hex color for setToken, e.g. '#00FF00' (null means transparent)")] string? setHex = null,
+        [Description("Existing token to remove")] string? removeToken = null,
+        CancellationToken cancellation = default)
+    {
+        var input = new JsonObject
+        {
+            ["relativePath"] = relativePath,
+        };
+        if (addToken is not null)
+        {
+            input["add"] = new JsonObject
+            {
+                ["token"] = addToken,
+                ["hex"] = addHex,
+            };
+        }
+
+        if (setToken is not null)
+        {
+            input["set"] = new JsonObject
+            {
+                ["token"] = setToken,
+                ["hex"] = setHex,
+            };
+        }
+
+        if (removeToken is not null)
+        {
+            input["remove"] = removeToken;
+        }
+
+        return await Run("pixelart.patchPalette", input, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Exports one pixel-art selection to PNG.</summary>
+    [Description("Export a pixel-art selection to a PNG in the project: kind is 'cell' (needs cellId), 'tilemap' (the full tilemap) or 'sheet' (cells rendered into a strip/grid: strip is 'horizontal' (default), 'vertical' or 'grid' with gridColumns). targetRelativePath is the project-relative PNG path to write. Writes the PNG file.")]
+    public async Task<CallToolResult> PixelArtExportPng(
+        [Description("Project-relative pixel-art document path from pixelart_list")] string sourceRelativePath,
+        [Description("'cell', 'tilemap' or 'sheet'")] string kind,
+        [Description("Project-relative PNG path to write, e.g. 'Content/Textures/Slime.png'")] string targetRelativePath,
+        [Description("Cell id for kind 'cell'")] int? cellId = null,
+        [Description("Strip layout for kind 'sheet': 'horizontal', 'vertical' or 'grid'; omit for horizontal")] string? strip = null,
+        [Description("Columns for kind 'sheet' strip 'grid'")] int? gridColumns = null,
+        CancellationToken cancellation = default)
+    {
+        var input = new JsonObject
+        {
+            ["sourceRelativePath"] = sourceRelativePath,
+            ["kind"] = kind,
+            ["targetRelativePath"] = targetRelativePath,
+        };
+        if (cellId is { } cellIdValue)
+        {
+            input["cellId"] = cellIdValue;
+        }
+
+        if (strip is not null)
+        {
+            input["strip"] = strip;
+        }
+
+        if (gridColumns is { } gridColumnsValue)
+        {
+            input["gridColumns"] = gridColumnsValue;
+        }
+
+        return await Run("pixelart.exportPng", input, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Renders a pixel-art selection to a PNG preview file.</summary>
+    [Description("Render one selection of a pixel-art document to a preview PNG: exactly one of cellId, tileId, animation (name + optional frameIndex, 0-based), or tilemap=true for the whole tilemap. targetRelativePath is the project-relative PNG path to write (omit to let the editor place a scratch preview file). Writes the PNG file.")]
+    public async Task<CallToolResult> PixelArtRenderPreview(
+        [Description("Project-relative pixel-art document path from pixelart_list")] string relativePath,
+        [Description("Cell id to render; omit when another selector is used")] int? cellId = null,
+        [Description("Tile-bank id to render, e.g. 'moss_top'; omit when another selector is used")] string? tileId = null,
+        [Description("Animation clip name to render a frame of; pair with animationFrameIndex")] string? animationName = null,
+        [Description("0-based frame index within the animation; omit for frame 0")] int? animationFrameIndex = null,
+        [Description("Render the whole tilemap; omit when another selector is used")] bool? tilemap = null,
+        [Description("Optional project-relative PNG path to write; omit to let the editor place the preview file")] string? targetRelativePath = null,
+        CancellationToken cancellation = default)
+    {
+        var input = new JsonObject
+        {
+            ["relativePath"] = relativePath,
+        };
+        if (cellId is { } cellIdValue)
+        {
+            input["cellId"] = cellIdValue;
+        }
+
+        if (tileId is not null)
+        {
+            input["tileId"] = tileId;
+        }
+
+        if (animationName is not null)
+        {
+            var animation = new JsonObject
+            {
+                ["name"] = animationName,
+            };
+            if (animationFrameIndex is { } frameIndexValue)
+            {
+                animation["frameIndex"] = frameIndexValue;
+            }
+
+            input["animation"] = animation;
+        }
+
+        if (tilemap is { } tilemapValue)
+        {
+            input["tilemap"] = tilemapValue;
+        }
+
+        if (targetRelativePath is not null)
+        {
+            input["targetRelativePath"] = targetRelativePath;
+        }
+
+        return await Run("pixelart.renderPreview", input, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Saves a Lospec-style palette file.</summary>
+    [Description("Save a palette as a Lospec-style .hex file in the project's palette folder: name becomes the file name; colors is a JSON array of hex strings like [\"#FF0000\", \"#00FF00\"]. Useful to author palettes before binding them into a document with pixelart_patch_palette. Writes the .hex file.")]
+    public async Task<CallToolResult> PixelArtSavePalette(
+        [Description("Palette name (becomes '<name>.hex')")] string name,
+        [Description("JSON array of hex color strings, e.g. [\"#1A1C2C\", \"#5D275D\"]")] JsonElement colors,
+        CancellationToken cancellation)
+        => await Run("pixelart.savePalette", new { name, colors = JsonNode.Parse(colors.GetRawText()) }, cancellation).ConfigureAwait(false);
+
+    // ---------------------------------------------------------------------
     // Shared plumbing
     // ---------------------------------------------------------------------
 

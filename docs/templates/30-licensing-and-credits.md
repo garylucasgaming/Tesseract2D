@@ -45,6 +45,7 @@ Add every `PackageReference` that ends up in a shipped template's binaries â€
 | IsoTactics synthesized audio (`music_loop.wav`, `sfx_*.wav`) | Tesseract2D template | CC0 | template-authored (synthesized) | 27 Iso Tactical |
 | Doomlike wall atlas and billboard sheet (`doom_walls.png`, `doom_sprites.png`, `doom_sprites.sprsheet`) | Kaylousberg (KayKit) + Tesseract2D template | CC0 | KayKit Dungeon 1.1 / Skeletons 1.1 / Character Animations 1.1 CC0 packs, offline BakeKit face-on bake (plan 34 §3.3; atlas cells 0-2 of the sprite sheet and all wall cells; per-sprite mapping in `Templates/Doomlike/Licenses/kaykit-baked-assets_license.md`); atlas assembly, `.sprsheet` metadata, fireball/player_shot slices, and the remaining medkit/ammo/exit_switch billboard slices template-authored / Kenney Tiny Dungeon CC0 | 29 Doom-like |
 | Doomlike UI panel, accent, crosshair, and blaster overlay (`ui_panel.png`, `ui_accent.png`, `crosshair.png`, `weapon_blaster.png`) | Tesseract2D template | CC0 | template-authored (original artwork) | 29 Doom-like |
+| Doomlike surface atlas (`doom_surfaces.png`: FloorGrate, FloorConcrete, CeilingPanel, CeilingGrate) | Tesseract2D template | CC0 | template-authored pixel art in `Templates/Doomlike/Content/Assets/PixelArt/doom_surfaces.pxgrid.yaml`, palette sampled from the `doom_walls.png` CC0 tiles | 29 Doom-like |
 | Doomlike synthesized audio (`sfx_*.wav`, `music_engine_loop.wav`) | Tesseract2D template | CC0 | template-authored (synthesized) | 29 Doom-like |
 | CardRoguelite actors/card-art strips (`actors.png`, `cards_art.png`) | Tesseract2D template | CC0 | template-authored (derived from Kenney Micro Roguelike tiles) | 28 Card |
 | CardRoguelite generated UI textures (`card_frame`, `ui_dropzone`, `ui_node`, `boss_aura`, `battle_bg`) | Tesseract2D template | CC0 | template-authored (original artwork) | 28 Card |
@@ -62,7 +63,7 @@ Add every `PackageReference` that ends up in a shipped template's binaries â€
 
 Local library root: `D:\GameDevelopment\MyAssets\free assets\` (kenney\, audio\). Keep imported copies inside each template's `Content/Assets/` â€” templates must be self-contained.
 
-Plan-34 asset provenance (per-pack source URLs, CC0 statements, retrieval dates, archive SHA-256 hashes, and per-template role mapping): [34-asset-provenance.md](34-asset-provenance.md). Per-template derivation and file-mapping records live in each template's `Licenses/` directory.
+Per-template derivation and file-mapping records live in each template's `Licenses/` directory (for example, [Doomlike](../../Templates/Doomlike/Licenses/) — per-pack sources, CC0 statements, retrieval dates, archive hashes and role mapping).
 
 ## 4. Where credits ship
 
@@ -79,6 +80,6 @@ Plan-34 asset provenance (per-pack source URLs, CC0 statements, retrieval dates,
 
 ## See also
 
-[../00-status-and-scope.md](../00-status-and-scope.md) Â· [../09-build-and-content.md](../09-build-and-content.md) Â· [../24-release-workflow.md](../24-release-workflow.md) Â· [25-platformer-template.md](25-platformer-template.md) Â· [26-topdown-rpg-template.md](26-topdown-rpg-template.md) Â· [27-isometric-tactical-template.md](27-isometric-tactical-template.md) Â· [28-card-roguelite-template.md](28-card-roguelite-template.md) Â· [29-doomlike-raycast-template.md](29-doomlike-raycast-template.md)
+[../00-status-and-scope.md](../00-status-and-scope.md) · [../09-build-and-content.md](../09-build-and-content.md) · [../24-release-workflow.md](../24-release-workflow.md) · [Platformer](../../Templates/Platformer/) · [TopDownRpg](../../Templates/TopDownRpg/) · [IsoTactics](../../Templates/IsoTactics/) · [CardRoguelite](../../Templates/CardRoguelite/) · [Doomlike](../../Templates/Doomlike/)
 
 

@@ -18,10 +18,12 @@ count repeated here or elsewhere.
 | `t2d manifest [--out <path>]` | Write the full command surface as a JSON manifest (default `./t2d-command-manifest.json`). |
 | `t2d mcp-config` | Print ready-to-paste MCP client config snippets. |
 | `t2d serve-mcp` | Run the MCP stdio server for AI agents. |
+| `t2d pixelart <subcommand>` | Offline pixelgrid.v1 surface (validate / info / export / patch) — see [Pixel art](#pixel-art). |
 | `t2d version` | Print the tool version. |
 
-The editor must be running for every verb except `--help`. Exit codes: `0` ok · `1` bad
-arguments · `2` editor bridge unreachable · `3` command/check failed.
+The editor must be running for every verb except `--help`, `version`, and the
+offline `pixelart` subcommands. Exit codes: `0` ok · `1` bad arguments · `2`
+editor bridge unreachable · `3` command/check failed.
 
 ## 2. One-Click Setup
 
@@ -411,6 +413,51 @@ Sharp edges recorded by those verifications:
 | `song_export` | Render a song to a `.wav` beside its `.song` asset (blocks until the render finishes). |
 | `mixer_load` *(r)* | Read the project's mixer document (buses, volumes). |
 | `mixer_save` | Save a mixer document to a `.mixer` asset. |
+
+### Pixel art
+
+| Tool | Purpose |
+|---|---|
+| `pixelart_list` *(r)* | List pixel-art (`pixelgrid.v1`) documents (paths, names, cell size, cell/tile counts, validation state). |
+| `pixelart_get` *(r)* | Read one document; its output is the shape template for `pixelart_save`. |
+| `pixelart_info` *(r)* | Summarize one document: palette tokens + hex, cell/tile ids and sizes, tilemap dims, animation clips, validation errors. |
+| `pixelart_create` | Create a new document (name, cellWidth/cellHeight, grid cols/rows); the returned document is the shape template. |
+| `pixelart_save` | Save (create or replace) a document: relativePath + full `pixelgrid.v1` JSON (from `pixelart_get`). Writes only when validation passes. |
+| `pixelart_validate` *(r)* | Validate an unsaved document JSON before saving it. |
+| `pixelart_patch_cell` | Patch one cell's ASCII token rows (`createIfMissing` appends the cell). Auto-saves; returns the re-validated summary. |
+| `pixelart_patch_tile` | Patch one tile-bank entry's ASCII token rows, optionally resizing (`size [width, height]`). Auto-saves. |
+| `pixelart_patch_animation` | Add/update one animation clip (range OR frames, fps OR frameMs, loop `loop`/`ping_pong`/`once`); omitted fields keep existing values. Auto-saves. |
+| `pixelart_patch_palette` | Patch the palette — exactly one of add/set (token → hex) / removeToken. Auto-saves. |
+| `pixelart_export_png` | Export a selection to a project PNG: kind `cell` (cellId), `tilemap`, or `sheet` (strip horizontal/vertical/grid + gridColumns). |
+| `pixelart_render_preview` | Render one selection (cellId / tileId / animation name+frameIndex / tilemap) to a PNG preview file. |
+| `pixelart_save_palette` | Save a Lospec-style `.hex` palette (name + colors array); bind its colors with `pixelart_patch_palette` afterwards. |
+
+Pixel-art notes: all commands work on asset files, never the live scene, and
+`MutatesScene` is `false` for the whole family — the write tools still emit
+`ProjectFilesChanged`. Note the path argument is **`relativePath`** (not `path`
+like the other asset tools). ASCII rows must use single-character tokens from
+the document's `palette`; `.` is the reserved transparent token and `null` hex
+is transparent too. The `pixelart.listPalettes` / `pixelart.importPalette`
+palette-source helpers stay uncurated — use `command_describe` + `t2d_dispatch`.
+
+### Offline pixel-art CLI (no editor)
+
+The `t2d pixelart ...` subcommands read `pixelgrid.v1` files directly from disk —
+no editor, no pipe, no project open. They take **plain filesystem paths** (the
+editor-backed `pixelart_*` tools above take project-relative paths; keep the two
+straight). All four print machine-readable JSON on stdout and use the `t2d` exit
+codes (`0` ok · `1` bad arguments · `3` command failed).
+
+| Command | Purpose |
+|---|---|
+| `t2d pixelart validate <file>` | Load + validate a `.pxgrid.yaml`; prints a summary or the structured error list. |
+| `t2d pixelart info <file>` | Structural summary: palette tokens, cell ids, tile ids + sizes, tilemap dims, animations. |
+| `t2d pixelart export <file> --out <png>` | Render one selection to a PNG: exactly one of `--cell <id>`, `--tile <id>`, `--tilemap`, or `--sheet [--strip horizontal\|vertical\|grid] [--grid-columns n]`. |
+| `t2d pixelart patch <file> --cell <id> --rows <rowsFile \| ->` | Replace one cell's ASCII token rows from a text file or stdin (`-`); refuses to write unless the whole file validates and round-trips cleanly. |
+
+Use offline commands for CI, quick validation of files on disk, or when no
+editor is running; use the editor-backed `pixelart_*` tools when working on the
+open project (they auto-refresh the editor and import PNGs into assets).
 
 ### Read-back & batch naming
 

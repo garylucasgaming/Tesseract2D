@@ -36,12 +36,56 @@ function normalizeSimulationMode(mode) {
   return mode === 'Playing' || mode === 'Paused' ? mode : 'Editor';
 }
 
+// Browser-side half of the editor clipboard bridge: the engine forwards copy
+// requests as a `viewport-clipboard-set` shell message. WebView2 may reject
+// the async Clipboard API when user activation/permission is missing, so fall
+// back to a hidden textarea + execCommand('copy').
+async function writeTextToBrowserClipboard(text) {
+  if (typeof text !== 'string') return false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the execCommand fallback.
+  }
+  try {
+    if (typeof document === 'undefined') return false;
+    const previous = document.activeElement;
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand?.('copy') === true;
+    document.body.removeChild(textarea);
+    if (previous && typeof previous.focus === 'function') previous.focus();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
 const VIEWPORT_MODES = [
   { mode: 'Translate', label: 'Translate' },
   { mode: 'Scale', label: 'Scale' },
   { mode: 'Size', label: 'Size' },
   { mode: 'TilePaint', label: 'Tile Paint' },
 ];
+
+// Frame-server port seed from the editor URI (…/index.html?mode=editor&framePort=N):
+// the document reload that enters editor mode carries the port deterministically,
+// so a lost one-shot announce message or an EditorShell remount still attaches
+// the composited stream. 0 when absent/invalid.
+function seedFrameServerPort() {
+  if (typeof window === 'undefined') return 0;
+  const value = Number(new URLSearchParams(window.location.search).get('framePort'));
+  return Number.isInteger(value) && value > 0 ? value : 0;
+}
 
 function ViewportModeButton({ mode, label, simulationMode, tilemapOpen, onSelect, ...pressedProps }) {
   return (
@@ -87,6 +131,13 @@ export default function EditorShell() {
   const streamImgRef = useRef(null);
   const snapshotImgRef = useRef(null);
   const snapshotFallbackRef = useRef(0);
+  // Loopback frame server port and a ref mirror of `composited` so message
+  // handlers can read it without resubscribing. The port is seeded from the
+  // editor URI's framePort query parameter (deterministic across document
+  // reloads and EditorShell remounts); the one-shot viewport-frame-server
+  // message stays as the live channel and overrides with a nonzero port.
+  const frameServerPortRef = useRef(seedFrameServerPort());
+  const compositedRef = useRef(composited);
   const [error, setError] = useState('');
   const [simulationMode, setSimulationMode] = useState('Editor');
   const [viewportMode, setViewportMode] = useState('Translate');
@@ -107,46 +158,70 @@ export default function EditorShell() {
   const tilemapOpen = tools.some((tool) => tool.id === 'tilemap' && tool.isOpen);
   const { canPlay, canPause, canStop } = simulationAvailability(simulationMode);
 
-  // Frame-hub messages: live compositor frames update the stream image
-  // directly (no React re-render per frame), and occlusion snapshots populate
-  // the frozen image before the native viewport HWND is hidden.
-  useEffect(() => subscribeMessages((envelope) => {
-    if (envelope?.type === 'viewport-frame') {
-      const image = streamImgRef.current;
-      if (image && typeof envelope.jpegBase64 === 'string') {
-        image.src = `data:image/jpeg;base64,${envelope.jpegBase64}`;
-      }
-      return;
+  // Frame transport: JPEG streams over loopback HTTP (viewport-frame-server
+  // announces the port; the browser <img> consumes multipart/x-mixed-replace
+  // natively). Photino is no longer in the per-frame path.
+  function attachStreamImage() {
+    const image = streamImgRef.current;
+    if (!image) return;
+    const port = frameServerPortRef.current;
+    if (compositedRef.current && port > 0) {
+      image.src = `http://127.0.0.1:${port}/stream`;
+    } else {
+      image.removeAttribute('src');
     }
+  }
 
-    if (envelope?.type === 'viewport-snapshot') {
-      const image = snapshotImgRef.current;
-      if (image && typeof envelope.jpegBase64 === 'string') {
-        image.src = `data:image/jpeg;base64,${envelope.jpegBase64}`;
-      }
-      if (overlayOpenRef.current) {
-        window.clearTimeout(snapshotFallbackRef.current);
-        sendMessage({ type: 'viewport-occlusion', occluded: true });
+  useEffect(() => subscribeMessages((envelope) => {
+    if (envelope?.type === 'viewport-frame-server') {
+      const port = Number(envelope.port);
+      if (Number.isInteger(port) && port > 0) {
+        frameServerPortRef.current = port;
+        // If the composited viewport is already active, attach immediately.
+        attachStreamImage();
       }
     }
   }), []);
 
+  // Engine copy request (`viewport-clipboard-set`) is fulfilled on the browser
+  // side, where the composited WebView viewport's clipboard lives.
+  useEffect(() => subscribeMessages((envelope) => {
+    if (envelope?.type === 'viewport-clipboard-set' && typeof envelope.text === 'string') {
+      void writeTextToBrowserClipboard(envelope.text);
+    }
+  }), []);
+
   // Native viewport child HWNDs paint above everything WebView2 draws in their
-  // rectangle. When an overlay covers the native viewport, request a frozen
-  // frame snapshot first and hide the HWND once it arrives; the overlay then
-  // renders over the snapshot instead of a blank placeholder. In composited
-  // mode the viewport is already DOM content, so overlays work directly.
+  // rectangle. When an overlay covers the native viewport, load a frozen frame
+  // snapshot from the frame server and hide the HWND once it arrives; the
+  // overlay then renders over the snapshot instead of a blank placeholder. In
+  // composited mode the viewport is already DOM content, so overlays work
+  // directly.
   useEffect(() => {
     overlayOpenRef.current = overlayOpen;
+    compositedRef.current = composited;
     window.clearTimeout(snapshotFallbackRef.current);
     if (!overlayOpen || composited) {
       sendMessage({ type: 'viewport-occlusion', occluded: false });
       return undefined;
     }
 
-    sendMessage({ type: 'viewport-snapshot-request' });
-    // If no frame arrives (viewport stopped/not started), hide the HWND anyway
-    // so the overlay stays usable.
+    const image = snapshotImgRef.current;
+    const port = frameServerPortRef.current;
+    if (image && port > 0) {
+      // Hide the HWND once the frozen frame has actually loaded, mirroring the
+      // old snapshot-message arrival; a load failure falls through to the
+      // timeout below.
+      image.onload = () => {
+        if (overlayOpenRef.current) {
+          window.clearTimeout(snapshotFallbackRef.current);
+          sendMessage({ type: 'viewport-occlusion', occluded: true });
+        }
+      };
+      image.src = `http://127.0.0.1:${port}/snapshot?t=${Date.now()}`;
+    }
+    // If no frame is available (server unknown / viewport stopped), hide the
+    // HWND anyway so the overlay stays usable.
     snapshotFallbackRef.current = window.setTimeout(() => {
       if (overlayOpenRef.current) {
         sendMessage({ type: 'viewport-occlusion', occluded: true });
@@ -162,6 +237,11 @@ export default function EditorShell() {
 
   useEffect(() => {
     sendMessage({ type: 'viewport-compositor', enabled: composited });
+  }, [composited]);
+
+  useEffect(() => {
+    compositedRef.current = composited;
+    attachStreamImage();
   }, [composited]);
 
   useEffect(() => () => {
@@ -183,6 +263,34 @@ export default function EditorShell() {
     }
     document.addEventListener('pointerlockchange', handleLockChange);
     return () => document.removeEventListener('pointerlockchange', handleLockChange);
+  }, []);
+
+  // Window-level focus lifecycle: alt-tab / clicking another app (or a native
+  // tool window) can swallow the keyup for a held movement key, leaving the
+  // forwarded key state latched. Clear on blur and forward the real focus state
+  // so the engine's focus-loss guard arms in the editor session too.
+  useEffect(() => {
+    const onWindowBlur = () => {
+      sendMessage({ type: 'viewport-input', kind: 'clear' });
+      sendMessage({ type: 'viewport-input', kind: 'focus', focused: false });
+    };
+    const onWindowFocus = () => {
+      sendMessage({ type: 'viewport-input', kind: 'focus', focused: true });
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden)
+        onWindowBlur();
+      else
+        sendMessage({ type: 'viewport-input', kind: 'focus', focused: document.hasFocus?.() === true });
+    };
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('focus', onWindowFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('focus', onWindowFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   const forwardPointer = useCallback((event) => {
@@ -210,6 +318,22 @@ export default function EditorShell() {
     });
   }, []);
 
+  // Browser paste path: onPaste / Ctrl+V deliver text through the same
+  // `viewport-input` forwarder as keys, and the engine inserts it into the
+  // focused text field (ContentKind/MaxLength rules still apply there).
+  const sendPasteText = useCallback((text) => {
+    if (typeof text !== 'string' || text.length === 0) return false;
+    sendMessage({ type: 'viewport-input', kind: 'paste', text });
+    return true;
+  }, []);
+
+  const handleViewportPaste = useCallback((event) => {
+    if (!compositedRef.current) return;
+    const text = event.clipboardData?.getData?.('text/plain') ?? '';
+    event.preventDefault();
+    sendPasteText(text);
+  }, [sendPasteText]);
+
   function forwardKey(event, down) {
     if (!composited) return;
     if (event.key === 'Tab') return;
@@ -221,6 +345,35 @@ export default function EditorShell() {
       if (down) {
         event.preventDefault();
         void stopSimulation();
+      }
+      return;
+    }
+    // Ctrl+V in the composited viewport: the browser owns the clipboard, and
+    // preventDefault below suppresses the native paste event on the non-editable
+    // viewport slot, so read the browser clipboard explicitly and forward the
+    // text. If the Clipboard API is unavailable/denied, synthesize one Ctrl+V
+    // key edge so the engine can fall back to its native SDL clipboard.
+    if (event.ctrlKey && !event.altKey && !event.metaKey &&
+        event.key.toLowerCase() === 'v') {
+      event.preventDefault();
+      if (!down) return;
+      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+      const forwardNativeFallback = () => {
+        sendMessage({ type: 'viewport-input', kind: 'key', name: 'v', down: true });
+        sendMessage({ type: 'viewport-input', kind: 'key', name: 'v', down: false });
+      };
+      if (clipboard?.readText) {
+        clipboard.readText()
+          .then((text) => {
+            if (typeof text === 'string') {
+              if (text.length > 0) sendPasteText(text);
+            } else {
+              forwardNativeFallback();
+            }
+          })
+          .catch(() => forwardNativeFallback());
+      } else {
+        forwardNativeFallback();
       }
       return;
     }
@@ -1241,6 +1394,7 @@ export default function EditorShell() {
           }}
           onKeyDown={(event) => forwardKey(event, true)}
           onKeyUp={(event) => forwardKey(event, false)}
+          onPaste={handleViewportPaste}
           onBlur={() => {
             if (composited) sendMessage({ type: 'viewport-input', kind: 'clear' });
           }}

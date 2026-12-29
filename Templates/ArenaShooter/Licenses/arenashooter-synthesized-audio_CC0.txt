@@ -1,0 +1,37 @@
+ArenaShooter template audio - provenance note
+
+All thirteen audio files in Content/Assets/Audio/ are ORIGINAL, template-
+authored sound effects, synthesized programmatically (fixed-seed procedural
+synthesis: noise bursts with exponential decay, sine/square blips and
+descending tones, rendered to 44100 Hz 16-bit mono PCM and written directly
+as RIFF/WAVE .wav files). No third-party source material was used. They are
+dedicated to the public domain under CC0 1.0.
+
+Rationale: the engine's runtime audio path loads sfx through the
+SoundEffect/SoundEffectInstance pipeline (AudioSystem + AudioComponent), but
+the previous .ogg sources compiled to Song-type XNBs under the dev content
+pipeline's default extension mapping (ogg -> OggImporter/SongProcessor),
+which threw InvalidCastException on first play. The .wav extension maps to
+WavImporter/SoundEffectProcessor instead, so sfx now ship as .wav and
+compile to SoundEffect XNBs.
+
+Mapping (shipped file -> intended use):
+- sfx_shoot_pistol.wav   Pistol fire (short sharp crack)
+- sfx_shoot_shotgun.wav  Shotgun fire (bigger, lower boom)
+- sfx_shoot_smg.wav      SMG fire (very short tick)
+- sfx_reload.wav         Reload start (two-stage click-clack)
+- sfx_hurt_player.wav    Player damage (descending tone)
+- sfx_hurt_enemy.wav     Enemy damage (short descending tone)
+- sfx_explosion_small.wav  Small enemy deaths
+- sfx_explosion_large.wav  Bomber/Bruiser deaths
+- sfx_pickup.wav         Pickup collect (coin-like double blip)
+- sfx_score.wav          Score tick / wave clear (rising blip)
+- sfx_ui_select.wav      Menu confirm (single short blip)
+- sfx_ui_error.wav       Dry fire / denied action (two low pulses)
+- sfx_game_over.wav      Run over (~1.5 s descending phrase)
+
+Dry-fire feedback reuses sfx_ui_error.wav (WeaponSystem plays it on an
+empty-magazine trigger with no ammo left); sfx_reload.wav plays when a
+reload actually starts.
+
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

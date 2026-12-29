@@ -995,7 +995,11 @@ namespace Engine.Core.ECS.Systems
                                 spriteTransform.WorldPosition,
                                 null, // sheet-sliced sprites draw the full normal map (v1 limitation)
                                 flagTint,
-                                spriteTransform.Rotation,
+                                // Same sprite-rotation offset rule as
+                                // SpriteRenderSystem.DrawSprite: the normal map
+                                // must follow the rotated sprite or the N·L
+                                // lighting no longer aligns with the pixels.
+                                spriteTransform.Rotation + sprite.Rotation,
                                 spriteTransform.GetOriginInSourcePixels(new Vector2(normalMap.Width, normalMap.Height)),
                                 NormalMapScale(sprite, spriteTransform, normalMap),
                                 sprite.Effects,

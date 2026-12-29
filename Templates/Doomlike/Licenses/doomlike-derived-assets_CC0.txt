@@ -9,6 +9,10 @@ Files:
   material columns derived from Kenney Tiny Dungeon CC0 tiles: index 0
   dark filler from tile_0037, index 1 brick from tile_0057, index 2
   stone from tile_0040, index 3 metal hazard from tile_0032)
+- Content/Assets/Textures/doom_surfaces.png (256x64, four 64x64 surface
+  tiles authored in Content/Assets/PixelArt/doom_surfaces.pxgrid.yaml
+  using the palette sampled from doom_walls.png: index 0 FloorGrate,
+  index 1 FloorConcrete, index 2 CeilingPanel, index 3 CeilingGrate)
 - Content/Assets/Textures/doom_sprites.png (384x64, six 64x64 billboard
   cells derived from Kenney Tiny Dungeon CC0 tiles: imp=tile_0110,
   cultist=tile_0084, brute=tile_0108, medkit=tile_0115, ammo=tile_0101,

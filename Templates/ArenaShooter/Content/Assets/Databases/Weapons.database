@@ -1,0 +1,45 @@
+Version: 1
+ID: 71000000-0000-4000-8000-000000000001
+DataType: ArenaWeaponDataComponent
+Name: Weapons
+DataEntries:
+  Pistol:
+    DisplayName: Pistol
+    Damage: 12
+    FireInterval: 0.35
+    SpreadDegrees: 1
+    Pellets: 1
+    ProjectileSpeed: 900
+    MagazineSize: 12
+    ReloadTime: 1
+    AmmoType: Pistol
+    ProjectileSprite: 'projectiles:0'
+    UpgradeModifier: ''
+    AssetID: 71000000-0000-4000-8000-000000001001
+  Shotgun:
+    DisplayName: Shotgun
+    Damage: 6
+    FireInterval: 0.9
+    SpreadDegrees: 12
+    Pellets: 7
+    ProjectileSpeed: 750
+    MagazineSize: 6
+    ReloadTime: 1.8
+    AmmoType: Shotgun
+    ProjectileSprite: 'projectiles:0'
+    UpgradeModifier: ''
+    AssetID: 71000000-0000-4000-8000-000000001002
+  SMG:
+    DisplayName: SMG
+    Damage: 5
+    FireInterval: 0.1
+    SpreadDegrees: 5
+    Pellets: 1
+    ProjectileSpeed: 850
+    MagazineSize: 30
+    ReloadTime: 1.6
+    AmmoType: SMG
+    ProjectileSprite: 'projectiles:0'
+    UpgradeModifier: ''
+    AssetID: 71000000-0000-4000-8000-000000001003
+Tags: []

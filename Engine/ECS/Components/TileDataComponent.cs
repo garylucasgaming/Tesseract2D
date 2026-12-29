@@ -15,6 +15,22 @@ namespace Engine.Core.ECS.Components
         Water, Air, Grass, Stone
 
     }
+
+    /// <summary>
+    /// How a tile row participates in raycast geometry. On raycast maps
+    /// (<c>Map.IsRaycastGeometry</c>) <see cref="Wall"/> cells are ray-solid;
+    /// <see cref="Floor"/> and <see cref="Ceiling"/> are renderable surfaces
+    /// and never solid; <see cref="None"/> falls back to
+    /// <see cref="TileDataComponent.hasCollider"/> so existing databases keep
+    /// working.
+    /// </summary>
+    public enum RaycastRole
+    {
+        None,
+        Wall,
+        Floor,
+        Ceiling
+    }
     public class TileDataComponent : DataComponent
     {
        
@@ -37,6 +53,16 @@ namespace Engine.Core.ECS.Components
         public TileType TileType {
             get; set;
         }
+
+        /// <summary>
+        /// Raycast geometry role of this tile row. <see cref="RaycastRole.None"/>
+        /// (default) keeps the legacy <see cref="hasCollider"/> solidity rule;
+        /// <see cref="RaycastRole.Wall"/> makes cells ray-solid,
+        /// <see cref="RaycastRole.Floor"/> and <see cref="RaycastRole.Ceiling"/>
+        /// are renderable surfaces and never solid on raycast maps.
+        /// </summary>
+        [EnumButtons]
+        public RaycastRole RaycastRole { get; set; }
 
         public bool hasCollider { get; set; }
 

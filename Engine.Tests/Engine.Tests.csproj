@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.Core.csproj" />
+    <ProjectReference Include="..\Engine.Networking\Engine.Networking.csproj" />
   </ItemGroup>
 
   <ItemGroup>

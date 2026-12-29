@@ -1,0 +1,3520 @@
+Version: 1
+SceneName: Lobby
+Id: a5e00000-0000-4000-8000-0000000000a0
+TileMapFiles: []
+ActiveMapIndex: 0
+VisibleMaps: []
+Managers: []
+Systems:
+- Engine.Core.ECS.Systems.PlayerControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.InteractionSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PhysicsPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.FlowFieldPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AgentAvoidanceSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleUpdateSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.CurveTweenSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+Entities:
+- Version: 1
+  Name: LobbyRoot
+  Id: a5e00000-0000-4000-8000-000000000001
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: Camera
+  Id: a5e00000-0000-4000-8000-000000000002
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    GameCameraComponent:
+      IsPrimary: true
+      Zoom: 1
+      Rotation: 0
+      IgnoreRotation: true
+      FollowOffset:
+        X: 0
+        Y: 0
+      FollowSmoothing: 0
+      LimitEnabled: false
+      LimitLeft: 0
+      LimitTop: 0
+      LimitRight: 0
+      LimitBottom: 0
+      LimitSmoothed: false
+      DeadZone: 0
+      Offset:
+        X: 0
+        Y: 0
+      SnapToPixels: true
+      BackgroundColor:
+        X: 0.05
+        Y: 0.07
+        Z: 0.12
+        W: 1
+- Version: 1
+  Name: LobbyCanvas
+  Id: a5e00000-0000-4000-8000-0000000000b0
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 292
+      SizeY: 164
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 292
+        Y: 164
+      Scale:
+        X: 1
+        Y: 1
+    UICanvasComponent:
+      isInitialized: true
+      ChildElements:
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b1
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b2
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b3
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b4
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b5
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b6
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b7
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b8
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b9
+        ComponentType: UITextFieldComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000ba
+        ComponentType: ButtonComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000bb
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000bc
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000bd
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000be
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000bf
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c1
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c2
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c3
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c4
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c5
+        ComponentType: UITextFieldComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c6
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c7
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c8
+        ComponentType: UITextFieldComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c9
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000ca
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000cb
+        ComponentType: UITextFieldComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000cc
+        ComponentType: ButtonComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000cd
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000ce
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000cf
+        ComponentType: PanelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d0
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d1
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d2
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d3
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d4
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d5
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d6
+        ComponentType: ButtonComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d7
+        ComponentType: LabelComponent
+      FocusNavigationEnabled: true
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Space: Screen
+      SortOrder: 0
+      AspectMode: Fit
+      DesignResolutionX: 1280
+      DesignResolutionY: 720
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
+      CanvasDrawLayer: UI
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyBackdrop
+  Id: a5e00000-0000-4000-8000-0000000000b1
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 1280
+      SizeY: 720
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 1280
+        Y: 720
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 22
+        Y: 30
+        Z: 48
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b1
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyHeader
+  Id: a5e00000-0000-4000-8000-0000000000b2
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 300
+      Y: 28
+      XOffset: 300
+      YOffset: 28
+      SizeX: 680
+      SizeY: 92
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 300
+        Y: 28
+      LocalPosition:
+        X: 300
+        Y: 28
+      Size:
+        X: 680
+        Y: 92
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 0
+      Colour:
+        X: 0
+        Y: 0
+        Z: 0
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b2
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyTitleLabel
+  Id: a5e00000-0000-4000-8000-0000000000b3
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 400
+      Y: 40
+      XOffset: 400
+      YOffset: 40
+      SizeX: 560
+      SizeY: 64
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 400
+        Y: 40
+      LocalPosition:
+        X: 400
+        Y: 40
+      Size:
+        X: 560
+        Y: 64
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ARENA SHOOTER
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 112
+      TextColor:
+        X: 1
+        Y: 0.95
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbySubtitleLabel
+  Id: a5e00000-0000-4000-8000-0000000000b4
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 438
+      Y: 124
+      XOffset: 438
+      YOffset: 124
+      SizeX: 420
+      SizeY: 28
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 438
+        Y: 124
+      LocalPosition:
+        X: 438
+        Y: 124
+      Size:
+        X: 420
+        Y: 28
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: TOP-DOWN WAVE ARENA  -  2-4 PLAYERS
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 34
+      TextColor:
+        X: 0.65
+        Y: 0.72
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyHostPanel
+  Id: a5e00000-0000-4000-8000-0000000000b5
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 120
+      Y: 160
+      XOffset: 120
+      YOffset: 160
+      SizeX: 470
+      SizeY: 444
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 120
+        Y: 160
+      LocalPosition:
+        X: 120
+        Y: 160
+      Size:
+        X: 470
+        Y: 444
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 40
+        Y: 52
+        Z: 80
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b5
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyHostHeading
+  Id: a5e00000-0000-4000-8000-0000000000b6
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 152
+      Y: 180
+      XOffset: 152
+      YOffset: 180
+      SizeX: 360
+      SizeY: 44
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 152
+        Y: 180
+      LocalPosition:
+        X: 152
+        Y: 180
+      Size:
+        X: 360
+        Y: 44
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: HOST A MATCH
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 64
+      TextColor:
+        X: 0.55
+        Y: 0.8
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: PlayerNameLabel
+  Id: a5e00000-0000-4000-8000-0000000000b7
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 152
+      Y: 240
+      XOffset: 152
+      YOffset: 240
+      SizeX: 300
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 152
+        Y: 240
+      LocalPosition:
+        X: 152
+        Y: 240
+      Size:
+        X: 300
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: PLAYER NAME
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 34
+      TextColor:
+        X: 0.72
+        Y: 0.78
+        Z: 0.9
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: PlayerNameField
+  Id: a5e00000-0000-4000-8000-0000000000b8
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 152
+      Y: 270
+      XOffset: 152
+      YOffset: 270
+      SizeX: 406
+      SizeY: 56
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 152
+        Y: 270
+      LocalPosition:
+        X: 152
+        Y: 270
+      Size:
+        X: 406
+        Y: 56
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 16
+        Y: 22
+        Z: 38
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000b8
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: PlayerNameValue
+  Id: a5e00000-0000-4000-8000-0000000000b9
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 170
+      Y: 282
+      XOffset: 170
+      YOffset: 282
+      SizeX: 360
+      SizeY: 32
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 170
+        Y: 282
+      LocalPosition:
+        X: 170
+        Y: 282
+      Size:
+        X: 360
+        Y: 32
+      Scale:
+        X: 1
+        Y: 1
+    UITextFieldComponent:
+      ChildElements: []
+      IsFocusable: true
+      ReadOnly: false
+      MaxLength: 16
+      ContentKind: Standard
+      IsPassword: false
+      PasswordMaskCharacter: '*'
+      Placeholder: Player 1
+      Value: ''
+      CaretIndex: 0
+      ValueChanged:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Submitted:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a5e00000-0000-4000-8000-0000000000f0
+        TargetComponentTypeName: LobbyMenu
+        MethodName: OnPlayerNameSubmitted
+      EditingCancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      ValidationFailed:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Text: Player 1
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 52
+      TextColor:
+        X: 0.95
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HostButton
+  Id: a5e00000-0000-4000-8000-0000000000ba
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 152
+      Y: 344
+      XOffset: 152
+      YOffset: 344
+      SizeX: 406
+      SizeY: 60
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 152
+        Y: 344
+      LocalPosition:
+        X: 152
+        Y: 344
+      Size:
+        X: 406
+        Y: 60
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 0
+      Colour:
+        X: 0
+        Y: 0
+        Z: 0
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ButtonComponent:
+      ChildElements: []
+      IsFocusable: true
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000ba
+        ComponentType: SpriteComponent
+      BaseSprite: ''
+      HoverSprite: ''
+      HoverColor:
+        X: 1.15
+        Y: 1.15
+        Z: 1.15
+      ClickedSprite: ''
+      ClickedColor:
+        X: 0.78
+        Y: 0.78
+        Z: 0.82
+      IsSelected: false
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a5e00000-0000-4000-8000-0000000000f0
+        TargetComponentTypeName: LobbyMenu
+        MethodName: OnHostClicked
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HostButtonLabel
+  Id: a5e00000-0000-4000-8000-0000000000bb
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 326
+      Y: 356
+      XOffset: 326
+      YOffset: 356
+      SizeX: 160
+      SizeY: 32
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 326
+        Y: 356
+      LocalPosition:
+        X: 326
+        Y: 356
+      Size:
+        X: 160
+        Y: 32
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: HOST
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 56
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HostInfoCaption
+  Id: a5e00000-0000-4000-8000-0000000000bc
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 152
+      Y: 420
+      XOffset: 152
+      YOffset: 420
+      SizeX: 360
+      SizeY: 22
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 152
+        Y: 420
+      LocalPosition:
+        X: 152
+        Y: 420
+      Size:
+        X: 360
+        Y: 22
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ROOM CODE / HOST ADDRESS
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 30
+      TextColor:
+        X: 0.65
+        Y: 0.72
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HostCodeValue
+  Id: a5e00000-0000-4000-8000-0000000000bd
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 152
+      Y: 446
+      XOffset: 152
+      YOffset: 446
+      SizeX: 360
+      SizeY: 44
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 152
+        Y: 446
+      LocalPosition:
+        X: 152
+        Y: 446
+      Size:
+        X: 360
+        Y: 44
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: T2D-4F7K
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 72
+      TextColor:
+        X: 1
+        Y: 0.86
+        Z: 0.45
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HostIpValue
+  Id: a5e00000-0000-4000-8000-0000000000be
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 152
+      Y: 506
+      XOffset: 152
+      YOffset: 506
+      SizeX: 380
+      SizeY: 28
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 152
+        Y: 506
+      LocalPosition:
+        X: 152
+        Y: 506
+      Size:
+        X: 380
+        Y: 28
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 192.168.1.20 (port 27015)
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 40
+      TextColor:
+        X: 0.86
+        Y: 0.9
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HostHint
+  Id: a5e00000-0000-4000-8000-0000000000bf
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 152
+      Y: 552
+      XOffset: 152
+      YOffset: 552
+      SizeX: 406
+      SizeY: 22
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 152
+        Y: 552
+      LocalPosition:
+        X: 152
+        Y: 552
+      Size:
+        X: 406
+        Y: 22
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Share the code or IP
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 26
+      TextColor:
+        X: 0.58
+        Y: 0.64
+        Z: 0.78
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyJoinPanel
+  Id: a5e00000-0000-4000-8000-0000000000c1
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 690
+      Y: 160
+      XOffset: 690
+      YOffset: 160
+      SizeX: 470
+      SizeY: 444
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 690
+        Y: 160
+      LocalPosition:
+        X: 690
+        Y: 160
+      Size:
+        X: 470
+        Y: 444
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 40
+        Y: 52
+        Z: 80
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c1
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyJoinHeading
+  Id: a5e00000-0000-4000-8000-0000000000c2
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 722
+      Y: 180
+      XOffset: 722
+      YOffset: 180
+      SizeX: 360
+      SizeY: 44
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 722
+        Y: 180
+      LocalPosition:
+        X: 722
+        Y: 180
+      Size:
+        X: 360
+        Y: 44
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: JOIN A MATCH
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 64
+      TextColor:
+        X: 0.55
+        Y: 0.8
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinAddressLabel
+  Id: a5e00000-0000-4000-8000-0000000000c3
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 722
+      Y: 240
+      XOffset: 722
+      YOffset: 240
+      SizeX: 360
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 722
+        Y: 240
+      LocalPosition:
+        X: 722
+        Y: 240
+      Size:
+        X: 360
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: HOST IP OR ROOM CODE
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 34
+      TextColor:
+        X: 0.72
+        Y: 0.78
+        Z: 0.9
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinAddressField
+  Id: a5e00000-0000-4000-8000-0000000000c4
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 722
+      Y: 270
+      XOffset: 722
+      YOffset: 270
+      SizeX: 406
+      SizeY: 56
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 722
+        Y: 270
+      LocalPosition:
+        X: 722
+        Y: 270
+      Size:
+        X: 406
+        Y: 56
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 16
+        Y: 22
+        Z: 38
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c4
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinAddressValue
+  Id: a5e00000-0000-4000-8000-0000000000c5
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 740
+      Y: 282
+      XOffset: 740
+      YOffset: 282
+      SizeX: 370
+      SizeY: 32
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 740
+        Y: 282
+      LocalPosition:
+        X: 740
+        Y: 282
+      Size:
+        X: 370
+        Y: 32
+      Scale:
+        X: 1
+        Y: 1
+    UITextFieldComponent:
+      ChildElements: []
+      IsFocusable: true
+      ReadOnly: false
+      MaxLength: 42
+      ContentKind: Standard
+      IsPassword: false
+      PasswordMaskCharacter: '*'
+      Placeholder: 192.168.1.20
+      Value: ''
+      CaretIndex: 0
+      ValueChanged:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Submitted:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a5e00000-0000-4000-8000-0000000000f0
+        TargetComponentTypeName: LobbyMenu
+        MethodName: OnJoinSubmitted
+      EditingCancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      ValidationFailed:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Text: 192.168.1.20
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 52
+      TextColor:
+        X: 0.95
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinPortLabel
+  Id: a5e00000-0000-4000-8000-0000000000c6
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 722
+      Y: 348
+      XOffset: 722
+      YOffset: 348
+      SizeX: 180
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 722
+        Y: 348
+      LocalPosition:
+        X: 722
+        Y: 348
+      Size:
+        X: 180
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: PORT
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 34
+      TextColor:
+        X: 0.72
+        Y: 0.78
+        Z: 0.9
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinPortField
+  Id: a5e00000-0000-4000-8000-0000000000c7
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 722
+      Y: 378
+      XOffset: 722
+      YOffset: 378
+      SizeX: 190
+      SizeY: 56
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 722
+        Y: 378
+      LocalPosition:
+        X: 722
+        Y: 378
+      Size:
+        X: 190
+        Y: 56
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 16
+        Y: 22
+        Z: 38
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000c7
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinPortValue
+  Id: a5e00000-0000-4000-8000-0000000000c8
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 740
+      Y: 390
+      XOffset: 740
+      YOffset: 390
+      SizeX: 160
+      SizeY: 32
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 740
+        Y: 390
+      LocalPosition:
+        X: 740
+        Y: 390
+      Size:
+        X: 160
+        Y: 32
+      Scale:
+        X: 1
+        Y: 1
+    UITextFieldComponent:
+      ChildElements: []
+      IsFocusable: true
+      ReadOnly: false
+      MaxLength: 5
+      ContentKind: Standard
+      IsPassword: false
+      PasswordMaskCharacter: '*'
+      Placeholder: 27015
+      Value: ''
+      CaretIndex: 0
+      ValueChanged:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Submitted:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a5e00000-0000-4000-8000-0000000000f0
+        TargetComponentTypeName: LobbyMenu
+        MethodName: OnJoinSubmitted
+      EditingCancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      ValidationFailed:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Text: 27015
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 52
+      TextColor:
+        X: 0.95
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinCodeLabel
+  Id: a5e00000-0000-4000-8000-0000000000c9
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 938
+      Y: 348
+      XOffset: 938
+      YOffset: 348
+      SizeX: 190
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 938
+        Y: 348
+      LocalPosition:
+        X: 938
+        Y: 348
+      Size:
+        X: 190
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ROOM CODE
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 34
+      TextColor:
+        X: 0.72
+        Y: 0.78
+        Z: 0.9
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinCodeField
+  Id: a5e00000-0000-4000-8000-0000000000ca
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 938
+      Y: 378
+      XOffset: 938
+      YOffset: 378
+      SizeX: 190
+      SizeY: 56
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 938
+        Y: 378
+      LocalPosition:
+        X: 938
+        Y: 378
+      Size:
+        X: 190
+        Y: 56
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 16
+        Y: 22
+        Z: 38
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000ca
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinCodeValue
+  Id: a5e00000-0000-4000-8000-0000000000cb
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 956
+      Y: 390
+      XOffset: 956
+      YOffset: 390
+      SizeX: 160
+      SizeY: 32
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 956
+        Y: 390
+      LocalPosition:
+        X: 956
+        Y: 390
+      Size:
+        X: 160
+        Y: 32
+      Scale:
+        X: 1
+        Y: 1
+    UITextFieldComponent:
+      ChildElements: []
+      IsFocusable: true
+      ReadOnly: false
+      MaxLength: 48
+      ContentKind: Standard
+      IsPassword: false
+      PasswordMaskCharacter: '*'
+      Placeholder: ARENA-...
+      Value: ''
+      CaretIndex: 0
+      ValueChanged:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Submitted:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a5e00000-0000-4000-8000-0000000000f0
+        TargetComponentTypeName: LobbyMenu
+        MethodName: OnJoinSubmitted
+      EditingCancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      ValidationFailed:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Text: ARENA-...
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 52
+      TextColor:
+        X: 0.95
+        Y: 0.97
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinButton
+  Id: a5e00000-0000-4000-8000-0000000000cc
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 722
+      Y: 458
+      XOffset: 722
+      YOffset: 458
+      SizeX: 406
+      SizeY: 60
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 722
+        Y: 458
+      LocalPosition:
+        X: 722
+        Y: 458
+      Size:
+        X: 406
+        Y: 60
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 96
+        Y: 120
+        Z: 150
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ButtonComponent:
+      ChildElements: []
+      IsFocusable: true
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000cc
+        ComponentType: SpriteComponent
+      BaseSprite: ''
+      HoverSprite: ''
+      HoverColor:
+        X: 1.15
+        Y: 1.15
+        Z: 1.15
+      ClickedSprite: ''
+      ClickedColor:
+        X: 0.78
+        Y: 0.78
+        Z: 0.82
+      IsSelected: false
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a5e00000-0000-4000-8000-0000000000f0
+        TargetComponentTypeName: LobbyMenu
+        MethodName: OnJoinClicked
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinButtonLabel
+  Id: a5e00000-0000-4000-8000-0000000000cd
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 898
+      Y: 470
+      XOffset: 898
+      YOffset: 470
+      SizeX: 160
+      SizeY: 32
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 898
+        Y: 470
+      LocalPosition:
+        X: 898
+        Y: 470
+      Size:
+        X: 160
+        Y: 32
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: JOIN
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 56
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: JoinStatusLabel
+  Id: a5e00000-0000-4000-8000-0000000000ce
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 722
+      Y: 536
+      XOffset: 722
+      YOffset: 536
+      SizeX: 406
+      SizeY: 26
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 722
+        Y: 536
+      LocalPosition:
+        X: 722
+        Y: 536
+      Size:
+        X: 406
+        Y: 26
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Not connected
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 38
+      TextColor:
+        X: 0.72
+        Y: 0.78
+        Z: 0.9
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyRosterPanel
+  Id: a5e00000-0000-4000-8000-0000000000cf
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 120
+      Y: 624
+      XOffset: 120
+      YOffset: 624
+      SizeX: 1040
+      SizeY: 76
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 120
+        Y: 624
+      LocalPosition:
+        X: 120
+        Y: 624
+      Size:
+        X: 1040
+        Y: 76
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 32
+        Y: 42
+        Z: 66
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    PanelComponent:
+      ChildElements: []
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000cf
+        ComponentType: SpriteComponent
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: RosterCaption
+  Id: a5e00000-0000-4000-8000-0000000000d0
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 140
+      Y: 632
+      XOffset: 140
+      YOffset: 632
+      SizeX: 300
+      SizeY: 20
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 140
+        Y: 632
+      LocalPosition:
+        X: 140
+        Y: 632
+      Size:
+        X: 300
+        Y: 20
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: ROSTER   1/4
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 30
+      TextColor:
+        X: 0.65
+        Y: 0.72
+        Z: 0.85
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: RosterSlot1
+  Id: a5e00000-0000-4000-8000-0000000000d1
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 140
+      Y: 658
+      XOffset: 140
+      YOffset: 658
+      SizeX: 250
+      SizeY: 28
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 140
+        Y: 658
+      LocalPosition:
+        X: 140
+        Y: 658
+      Size:
+        X: 250
+        Y: 28
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 1  PLAYER 1  (HOST)
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 46
+      TextColor:
+        X: 1
+        Y: 0.86
+        Z: 0.45
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: RosterSlot2
+  Id: a5e00000-0000-4000-8000-0000000000d2
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 400
+      Y: 658
+      XOffset: 400
+      YOffset: 658
+      SizeX: 250
+      SizeY: 28
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 400
+        Y: 658
+      LocalPosition:
+        X: 400
+        Y: 658
+      Size:
+        X: 250
+        Y: 28
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 2  OPEN
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 46
+      TextColor:
+        X: 0.58
+        Y: 0.64
+        Z: 0.78
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: RosterSlot3
+  Id: a5e00000-0000-4000-8000-0000000000d3
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 660
+      Y: 658
+      XOffset: 660
+      YOffset: 658
+      SizeX: 250
+      SizeY: 28
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 660
+        Y: 658
+      LocalPosition:
+        X: 660
+        Y: 658
+      Size:
+        X: 250
+        Y: 28
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 3  OPEN
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 46
+      TextColor:
+        X: 0.58
+        Y: 0.64
+        Z: 0.78
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: RosterSlot4
+  Id: a5e00000-0000-4000-8000-0000000000d4
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 920
+      Y: 658
+      XOffset: 920
+      YOffset: 658
+      SizeX: 250
+      SizeY: 28
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 920
+        Y: 658
+      LocalPosition:
+        X: 920
+        Y: 658
+      Size:
+        X: 250
+        Y: 28
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: 4  OPEN
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 46
+      TextColor:
+        X: 0.58
+        Y: 0.64
+        Z: 0.78
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyFooterLabel
+  Id: a5e00000-0000-4000-8000-0000000000d5
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 120
+      Y: 702
+      XOffset: 120
+      YOffset: 702
+      SizeX: 1040
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 120
+        Y: 702
+      LocalPosition:
+        X: 120
+        Y: 702
+      Size:
+        X: 1040
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Click a field and type  -  ENTER confirms  -  TAB switches field
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 24
+      TextColor:
+        X: 0.5
+        Y: 0.56
+        Z: 0.7
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: CopyCodeButton
+  Id: a5e00000-0000-4000-8000-0000000000d6
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 390
+      Y: 542
+      XOffset: 390
+      YOffset: 542
+      SizeX: 168
+      SizeY: 36
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 390
+        Y: 542
+      LocalPosition:
+        X: 390
+        Y: 542
+      Size:
+        X: 168
+        Y: 36
+      Scale:
+        X: 1
+        Y: 1
+    SpriteComponent:
+      isUI: true
+      TexturePath: ''
+      SpriteSheetPath: ui
+      SliceIndex: 1
+      Colour:
+        X: 96
+        Y: 120
+        Z: 150
+      SortingLayer: UI
+      LayerDepth: 0
+      Effects: None
+      NineSliceEnabled: true
+      NineSliceLeft: 6
+      NineSliceTop: 6
+      NineSliceRight: 6
+      NineSliceBottom: 6
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+    ButtonComponent:
+      ChildElements: []
+      IsFocusable: true
+      Sprite:
+        $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-0000000000d6
+        ComponentType: SpriteComponent
+      BaseSprite: ''
+      HoverSprite: ''
+      HoverColor:
+        X: 1.15
+        Y: 1.15
+        Z: 1.15
+      ClickedSprite: ''
+      ClickedColor:
+        X: 0.78
+        Y: 0.78
+        Z: 0.82
+      IsSelected: false
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: a5e00000-0000-4000-8000-0000000000f0
+        TargetComponentTypeName: LobbyMenu
+        MethodName: OnCopyCodeClicked
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: CopyCodeButtonLabel
+  Id: a5e00000-0000-4000-8000-0000000000d7
+  ParentId: a5e00000-0000-4000-8000-0000000000b0
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 404
+      Y: 548
+      XOffset: 404
+      YOffset: 548
+      SizeX: 140
+      SizeY: 24
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 404
+        Y: 548
+      LocalPosition:
+        X: 404
+        Y: 548
+      Size:
+        X: 140
+        Y: 24
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: COPY CODE
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 32
+      TextColor:
+        X: 1
+        Y: 1
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: LobbyController
+  Id: a5e00000-0000-4000-8000-0000000000f0
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LobbyMenu:
+      RefreshInterval: 0.4
+      IsActive: true
+    ArenaNetHub:
+      Epoch: 0

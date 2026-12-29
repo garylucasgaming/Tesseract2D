@@ -43,7 +43,8 @@ internal static class ToolCatalog
     /// Scenes/SimulationCommands.cs, Scenes/LifecycleCommands.cs,
     /// Diagnostics/TestRunnerCommands.cs, Maps/TileRulesetCommands.cs,
     /// Projects/ProjectManifestCommands.cs, Audio/SongCommands.cs,
-    /// Audio/MixerCommands.cs, Databases/DatabaseCommands.cs).
+    /// Audio/MixerCommands.cs, Databases/DatabaseCommands.cs,
+    /// PixelArt/PixelArtCommands.cs).
     /// </summary>
     public static readonly IReadOnlyList<ToolSpec> Curated =
     [
@@ -444,6 +445,52 @@ internal static class ToolCatalog
             ReadOnly: true),
         new("mixer_save", nameof(ToolBridge.MixerSave), "mixer.save",
             "Save a mixer document (inline JSON or the editor's working mixer) to a .mixer asset.",
+            ReadOnly: false),
+
+        // Pixel art (Editor.Backend/PixelArt/PixelArtCommands.cs). The
+        // pixelgrid.v1 asset family: everything works on asset files, never
+        // the live scene. Note the path argument is 'relativePath' (not
+        // 'path' like the other asset tools), and ASCII rows must use tokens
+        // from the document's palette. The palette import/list helpers
+        // (pixelart.listPalettes, pixelart.importPalette) stay uncurated.
+        new("pixelart_list", nameof(ToolBridge.PixelArtList), "pixelart.list",
+            "List the pixel-art (pixelgrid.v1) documents of the open project (paths, names, cell size, cell/tile counts, validation state). Read-only.",
+            ReadOnly: true),
+        new("pixelart_get", nameof(ToolBridge.PixelArtGet), "pixelart.get",
+            "Read one pixel-art document by project-relative path: the full pixelgrid.v1 JSON (palette, tiles, cells, tilemap, animations) plus validation errors. Use as the shape template for pixelart_save. Read-only.",
+            ReadOnly: true),
+        new("pixelart_info", nameof(ToolBridge.PixelArtInfo), "pixelart.info",
+            "Summarize one pixel-art document: palette tokens + hex, cell/tile ids and sizes, tilemap dimensions, animation clips, validation errors. Use it to look up tokens/cell ids for pixelart_patch_*. Read-only.",
+            ReadOnly: true),
+        new("pixelart_create", nameof(ToolBridge.PixelArtCreate), "pixelart.create",
+            "Create a new pixel-art document: name, cellWidth/cellHeight in pixels, grid cols/rows in cells. Writes the asset file; the returned document is the shape template for pixelart_save.",
+            ReadOnly: false),
+        new("pixelart_save", nameof(ToolBridge.PixelArtSave), "pixelart.save",
+            "Save (create or replace) a pixel-art document: relativePath plus the full pixelgrid.v1 JSON (document from pixelart_get). ASCII rows must use tokens from the document's palette ('.' is the reserved transparent token). Writes only when validation passes.",
+            ReadOnly: false),
+        new("pixelart_validate", nameof(ToolBridge.PixelArtValidate), "pixelart.validate",
+            "Validate an unsaved pixelgrid.v1 document JSON and return its structured issues. Run before pixelart_save to pre-check edits. Read-only.",
+            ReadOnly: true),
+        new("pixelart_patch_cell", nameof(ToolBridge.PixelArtPatchCell), "pixelart.patchCell",
+            "Patch one cell of a pixel-art document with new ASCII token rows (tokens from the document's palette; pixelart_info lists them). createIfMissing appends the cell. Auto-saves the asset; the response is the re-validated summary.",
+            ReadOnly: false),
+        new("pixelart_patch_tile", nameof(ToolBridge.PixelArtPatchTile), "pixelart.patchTile",
+            "Patch one tile-bank entry of a pixel-art document with new ASCII token rows (palette tokens), optionally resizing (size [width, height] in pixels). createIfMissing appends the tile. Auto-saves the asset; the response is the re-validated summary.",
+            ReadOnly: false),
+        new("pixelart_patch_animation", nameof(ToolBridge.PixelArtPatchAnimation), "pixelart.patchAnimation",
+            "Add or update one animation clip: range [startCellId, endCellId] OR frames of cell ids, fps OR frameMs timing, loop 'loop'/'ping_pong'/'once'. Omitted fields keep the existing clip's values. Auto-saves the asset; the response is the re-validated summary.",
+            ReadOnly: false),
+        new("pixelart_patch_palette", nameof(ToolBridge.PixelArtPatchPalette), "pixelart.patchPalette",
+            "Patch the document's palette — exactly one of add (new token → hex), set (recolor a token) or removeToken. Tokens are the single characters used in ASCII rows. Auto-saves the asset; the response is the re-validated summary.",
+            ReadOnly: false),
+        new("pixelart_export_png", nameof(ToolBridge.PixelArtExportPng), "pixelart.exportPng",
+            "Export a pixel-art selection to a project PNG: kind 'cell' (cellId), 'tilemap', or 'sheet' (strip horizontal/vertical/grid with gridColumns). Writes the PNG file.",
+            ReadOnly: false),
+        new("pixelart_render_preview", nameof(ToolBridge.PixelArtRenderPreview), "pixelart.renderPreview",
+            "Render one selection of a pixel-art document to a PNG preview: exactly one of cellId, tileId, animation (name + optional frameIndex) or tilemap=true. Writes the PNG file.",
+            ReadOnly: false),
+        new("pixelart_save_palette", nameof(ToolBridge.PixelArtSavePalette), "pixelart.savePalette",
+            "Save a palette as a Lospec-style .hex file in the project (name + colors array of hex strings); bind its colors into a document with pixelart_patch_palette afterwards.",
             ReadOnly: false),
     ];
 

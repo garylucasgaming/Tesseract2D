@@ -1,0 +1,104 @@
+format: pixelgrid.v1
+name: HeroTopDown
+cell_size:
+  - 16
+  - 16
+grid_size:
+  - 4
+  - 1
+palette:
+  .: null
+  k: "#1a1c2c"
+  h: "#8f563b"
+  s: "#eeb98f"
+  t: "#3e8948"
+  d: "#265c42"
+  g: "#63c74d"
+  b: "#6e4a34"
+  y: "#fac05a"
+cells:
+  - id: 0
+    rows:
+      - '................'
+      - '................'
+      - '.....kkkkkk.....'
+      - '....khhhhhhk....'
+      - '...khhhhhhhhk...'
+      - '...khsssssshk...'
+      - '...khsksskshk...'
+      - '....ksssssk.....'
+      - '...kkttttttkk...'
+      - ..ksgtttdtttsk..
+      - ..ksgttttytttsk.
+      - '...kgtttttttk...'
+      - '...kbbbkkbbbk...'
+      - '...kbbk..kbbk...'
+      - '...kkk....kkk...'
+      - '................'
+  - id: 1
+    rows:
+      - '................'
+      - '................'
+      - '................'
+      - '.....kkkkkk.....'
+      - '....khhhhhhk....'
+      - '...khhhhhhhhk...'
+      - '...khsssssshk...'
+      - '...khsksskshk...'
+      - '....ksssssk.....'
+      - '...kkttttttkk...'
+      - ..ksgtttdtttsk..
+      - ..ksgttttytttsk.
+      - '...kgtttttttk...'
+      - '...kbbbkkbbbk...'
+      - '...kbbk..kbbk...'
+      - '...kkk....kkk...'
+  - id: 2
+    rows:
+      - '................'
+      - '................'
+      - '.....kkkkkk.....'
+      - '....khhhhhhk....'
+      - '...khhhhhhhhk...'
+      - '...khsssssshk...'
+      - '...khsksskshk...'
+      - '....ksssssk.....'
+      - '...kkttttttkk...'
+      - ..ksgtttdtttsk..
+      - ..ksgttttytttsk.
+      - '...kgtttttttk...'
+      - '...kbbbkkbbbk...'
+      - ..kbbk...kbbk...
+      - ..kkk....kkk....
+      - '................'
+  - id: 3
+    rows:
+      - '................'
+      - '................'
+      - '.....kkkkkk.....'
+      - '....khhhhhhk....'
+      - '...khhhhhhhhk...'
+      - '...khsssssshk...'
+      - '...khsksskshk...'
+      - '....ksssssk.....'
+      - '...kkttttttkk...'
+      - ..ksgtttdtttsk..
+      - ..ksgttttytttsk.
+      - '...kgtttttttk...'
+      - '...kbbbkkbbbk...'
+      - '...kbbk...kbbk..'
+      - '....kkk....kkk..'
+      - '................'
+animations:
+  idle:
+    frames:
+      - 0
+      - 1
+    fps: 2
+    loop: ping_pong
+  walk:
+    frames:
+      - 2
+      - 3
+    fps: 8
+    loop: loop

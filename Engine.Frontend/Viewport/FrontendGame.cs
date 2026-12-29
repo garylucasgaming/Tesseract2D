@@ -58,6 +58,10 @@ public sealed class FrontendGame : Game
     private bool _compositorErrorLogged;
     private MouseState _lastMouseState;
     private bool _lastCtrlPDown;
+    private readonly Action _beforeSceneUpdate;
+    private EditorViewportFrame _currentFrame;
+    private GameHost _host = null!;
+    private float _currentDeltaTime;
 
     public FrontendGame(
         IEditorViewportFrameSource frameSource,
@@ -103,6 +107,26 @@ public sealed class FrontendGame : Game
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
         _cameraController = new ViewportCameraController(cameraInput ?? new SessionViewportCameraInput(() => _activeInput));
+        _beforeSceneUpdate = BeforeSceneUpdate;
+    }
+
+    private void BeforeSceneUpdate()
+    {
+        var frame = _currentFrame;
+        var deltaTime = _currentDeltaTime;
+        frame.Session.SetViewport(GraphicsDevice.Viewport);
+        frame.Scene?.Systems.GetSystem<UIInputSystem>()?.SetViewport(GraphicsDevice.Viewport);
+        var suppressCamera = _gizmoController.ShouldSuppressEditorInput;
+        _cameraController.Update(frame.Session.EditorCamera, deltaTime, _simulationState.PlayModeActive || suppressCamera);
+
+        while (frame.PlayModeActive && _physicsAccumulator >= TargetTickTime)
+        {
+            _host.TickUpdate(TargetTickTime);
+            _physicsAccumulator -= TargetTickTime;
+        }
+
+        // Profiler tool: feed the spiral-of-death signal per frame.
+        _host.ReportFixedStepAccumulator(_physicsAccumulator * 1000.0);
     }
 
     protected override void Initialize()
@@ -274,24 +298,12 @@ public sealed class FrontendGame : Game
                 _physicsAccumulator = 0f;
 
             // Snapshot the resolved host so a mid-frame replacement cannot change the
-            // target of the fixed ticks scheduled in the callback.
-            var _host = frame.Host;
-            frame.Host.Update(deltaTime, () =>
-            {
-                frame.Session.SetViewport(GraphicsDevice.Viewport);
-                frame.Scene?.Systems.GetSystem<UIInputSystem>()?.SetViewport(GraphicsDevice.Viewport);
-                var suppressCamera = _gizmoController.ShouldSuppressEditorInput;
-                _cameraController.Update(frame.Session.EditorCamera, deltaTime, _simulationState.PlayModeActive || suppressCamera);
-
-                while (frame.PlayModeActive && _physicsAccumulator >= TargetTickTime)
-                {
-                    _host.TickUpdate(TargetTickTime);
-                    _physicsAccumulator -= TargetTickTime;
-                }
-
-                // Profiler tool: feed the spiral-of-death signal per frame.
-                _host.ReportFixedStepAccumulator(_physicsAccumulator * 1000.0);
-            }, captureInput: false);
+            // target of the fixed ticks scheduled in the callback. Update invokes the
+            // callback synchronously, so these per-frame fields are stable during it.
+            _currentFrame = frame;
+            _host = frame.Host;
+            _currentDeltaTime = deltaTime;
+            frame.Host.Update(deltaTime, _beforeSceneUpdate, captureInput: false);
         }
         catch (Exception exception)
         {

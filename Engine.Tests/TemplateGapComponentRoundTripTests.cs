@@ -159,7 +159,11 @@ public class TemplateGapComponentRoundTripTests
             ViewDistance = 640f,
             ResolutionScale = 0.5f,
             ViewYawRadians = 1.25f,
+            Pitch = 0.35f,
             DistanceShading = 0.6f,
+            EyeHeight = 24f,
+            MaxStepUp = 12f,
+            SkyColor = new Microsoft.Xna.Framework.Vector4(0.1f, 0.2f, 0.3f, 1f),
             EnableLighting = true,
         });
 
@@ -172,8 +176,44 @@ public class TemplateGapComponentRoundTripTests
         Assert.Equal(640f, restored.ViewDistance, 3);
         Assert.Equal(0.5f, restored.ResolutionScale, 3);
         Assert.Equal(1.25f, restored.ViewYawRadians, 3);
+        Assert.Equal(0.35f, restored.Pitch, 3);
         Assert.Equal(0.6f, restored.DistanceShading, 3);
+        Assert.Equal(24f, restored.EyeHeight, 3);
+        Assert.Equal(12f, restored.MaxStepUp, 3);
+        Assert.Equal(new Microsoft.Xna.Framework.Vector4(0.1f, 0.2f, 0.3f, 1f), restored.SkyColor);
         Assert.True(restored.EnableLighting);
+    }
+
+    [Fact]
+    public void TransformComponent_ZAndBodyHeight_RoundTrip_TweenStateIsNotExported()
+    {
+        var source = new GameObject { Name = "Mover" };
+        source.AddComponent(new TransformComponent
+        {
+            WorldPosition = new Vector2(10f, 20f),
+            Z = 12.5f,
+            BodyHeight = 48f,
+        });
+        var transform = source.GetComponent<TransformComponent>()!;
+        transform.SetZTweenTarget(24f);
+
+        var dto = GameObjectSerializer.ExportGameObject(source);
+        var exported = Assert.IsType<Dictionary<string, object>>(dto.Components[nameof(TransformComponent)]);
+        Assert.Equal(12.5f, Convert.ToSingle(exported["Z"]), 3);
+        Assert.Equal(48f, Convert.ToSingle(exported["BodyHeight"]), 3);
+        Assert.False(exported.ContainsKey("IsZTweening"));
+        Assert.False(exported.ContainsKey("ZTweenTarget"));
+
+        var imported = GameObjectSerializer.ImportGameObject(dto);
+        var restored = imported.GetComponent<TransformComponent>()!;
+        Assert.Equal(12.5f, restored.Z, 3);
+        Assert.Equal(48f, restored.BodyHeight, 3);
+        Assert.False(restored.IsZTweening);
+
+        // Defaults for flat 2D scenes.
+        var defaults = new TransformComponent();
+        Assert.Equal(0f, defaults.Z);
+        Assert.Equal(32f, defaults.BodyHeight);
     }
 
     [Fact]
@@ -191,7 +231,11 @@ public class TemplateGapComponentRoundTripTests
             ViewDistance = 640f,
             ResolutionScale = 0.5f,
             ViewYawRadians = 1.25f,
+            Pitch = -0.4f,
             DistanceShading = 0.6f,
+            EyeHeight = 32f,
+            MaxStepUp = 10f,
+            SkyColor = new Microsoft.Xna.Framework.Vector4(0.04f, 0.05f, 0.1f, 1f),
             EnableLighting = true,
         });
 
@@ -205,7 +249,11 @@ public class TemplateGapComponentRoundTripTests
         Assert.Equal(640f, restored.ViewDistance, 3);
         Assert.Equal(0.5f, restored.ResolutionScale, 3);
         Assert.Equal(1.25f, restored.ViewYawRadians, 3);
+        Assert.Equal(-0.4f, restored.Pitch, 3);
         Assert.Equal(0.6f, restored.DistanceShading, 3);
+        Assert.Equal(32f, restored.EyeHeight, 3);
+        Assert.Equal(10f, restored.MaxStepUp, 3);
+        Assert.Equal(new Microsoft.Xna.Framework.Vector4(0.04f, 0.05f, 0.1f, 1f), restored.SkyColor);
         Assert.True(restored.EnableLighting);
     }
 }

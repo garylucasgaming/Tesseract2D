@@ -24,6 +24,7 @@ namespace Engine.Core.ECS.Components.UI
 
         private UISpace _space;
         private DrawLayer _drawLayer;
+        private int _sortOrder;
 
         // doc 35 sec. 3.2: responsive canvas fields. Defaults reproduce the
         // legacy behavior exactly (no reference resolution, text base 48), so
@@ -111,6 +112,17 @@ namespace Engine.Core.ECS.Components.UI
         {
             get => _space;
             set => _space = value;
+        }
+
+        /// <summary>
+        /// Deterministic draw-order key among canvases in the same space:
+        /// lower values draw first (underneath), higher values draw later
+        /// (on top). Ties are broken deterministically by canvas identity.
+        /// </summary>
+        public int SortOrder
+        {
+            get => _sortOrder;
+            set => _sortOrder = value;
         }
 
         // ---- doc 35 sec. 3.2: reference resolution / aspect / safe area ----
@@ -270,6 +282,11 @@ namespace Engine.Core.ECS.Components.UI
                     button?.ResolveStateTextures(cm);
                 }
 
+                // Shared selectable layer state sprites resolve through the
+                // same load pass wherever a UISelectableComponent is attached.
+                var selectable = child.gameObject.GetComponent<UISelectableComponent>();
+                selectable?.ResolveStateTextures(cm);
+
                 // doc 35 sec. 3.5: widget textures (progress/slider fills,
                 // toggle checked sprite) resolve through the same load pass.
                 if(child is UIProgressBarComponent progressBar)
@@ -278,33 +295,33 @@ namespace Engine.Core.ECS.Components.UI
                     slider.ResolveWidgetTextures(cm);
                 else if(child is UIToggleComponent toggle)
                     toggle.ResolveWidgetTextures(cm);
+                else if(child is UIDropdownComponent dropdown)
+                    dropdown.ResolveWidgetTextures(cm);
 
-                //loads spritefonts
-                if(child.gameObject.HasComponent<LabelComponent>())
+                //loads spritefonts (GetComponent is polymorphic, so LabelComponent
+                // subclasses -- dropdowns and tooltips -- load their fonts too)
+                var label = child.gameObject.GetComponent<LabelComponent>();
+                if(label != null && fontSweepDue)
                 {
-                    var label = child.gameObject.GetComponent<LabelComponent>();
-                    if(label != null && fontSweepDue)
+                    try
                     {
-                        try
-                        {
-                            // Load the SpriteFont using ContentManager (pass path relative to content or asset root)
-                            string relativePath = AssetManager.GetContentRelativePath(label.FontAssetPath, AssetType.Font);
+                        // Load the SpriteFont using ContentManager (pass path relative to content or asset root)
+                        string relativePath = AssetManager.GetContentRelativePath(label.FontAssetPath, AssetType.Font);
 
-                            label.Font = cm.Load<SpriteFont>(relativePath);
+                        label.Font = cm.Load<SpriteFont>(relativePath);
 
-                            // doc 35 sec. 3.3: font spacing/metrics are applied
-                            // here, once per actual font load -- this load pass
-                            // is the only writer to label fonts' Spacing, so
-                            // nothing walks the hierarchy per frame to retune
-                            // fonts. Idempotent (a no-op when the font already
-                            // carries the label's spacing).
-                            label.ApplyFontMetrics();
-                        }
-                        catch(Exception ex)
-                        {
-                            Log.Error($"[UI Error] Failed to load SpriteFont from path '{label.FontAssetPath}': {ex.Message}");
-                            fontLoadFailed = true;
-                        }
+                        // doc 35 sec. 3.3: font spacing/metrics are applied
+                        // here, once per actual font load -- this load pass
+                        // is the only writer to label fonts' Spacing, so
+                        // nothing walks the hierarchy per frame to retune
+                        // fonts. Idempotent (a no-op when the font already
+                        // carries the label's spacing).
+                        label.ApplyFontMetrics();
+                    }
+                    catch(Exception ex)
+                    {
+                        Log.Error($"[UI Error] Failed to load SpriteFont from path '{label.FontAssetPath}': {ex.Message}");
+                        fontLoadFailed = true;
                     }
                 }
             }
@@ -520,12 +537,37 @@ namespace Engine.Core.ECS.Components.UI
                 if(!UIElementVisibility.IsVisible(child))
                     continue;
 
+                // Optional canvas-group opacity fold; neutral (1) without an authored group.
+                float groupAlpha = UICanvasGroupComponent.GetEffectiveAlpha(child);
+
                 var transform = child.gameObject.GetComponent<TransformComponent>();
                 if(transform == null)
                     continue; // Safely check transform once at the top
 
-                Vector2 drawPosition = UICanvasLayoutMath.GetElementDrawPosition(
-                    child, transform, shouldActAsScreenSpace ? canvasWorldPos : Vector2.Zero, layout);
+                var elementCanvasOrigin = shouldActAsScreenSpace ? canvasWorldPos : Vector2.Zero;
+                UICanvasLayoutMath.ResolveElementGeometry(
+                    child, transform, elementCanvasOrigin, layout,
+                    out Vector2 drawPosition, out Vector2 elementTopLeft, out Vector2 elementSize);
+
+                // Stretch-anchored elements resolve a screen rect larger/smaller
+                // than their authored Transform.Size; convert that back to the
+                // effective local size used by the legacy render math. For
+                // unstretched elements renderSize* == Transform.Size* exactly.
+                bool elementStretched = UICanvasLayoutMath.HasStretch(child);
+                float renderSizeX = transform.SizeX;
+                float renderSizeY = transform.SizeY;
+                Vector2 elementOriginVector = transform.OriginVector;
+                if(elementStretched)
+                {
+                    float denomX = transform.ScaleX * layout.Scale.X;
+                    float denomY = transform.ScaleY * layout.Scale.Y;
+                    if(MathF.Abs(denomX) > 0.0001f)
+                        renderSizeX = elementSize.X / denomX;
+                    if(MathF.Abs(denomY) > 0.0001f)
+                        renderSizeY = elementSize.Y / denomY;
+                    elementOriginVector = UICanvasLayoutMath.GetOriginVectorForSize(
+                        transform, new Vector2(renderSizeX, renderSizeY));
+                }
 
                 // doc 35 sec. 3.5: scroll-view content is shifted by the scroll
                 // offset (the same offset the hit-test pass applies) and
@@ -539,6 +581,16 @@ namespace Engine.Core.ECS.Components.UI
                     scrollClip = UIScrollViewComponent.ComputeClipRect(
                         scrollOwner, shouldActAsScreenSpace ? canvasWorldPos : Vector2.Zero, layout);
                 }
+
+                // Rectangular UI masks fold the same way: each descendant is
+                // clipped to the intersection of any ancestor mask rects with
+                // the scroll viewport clip. Without an authored mask this is
+                // null, so the legacy scroll path is byte-for-byte unchanged.
+                var maskClip = UIMaskComponent.ComputeClipRect(
+                    child, shouldActAsScreenSpace ? canvasWorldPos : Vector2.Zero, layout);
+                Rectangle? elementClip = scrollClip;
+                if(maskClip is Rectangle maskRectValue)
+                    elementClip = elementClip.HasValue ? Rectangle.Intersect(elementClip.Value, maskRectValue) : maskRectValue;
 
                 // 1. Render Sprites (Completely independent block)
                 if(child.gameObject.HasComponent<SpriteComponent>())
@@ -555,7 +607,7 @@ namespace Engine.Core.ECS.Components.UI
                     {
                         // Byte-backed 0-255 contract; the float Color ctor would
                         // saturate (matches SpriteRenderSystem.DrawSprites).
-                        Color c = sprite.ToRenderColor();
+                        Color c = UICanvasGroupComponent.ApplyAlpha(sprite.ToRenderColor(), groupAlpha);
 
                         Vector2 rawDimension = sourceRectangle.HasValue
                             ? new Vector2(sourceRectangle.Value.Width, sourceRectangle.Value.Height)
@@ -564,13 +616,35 @@ namespace Engine.Core.ECS.Components.UI
                         // Check for valid dimensions before drawing, but don't use 'continue' here!
                         if(rawDimension.X != 0 && rawDimension.Y != 0)
                         {
+                            // UIImageComponent visual modes reuse the sprite
+                            // pipeline: Tiled repeats native tiles, Filled
+                            // crops the source by FillAmount/FillDirection,
+                            // Sliced routes to the existing nine-slice path.
+                            var image = child as UIImageComponent;
+                            if(image != null && image.ImageMode == UIImageMode.Tiled)
+                            {
+                                var destRect = new Rectangle(
+                                    (int)MathF.Round(elementTopLeft.X),
+                                    (int)MathF.Round(elementTopLeft.Y),
+                                    (int)MathF.Round(elementSize.X),
+                                    (int)MathF.Round(elementSize.Y));
+                                var srcRect = sourceRectangle ?? new Rectangle(0, 0, texture.Width, texture.Height);
+                                UIWidgetRendering.DrawTiled(sb, texture, srcRect, destRect, c, elementClip);
+                            }
+                            else if(image != null && image.ImageMode == UIImageMode.Filled)
+                            {
+                                var srcRect = sourceRectangle ?? new Rectangle(0, 0, texture.Width, texture.Height);
+                                UIWidgetRendering.DrawFilled(sb, texture, srcRect, elementTopLeft, elementSize,
+                                    image.FillDirection, image.FillAmount, c, elementClip);
+                            }
                             // doc 35 sec. 3.2: nine-slice rides the existing
                             // sprite path -- the canvas draws the texture in
                             // nine pieces from the same SpriteComponent state,
                             // no parallel renderer.
-                            if(sprite.NineSliceEnabled)
+                            else if((image != null && image.ImageMode == UIImageMode.Sliced) || sprite.NineSliceEnabled)
                             {
-                                UICanvasLayoutMath.GetElementRect(transform, drawPosition, layout, out var destTopLeft, out var destSize);
+                                var destTopLeft = elementTopLeft;
+                                var destSize = elementSize;
                                 var destRect = new Rectangle(
                                     (int)MathF.Round(destTopLeft.X),
                                     (int)MathF.Round(destTopLeft.Y),
@@ -578,15 +652,21 @@ namespace Engine.Core.ECS.Components.UI
                                     (int)MathF.Round(destSize.Y));
                                 var srcRect = sourceRectangle ?? new Rectangle(0, 0, texture.Width, texture.Height);
 
-                                NineSliceRenderer.Draw(sb, texture, srcRect, destRect,
-                                    sprite.NineSliceLeft, sprite.NineSliceTop,
-                                    sprite.NineSliceRight, sprite.NineSliceBottom, c, sprite.LayerDepth);
+                                // Fully clipped nine-slices are skipped; partial
+                                // overlap draws unclipped (same limitation as the
+                                // scroll-view clip path).
+                                if(elementClip is not Rectangle sliceClip || destRect.Intersects(sliceClip))
+                                {
+                                    NineSliceRenderer.Draw(sb, texture, srcRect, destRect,
+                                        sprite.NineSliceLeft, sprite.NineSliceTop,
+                                        sprite.NineSliceRight, sprite.NineSliceBottom, c, sprite.LayerDepth);
+                                }
                             }
                             else
                             {
                                 Vector2 baseScale = new Vector2(
-                                    transform.SizeX / rawDimension.X,
-                                    transform.SizeY / rawDimension.Y
+                                    renderSizeX / rawDimension.X,
+                                    renderSizeY / rawDimension.Y
                                 );
 
                                 // doc 35 sec. 3.2: multiply in the canvas layout
@@ -603,7 +683,7 @@ namespace Engine.Core.ECS.Components.UI
                                 // sibling label keeps drawing at the element pivot.
                                 var spriteDrawPosition = drawPosition;
                                 bool drawSprite = true;
-                                if(scrollClip is Rectangle clipRect)
+                                if(elementClip is Rectangle clipRect)
                                 {
                                     var cropResult = UIScrollViewComponent.CropSpriteToClip(
                                         transform, drawPosition, layout, clipRect,
@@ -626,8 +706,10 @@ namespace Engine.Core.ECS.Components.UI
                                         spriteDrawPosition,
                                         sourceRectangle,
                                         c,
-                                        transform.Rotation,
-                                        transform.OriginVector,
+                                        // Same sprite-rotation offset rule as
+                                        // SpriteRenderSystem.DrawSprite.
+                                        transform.Rotation + sprite.Rotation,
+                                        elementOriginVector,
                                         finalScale,
                                         sprite.Effects,
                                         sprite.LayerDepth
@@ -645,10 +727,16 @@ namespace Engine.Core.ECS.Components.UI
                 var label = childIndex < _childLabels.Count
                     ? _childLabels[childIndex]
                     : child.gameObject.GetComponent<LabelComponent>();
-                if(label?.Font != null)
+                if(label is UITextFieldComponent textField)
+                    textField.SyncFocusState(ReferenceEquals(FocusedElement, textField));
+                // Tooltips draw only through the topmost overlay pass below,
+                // and windows draw their title through the widget overlay pass;
+                // neither draws at its authored element rect during normal label draw.
+                if(label?.Font != null && label is not UITooltipComponent && label is not UIWindowComponent)
                 {
                     var font = label.Font;
-                    Color c = new Color(label.TextColor.X, label.TextColor.Y, label.TextColor.Z);
+                    Color c = UICanvasGroupComponent.ApplyAlpha(
+                        new Color(label.TextColor.X, label.TextColor.Y, label.TextColor.Z), groupAlpha);
 
                     // doc 35 sec. 3.2: no hardcoded base size. The base the
                     // authored TextSize is relative to is the canvas's
@@ -667,59 +755,150 @@ namespace Engine.Core.ECS.Components.UI
                     // layout.Scale), so: fontUnits = localWidth / textScale.
                     // When no explicit MaxWidth is authored, the element
                     // transform's SizeX is the wrap width.
-                    float localWrapWidth = label.MaxWidth > 0f ? label.MaxWidth : transform.SizeX;
+                    float localWrapWidth = label.MaxWidth > 0f ? label.MaxWidth : renderSizeX;
                     float maxWidthFontUnits = textScale > 0f ? localWrapWidth / textScale : 0f;
 
-                    // Sanitized + wrapped lines, cached on the label (a cache
-                    // hit does no per-character work). null = draw the
-                    // authored text exactly as before.
-                    var lines = label.GetDrawLines(font, textScale, label.WrapText, maxWidthFontUnits);
-                    if(lines == null)
+                    if(!label.HasCustomTextLayout)
                     {
-                        // doc 35 sec. 3.5: scroll cull — the unwrapped line is
-                        // skipped when it falls entirely outside the scroll
-                        // viewport (approximating the glyph run height with the
-                        // font's line step).
-                        bool cullLine = scrollClip is Rectangle singleClip &&
-                            (drawPosition.Y + font.LineSpacing * finalFontScale.Y < singleClip.Top ||
-                             drawPosition.Y > singleClip.Bottom);
-                        if(!cullLine)
+                        // Sanitized + wrapped lines, cached on the label (a cache
+                        // hit does no per-character work). null = draw the
+                        // authored text exactly as before.
+                        var lines = label.GetDrawLines(font, textScale, label.WrapText, maxWidthFontUnits);
+                        if(lines == null)
                         {
-                            sb.DrawString(
-                                font,
-                                label.Text,
-                                drawPosition,
-                                c,
-                                transform.Rotation,
-                                transform.OriginVector,
-                                finalFontScale,
-                                SpriteEffects.None,
-                                0f
-                            );
+                            // doc 35 sec. 3.5: scroll/mask cull — the unwrapped line
+                            // is skipped when it falls entirely outside the clip
+                            // rect (approximating the glyph run height with the
+                            // font's line step; rotated text uses the vertical
+                            // test only, matching the scroll-view clip contract).
+                            bool cullLine = IsTextRunClipped(
+                                elementClip, transform.Rotation, drawPosition, elementOriginVector,
+                                finalFontScale, font.MeasureString(label.Text).X, font.LineSpacing * finalFontScale.Y);
+                            if(!cullLine)
+                            {
+                                sb.DrawString(
+                                    font,
+                                    label.Text,
+                                    drawPosition,
+                                    c,
+                                    transform.Rotation,
+                                    elementOriginVector,
+                                    finalFontScale,
+                                    SpriteEffects.None,
+                                    0f
+                                );
+                            }
+                        }
+                        else
+                        {
+                            float lineStep = font.LineSpacing * finalFontScale.Y;
+                            for(int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+                            {
+                                // doc 35 sec. 3.5: per-line scroll/mask cull.
+                                Vector2 linePosition = drawPosition + new Vector2(0f, lineIndex * lineStep);
+                                if(IsTextRunClipped(
+                                    elementClip, transform.Rotation, linePosition, elementOriginVector,
+                                    finalFontScale, font.MeasureString(lines[lineIndex]).X, lineStep))
+                                    continue;
+
+                                sb.DrawString(
+                                    font,
+                                    lines[lineIndex],
+                                    linePosition,
+                                    c,
+                                    transform.Rotation,
+                                    elementOriginVector,
+                                    finalFontScale,
+                                    SpriteEffects.None,
+                                    0f
+                                );
+                            }
                         }
                     }
-                    else
+                    else if(finalFontScale.X > 0f && finalFontScale.Y > 0f)
                     {
-                        float lineStep = font.LineSpacing * finalFontScale.Y;
-                        for(int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+                        // Opt-in alignment / overflow / fit path. The element
+                        // rect (elementTopLeft/elementSize) is the alignment
+                        // and clipping frame; defaults never enter this branch.
+                        if(label.FitToWidth && !label.WrapText)
                         {
-                            // doc 35 sec. 3.5: per-line scroll cull.
-                            float lineTop = drawPosition.Y + lineIndex * lineStep;
-                            if(scrollClip is Rectangle lineClip &&
-                               (lineTop + lineStep < lineClip.Top || lineTop > lineClip.Bottom))
-                                continue;
+                            float availableWidthFontUnits = elementSize.X / finalFontScale.X;
+                            float fitFactor = label.GetFitScaleFactor(font, availableWidthFontUnits);
+                            if(fitFactor != 1f)
+                                finalFontScale *= fitFactor;
+                        }
 
-                            sb.DrawString(
-                                font,
-                                lines[lineIndex],
-                                drawPosition + new Vector2(0f, lineIndex * lineStep),
-                                c,
-                                transform.Rotation,
-                                transform.OriginVector,
-                                finalFontScale,
-                                SpriteEffects.None,
-                                0f
-                            );
+                        float elementWidthFontUnits = elementSize.X / finalFontScale.X;
+                        float elementHeightFontUnits = elementSize.Y / finalFontScale.Y;
+                        float wrapWidthFontUnits = label.WrapText ? maxWidthFontUnits : 0f;
+
+                        var plan = label.GetRenderPlan(font, label.WrapText, wrapWidthFontUnits,
+                            label.TextOverflow, elementWidthFontUnits, elementHeightFontUnits,
+                            label.HorizontalAlignment);
+
+                        if(plan.Lines.Length > 0)
+                        {
+                            float lineStep = font.LineSpacing * finalFontScale.Y;
+                            float textWidth = plan.MaxLineWidthFontUnits * finalFontScale.X;
+                            float textHeight = plan.Lines.Length * lineStep;
+                            Vector2 alignOffset = UILabelTextLayout.ComputeAlignmentOffset(
+                                elementSize.X, elementSize.Y, textWidth, textHeight,
+                                label.HorizontalAlignment, label.VerticalAlignment);
+                            float blockTop = elementTopLeft.Y + alignOffset.Y;
+
+                            for(int lineIndex = 0; lineIndex < plan.Lines.Length; lineIndex++)
+                            {
+                                var line = plan.Lines[lineIndex];
+                                if(string.IsNullOrEmpty(line.Text))
+                                    continue;
+
+                                Vector2 lineTopLeft = new Vector2(
+                                    elementTopLeft.X + line.OffsetXFontUnits * finalFontScale.X,
+                                    blockTop + lineIndex * lineStep);
+
+                                // scroll/mask cull (rotated text keeps the
+                                // vertical-only test from the legacy path)
+                                if(IsTextRunClipped(
+                                    elementClip, transform.Rotation, lineTopLeft, Vector2.Zero,
+                                    finalFontScale, font.MeasureString(line.Text).X, lineStep))
+                                    continue;
+
+                                if(MathF.Abs(transform.Rotation) > 0.0001f)
+                                {
+                                    // Position at the element pivot with a
+                                    // compensating origin so the aligned
+                                    // offset rotates with the element.
+                                    Vector2 localOffset = lineTopLeft - drawPosition;
+                                    Vector2 origin = new Vector2(
+                                        -localOffset.X / finalFontScale.X,
+                                        -localOffset.Y / finalFontScale.Y);
+                                    sb.DrawString(
+                                        font,
+                                        line.Text,
+                                        drawPosition,
+                                        c,
+                                        transform.Rotation,
+                                        origin,
+                                        finalFontScale,
+                                        SpriteEffects.None,
+                                        0f
+                                    );
+                                }
+                                else
+                                {
+                                    sb.DrawString(
+                                        font,
+                                        line.Text,
+                                        lineTopLeft,
+                                        c,
+                                        0f,
+                                        Vector2.Zero,
+                                        finalFontScale,
+                                        SpriteEffects.None,
+                                        0f
+                                    );
+                                }
+                            }
                         }
                     }
                 }
@@ -727,20 +906,110 @@ namespace Engine.Core.ECS.Components.UI
                 // doc 35 sec. 3.4/3.5: widget overlays (progress fill, slider
                 // fill, toggle check visual, scrollbar thumb) ride the same
                 // SpriteBatch after the element's own sprite/label drew.
-                UIWidgetRendering.DrawWidgetOverlays(child, sb, transform, drawPosition, layout, scrollClip);
+                UIWidgetRendering.DrawWidgetOverlays(child, sb, transform, drawPosition, layout, elementClip, this);
 
                 // doc 35 sec. 3.4: the focused element's visible indication —
                 // a border through the same sprite path, no parallel renderer.
                 if(FocusNavigationEnabled && ReferenceEquals(FocusedElement, child))
                 {
-                    UICanvasLayoutMath.GetElementRect(transform, drawPosition, layout, out var focusTopLeft, out var focusSize);
                     UIWidgetRendering.DrawBorder(
                         sb,
                         UIWidgetRendering.GetWhitePixel(sb.GraphicsDevice),
-                        focusTopLeft, focusSize, FocusBorderThickness,
-                        SpriteColor.FromRgb255(FocusBorderColor));
+                        elementTopLeft, elementSize, FocusBorderThickness,
+                        UICanvasGroupComponent.ApplyAlpha(SpriteColor.FromRgb255(FocusBorderColor), groupAlpha));
                 }
             }
+
+            // Tooltips are overlays: drawn last so they sit above every child
+            // (including dropdown popups/focus borders), still on the same
+            // SpriteBatch. Hidden tooltips draw nothing.
+            DrawTooltipOverlays(sb, layout, shouldActAsScreenSpace, canvasWorldPos);
+        }
+
+        /// <summary>
+        /// Draws every visible <see cref="UITooltipComponent"/> on this canvas:
+        /// white-pixel background through <see cref="UIWidgetRendering.DrawRect"/>
+        /// plus SpriteFont text (missing-glyph safe via the label draw cache).
+        /// </summary>
+        private void DrawTooltipOverlays(SpriteBatch sb, in UICanvasScreenLayout layout,
+            bool shouldActAsScreenSpace, Vector2 canvasWorldPos)
+        {
+            for(int i = 0; i < ChildElements.Count; i++)
+            {
+                if(ChildElements[i] is not UITooltipComponent tooltip || tooltip.gameObject == null)
+                    continue;
+                if(!tooltip.IsTooltipVisible || tooltip.Font == null || string.IsNullOrEmpty(tooltip.Text))
+                    continue;
+                if(!UIElementVisibility.IsVisible(tooltip))
+                    continue;
+
+                var font = tooltip.Font;
+                float textScale = UICanvasLayoutMath.ComputeTextScale(
+                    tooltip.TextSize, TextScaleBase, TextScaleRelativeToFont, font.LineSpacing);
+                Vector2 fontScale = new Vector2(textScale) * layout.Scale;
+                if(fontScale.X <= 0f || fontScale.Y <= 0f)
+                    continue;
+
+                var lines = tooltip.GetDrawLines(font, textScale, false, 0f);
+                string text = lines != null && lines.Length > 0 ? string.Join("\n", lines) : tooltip.Text;
+                Vector2 measured = font.MeasureString(text) * fontScale;
+                float padding = tooltip.Padding * layout.Scale.X;
+                Vector2 topLeft;
+
+                if(tooltip.FollowCursor)
+                {
+                    topLeft = tooltip.PointerPosition + tooltip.CursorOffset;
+                }
+                else
+                {
+                    var tooltipTransform = tooltip.gameObject.GetComponent<TransformComponent>();
+                    if(tooltipTransform == null)
+                        continue;
+                    Vector2 canvasOrigin = shouldActAsScreenSpace ? canvasWorldPos : Vector2.Zero;
+                    UICanvasLayoutMath.ResolveElementGeometry(tooltip, tooltipTransform, canvasOrigin, layout,
+                        out _, out topLeft, out _);
+                }
+
+                float groupAlpha = UICanvasGroupComponent.GetEffectiveAlpha(tooltip);
+                var bgSize = new Vector2(
+                    measured.X + padding * 2f,
+                    measured.Y + padding * 2f);
+                Color bgColor = UICanvasGroupComponent.ApplyAlpha(
+                    SpriteColor.FromRgb255(tooltip.BackgroundColor),
+                    groupAlpha * tooltip.BackgroundOpacity);
+                UIWidgetRendering.DrawRect(sb, UIWidgetRendering.GetWhitePixel(sb.GraphicsDevice),
+                    topLeft, bgSize, bgColor, null);
+
+                Color textColor = UICanvasGroupComponent.ApplyAlpha(
+                    SpriteColor.FromRgb255(tooltip.TextColor), groupAlpha);
+                sb.DrawString(font, text, topLeft + new Vector2(padding, padding),
+                    textColor, 0f, Vector2.Zero, fontScale, SpriteEffects.None, 0f);
+            }
+        }
+
+        /// <summary>
+        /// Conservative text cull used by the shared scroll-view/mask clip
+        /// path: true when the glyph run lies entirely outside the clip rect.
+        /// Rotated text keeps the legacy vertical-only test.
+        /// </summary>
+        private static bool IsTextRunClipped(Rectangle? clip, float rotation, Vector2 position,
+            Vector2 originVector, Vector2 fontScale, float measuredWidth, float lineStep)
+        {
+            if(clip is not Rectangle clipRect)
+                return false;
+
+            if(clipRect.Width <= 0 || clipRect.Height <= 0)
+                return true;
+
+            if(position.Y + lineStep < clipRect.Top || position.Y > clipRect.Bottom)
+                return true;
+
+            if(rotation != 0f)
+                return false;
+
+            float left = position.X - originVector.X * fontScale.X;
+            float right = left + measuredWidth * fontScale.X;
+            return right < clipRect.Left || left > clipRect.Right;
         }
 
         // BF35: the canvas owns the child labels' SpriteFonts directly (child
@@ -751,9 +1020,6 @@ namespace Engine.Core.ECS.Components.UI
         {
             foreach (var child in ChildElements)
             {
-                if (!child.gameObject.HasComponent<LabelComponent>())
-                    continue;
-
                 var label = child.gameObject.GetComponent<LabelComponent>();
                 if (label == null || string.IsNullOrWhiteSpace(label.FontAssetPath))
                     continue;
@@ -766,12 +1032,9 @@ namespace Engine.Core.ECS.Components.UI
         {
             foreach (var child in ChildElements)
             {
-                if (child.gameObject.HasComponent<LabelComponent>())
-                {
-                    var label = child.gameObject.GetComponent<LabelComponent>();
-                    if (label != null)
-                        label.Font = null;
-                }
+                var label = child.gameObject.GetComponent<LabelComponent>();
+                if (label != null)
+                    label.Font = null;
 
                 // Child sprites are separate components with their own caches.
                 if (child.gameObject.HasComponent<SpriteComponent>())

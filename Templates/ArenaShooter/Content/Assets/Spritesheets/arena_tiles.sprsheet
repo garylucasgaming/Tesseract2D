@@ -1,0 +1,20 @@
+Version: 1
+Name: arena_tiles
+TexturePath: arena_tiles
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: empty
+  Index: 0
+- Name: wall_brick
+  Index: 1
+- Name: floor_grass
+  Index: 2
+- Name: floor_grass_tuft
+  Index: 3
+- Name: pad_spawn
+  Index: 4
+- Name: pad_pickup
+  Index: 5

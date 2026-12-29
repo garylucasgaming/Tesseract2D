@@ -106,6 +106,10 @@ namespace Engine.Core.ECS.Components
         public Rectangle? SourceRectangle { get; set; } = null;
 
         [AssetRef(typeof(Spritesheet))]
+        // Replication: the sheet key is the sprite's identity on the wire —
+        // without it a server-spawned replica recreates SpriteComponent with
+        // default values and renders nothing (or the wrong sheet).
+        [Sync]
         public string ? SpriteSheetPath
         {
             get => _spriteSheetPath;
@@ -129,6 +133,8 @@ namespace Engine.Core.ECS.Components
         /// the whole sheet texture; <c>0..N-1</c> draws that cell.
         /// </summary>
         [Min(-1)]
+        // Replication: which cell of the bound sheet the replica draws.
+        [Sync]
         public int SliceIndex
         {
             get => _sliceIndex;
@@ -182,6 +188,7 @@ namespace Engine.Core.ECS.Components
       
         [Range(0, 255, 1)]
         [VectorLabels("R", "G", "B")]
+        [Sync]
         public Vector3 Colour {
             get
             {
@@ -222,6 +229,15 @@ namespace Engine.Core.ECS.Components
 
         [FlagsMask]
         public SpriteEffects Effects { get; set; } = SpriteEffects.None;
+
+        // Per-sprite rotation offset, added on top of TransformComponent.Rotation
+        // at every sprite draw site (world SpriteRenderSystem, lighting normals
+        // pass, UI canvas). Stored in radians ([Angle] shows degrees in the
+        // inspector, matching the transform's Rotation widget); pivots around
+        // the same transform pivot the draw passes already use. Default 0 keeps
+        // existing scenes rendering identically.
+        [Angle(radians: true)]
+        public float Rotation { get; set; } = 0f;
 
         // ---- doc 35 sec. 3.2: nine-slice (consumed by the UI canvas render
         // path; plain sprite when disabled, which is the default) ----

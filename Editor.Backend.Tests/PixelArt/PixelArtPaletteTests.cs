@@ -9,6 +9,7 @@ using Editor.Backend.Session;
 using Editor.Backend.Settings;
 using Engine.Core.Runtime;
 using Engine.Core.Serialization;
+using T2D.PixelGrid;
 using Xunit;
 
 namespace Editor.Backend.Tests;

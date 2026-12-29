@@ -22,6 +22,8 @@ bundle, not a privileged panel: copy this folder with its `tool.json` into a pro
 - `map.reorder` — move a map in the layer order (writes `LayerOrder` for the list)
 - `map.setEnabled` — toggle whether a map is drawn (visibility checkbox)
 - `map.gridType.set` — set a map's grid type (`Square` / `DualGrid` / `Isometric`); keeps the W×H grid data
+- `map.raycastGeometry.setEnabled` — mark a map as one raycast sector (`IsRaycastGeometry`)
+- `map.sector.set` — write a raycast sector's origin, floor height, `HasCeiling` flag, and ceiling height (world px)
 - `map.tile.select` — load a tile's stored row/value without writing scene data
 - `map.tile.size` — apply tile size/scale and obtain the picker DTO; no binding or cell write
 - `map.tile.type.set` — bind a spritesheet tile index to a tile-database row, or clear it with a blank `rowId`

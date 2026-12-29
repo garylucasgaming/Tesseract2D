@@ -10,6 +10,13 @@
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.Core.csproj" />
     <ProjectReference Include="..\Engine.Content\Engine.Content.csproj" />
+    <!-- Networking plan Phase 1: Editor → engine direction only. Makes
+         NetworkComponent resolvable in the editor process (scene reconstruction
+         and the Add Component picker) for the React network inspector; the
+         session accesses the component reflectively (Scenes/EditorSceneSession.cs),
+         so nothing engine-side ever references the editor. -->
+    <ProjectReference Include="..\Engine.Networking\Engine.Networking.csproj" />
+    <ProjectReference Include="..\T2D.PixelGrid\T2D.PixelGrid.csproj" />
   </ItemGroup>
 
   <ItemGroup>

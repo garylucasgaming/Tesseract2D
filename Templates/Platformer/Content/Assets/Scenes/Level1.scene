@@ -13,6 +13,7 @@ Systems:
 - Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -20,6 +21,7 @@ Systems:
 - Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.FlowFieldPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.AgentAvoidanceSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleUpdateSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.CurveTweenSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null

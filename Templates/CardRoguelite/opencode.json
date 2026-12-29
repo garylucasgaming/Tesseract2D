@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "t2d": {
+        "type": "local",
+        "command": [
+          "D:\\GameDevelopment\\Tesseract2D\\Templates\\CardRoguelite\\Tools\\t2d\\T2D.Cli.exe",
+          "serve-mcp"
+        ]
+      }
+    }
+  }
+}

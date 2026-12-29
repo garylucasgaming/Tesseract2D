@@ -49,6 +49,18 @@ namespace Engine.Content.Builder
             content.Include<WildcardRule>("*normalmaps/*.tga", new TextureImporter(), normalProcessor);
             content.Include<WildcardRule>("*normalmaps/*.bmp", new TextureImporter(), normalProcessor);
 
+            // TrueType fonts: MonoGame's FontImporter defaults UseKerning=false,
+            // which makes FontDescriptionProcessor write each glyph's advance as
+            // its *ink bounds* width (kerning = (0, subrect.Width, 0)) instead of
+            // the font's horizontal advance. Side bearings and whitespace advances
+            // are lost, so glyphs touch/overlap and spaces collapse ("ARENA
+            // SHOOTER" fuses to "ARENASHOOTER"; Kenney Future 'A' advances 10px
+            // instead of 13px and ' ' 1px instead of 4px at the default 12pt).
+            // UseKerning=true emits the TrueType ABC widths (A + B + C equals the
+            // real XAdvance), restoring natural letter/word spacing.
+            content.Include<WildcardRule>("*.ttf", new FontImporter { UseKerning = true }, new FontDescriptionProcessor());
+            content.Include<WildcardRule>("*.otf", new FontImporter { UseKerning = true }, new FontDescriptionProcessor());
+
             //exlcudes
             content.Exclude<WildcardRule>("*.git");
             content.Exclude<WildcardRule>("*.svn");

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-config.json",
+  "mcpServers": {
+    "t2d": {
+      "command": "D:\\GameDevelopment\\Tesseract2D\\Templates\\TopDownRpg\\Tools\\t2d\\T2D.Cli.exe",
+      "args": [
+        "serve-mcp"
+      ]
+    }
+  }
+}

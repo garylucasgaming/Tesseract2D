@@ -16,6 +16,8 @@
     "map.resize",
     "map.reorder",
     "map.setEnabled",
+    "map.raycastGeometry.setEnabled",
+    "map.sector.set",
     "map.paint.mode.set",
     "map.select",
     "map.tile.select",

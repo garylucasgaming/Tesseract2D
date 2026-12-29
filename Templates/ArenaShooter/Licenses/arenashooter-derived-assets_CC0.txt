@@ -1,0 +1,47 @@
+ArenaShooter template derived assets - CC0 dedication note
+
+The following files are derived or template-authored artwork shipped with
+the ArenaShooter template and are dedicated to the public domain via
+CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+
+1) Derived atlases (recomposed from Kenney CC0 source sprites listed in
+   CREDITS.md; source tiles were re-arranged into template-owned atlas
+   grids, no pixels were modified except where noted):
+
+- Content/Assets/Textures/weapons.png        (24px cells, composed from
+  desert-shooter-pack PNG/Weapons/Tiles/tile_0000/0006/0016/0012/0013/
+  0015/0019/0018/0020/0024/0030/0035.png)
+- Content/Assets/Textures/pickups.png        (24px cells, composed from
+  the same pack's weapon tiles plus downscaled particle-pack art:
+  upgrade_explosive = fire_01 tinted orange, upgrade_enlarged =
+  circle_01 tinted gold)
+- Content/Assets/Textures/projectiles.png    (24px cell, from
+  desert-shooter-pack PNG/Weapons/Tiles/tile_0018.png)
+- Content/Assets/Textures/tiles.png          (16px cells, composed from
+  desert-shooter-pack PNG/Tiles/Tiles/tile_0000/0001/0019/0020/0021/
+  0116/0096/0144/0147/0148.png)
+- Content/Assets/Textures/ui.png             (48px cells, composed from
+  pixel-ui-pack 9-Slice/Colored/blue.png and grey.png)
+
+2) Downscaled emitter textures (particle-pack 512x512 sources resized
+  to 128x128, unmodified otherwise):
+
+- Content/Assets/Textures/particles/muzzle_flash.png (muzzle_01.png)
+- Content/Assets/Textures/particles/spark.png        (spark_01.png)
+- Content/Assets/Textures/particles/smoke_puff.png   (smoke_01.png)
+- Content/Assets/Textures/particles/flash_circle.png (circle_01.png)
+- Content/Assets/Textures/particles/dust.png         (dirt_01.png)
+- Content/Assets/Textures/particles/fire.png         (fire_01.png)
+
+3) Copied, unmodified:
+
+- Content/Assets/Textures/players.png (= desert-shooter-pack
+  PNG/Players/Tilemap/tilemap_packed.png)
+- Content/Assets/Textures/enemies.png (= desert-shooter-pack
+  PNG/Enemies/Tilemap/tilemap_packed.png)
+
+The atlas arrangements, cell metrics, frame naming and the .sprsheet
+files in Content/Assets/Spritesheets/ are template-authored metadata
+and are likewise dedicated under CC0.
+
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tool: NAT punch introducer console for ArenaShooter / Engine.Networking.
+       Standalone console runner (same convention as tools/smoke/SmokePass):
+       deliberately NOT added to Tesseract2D.sln; build/run by project path.
+       See tools/punch/PunchServer/README.md for the run/publish commands. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PunchServer</AssemblyName>
+    <RootNamespace>T2D.Tools.PunchServer</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Bundle native runtime assets from Engine.Core's package graph so a
+         PublishSingleFile publish really produces one exe. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Engine\Engine.Core.csproj" />
+    <ProjectReference Include="..\..\..\Engine.Networking\Engine.Networking.csproj" />
+  </ItemGroup>
+
+</Project>

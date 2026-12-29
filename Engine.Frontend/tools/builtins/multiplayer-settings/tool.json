@@ -1,0 +1,16 @@
+{
+  "id": "multiplayer-settings",
+  "category": "Utilities",
+  "title": "Multiplayer Settings",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "right",
+  "permissions": ["project:read", "project:manage"],
+  "commands": ["multiplayer.settings.get", "multiplayer.settings.set"],
+  "events": ["ProjectSettingsChanged"],
+  "menu": "Window/Multiplayer Settings",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 480, "height": 520 },
+  "minWidth": 420,
+  "minHeight": 380
+}

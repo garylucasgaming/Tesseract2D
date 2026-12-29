@@ -15,6 +15,9 @@ const SELF_SOURCES = new Set([
   'map.reorder',
   'map.setEnabled',
   'map.gridType.set',
+  // R1 raycast sector commands: outputs are consumed via refresh() directly.
+  'map.raycastGeometry.setEnabled',
+  'map.sector.set',
   'map.tile.select',
   'map.tile.size',
   'map.paint.mode.set',
@@ -39,6 +42,9 @@ const SELF_SOURCES = new Set([
   // Tileset binding: the returned list DTO is consumed by refresh() directly.
   'map.tileset.set',
   'map.tileset.clear',
+  // Tile database binding: same pattern — the command's MapTileChanged echo
+  // must not trigger a second refresh racing the one changeDatabase runs.
+  'map.database.set',
 ]);
 const TEXTURE_DATA_URL_PREFIX = 'data:image/png;base64,';
 
@@ -196,6 +202,15 @@ export default function TilemapTool() {
   const [tileSize, setTileSize] = useState(32);
   const [scale, setScale] = useState(1);
   const [gridType, setGridType] = useState('Square');
+  // R1 raycast sector draft (world-px origin/floor/ceiling heights + the
+  // HasCeiling open-sky flag), seeded from the active map's picker payload.
+  const [sector, setSector] = useState({
+    originX: 0,
+    originY: 0,
+    floorHeight: 0,
+    hasCeiling: false,
+    ceilingHeight: 32,
+  });
   const [selectedTileIndex, setSelectedTileIndex] = useState(-1);
   const [selectedRowId, setSelectedRowId] = useState('');
   const [value, setValue] = useState(0);
@@ -259,6 +274,10 @@ export default function TilemapTool() {
   // truth); there is no persistent local selection state.
   const [sheetOptions, setSheetOptions] = useState([]);
   const [textureOptions, setTextureOptions] = useState([]);
+  // Tile database binding options: project databases (database.list). The
+  // displayed binding derives from the picker DTO's DatabaseName; rows in the
+  // Tile Type dropdown only exist once a database is bound to the map.
+  const [databaseOptions, setDatabaseOptions] = useState([]);
   const mountedRef = useRef(true);
   // The tool's edit target: chooseMap writes it ahead of the backend round-trip
   // so a concurrent refresh (tile-changed during paint) cannot snap the radio
@@ -287,6 +306,13 @@ export default function TilemapTool() {
       setGridType(typeof nextPicker.gridType === 'string' && nextPicker.gridType
         ? nextPicker.gridType
         : 'Square');
+      setSector({
+        originX: numberValue(nextPicker.originX, 0),
+        originY: numberValue(nextPicker.originY, 0),
+        floorHeight: numberValue(nextPicker.floorHeight, 0),
+        hasCeiling: nextPicker.hasCeiling === true,
+        ceilingHeight: numberValue(nextPicker.ceilingHeight, 32),
+      });
       const nextTileIndex = nextPicker.selectedTileIndex == null
         ? -1
         : numberValue(nextPicker.selectedTileIndex, -1);
@@ -342,6 +368,16 @@ export default function TilemapTool() {
   useEffect(() => {
     mountedRef.current = true;
     const stop = subscribe((envelope) => {
+      if (envelope?.name === 'MapPaintRejected') {
+        // Viewport paint attempts route outside the command pipeline, so their
+        // failures never surface as command errors. The host republishes them
+        // as this event; the message is the only user-visible feedback.
+        const message = envelope?.payload?.message;
+        if (mountedRef.current && typeof message === 'string' && message) {
+          setError(message);
+        }
+        return;
+      }
       if (!REFRESH_EVENTS.has(envelope?.name)) return;
       if (SELF_SOURCES.has(envelope?.source)) return;
       refresh().catch((failure) => {
@@ -401,6 +437,23 @@ export default function TilemapTool() {
     });
   }, [loadTilesetOptions]);
 
+  // Tile database options: project-wide like the tileset options above. The
+  // map binds one by bare name (map.database.set); Map.ResolveDatabase matches
+  // it against the scene's auto-loaded database registry.
+  const loadDatabaseOptions = useCallback(async () => {
+    const databases = await sendCommand('database.list');
+    if (!mountedRef.current) return;
+    setDatabaseOptions(Array.isArray(databases?.databases)
+      ? databases.databases.map((database) => String(database?.name ?? '')).filter(Boolean)
+      : []);
+  }, []);
+
+  useEffect(() => {
+    loadDatabaseOptions().catch((failure) => {
+      if (mountedRef.current) setError(failureMessage(failure, 'Failed to load database options.'));
+    });
+  }, [loadDatabaseOptions]);
+
   // Tileset binding commits on change, like an inspector asset dropdown: the
   // picker DTO is the source of truth for the displayed binding, the None
   // option sends map.tileset.clear, and the select is disabled while a
@@ -421,6 +474,21 @@ export default function TilemapTool() {
     }, nextValue
       ? `Failed to bind tileset '${nextValue}'.`
       : `Failed to unbind the tileset from map '${mapName}'.`);
+  }, [mapName, picker, refresh, run]);
+
+  // Tile database binding commits on change, like the tileset binding above:
+  // the picker DTO's DatabaseName is the source of truth, and the backend
+  // rejects blank names, so "None" is display-only (unbinding needs a backend
+  // clear command and does not exist yet). Binding re-resolves the database
+  // immediately (Map.TileDatabaseName's setter) and rebuilds the data grid,
+  // so the Tile Type rows follow after refresh().
+  const changeDatabase = useCallback((nextValue) => {
+    if (!mapName || !nextValue || nextValue === (picker?.databaseName ?? '')) return;
+    run(async () => {
+      // The backend's sidecar save IS the serialization write.
+      await sendCommand('map.database.set', { mapName, databaseName: nextValue });
+      await refresh(mapName);
+    }, `Failed to bind tile database '${nextValue}' to map '${mapName}'.`);
   }, [mapName, picker, refresh, run]);
 
   // Phase 5: seed the animation editor from the selected sheet tile's
@@ -515,6 +583,35 @@ export default function TilemapTool() {
       await refresh();
     }, `Failed to change collision of map '${map.name}'.`);
   }, [refresh, run]);
+
+  // R1 raycast sector: the geometry opt-in commits immediately; the sector
+  // field draft commits on Apply (world-px heights, HasCeiling = open-sky).
+  const toggleRaycastGeometry = useCallback((enabled) => {
+    if (!mapName) return;
+    run(async () => {
+      await sendCommand('map.raycastGeometry.setEnabled', { mapName, enabled });
+      await refresh(mapName);
+    }, `Failed to change raycast geometry of map '${mapName}'.`);
+  }, [mapName, refresh, run]);
+
+  const updateSectorField = useCallback((field, next) => {
+    setSector((current) => ({ ...current, [field]: next }));
+  }, []);
+
+  const applySector = useCallback(() => {
+    if (!mapName) return;
+    run(async () => {
+      await sendCommand('map.sector.set', {
+        mapName,
+        originX: numberValue(sector.originX, 0),
+        originY: numberValue(sector.originY, 0),
+        floorHeight: numberValue(sector.floorHeight, 0),
+        hasCeiling: sector.hasCeiling === true,
+        ceilingHeight: numberValue(sector.ceilingHeight, 32),
+      });
+      await refresh(mapName);
+    }, `Failed to update sector of map '${mapName}'.`);
+  }, [mapName, refresh, run, sector]);
 
   const moveMap = useCallback((map, index, direction) => {
     run(async () => {
@@ -1317,12 +1414,110 @@ export default function TilemapTool() {
                     <option value="Isometric">Isometric</option>
                   </select>
                 </label>
+                <label className="tilemap-field">
+                  <span>Tile database</span>
+                  <select
+                    className="tilemap-grid-select"
+                    aria-label="Tile database"
+                    value={picker?.databaseName ?? ''}
+                    onChange={(event) => changeDatabase(event.target.value)}
+                    disabled={busy || databaseOptions.length === 0}
+                  >
+                    <option value="">{databaseOptions.length === 0 ? 'None available' : 'None'}</option>
+                    {databaseOptions.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
+              {databaseOptions.length === 0 && (
+                <span className="tilemap-grid-warning tilemap-error" role="note">
+                  No tile databases found. Create one in the Database tool, then
+                  bind it here so tiles can pick Tile Type rows.
+                </span>
+              )}
               {gridType && gridType !== 'Square' && (
                 <span className="tilemap-grid-warning tilemap-error" role="note">
                   Grid data is kept, but visuals and viewport picking use the new projection
                   (isometric needs 2:1 diamond tilesets; dual grid needs a 16-slot dual tileset).
                 </span>
+              )}
+              <label className="tilemap-field tilemap-field-inline">
+                <input
+                  type="checkbox"
+                  aria-label="Raycast geometry"
+                  title="Treat this map as one raycast sector"
+                  checked={picker?.isRaycastGeometry === true}
+                  onChange={(event) => toggleRaycastGeometry(event.target.checked)}
+                  disabled={busy || !mapName}
+                />
+                <span>Raycast geometry</span>
+              </label>
+              {picker?.isRaycastGeometry === true && (
+                <>
+                  <div className="tilemap-size-form" aria-label="Raycast sector">
+                    <label className="tilemap-field">
+                      <span>Origin X</span>
+                      <input
+                        type="number"
+                        step="1"
+                        aria-label="Sector origin X"
+                        value={sector.originX}
+                        onChange={(event) => updateSectorField('originX', event.target.value)}
+                        disabled={busy}
+                      />
+                    </label>
+                    <label className="tilemap-field">
+                      <span>Origin Y</span>
+                      <input
+                        type="number"
+                        step="1"
+                        aria-label="Sector origin Y"
+                        value={sector.originY}
+                        onChange={(event) => updateSectorField('originY', event.target.value)}
+                        disabled={busy}
+                      />
+                    </label>
+                    <label className="tilemap-field">
+                      <span>Floor height (px)</span>
+                      <input
+                        type="number"
+                        step="1"
+                        aria-label="Sector floor height"
+                        value={sector.floorHeight}
+                        onChange={(event) => updateSectorField('floorHeight', event.target.value)}
+                        disabled={busy}
+                      />
+                    </label>
+                    <label className="tilemap-field">
+                      <span>Ceiling height (px)</span>
+                      <input
+                        type="number"
+                        step="1"
+                        aria-label="Sector ceiling height"
+                        value={sector.ceilingHeight}
+                        onChange={(event) => updateSectorField('ceilingHeight', event.target.value)}
+                        disabled={busy}
+                      />
+                    </label>
+                  </div>
+                  <div className="tilemap-size-form">
+                    <label className="tilemap-field tilemap-field-inline">
+                      <input
+                        type="checkbox"
+                        aria-label="Sector has ceiling"
+                        title="Unchecked = open sky (ignores ceiling height)"
+                        checked={sector.hasCeiling === true}
+                        onChange={(event) => updateSectorField('hasCeiling', event.target.checked)}
+                        disabled={busy}
+                      />
+                      <span>Has ceiling</span>
+                    </label>
+                    <button type="button" aria-label="Apply sector" onClick={applySector} disabled={busy}>
+                      Apply sector
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -1405,6 +1600,24 @@ export default function TilemapTool() {
                   </button>
                 ))}
               </div>
+
+              {/* Painting gates the picker must satisfy before viewport clicks
+                  do anything: a bound Tile Type row (backend rejects unbound
+                  tiles) and a non-zero tile value (grid value 0 renders empty,
+                  so index-0 tiles with no custom value silently "paint" air). */}
+              {selectedTileIndex >= 0 && !selectedRowId && (
+                <span className="tilemap-grid-warning tilemap-error" role="note">
+                  {picker?.databaseName
+                    ? 'The selected tile has no Tile Type row bound, so viewport painting is disabled. Pick a row under "Tile data" below.'
+                    : 'No tile database is bound to this map, so tiles cannot bind rows and viewport painting is disabled. Pick a Tile database in the map settings above (create one in the Database tool if needed).'}
+                </span>
+              )}
+              {selectedTileIndex >= 0 && selectedRowId && numberValue(value, 0) === 0 && (
+                <span className="tilemap-grid-warning tilemap-error" role="note">
+                  This tile&apos;s value is 0, which paints empty cells. Set a
+                  Tile value of 1 or more to paint visible tiles.
+                </span>
+              )}
 
               {/* Phase 3c: the selected tile's database row — binding and the
                   row's data defaults (tile type, hasCollider, default tags)

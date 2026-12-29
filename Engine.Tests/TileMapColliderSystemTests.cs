@@ -2,6 +2,7 @@ using Engine.Core.Collections;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
 using Engine.Core.ECS.Managers;
+using Engine.Core.ECS.Systems;
 using Engine.Core.GamePlay;
 using Engine.Core.Gameplay;
 using Engine.Core.Runtime;
@@ -425,5 +426,163 @@ public class TileMapColliderSystemTests
         scene.Systems.ResetSimulationStates();
 
         Assert.Empty(World(scene).BodyList);
+    }
+
+    // ------------------------------------------------------------------
+    // Doc 36 R4 — raycast-scene z-gated collision + step-up
+    // ------------------------------------------------------------------
+
+    private static Map MakeRaycastRoleMap(
+        int width,
+        int height,
+        float floorHeight,
+        float ceilingHeight,
+        bool hasCeiling,
+        params (int X, int Y, RaycastRole Role, bool HasCollider)[] cells)
+    {
+        var template = new TileDataComponent
+        {
+            AssetID = Guid.NewGuid(),
+            DisplayName = "Tile",
+            TileSize = 32,
+        };
+        var database = new Database { Name = "RayDb", DatabaseType = nameof(TileDataComponent) };
+        database.ComponentDatabase[template.AssetID] = template;
+
+        var map = new Map(width, height)
+        {
+            MapName = "RoleMap",
+            TileSize = 32,
+            TileDatabase = database,
+            IsEnabled = true,
+            IsRaycastGeometry = true,
+            FloorHeight = floorHeight,
+            CeilingHeight = ceilingHeight,
+            HasCeiling = hasCeiling,
+        };
+        foreach (var (x, y, role, hasCollider) in cells)
+        {
+            var data = (TileDataComponent)template.Clone();
+            data.RaycastRole = role;
+            data.hasCollider = hasCollider;
+            map.SetTileData(x, y, data);
+        }
+        return map;
+    }
+
+    private static Map MakeFullFloorMap(int width, int height, float floor, float ceiling)
+    {
+        var cells = new List<(int X, int Y, RaycastRole Role, bool HasCollider)>();
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+            cells.Add((x, y, RaycastRole.Floor, false));
+        return MakeRaycastRoleMap(width, height, floor, ceiling, true, cells.ToArray());
+    }
+
+    [Fact]
+    public void SpansIntersect_IsHalfOpen_AndWallCellBlocksOnlyWhenSpansIntersect()
+    {
+        Assert.True(TileMapColliderSystem.SpansIntersect(0f, 32f, 0f, 32f));
+        Assert.True(TileMapColliderSystem.SpansIntersect(0f, 32f, 20f, 64f));
+        Assert.False(TileMapColliderSystem.SpansIntersect(0f, 32f, 32f, 64f)); // touching head/floor does not intersect
+        Assert.False(TileMapColliderSystem.SpansIntersect(0f, 32f, 40f, 64f)); // overpass above head
+
+        // Wall cell in a sector spanning 40..64: mover 0..32 passes under it,
+        // mover 40..72 (on a raised floor) intersects and blocks.
+        var wallMap = MakeRaycastRoleMap(4, 4, 40f, 64f, true, (2, 2, RaycastRole.Wall, true));
+        Assert.True(RaycastRenderSystem.IsRaycastCellSolid(wallMap, 2, 2));
+        Assert.False(TileMapColliderSystem.IsWallCellBlockingSpan(wallMap, 2, 2, 0f, 32f));
+        Assert.True(TileMapColliderSystem.IsWallCellBlockingSpan(wallMap, 2, 2, 40f, 72f));
+
+        // Floor role is never a blocking wall even with hasCollider set.
+        var floorMap = MakeRaycastRoleMap(4, 4, 0f, 64f, true, (2, 2, RaycastRole.Floor, true));
+        Assert.False(TileMapColliderSystem.IsWallCellBlockingSpan(floorMap, 2, 2, 0f, 32f));
+    }
+
+    [Fact]
+    public void RaycastScene_FixtureSolidMaskUsesRoleSolidity_FlatSceneStaysHasCollider()
+    {
+        var context = new EngineContext { PlayState = true };
+        var scene = new GameScene(context);
+        var floorCell = MakeRaycastRoleMap(4, 4, 0f, 64f, true, (1, 1, RaycastRole.Floor, true));
+        scene.SceneMaps = new BindingList<Map> { floorCell };
+
+        scene.TickUpdate(1f / 60f, playModeActive: true);
+        // Raycast scene: Floor role is never solid even though hasCollider=true.
+        Assert.Single(World(scene).BodyList);
+        Assert.Equal(0, World(scene).BodyList[0].FixtureList.Count);
+
+        // Without IsRaycastGeometry the scene is flat 2D: hasCollider wins.
+        floorCell.IsRaycastGeometry = false;
+        scene.TickUpdate(1f / 60f, playModeActive: true);
+        Assert.Equal(1, World(scene).BodyList[0].FixtureList.Count);
+    }
+
+    [Fact]
+    public void TryQueryRaycastCell_PassUnderHighWall_BlocksIntersectingWall_AndStepRules()
+    {
+        var context = new EngineContext { PlayState = true };
+        var scene = new GameScene(context);
+        var floorMap = MakeFullFloorMap(6, 6, 0f, 64f);
+        // Overpass wall cell at (3,2) spanning 40..64 (above the 0..32 mover).
+        var overpass = MakeRaycastRoleMap(6, 6, 40f, 64f, true, (3, 2, RaycastRole.Wall, true));
+        scene.SceneMaps = new BindingList<Map> { floorMap, overpass };
+
+        var point = new Vector2(3.5f * 32f, 2.5f * 32f);
+        Assert.True(TileMapColliderSystem.TryQueryRaycastCell(scene, point, 0f, 32f, 8f, out float support));
+        Assert.Equal(0f, support);
+
+        // Same wall cell lowered into the mover span blocks.
+        overpass.FloorHeight = 20f;
+        Assert.False(TileMapColliderSystem.TryQueryRaycastCell(scene, point, 0f, 32f, 8f, out _));
+
+        // Step-up: platform sector floor 8 on cell (4,4). Allowed with maxStep 8,
+        // rejected with maxStep 4; low ceiling rejects headroom.
+        var platform = MakeRaycastRoleMap(6, 6, 8f, 64f, true, (4, 4, RaycastRole.Floor, false));
+        scene.SceneMaps = new BindingList<Map> { floorMap, platform };
+        var platformPoint = new Vector2(4.5f * 32f, 4.5f * 32f);
+        Assert.True(TileMapColliderSystem.TryQueryRaycastCell(scene, platformPoint, 0f, 32f, 8f, out support));
+        Assert.Equal(8f, support);
+        Assert.False(TileMapColliderSystem.TryQueryRaycastCell(scene, platformPoint, 0f, 32f, 4f, out _));
+
+        platform.CeilingHeight = 30f;
+        Assert.False(TileMapColliderSystem.TryQueryRaycastCell(scene, platformPoint, 0f, 32f, 8f, out _));
+    }
+
+    [Fact]
+    public void TryMoveRaycastCircle_StepsUpSmallStep_TweensZ_AndRejectsHighStep()
+    {
+        var context = new EngineContext { PlayState = true };
+        var scene = new GameScene(context);
+        var floorMap = MakeFullFloorMap(8, 8, 0f, 64f);
+        var stepMap = MakeRaycastRoleMap(8, 8, 8f, 64f, true, (4, 4, RaycastRole.Floor, false));
+        var highMap = MakeRaycastRoleMap(8, 8, 16f, 64f, true, (4, 3, RaycastRole.Floor, false));
+        scene.SceneMaps = new BindingList<Map> { floorMap, stepMap, highMap };
+
+        var mover = new TransformComponent
+        {
+            WorldPosition = new Vector2(3.5f * 32f, 4.5f * 32f),
+            Z = 0f,
+            BodyHeight = 32f,
+        };
+
+        // Move +X into the floor-8 cell (step within MaxStepUp 8).
+        Assert.True(TileMapColliderSystem.TryMoveRaycastCircle(
+            scene, mover, new Vector2(32f, 0f), radius: 0f, maxStepUp: 8f, deltaSeconds: 1f / 60f));
+        Assert.True(mover.WorldPosition.X > 3.5f * 32f);
+        // Z tweens (does not snap): one 1/60s frame at 160 px/s ≈ 2.67 px.
+        Assert.InRange(mover.Z, 0.1f, 7.9f);
+        Assert.True(mover.IsZTweening);
+        mover.TickZTween(1f);
+        Assert.Equal(8f, mover.Z, 3);
+        Assert.False(mover.IsZTweening);
+
+        // Floor-16 cell at (4,3) rejects with MaxStepUp 8 and stays put.
+        mover.WorldPosition = new Vector2(3.5f * 32f, 3.5f * 32f);
+        mover.Z = 0f;
+        var before = mover.WorldPosition;
+        Assert.False(TileMapColliderSystem.TryMoveRaycastCircle(
+            scene, mover, new Vector2(32f, 0f), radius: 0f, maxStepUp: 8f, deltaSeconds: 1f / 60f));
+        Assert.Equal(before, mover.WorldPosition);
     }
 }

@@ -103,6 +103,34 @@ public sealed class LiveViewportContractTests
     }
 
     [Fact]
+    public void ViewportForwardsWindowFocusLossToClearHeldInput()
+    {
+        var shell = RepoSource("Engine.Frontend", "frontend", "src", "components", "EditorShell.jsx");
+        Assert.Contains("window.addEventListener('blur', onWindowBlur)", shell, StringComparison.Ordinal);
+        Assert.Contains("kind: 'focus', focused: false", shell, StringComparison.Ordinal);
+
+        var launcher = RepoSource("Engine.Frontend", "Shell", "LauncherWindow.cs");
+        Assert.Contains("forwarder.SetWindowFocused(focused)", launcher, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ViewportForwardsBrowserPasteAndClipboardCopyBridge()
+    {
+        var shell = RepoSource("Engine.Frontend", "frontend", "src", "components", "EditorShell.jsx");
+        Assert.Contains("onPaste={handleViewportPaste}", shell, StringComparison.Ordinal);
+        Assert.Contains("kind: 'paste', text", shell, StringComparison.Ordinal);
+        Assert.Contains("envelope?.type === 'viewport-clipboard-set'", shell, StringComparison.Ordinal);
+        Assert.Contains("navigator.clipboard?.writeText", shell, StringComparison.Ordinal);
+
+        var launcher = RepoSource("Engine.Frontend", "Shell", "LauncherWindow.cs");
+        Assert.Contains("forwarder.QueueTextInput(text)", launcher, StringComparison.Ordinal);
+
+        var program = LinkedSource("Program.cs");
+        Assert.Contains("new EditorClipboardBackend(", program, StringComparison.Ordinal);
+        Assert.Contains("Clipboard.Backend =", program, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UpdateCatchesLiveFrameFailureAndStillReachesBaseUpdate()
     {
         var source = LinkedSource("viewport", "FrontendGame.cs");
@@ -245,7 +273,8 @@ public sealed class LiveViewportContractTests
     public void FrontendGameUpdatesCameraControllerInsideHostCallback()
     {
         var source = RepoSource("Engine.Frontend", "Viewport", "FrontendGame.cs");
-        var callback = source.IndexOf("frame.Host.Update(deltaTime, () =>", StringComparison.Ordinal);
+        Assert.Contains("frame.Host.Update(deltaTime, _beforeSceneUpdate, captureInput: false)", source, StringComparison.Ordinal);
+        var callback = source.IndexOf("private void BeforeSceneUpdate()", StringComparison.Ordinal);
         Assert.True(callback >= 0);
 
         var body = source[callback..];

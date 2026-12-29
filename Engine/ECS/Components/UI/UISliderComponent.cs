@@ -16,9 +16,44 @@ namespace Engine.Core.ECS.Components.UI
     /// The element's own sprite is the track; the fill rides the canvas's
     /// existing SpriteBatch through <see cref="UIWidgetRendering"/>.
     /// </summary>
-    public class UISliderComponent : UIElementComponent, IUIFocusable
+    public class UISliderComponent : UIElementComponent, IUIFocusable, IUISelectableVisual
     {
         private float _value;
+        private UISelectableComponent? _selectable;
+
+        /// <summary>
+        /// Optional shared selectable visual layer (attached to the same
+        /// GameObject) driving the track's hover/pressed/disabled/selected
+        /// visuals. Inert when unauthored.
+        /// </summary>
+        [System.ComponentModel.Browsable(false)]
+        [Ignore]
+        public UISelectableComponent? Selectable
+        {
+            get => _selectable ?? gameObject?.GetComponent<UISelectableComponent>();
+            set => _selectable = value;
+        }
+
+        /// <summary>Shared selectable selection state (inert when no selectable is authored).</summary>
+        public bool IsSelected { get; set; }
+
+        public void UpdateVisualState(float deltaTime = 0f)
+        {
+            var selectable = Selectable;
+            if(selectable == null)
+                return;
+
+            var sprite = gameObject?.GetComponent<SpriteComponent>();
+            selectable.Apply(sprite, isHovered, isClicked, !isEnabled || !IsActive, IsSelected, deltaTime);
+        }
+
+        public void RefreshSelectableVisual(float deltaTime) => UpdateVisualState(deltaTime);
+
+        public override void OnEnabled()
+        {
+            base.OnEnabled();
+            UpdateVisualState();
+        }
 
         public float Min { get; set; }
 
@@ -134,6 +169,8 @@ namespace Engine.Core.ECS.Components.UI
 
         public void ResolveWidgetTextures(ContentManager cm)
         {
+            Selectable?.ResolveStateTextures(cm);
+
             if(cm == null || string.IsNullOrWhiteSpace(FillSpritePath))
                 return;
 

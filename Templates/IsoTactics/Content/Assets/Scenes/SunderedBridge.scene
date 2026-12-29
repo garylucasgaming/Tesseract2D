@@ -13,6 +13,7 @@ Systems:
 - Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -20,6 +21,7 @@ Systems:
 - Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.FlowFieldPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.AgentAvoidanceSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleUpdateSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.CurveTweenSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
 - Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -1165,7 +1167,7 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 3deb0b30-c710-48e1-a941-15d57a5ac333
+        AssetId: c1e35c90-1c42-4026-a295-3ca0dc56e8ee
       Hp: 0
       X: 0
       Y: 0
@@ -1231,7 +1233,7 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: f47c8aab-8f97-47e1-98c0-3c3f4763d978
+        AssetId: 5b64a7b4-0477-43bd-99ad-341e45e5352b
       Hp: 0
       X: 0
       Y: 0
@@ -1297,7 +1299,7 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: c1a25731-4008-443f-975b-3703d56d0d21
+        AssetId: 5128b788-8186-4caf-a641-8deaa6be7e5b
       Hp: 0
       X: 0
       Y: 0
@@ -1363,7 +1365,7 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: c4d9a4d1-5bb7-4622-8e67-95ad8f815303
+        AssetId: 228e0a85-23ea-4fcd-a092-10e857ba4839
       Hp: 0
       X: 0
       Y: 0
@@ -1429,7 +1431,7 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 6b16e520-94c8-4e56-b517-8bd14549b81b
+        AssetId: 62172636-5750-4c31-9182-95c48a189b3d
       Hp: 0
       X: 0
       Y: 0
@@ -1495,7 +1497,7 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 920d1ce8-ac35-4a5f-8cc6-a89959b03e8e
+        AssetId: 622e2db7-1bc9-454a-b522-df64cd4285ed
       Hp: 0
       X: 0
       Y: 0
@@ -1561,7 +1563,7 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: 00000000-0000-0000-0000-000000000000
         ComponentType: UnitDataComponent
-        AssetId: 5be0aeb4-55bd-4901-a4c1-688dcdd98283
+        AssetId: 3df686c1-014b-4e3d-94e1-539d7936c9bc
       Hp: 0
       X: 0
       Y: 0

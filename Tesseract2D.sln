@@ -29,6 +29,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "T2D.Cli", "T2D.Cli\T2D.Cli.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "T2D.Cli.Tests", "T2D.Cli.Tests\T2D.Cli.Tests.csproj", "{B7BA6754-4823-44BC-914D-F605F62FB090}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "T2D.PixelGrid", "T2D.PixelGrid\T2D.PixelGrid.csproj", "{5490E4FE-FC84-4C95-AE07-BA9EC1DC7396}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine.Networking", "Engine.Networking\Engine.Networking.csproj", "{C0FE8F28-79BA-40F0-8BA9-BB58CD0707E5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -87,6 +91,14 @@ Global
 		{B7BA6754-4823-44BC-914D-F605F62FB090}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B7BA6754-4823-44BC-914D-F605F62FB090}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B7BA6754-4823-44BC-914D-F605F62FB090}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5490E4FE-FC84-4C95-AE07-BA9EC1DC7396}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5490E4FE-FC84-4C95-AE07-BA9EC1DC7396}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5490E4FE-FC84-4C95-AE07-BA9EC1DC7396}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5490E4FE-FC84-4C95-AE07-BA9EC1DC7396}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C0FE8F28-79BA-40F0-8BA9-BB58CD0707E5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C0FE8F28-79BA-40F0-8BA9-BB58CD0707E5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C0FE8F28-79BA-40F0-8BA9-BB58CD0707E5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C0FE8F28-79BA-40F0-8BA9-BB58CD0707E5}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,0 +1,22 @@
+Version: 1
+Name: pickups_arena
+TexturePath: pickups_arena
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: health
+  Index: 0
+- Name: enlarge
+  Index: 1
+- Name: shotgun_ammo
+  Index: 2
+- Name: smg_ammo
+  Index: 3
+- Name: pistol_ammo
+  Index: 4
+- Name: pierce
+  Index: 5
+- Name: explosive
+  Index: 6

@@ -450,7 +450,8 @@ namespace Engine.Core.ECS.Systems
                 transform.WorldPosition,
                 sourceRectangle,
                 c,
-                transform.Rotation,
+                // Component rotation offset rides on top of the transform's.
+                transform.Rotation + sc.Rotation,
                 sourceOrigin,
                 finalScale,
                 sc.Effects,

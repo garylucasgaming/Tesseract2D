@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Engine.Core.Runtime;
+using Engine.Core.Utilities;
 using Engine.Frontend.Viewport;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -200,5 +203,166 @@ public sealed class ViewportInputForwarderTests
 
         Assert.Empty(forwarder.Capture().KeyboardState.GetPressedKeys());
         Assert.False(forwarder.Capture().LeftButtonDown);
+    }
+
+    [Fact]
+    public void WindowFocusLossClearsHeldInputAndReportsUnfocused()
+    {
+        var forwarder = new ViewportInputForwarder();
+        forwarder.SetActive(true);
+        forwarder.SetKey("w", down: true);
+        forwarder.SetMouse(10, 10, left: true, right: false, middle: false);
+
+        var held = forwarder.Capture();
+        Assert.True(held.HasFocus);
+        Assert.Contains(Keys.W, held.KeyboardState.GetPressedKeys());
+        Assert.True(held.LeftButtonDown);
+
+        // The keyup for a held W lands in another window and never reaches the
+        // WebView: focus loss itself must drop the latched key/button state.
+        forwarder.SetWindowFocused(false);
+        var unfocused = forwarder.Capture();
+        Assert.False(unfocused.HasFocus);
+        Assert.Empty(unfocused.KeyboardState.GetPressedKeys());
+        Assert.False(unfocused.LeftButtonDown);
+
+        forwarder.SetWindowFocused(true);
+        var refocused = forwarder.Capture();
+        Assert.True(refocused.HasFocus);
+        Assert.Empty(refocused.KeyboardState.GetPressedKeys());
+        Assert.False(refocused.LeftButtonDown);
+    }
+
+    [Fact]
+    public void QueuedPasteTextIsDeliveredOnceThroughSnapshot()
+    {
+        var forwarder = new ViewportInputForwarder();
+        forwarder.SetActive(true);
+        forwarder.QueueTextInput("Room code: ARENA-");
+        forwarder.QueueTextInput("23456");
+
+        var captured = forwarder.Capture();
+        Assert.Equal("Room code: ARENA-23456", captured.TextInput);
+        Assert.Equal("", forwarder.Capture().TextInput);
+    }
+
+    [Fact]
+    public void ClearDropsPendingPasteText()
+    {
+        var forwarder = new ViewportInputForwarder();
+        forwarder.SetActive(true);
+        forwarder.QueueTextInput("pasted");
+        forwarder.Clear();
+
+        Assert.Equal("", forwarder.Capture().TextInput);
+    }
+
+    [Fact]
+    public void EditorInputSourceDeliversPasteTextThroughInputManager()
+    {
+        var forwarder = new ViewportInputForwarder();
+        forwarder.SetActive(true);
+        var manager = new InputManager(new EditorInputSource(forwarder));
+
+        forwarder.QueueTextInput("ARENA-23456-23456-2345");
+        manager.Update();
+        Assert.Equal("ARENA-23456-23456-2345", manager.TypedText);
+
+        manager.Update();
+        Assert.Equal("", manager.TypedText);
+    }
+
+    private sealed class StubClipboard : IClipboardBackend
+    {
+        public string Stored = "";
+        public bool Result = true;
+
+        public bool TryGetText(out string text)
+        {
+            text = Stored;
+            return Result && !string.IsNullOrEmpty(Stored);
+        }
+
+        public bool TrySetText(string text)
+        {
+            if(!Result)
+                return false;
+            Stored = text;
+            return true;
+        }
+    }
+
+    [Fact]
+    public void EditorClipboardBackendForwardsCompositedCopyToShellAndNative()
+    {
+        var native = new StubClipboard();
+        var sent = new List<string>();
+        var backend = new EditorClipboardBackend(
+            () => true,
+            message =>
+            {
+                sent.Add(message);
+                return true;
+            },
+            native);
+
+        Assert.True(backend.TrySetText("ARENA-23456-23456-2345"));
+        Assert.Equal("ARENA-23456-23456-2345", native.Stored);
+        var message = Assert.Single(sent);
+        using var document = JsonDocument.Parse(message);
+        Assert.Equal("viewport-clipboard-set", document.RootElement.GetProperty("type").GetString());
+        Assert.Equal("ARENA-23456-23456-2345", document.RootElement.GetProperty("text").GetString());
+
+        // Read path keeps using the synchronous native clipboard.
+        Assert.True(backend.TryGetText(out var read));
+        Assert.Equal("ARENA-23456-23456-2345", read);
+    }
+
+    [Fact]
+    public void EditorClipboardBackendSkipsShellMessageWhenNotComposited()
+    {
+        var native = new StubClipboard();
+        var sent = 0;
+        var backend = new EditorClipboardBackend(
+            () => false,
+            _ =>
+            {
+                sent++;
+                return true;
+            },
+            native);
+
+        Assert.True(backend.TrySetText("hello"));
+        Assert.Equal(0, sent);
+        Assert.Equal("hello", native.Stored);
+    }
+
+    [Fact]
+    public void EditorInputSourceDrivesEngineFocusGuardOnWindowBlur()
+    {
+        var forwarder = new ViewportInputForwarder();
+        forwarder.SetActive(true);
+        var source = new EditorInputSource(forwarder);
+        var manager = new InputManager(source);
+        manager.SetActionMap(new InputActionMap(new[]
+        {
+            InputActionBinding.Axis("MoveY", InputBinding.SignedKey(Keys.W, -1f)),
+        }));
+
+        forwarder.SetKey("w", down: true);
+        manager.Update();
+        Assert.Equal(-1f, manager.GetActionAxis("MoveY"));
+
+        // Window unfocused: snapshot reports HasFocus=false, engine axis drops to
+        // zero and held keys are gone even though no keyup event ever arrived.
+        forwarder.SetWindowFocused(false);
+        manager.Update();
+        Assert.False(manager.HasFocus);
+        Assert.Equal(0f, manager.GetActionAxis("MoveY"));
+
+        forwarder.SetWindowFocused(true);
+        manager.Update();
+        Assert.Equal(0f, manager.GetActionAxis("MoveY"));
+        Assert.False(manager.WasActionPressed("MoveY"));
     }
 }

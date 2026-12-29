@@ -1,0 +1,169 @@
+format: pixelgrid.v1
+name: FantasyLineup
+cell_size:
+  - 24
+  - 32
+grid_size:
+  - 4
+  - 1
+palette:
+  .: null
+  k: "#1e1b26"
+  s: "#d9b18e"
+  H: "#d6c58a"
+  G: "#6d7d52"
+  g: "#46543a"
+  e: "#37432f"
+  W: "#c2c4bd"
+  b: "#6e5138"
+  B: "#4c3826"
+  N: "#3c4048"
+  w: "#7a5c3a"
+  y: "#b08d4a"
+  P: "#b9ab8d"
+cells:
+  - id: 0
+    rows:
+      - '........................'
+      - '........................'
+      - '.........kkkkkkkk.......'
+      - '........kHHHHHHHHk......'
+      - '.......kHHHHHHHHHHk.....'
+      - '.......kHHHHHHHHHHk.....'
+      - '.......kHHssssssHHk.....'
+      - '.......kHssksskssHk.....'
+      - '....w..kHssssssssHk.....'
+      - '...wP...kssssssk........'
+      - '..w.P..kGGGGGGGGGGk.....'
+      - '..w.P..kGGGGGGGGGGk.....'
+      - '..w.P.kGGGGGGGGGGGGk....'
+      - '..w.P.kGGGyGGGGyGGGk....'
+      - '..w.P.kGGGGGGGGGGGGk....'
+      - '..w.P.kGGGGGGGGGGGGk....'
+      - '..ssPgkGGGGGGGGGGGGk....'
+      - '..ssPgkgggbbbbbgggk.....'
+      - '..w.P.kgggggggggk.......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '...wP.kBBBk..kBBBk......'
+      - '....w.kBBBk..kBBBk......'
+      - '......kBBBBk..kBBBBk....'
+      - '........................'
+      - '........................'
+      - '........................'
+  - id: 1
+    rows:
+      - '........................'
+      - '........................'
+      - '.........kkkkkkkk.......'
+      - '........kHHHHHHHHk......'
+      - '.......kHHHHHHHHHHk.....'
+      - '.......kHHHHHHHHHHk.....'
+      - '.......kHHssssssHHk.....'
+      - '.......kHssssssssHk.....'
+      - '....w..kHssssssssHk.....'
+      - '...wP...kssssssk........'
+      - '..w.P..kGGGGGGGGGGk.....'
+      - '..w.P..kGGGGGGGGGGk.....'
+      - '..w.P.kGGGGGGGGGGGGk....'
+      - '..w.P.kGGGyGGGGyGGGk....'
+      - '..w.P.kGGGGGGGGGGGGk....'
+      - '..w.P.kGGGGGGGGGGGGk....'
+      - '..ssPgkGGGGGGGGGGGGk....'
+      - '..ssPgkgggbbbbbgggk.....'
+      - '..w.P.kgggggggggk.......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '..w.P.kNNNk..kNNNk......'
+      - '...wP.kBBBk..kBBBk......'
+      - '....w.kBBBk..kBBBk......'
+      - '......kBBBBk..kBBBBk....'
+      - '........................'
+      - '........................'
+      - '........................'
+  - id: 2
+    rows:
+      - '........................'
+      - '...........kk...........'
+      - '..........keek..........'
+      - '.........keeeek.........'
+      - '.........keeeek....y....'
+      - '.........keWkWek...w....'
+      - '.........kesssek...w....'
+      - '........kWWWWWWk...w....'
+      - '........kWWWWk.....w....'
+      - '.......keWWWek.....w....'
+      - '......keeeeeeeek...w....'
+      - '.....keeeeeeeeeek..w....'
+      - '.....keeeeeeeeeek..w....'
+      - '.....keeeeeeeeeek..s....'
+      - '.....keeeeeeeeeek..w....'
+      - '.....keeeWyeeeeek..w....'
+      - '.....keeeeeeeeeek..w....'
+      - '.....keeeeeeeeeek..w....'
+      - '....keeeeeeeeeeeek.w....'
+      - '....keeeeeeeeeeeek.w....'
+      - '....keeeeeeeeeeeek.w....'
+      - '....keeeeeeeeeeeek.w....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...kgggggggggggggk.w....'
+      - '...kgggggggggggggk.w....'
+      - '....kkkkkkkkkkkkkk.w....'
+      - '...................w....'
+      - '........................'
+  - id: 3
+    rows:
+      - '........................'
+      - '...........kk...........'
+      - '..........keek..........'
+      - '.........keeeek.........'
+      - '.........keeeek....y....'
+      - '.........kekkkek...w....'
+      - '.........kesssek...w....'
+      - '........kWWWWWWk...w....'
+      - '........kWWWWk.....w....'
+      - '.......keWWWek.....w....'
+      - '......keeeeeeeek...w....'
+      - '.....keeeeeeeeeek..w....'
+      - '.....keeeeeeeeeek..w....'
+      - '.....keeeeeeeeeek..s....'
+      - '.....keeeeeeeeeek..w....'
+      - '.....keeeWyeeeeek..w....'
+      - '.....keeeeeeeeeek..w....'
+      - '.....keeeeeeeeeek..w....'
+      - '....keeeeeeeeeeeek.w....'
+      - '....keeeeeeeeeeeek.w....'
+      - '....keeeeeeeeeeeek.w....'
+      - '....keeeeeeeeeeeek.w....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...keeeeeeeeeeeeeekw....'
+      - '...kgggggggggggggk.w....'
+      - '...kgggggggggggggk.w....'
+      - '....kkkkkkkkkkkkkk.w....'
+      - '...................w....'
+      - '........................'
+animations:
+  ranger_idle:
+    frames: [0, 1]
+    fps: 2
+    loop: ping_pong
+  mage_idle:
+    frames: [2, 3]
+    fps: 2
+    loop: ping_pong

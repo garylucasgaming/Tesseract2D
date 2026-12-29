@@ -1,0 +1,78 @@
+Version: 1
+ID: 71000000-0000-4000-8000-000000000003
+DataType: ArenaWaveDataComponent
+Name: Waves
+DataEntries:
+  Wave01:
+    DisplayName: Wave01
+    CrawlerCount: 6
+    SkittererCount: 0
+    BruiserCount: 0
+    BomberCount: 0
+    SpawnInterval: 2
+    SpawnerCount: 1
+    AssetID: 71000000-0000-4000-8000-000000003001
+  Wave02:
+    DisplayName: Wave02
+    CrawlerCount: 10
+    SkittererCount: 2
+    BruiserCount: 0
+    BomberCount: 0
+    SpawnInterval: 1.8
+    SpawnerCount: 1
+    AssetID: 71000000-0000-4000-8000-000000003002
+  Wave03:
+    DisplayName: Wave03
+    CrawlerCount: 12
+    SkittererCount: 4
+    BruiserCount: 0
+    BomberCount: 0
+    SpawnInterval: 1.6
+    SpawnerCount: 2
+    AssetID: 71000000-0000-4000-8000-000000003003
+  Wave04:
+    DisplayName: Wave04
+    CrawlerCount: 14
+    SkittererCount: 6
+    BruiserCount: 1
+    BomberCount: 0
+    SpawnInterval: 1.5
+    SpawnerCount: 3
+    AssetID: 71000000-0000-4000-8000-000000003004
+  Wave05:
+    DisplayName: Wave05
+    CrawlerCount: 16
+    SkittererCount: 8
+    BruiserCount: 2
+    BomberCount: 1
+    SpawnInterval: 1.4
+    SpawnerCount: 4
+    AssetID: 71000000-0000-4000-8000-000000003005
+  Wave06:
+    DisplayName: Wave06
+    CrawlerCount: 18
+    SkittererCount: 10
+    BruiserCount: 3
+    BomberCount: 2
+    SpawnInterval: 1.3
+    SpawnerCount: 5
+    AssetID: 71000000-0000-4000-8000-000000003006
+  Wave07:
+    DisplayName: Wave07
+    CrawlerCount: 20
+    SkittererCount: 12
+    BruiserCount: 4
+    BomberCount: 3
+    SpawnInterval: 1.2
+    SpawnerCount: 7
+    AssetID: 71000000-0000-4000-8000-000000003007
+  Wave08:
+    DisplayName: Wave08
+    CrawlerCount: 24
+    SkittererCount: 14
+    BruiserCount: 5
+    BomberCount: 4
+    SpawnInterval: 1
+    SpawnerCount: 8
+    AssetID: 71000000-0000-4000-8000-000000003008
+Tags: []

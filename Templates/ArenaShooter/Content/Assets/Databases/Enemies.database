@@ -1,0 +1,54 @@
+Version: 1
+ID: 71000000-0000-4000-8000-000000000002
+DataType: ArenaEnemyDataComponent
+Name: Enemies
+DataEntries:
+  Crawler:
+    DisplayName: Crawler
+    MaxHp: 10
+    MoveSpeed: 45
+    Damage: 6
+    ScoreValue: 10
+    ContactBehavior: Melee
+    ExplodeRadius: 0
+    Scale: 2
+    EnemySprite: enemies:0
+    DeathParticles: death_explosion_small
+    AssetID: 71000000-0000-4000-8000-000000002001
+  Skitterer:
+    DisplayName: Skitterer
+    MaxHp: 6
+    MoveSpeed: 110
+    Damage: 4
+    ScoreValue: 15
+    ContactBehavior: Melee
+    ExplodeRadius: 0
+    Scale: 2.25
+    EnemySprite: enemies:4
+    DeathParticles: death_explosion_small
+    AssetID: 71000000-0000-4000-8000-000000002002
+  Bruiser:
+    DisplayName: Bruiser
+    MaxHp: 60
+    MoveSpeed: 30
+    Damage: 12
+    ScoreValue: 40
+    ContactBehavior: Melee
+    ExplodeRadius: 0
+    Scale: 4
+    EnemySprite: enemies:12
+    DeathParticles: death_explosion_large
+    AssetID: 71000000-0000-4000-8000-000000002003
+  Bomber:
+    DisplayName: Bomber
+    MaxHp: 24
+    MoveSpeed: 55
+    Damage: 10
+    ScoreValue: 30
+    ContactBehavior: Explode
+    ExplodeRadius: 140
+    Scale: 3.6667
+    EnemySprite: enemies:8
+    DeathParticles: death_explosion_large
+    AssetID: 71000000-0000-4000-8000-000000002004
+Tags: []

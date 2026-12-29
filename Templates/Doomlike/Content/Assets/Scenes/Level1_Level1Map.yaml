@@ -15,6 +15,10 @@ SprSpacing: 0
 SprMargin: 0
 OriginX: 0
 OriginY: 0
+IsRaycastGeometry: true
+FloorHeight: 0
+HasCeiling: true
+CeilingHeight: 64
 ScrollFactorX: 1
 ScrollFactorY: 1
 TintR: 1
@@ -606,6 +610,7 @@ TileIndexDataDictionary:
     DisplayName: DoomTile_Brick
     TileSize: 64
     TileType: Stone
+    RaycastRole: Wall
     hasCollider: true
     IsSlope: false
     Tags:
@@ -621,6 +626,7 @@ TileIndexDataDictionary:
     DisplayName: DoomTile_Stone
     TileSize: 64
     TileType: Stone
+    RaycastRole: Wall
     hasCollider: true
     IsSlope: false
     Tags:
@@ -636,6 +642,7 @@ TileIndexDataDictionary:
     DisplayName: DoomTile_Metal
     TileSize: 64
     TileType: Stone
+    RaycastRole: Wall
     hasCollider: true
     IsSlope: false
     Tags:

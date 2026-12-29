@@ -20,12 +20,23 @@ namespace Engine.Core.Serialization
     /// Desktop host layout by generating the missing <c>Source/&lt;Name&gt;.Desktop</c>
     /// project and (when present) appending it to the existing solution file.
     /// </para>
+    /// <para>
+    /// Opting in via <paramref name="includeServerTemplate"/> additionally emits a
+    /// <c>Source/&lt;Name&gt;.Server</c> console template: a headless
+    /// <c>GameHost</c> run (NullFrameRenderer) that loads the same manifest scene
+    /// set, references <c>Engine.Networking</c>, and carries a commented
+    /// <c>NetworkSession.Host</c> bootstrap stub.
+    /// </para>
     /// </summary>
     public static class SolutionGenerator
     {
         public const string DesktopHostProjectFileName = "Engine.Desktop.Host.csproj";
 
-        public static void GenerateUserSolution(string projectRoot, string projectName, List<string> selectedPlatforms)
+        public static void GenerateUserSolution(
+            string projectRoot,
+            string projectName,
+            List<string> selectedPlatforms,
+            bool includeServerTemplate = false)
         {
             // 1. Locate the engine root source folder
             string engineInstallDir = GetEngineSourceRoot();
@@ -83,6 +94,17 @@ namespace Engine.Core.Serialization
                     gameplayCsprojPath);
             }
 
+            // 3b. Create Source/<Name>.Server when the dedicated server template is opted into
+            string? serverCsprojPath = null;
+            if(includeServerTemplate)
+            {
+                serverCsprojPath = GenerateServerHost(
+                    projectRoot,
+                    projectName,
+                    engineInstallDir,
+                    gameplayCsprojPath);
+            }
+
             // 4. Generate the Master .sln File
             string slnPath = Path.Combine(projectRoot, $"{projectName}.sln");
             StringBuilder slnBuilder = new StringBuilder();
@@ -132,6 +154,12 @@ namespace Engine.Core.Serialization
 
             if(selectedPlatforms.Contains("Web", StringComparer.OrdinalIgnoreCase))
                 AddProjectToSln("Engine.Web", "Engine.Web.csproj", Guid.NewGuid().ToString());
+
+            if(serverCsprojPath is not null)
+            {
+                AddProjectToSln("Engine.Networking", "Engine.Networking.csproj", Guid.NewGuid().ToString());
+                AddLocalProjectToSln($"{projectName}.Server", serverCsprojPath, Guid.NewGuid().ToString());
+            }
 
             File.WriteAllText(slnPath, slnBuilder.ToString());
         }
@@ -372,6 +400,110 @@ game.Run();
 
             File.WriteAllText(Path.Combine(desktopDir, "Program.cs"), programContent);
             return desktopCsprojPath;
+        }
+
+        /// <summary>
+        /// Emits the optional <c>Source/&lt;Name&gt;.Server</c> console template: a
+        /// headless executable that boots the shared <see cref="GameBootstrap"/>
+        /// over a <see cref="NullFrameRenderer"/> (no window, no content rebuild —
+        /// it consumes already-built content) and loads the same manifest scene set
+        /// as the Desktop host. References <see cref="Engine.Networking"/> and
+        /// carries a commented <c>NetworkSession.Host</c> bootstrap stub.
+        /// </summary>
+        private static string GenerateServerHost(
+            string projectRoot,
+            string projectName,
+            string engineInstallDir,
+            string gameplayCsprojPath)
+        {
+            string serverDir = ProjectPaths.GetServerProjectDirectory(projectRoot, projectName);
+            Directory.CreateDirectory(serverDir);
+
+            string networkingCsprojPath = FindProjectFile(engineInstallDir, "Engine.Networking.csproj");
+            string relativeNetworking = Path.GetRelativePath(serverDir, networkingCsprojPath);
+            string relativeGameplay = Path.GetRelativePath(serverDir, gameplayCsprojPath);
+
+            string serverCsprojContent = $@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include=""{relativeNetworking}"" />
+    <ProjectReference Include=""{relativeGameplay}"" />
+  </ItemGroup>
+</Project>";
+
+            string serverCsprojPath = Path.Combine(serverDir, $"{projectName}.Server.csproj");
+            File.WriteAllText(serverCsprojPath, serverCsprojContent);
+
+            string programContent = $@"using System;
+using System.IO;
+using System.Threading;
+using Engine.Core.Runtime;
+
+// Project-owned dedicated server host: a headless GameHost over
+// NullFrameRenderer. It boots the same project bootstrap as the Desktop host
+// (project manifest, gameplay assembly registration, manifest scene set)
+// without a window, a renderer, or a content rebuild — it consumes
+// already-built content.
+var bootstrap = GameBootstrap.Initialize(new GameBootstrapOptions
+{{
+    ProjectRoot = ResolveProjectRoot(),
+    GameplayAssemblyName = ""{projectName}.Gameplay"",
+    LogPrefix = ""[Server]"",
+}});
+
+var host = bootstrap.StartHost(new NullFrameRenderer(), trackedContent: null);
+
+// ---- Networking bootstrap (opt-in stub) -----------------------------------
+// To host a dedicated session, uncomment and adjust. Engine.Networking is
+// already referenced by this project; the session ticks on the loop below.
+//
+// using Engine.Networking.Session;
+//
+// const int port = 27015;
+// const string connectionKey = ""change-me"";
+// var session = NetworkSession.Host(host, port, connectionKey);
+// ---------------------------------------------------------------------------
+Console.WriteLine(""[Server] Host started. Press Ctrl+C to stop."");
+
+// Fixed-step headless loop: mirrors the Desktop host's update cadence;
+// NullFrameRenderer makes the render pass a no-op.
+var frameTime = TimeSpan.FromSeconds(1.0 / 60.0);
+while(true)
+{{
+    bootstrap.RunFrame((float)frameTime.TotalSeconds);
+    Thread.Sleep(frameTime);
+}}
+
+static string ResolveProjectRoot()
+{{
+    // Walk up from the executable until a project manifest is found, so the
+    // server can run from bin/Debug/net8.0 while loading the project's scenes.
+    for(var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        directory is not null;
+        directory = directory.Parent)
+    {{
+        var candidate = Path.Combine(
+            directory.FullName,
+            ProjectLayout.ManifestRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        if(File.Exists(candidate))
+        {{
+            return directory.FullName;
+        }}
+    }}
+
+    return AppContext.BaseDirectory;
+}}
+";
+
+            File.WriteAllText(Path.Combine(serverDir, "Program.cs"), programContent);
+            return serverCsprojPath;
         }
 
         private static void AppendProject(

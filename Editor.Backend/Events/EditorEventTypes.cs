@@ -10,6 +10,7 @@ public static class EditorEventTypes
     public const string DirtyStateChanged = "DirtyStateChanged";
     public const string LogEntryReceived = "LogEntryReceived";
     public const string MapPaintModeChanged = "MapPaintModeChanged";
+    public const string MapPaintRejected = "MapPaintRejected";
     public const string MapTileChanged = "MapTileChanged";
     public const string ProjectOpened = "ProjectOpened";
     public const string ProjectCreated = "ProjectCreated";

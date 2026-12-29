@@ -138,11 +138,11 @@ Status: confirmed live 2026-12-14 during the N4 verification (scratch editor + `
 
 ## 2. Template-plan gaps (D-series) — opened 2026-12-14
 
-New items opened by cross-referencing the game template plans ([templates/25](templates/25-platformer-template.md)–[templates/29](templates/29-doomlike-raycast-template.md)) against the curated MCP surface ([22-agent-mcp-tools.md](22-agent-mcp-tools.md)); implementation plan in [31-mcp-authoring-gaps-plan.md](31-mcp-authoring-gaps-plan.md). M10 and N1b (§1) are template-blocking prerequisites once template builds start.
+These items came from comparing the [game templates](../Templates/) with the [curated MCP tools](22-agent-mcp-tools.md). M10 and N1b (§1) were prerequisites for building the templates.
 
 ### [x] D1 — Curate `database.*` into the MCP surface (landed 2026-12-14)
 
-Status: landed 2026-12-14; implementation details in [31-mcp-authoring-gaps-plan.md](31-mcp-authoring-gaps-plan.md) §3 D1.
+Status: landed 2026-12-14; see the database tools in [ToolCatalog.cs](../T2D.Cli/Mcp/ToolCatalog.cs).
 - Curated `database_list`/`database_get` *(r)*, `database_create`,
   `database_row_add`/`set`/`remove` (`T2D.Cli/Mcp/ToolCatalog.cs` Databases group +
   `ToolBridge.cs` `Database*` methods); `database.create` joins the original five
@@ -188,14 +188,13 @@ reaches writable non-hidden members (`PropertySchemaService.cs:340,399`); live d
 - Resolution is option (b), no new tool surface: the test-runner assertion recipe in
   [22-agent-mcp-tools.md](22-agent-mcp-tools.md) §6 (test in `Engine.Tests` on the
   `DialogueSession` state the accessors delegate to; `testrunner_run`/`testrunner_status`).
-- Verified live: `testrunner_run Engine.Tests` via the editor pipe → 942 passed / 0 failed;
-  template reference in [templates/26](templates/26-topdown-rpg-template.md) §6.
+- Verified live via `testrunner_run Engine.Tests` over the editor pipe for the
+  [TopDownRpg](../Templates/TopDownRpg/) dialogue use case.
 
 ### [x] D4 — Shader authoring depth audit for template needs (landed 2026-12-14)
-Status: audit landed 2026-12-14; verdicts + recipes in the owning template docs
-([25 §4](templates/25-platformer-template.md), [27 §4](templates/27-isometric-tactical-template.md),
-[28 §3](templates/28-card-roguelite-template.md)); all three needs COVERED — no
-tooling decision required, `juicefx.*`/`shader.*` stay dispatch-only.
+Status: audit landed 2026-12-14. Existing commands cover the shader needs of
+[Platformer](../Templates/Platformer/), [IsoTactics](../Templates/IsoTactics/) and
+[CardRoguelite](../Templates/CardRoguelite/). `juicefx.*`/`shader.*` stay dispatch-only.
 - Surface: doc 22 §6's "`shader.*` node ops" is a loose name — there are no node
   commands; authoring is `files_create_script` (optional seed) + `juicefx.save`/
   `validate`/`list`/`get`/`open` + `shader.reloadEffects` + `shader.params.*` over

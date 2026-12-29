@@ -1169,4 +1169,156 @@ public sealed class ToolBridgeCuratedTests
         Assert.Equal(new[] { "simulation.play", "command.describe", "simulation.play" }, requests.Select(r => r.Command).ToArray());
         Assert.True(bridge.IsCommandAvailable("simulation.play"));
     }
+
+    /// <summary>
+    /// The pixel-art curated specs bind the exact tool names / backing command
+    /// ids the docs promise (doc 22 §Pixel art); list/get/info/validate are
+    /// read-only — the asset-file mutations (create/save/patches/export/
+    /// preview/savePalette) are not.
+    /// </summary>
+    [Fact]
+    public void PixelArtTools_CuratedSpecsBindCommandsAndReadOnlyFlags()
+    {
+        var specs = ToolCatalog.Curated.Where(spec => spec.ToolName.StartsWith("pixelart_", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                ("pixelart_list", "pixelart.list", true),
+                ("pixelart_get", "pixelart.get", true),
+                ("pixelart_info", "pixelart.info", true),
+                ("pixelart_create", "pixelart.create", false),
+                ("pixelart_save", "pixelart.save", false),
+                ("pixelart_validate", "pixelart.validate", true),
+                ("pixelart_patch_cell", "pixelart.patchCell", false),
+                ("pixelart_patch_tile", "pixelart.patchTile", false),
+                ("pixelart_patch_animation", "pixelart.patchAnimation", false),
+                ("pixelart_patch_palette", "pixelart.patchPalette", false),
+                ("pixelart_export_png", "pixelart.exportPng", false),
+                ("pixelart_render_preview", "pixelart.renderPreview", false),
+                ("pixelart_save_palette", "pixelart.savePalette", false),
+            },
+            specs.Select(spec => (spec.ToolName, spec.BackingCommandId!, spec.ReadOnly)).ToArray());
+    }
+
+    [Fact]
+    public async Task PixelArtTools_DispatchBackingCommandsAndInput()
+    {
+        var requests = new ConcurrentQueue<CapturedRequest>();
+        var (pipeName, server) = StartCapturing(requests, (_, _) => "{}");
+        using var serverLifetime = server;
+        var bridge = CreateBridge(pipeName, catalog: null);
+
+        await bridge.PixelArtList(CancellationToken.None);
+        Assert.Equal("pixelart.list", Take(requests).Command);
+
+        await bridge.PixelArtGet("Content/Assets/PixelArt/Slime.pxgrid.yaml", CancellationToken.None);
+        var get = Take(requests);
+        Assert.Equal("pixelart.get", get.Command);
+        Assert.Equal("Content/Assets/PixelArt/Slime.pxgrid.yaml", get.Input.GetProperty("relativePath").GetString());
+
+        await bridge.PixelArtInfo("Content/Assets/PixelArt/Slime.pxgrid.yaml", CancellationToken.None);
+        var info = Take(requests);
+        Assert.Equal("pixelart.info", info.Command);
+        Assert.Equal("Content/Assets/PixelArt/Slime.pxgrid.yaml", info.Input.GetProperty("relativePath").GetString());
+
+        await bridge.PixelArtCreate("Slime", 8, 8, 4, 2, CancellationToken.None);
+        var create = Take(requests);
+        Assert.Equal("pixelart.create", create.Command);
+        Assert.Equal("Slime", create.Input.GetProperty("name").GetString());
+        Assert.Equal(8, create.Input.GetProperty("cellWidth").GetInt32());
+        Assert.Equal(8, create.Input.GetProperty("cellHeight").GetInt32());
+        Assert.Equal(4, create.Input.GetProperty("cols").GetInt32());
+        Assert.Equal(2, create.Input.GetProperty("rows").GetInt32());
+
+        var document = Json.SerializeToElement(new
+        {
+            format = "pixelgrid.v1",
+            name = "Slime",
+            cellSize = new[] { 8, 8 },
+            palette = new { a = "#FF0000", b = (string?)null },
+            cells = new[] { new { id = 0, rows = new[] { "a.", ".a" } } },
+        });
+        await bridge.PixelArtSave("Content/Assets/PixelArt/Slime.pxgrid.yaml", document, CancellationToken.None);
+        var save = Take(requests);
+        Assert.Equal("pixelart.save", save.Command);
+        Assert.Equal("Content/Assets/PixelArt/Slime.pxgrid.yaml", save.Input.GetProperty("relativePath").GetString());
+        Assert.Equal("Slime", save.Input.GetProperty("document").GetProperty("name").GetString());
+        Assert.Equal("#FF0000", save.Input.GetProperty("document").GetProperty("palette").GetProperty("a").GetString());
+
+        await bridge.PixelArtValidate(document, CancellationToken.None);
+        var validate = Take(requests);
+        Assert.Equal("pixelart.validate", validate.Command);
+        Assert.Equal("Slime", validate.Input.GetProperty("document").GetProperty("name").GetString());
+
+        var rows = Json.SerializeToElement(new[] { "aa", ".." });
+        await bridge.PixelArtPatchCell("Content/Assets/PixelArt/Slime.pxgrid.yaml", 0, rows, createIfMissing: true, CancellationToken.None);
+        var patchCell = Take(requests);
+        Assert.Equal("pixelart.patchCell", patchCell.Command);
+        Assert.Equal(0, patchCell.Input.GetProperty("cellId").GetInt32());
+        Assert.Equal("aa", patchCell.Input.GetProperty("rows")[0].GetString());
+        Assert.True(patchCell.Input.GetProperty("createIfMissing").GetBoolean());
+
+        var size = Json.SerializeToElement(new[] { 16, 8 });
+        await bridge.PixelArtPatchTile("Content/Assets/PixelArt/Slime.pxgrid.yaml", "moss_top", rows, size, createIfMissing: false, CancellationToken.None);
+        var patchTile = Take(requests);
+        Assert.Equal("pixelart.patchTile", patchTile.Command);
+        Assert.Equal("moss_top", patchTile.Input.GetProperty("tileId").GetString());
+        Assert.Equal(16, patchTile.Input.GetProperty("size")[0].GetInt32());
+        Assert.False(patchTile.Input.GetProperty("createIfMissing").GetBoolean());
+
+        var range = Json.SerializeToElement(new[] { 0, 1 });
+        var frames = Json.SerializeToElement(new[] { 0, 2 });
+        await bridge.PixelArtPatchAnimation("Content/Assets/PixelArt/Slime.pxgrid.yaml", "walk", range, frames, 12, null, "ping_pong", CancellationToken.None);
+        var patchAnimation = Take(requests);
+        Assert.Equal("pixelart.patchAnimation", patchAnimation.Command);
+        Assert.Equal("walk", patchAnimation.Input.GetProperty("name").GetString());
+        Assert.Equal(1, patchAnimation.Input.GetProperty("range")[1].GetInt32());
+        Assert.Equal(2, patchAnimation.Input.GetProperty("frames")[1].GetInt32());
+        Assert.Equal(12, patchAnimation.Input.GetProperty("fps").GetDouble());
+        Assert.False(patchAnimation.Input.TryGetProperty("frameMs", out _));
+        Assert.Equal("ping_pong", patchAnimation.Input.GetProperty("loop").GetString());
+
+        await bridge.PixelArtPatchPalette("Content/Assets/PixelArt/Slime.pxgrid.yaml", addToken: "r", addHex: "#FF0000", setToken: "a", setHex: "#00FF00", removeToken: "b", CancellationToken.None);
+        var patchPalette = Take(requests);
+        Assert.Equal("pixelart.patchPalette", patchPalette.Command);
+        Assert.Equal("r", patchPalette.Input.GetProperty("add").GetProperty("token").GetString());
+        Assert.Equal("#FF0000", patchPalette.Input.GetProperty("add").GetProperty("hex").GetString());
+        Assert.Equal("#00FF00", patchPalette.Input.GetProperty("set").GetProperty("hex").GetString());
+        Assert.Equal("b", patchPalette.Input.GetProperty("remove").GetString());
+
+        await bridge.PixelArtExportPng("Content/Assets/PixelArt/Slime.pxgrid.yaml", "sheet", "Content/Textures/Slime.png", cellId: null, strip: "grid", gridColumns: 4, CancellationToken.None);
+        var export = Take(requests);
+        Assert.Equal("pixelart.exportPng", export.Command);
+        Assert.Equal("Content/Assets/PixelArt/Slime.pxgrid.yaml", export.Input.GetProperty("sourceRelativePath").GetString());
+        Assert.Equal("sheet", export.Input.GetProperty("kind").GetString());
+        Assert.Equal("Content/Textures/Slime.png", export.Input.GetProperty("targetRelativePath").GetString());
+        Assert.Equal("grid", export.Input.GetProperty("strip").GetString());
+        Assert.Equal(4, export.Input.GetProperty("gridColumns").GetInt32());
+        Assert.False(export.Input.TryGetProperty("cellId", out _));
+
+        var frameIndex = Json.SerializeToElement(new { name = "walk", frameIndex = 2 });
+        await bridge.PixelArtRenderPreview("Content/Assets/PixelArt/Slime.pxgrid.yaml", cellId: 1, tileId: null, animationName: "walk", animationFrameIndex: 2, cancellation: CancellationToken.None);
+        var preview = Take(requests);
+        Assert.Equal("pixelart.renderPreview", preview.Command);
+        Assert.Equal(1, preview.Input.GetProperty("cellId").GetInt32());
+        Assert.Equal("walk", preview.Input.GetProperty("animation").GetProperty("name").GetString());
+        Assert.Equal(2, preview.Input.GetProperty("animation").GetProperty("frameIndex").GetInt32());
+        Assert.False(preview.Input.TryGetProperty("tilemap", out _));
+        Assert.False(preview.Input.TryGetProperty("targetRelativePath", out _));
+
+        await bridge.PixelArtRenderPreview("Content/Assets/PixelArt/Slime.pxgrid.yaml", cellId: null, tileId: null, animationName: null, tilemap: true, targetRelativePath: "Content/Preview/slime.png", cancellation: CancellationToken.None);
+        var previewTilemap = Take(requests);
+        Assert.Equal("pixelart.renderPreview", previewTilemap.Command);
+        Assert.True(previewTilemap.Input.GetProperty("tilemap").GetBoolean());
+        Assert.Equal("Content/Preview/slime.png", previewTilemap.Input.GetProperty("targetRelativePath").GetString());
+        Assert.False(previewTilemap.Input.TryGetProperty("cellId", out _));
+
+        var colors = Json.SerializeToElement(new[] { "#1A1C2C", "#5D275D" });
+        await bridge.PixelArtSavePalette("Sunset", colors, CancellationToken.None);
+        var savePalette = Take(requests);
+        Assert.Equal("pixelart.savePalette", savePalette.Command);
+        Assert.Equal("Sunset", savePalette.Input.GetProperty("name").GetString());
+        Assert.Equal("#5D275D", savePalette.Input.GetProperty("colors")[1].GetString());
+    }
 }

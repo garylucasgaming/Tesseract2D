@@ -1,8 +1,27 @@
 # Networking Plan
 
-> Status: **Plan only** — nothing here is implemented yet. Networking is new scope for the
-> engine (currently out of scope per `docs/00-status-and-scope.md`); landing any of this
-> means adding items to `docs/archive/15-beta-todo.md` (the Beta v1 queue — closed 2026-12-13; new scope needs a fresh queue) and status entries to `docs/00`.
+> Status: **Implemented** (2026-12-21) — all three phases landed in `Engine.Networking/`.
+> [docs/00-status-and-scope.md](00-status-and-scope.md) is the canonical status entry; this
+> document remains the design/decision record.
+
+## Implementation status
+
+Landed across the full plan:
+
+- `Engine.Networking/` project (Transport/ Session/ Replication/ Rpc/ Id/ Diagnostics/), added to the solution; `Engine.Core` gets only the marker attributes (`[Sync]`, `[ServerRpc]`, `[ClientRpc]`, `[TargetRpc]`).
+- Listen-server `Host`/`Connect` with loopback client, `MultiplayerLauncher` consuming the manifest Multiplayer block (tick rate/max players/port/NAT punch/punch server address/default authority/join scene), disconnect/rejoin/timeout policy.
+- `[Sync]`-driven 20 Hz snapshots, quantized Q16.16 binary protocol v2, spawn/despawn replication incl. late joiners, ClientSync owner-writes with server validation, prediction/reconciliation (epsilon + lerp correction), TransformHistory lag compensation, interest management with hysteresis.
+- RpcSystem, NetworkIdManager Guid↔ushort; XTEA encryption + NAT punch incl. punch-server role (opt-in, default off); SteamTransport exists but live P2P is untested.
+- Editor: NetworkComponent inspector (React + Editor.Backend commands), Multiplayer Settings tool, Multiplayer Test spawner (1–8 game instances, process-per-client, no auto-connect); opt-in `Source/<Name>.Server` console template in SolutionGenerator.
+- Tests: `Engine.Tests/NetworkLoopbackTests.cs` (+ RPC facts), `NetworkOwnershipTests.cs`, `NetworkPredictionTests.cs`, `NetworkLagCompensationTests.cs`, `NetworkInterestTests.cs`, `NetworkDisconnectTests.cs`, `MultiplayerLauncherTests.cs`, plus SolutionGenerator server-template and editor manifest/settings test facts.
+
+Deferred (see docs/00 for the full list):
+
+- Prediction is property-level only; input-replay rewind awaits an input abstraction.
+- DefaultAuthority is UI-persisted only — no clean runtime hook (the engine never creates server-side objects).
+- SteamTransport live P2P untested (needs an app id + logged-in accounts); `connectionKey` is recorded-only (no per-connection challenge data in Facepunch 2.3.3); lobbies/tickets out of scope.
+- Netgraph is the in-game overlay only; the in-editor readout has no editor↔game channel, and the overlay duplicates the public-domain font table pending an `Engine.Core` change.
+- Multiplayer Test spawner launches the packaged `Build/desktopgl` artifact only — no build-and-run path exists in the editor.
 
 ## Goal
 
@@ -14,7 +33,8 @@ Make multiplayer as close to zero-code as possible:
 3. Everything is **server-authoritative by default**.
 4. A **"Host Multiplayer"** flow runs a server (listen server in the player's own process)
    and connects the host's client to it via loopback; remote players connect peer-to-peer.
-5. The transport layer leaves room for a **Steam** transport (SteamNetworkingSockets) later.
+5. The transport layer leaves room for a **Steam** transport (SteamNetworkingSockets) —
+   `SteamTransport` now exists (live P2P untested).
 
 ## Decisions made
 
@@ -88,12 +108,14 @@ Key mechanics:
 - **Listen server**: `NetworkSession.Host()` / `.Connect(ip, port)` called from a user
   script button. Server runs on the normal game loop; host's client connects via loopback.
 - **Dedicated server**: `SolutionGenerator` (`Engine\Serialization\SolutionGenerator.cs:23-190`)
-  gains an optional **`Source/<Name>.Server`** console template — a headless `GameHost` run.
+  gains an optional **`Source/<Name>.Server`** console template (landed, opt-in) — a headless
+  `GameHost` run.
   Already viable: `GameHost` supports renderless frames via `NullFrameRenderer`
   (`Engine\Runtime\GameHost.cs:348-392`). Loads the same scenes from the manifest, no
   rendering, no content rebuild.
 - **Steam path**: `SteamTransport` implementing the same `ITransport` via
-  Facepunch.Steamworks (SteamNetworkingSockets P2P). Later phase; no design lock-in now.
+  Facepunch.Steamworks (SteamNetworkingSockets P2P). Landed, but live P2P is untested
+  (needs an app id + logged-in accounts) — see Implementation status.
 
 ### Editor tooling
 
@@ -107,7 +129,8 @@ Key mechanics:
 
 ### Phase 1 — Foundation (greenfield build)
 
-1. Land BF33 `GameRuntime` seam (prerequisite, small).
+1. BF33 `GameRuntime` global-manager seam (already landed before this work —
+   `Engine/Runtime/GameRuntime.cs`).
 2. `[Sync]` attribute + tag built-in components' baseline properties.
 3. `Engine.Networking` project: `ITransport` + LiteNetLib implementation; **pump its event
    queue on the main thread** (its polling runs on an internal thread — the #1
@@ -115,10 +138,12 @@ Key mechanics:
 4. `NetworkComponent` + `NetworkComponentSystem` with full-state snapshots, dirty
    tracking, quantized binary encoding.
 5. `NetworkSession.Host/Connect` listen-server flow; spawn replication for late joiners.
-6. Editor inspector UI for `NetworkComponent`.
+6. Editor inspector UI for `NetworkComponent` (landed — React inspector + Editor.Backend
+   commands).
 7. Loopback integration tests: two headless `GameHost`s exchanging synced values
    (`GameHost` is already headless-capable).
-8. `docs/archive/15-beta-todo.md` (archived; closed 2026-12-13) + `docs/00-status-and-scope.md` entries (networking is new scope).
+8. Status/doc sync: the `docs/00-status-and-scope.md` networking entry and this document's
+   implementation status (done 2026-12-21).
 
 ### Phase 2 — Authority & distribution
 
@@ -134,7 +159,8 @@ Key mechanics:
     action games).
 15. Lag compensation: server transform history buffer for hit checks.
 16. Interest management (spatial relevance culling) for larger scenes.
-17. Netgraph overlay (ping, packet loss, kbps) for in-editor debugging.
+17. Netgraph overlay (ping, packet loss, kbps) — landed as the in-game `NetgraphOverlay`
+    only; the in-editor readout is deferred (no editor↔game channel).
 18. Disconnect/rejoin handling, timeout policy.
 19. `SteamTransport` behind `ITransport` via Facepunch.Steamworks.
 

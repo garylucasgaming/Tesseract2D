@@ -431,6 +431,168 @@ public sealed class EditorSceneSession
     }
 
     /// <summary>
+    /// Reads the entity's NetworkComponent for the React inspector's network
+    /// section (Networking plan Phase 1). Returns null when no NetworkComponent
+    /// is attached — the command layer serializes that as JSON null and the
+    /// section shows an attach-first hint instead of fields.
+    /// </summary>
+    public NetworkComponentDto? GetNetworkComponent(string entityId)
+    {
+        var scene = RequireActiveScene();
+        var entity = RequireEntity(scene, entityId);
+        RequireNetworkComponentType();
+        var component = FindNetworkComponent(entity);
+        if (component is null)
+        {
+            return null;
+        }
+
+        return ReadNetworkDto(component);
+    }
+
+    /// <summary>
+    /// Writes the three inspector-managed fields on the entity's NetworkComponent
+    /// and returns the refreshed DTO. Names are stored as plain component type
+    /// names (the picklist's currency, matching <see cref="ListComponentTypes"/>);
+    /// a null sync interval clears the override so the session default applies.
+    /// </summary>
+    public NetworkComponentDto UpdateNetworkComponent(
+        string entityId,
+        IReadOnlyList<string> syncedComponentTypeNames,
+        string? ownership,
+        float? syncIntervalOverride)
+    {
+        ArgumentNullException.ThrowIfNull(syncedComponentTypeNames);
+
+        var scene = RequireActiveScene();
+        var entity = RequireEntity(scene, entityId);
+        var component = FindNetworkComponent(entity)
+            ?? throw new InvalidOperationException(DescribeNetworkAvailability(entity, requireType: true));
+
+        var names = syncedComponentTypeNames
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (string.IsNullOrWhiteSpace(ownership))
+        {
+            throw new ArgumentException(
+                "A network ownership value is required. Use 'Server' or 'PlayerOwner'.",
+                nameof(ownership));
+        }
+
+        var ownershipProperty = component.GetType().GetProperty(OwnershipPropertyName, InstancePublic)
+            ?? throw new InvalidOperationException($"NetworkComponent does not expose a writable '{OwnershipPropertyName}' property.");
+        if (!Enum.TryParse(ownershipProperty.PropertyType, ownership, ignoreCase: true, out var parsedOwnership) ||
+            parsedOwnership is null)
+        {
+            throw new ArgumentException(
+                $"Unknown network ownership '{ownership}'. Use 'Server' or 'PlayerOwner'.",
+                nameof(ownership));
+        }
+
+        if (syncIntervalOverride.HasValue && syncIntervalOverride.Value < 0f)
+        {
+            throw new ArgumentException(
+                "Sync interval cannot be negative; leave the field empty to use the session default.",
+                nameof(syncIntervalOverride));
+        }
+
+        SetNetworkProperty(component, SyncedNamesPropertyName, names);
+        ownershipProperty.SetValue(component, parsedOwnership);
+        SetNetworkProperty(component, SyncIntervalPropertyName, syncIntervalOverride);
+
+        return new NetworkComponentDto(names, parsedOwnership.ToString()!, syncIntervalOverride);
+    }
+
+    private static NetworkComponentDto ReadNetworkDto(object component)
+    {
+        var type = component.GetType();
+        var names = type.GetProperty(SyncedNamesPropertyName, InstancePublic)?.GetValue(component) as IEnumerable<string>
+            ?? Array.Empty<string>();
+        var ownership = type.GetProperty(OwnershipPropertyName, InstancePublic)?.GetValue(component)?.ToString()
+            ?? nameof(NetworkOwnershipValue.Server);
+        var interval = type.GetProperty(SyncIntervalPropertyName, InstancePublic)?.GetValue(component) as float?;
+
+        return new NetworkComponentDto(
+            names.ToList(),
+            ownership,
+            interval);
+    }
+
+    /// <summary>
+    /// Locates the NetworkComponent on an entity through the session's existing
+    /// type-resolution mechanism: <see cref="TypeResolver"/> scans the loaded
+    /// AppDomain assemblies, exactly like scene reconstruction and the Add
+    /// Component picker do. Returns null both when the Engine.Networking
+    /// assembly is not loaded in the editor process and when the entity simply
+    /// has no such component; callers disambiguate via
+    /// <see cref="DescribeNetworkAvailability"/>.
+    /// </summary>
+    private static object? FindNetworkComponent(GameObject entity)
+    {
+        var networkType = TypeResolver.FindType(NetworkComponentTypeName, typeof(GameComponent));
+        if (networkType is null)
+        {
+            return null;
+        }
+
+        return entity.Components.Values
+            .FirstOrDefault(component => component is not null && networkType.IsInstanceOfType(component));
+    }
+
+    private static void SetNetworkProperty(object component, string propertyName, object? value)
+    {
+        var property = component.GetType().GetProperty(propertyName, InstancePublic)
+            ?? throw new InvalidOperationException($"NetworkComponent does not expose a writable '{propertyName}' property.");
+        property.SetValue(component, value);
+    }
+
+    /// <summary>
+    /// Human-facing explanation for a missing NetworkComponent target: the
+    /// Engine.Networking assembly may not even be loadable in the editor yet
+    /// (it must compile and be referenced by the game host project), vs the
+    /// entity just lacking the component.
+    /// </summary>
+    private string DescribeNetworkAvailability(GameObject entity, bool requireType)
+    {
+        if (requireType && TypeResolver.FindType(NetworkComponentTypeName, typeof(GameComponent)) is null)
+        {
+            return "NetworkComponent is unavailable in this editor: the Engine.Networking assembly is not loaded. It must compile and be referenced by the game project before the inspector can configure replication.";
+        }
+
+        return $"NetworkComponent is not attached to '{entity.Name}'. Attach it before configuring replication.";
+    }
+
+    /// <summary>
+    /// Guard for the read command: the type must be resolvable for the panel to
+    /// render at all, so a missing assembly surfaces as a clear error instead
+    /// of a silent "not attached" hint.
+    /// </summary>
+    private static void RequireNetworkComponentType()
+    {
+        if (TypeResolver.FindType(NetworkComponentTypeName, typeof(GameComponent)) is null)
+        {
+            throw new InvalidOperationException(
+                "NetworkComponent is unavailable in this editor: the Engine.Networking assembly is not loaded. It must compile and be referenced by the game project before the inspector can configure replication.");
+        }
+    }
+
+    private const string NetworkComponentTypeName = "NetworkComponent";
+    private const string SyncedNamesPropertyName = "SyncedComponentTypeNames";
+    private const string OwnershipPropertyName = "Ownership";
+    private const string SyncIntervalPropertyName = "SyncIntervalOverride";
+    private const BindingFlags InstancePublic = BindingFlags.Public | BindingFlags.Instance;
+
+    /// <summary>Naming mirror of NetworkComponent.NetworkOwnership for the default label.</summary>
+    private enum NetworkOwnershipValue
+    {
+        Server,
+        PlayerOwner,
+    }
+
+    /// <summary>
     /// Returns the tracked attach-order list for an entity, seeding it from the
     /// live component table on first mutation so the baseline preserves the
     /// load (file) order. <paramref name="requiredType"/> is the component the

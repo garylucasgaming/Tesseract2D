@@ -34,6 +34,7 @@ namespace Engine.Core.Runtime
         private readonly Dictionary<string, Registration> _registrations = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<GameManager> _initializedManagers = new();
         private readonly HashSet<GameManager> _shutdownManagers = new();
+        private IReadOnlyList<GameScene>? _activeScenes;
 
         public SceneManager(IEngineContext context, SessionGlobals? session = null)
         {
@@ -64,11 +65,17 @@ namespace Engine.Core.Runtime
                     $"[SceneManager] Load order {loadOrder} is already used by scene '{NameForLoadOrder(loadOrder)}'.");
 
             _registrations.Add(name, new Registration(name, scene, loadOrder));
+            InvalidateActiveScenes();
         }
 
         public void Activate(string name)
         {
-            Require(name).IsActive = true;
+            var registration = Require(name);
+            if(registration.IsActive)
+                return;
+
+            registration.IsActive = true;
+            InvalidateActiveScenes();
         }
 
         public void Deactivate(string name)
@@ -78,6 +85,7 @@ namespace Engine.Core.Runtime
                 return;
 
             registration.IsActive = false;
+            InvalidateActiveScenes();
             ShutdownSceneManagers(registration.Scene);
         }
 
@@ -86,6 +94,7 @@ namespace Engine.Core.Runtime
             var registration = Require(name);
             ShutdownSceneManagers(registration.Scene);
             _registrations.Remove(name);
+            InvalidateActiveScenes();
         }
 
         public void Clear()
@@ -127,11 +136,24 @@ namespace Engine.Core.Runtime
             return _registrations.ContainsKey(name);
         }
 
+        /// <summary>
+        /// Active scenes in load order. The list is cached and rebuilt only
+        /// when the active set changes. A read-only wrapper is cached alongside
+        /// it so callers cannot cast-mutate the shared list, and rebuilds
+        /// allocate a new list so lists already held by callers remain stable
+        /// snapshots. Callers only read it; none hold it past the frame.
+        /// </summary>
         public IReadOnlyList<GameScene> GetActiveScenes()
         {
-            return ActiveRegistrations()
-                .Select(registration => registration.Scene)
-                .ToList();
+            if(_activeScenes == null)
+            {
+                _activeScenes = ActiveRegistrations()
+                    .Select(registration => registration.Scene)
+                    .ToList()
+                    .AsReadOnly();
+            }
+
+            return _activeScenes;
         }
 
         /// <summary>
@@ -237,6 +259,11 @@ namespace Engine.Core.Runtime
                 .Where(registration => registration.IsActive)
                 .OrderBy(registration => registration.LoadOrder)
                 .ThenBy(registration => registration.Name, StringComparer.OrdinalIgnoreCase);
+        }
+
+        private void InvalidateActiveScenes()
+        {
+            _activeScenes = null;
         }
 
         private Registration Require(string name)

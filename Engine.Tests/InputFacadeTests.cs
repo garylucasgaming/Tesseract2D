@@ -63,6 +63,7 @@ public sealed class InputFacadeTests
         Assert.False(Input.WasPressed(Keys.Space));
         Assert.False(Input.WasReleased(Keys.Space));
         Assert.False(Input.IsDown(MouseButton.Left));
+        Assert.Equal(0, Input.ScrollDelta);
         Assert.False(Input.IsDown(Buttons.A));
         Assert.Equal(0f, Input.GetGamepadAxis(GamepadAxis.LeftStickX));
 
@@ -166,6 +167,34 @@ public sealed class InputFacadeTests
 
         Assert.True(Input.WasReleased(MouseButton.Left));
         Assert.True(Input.WasReleased(MouseButton.Right));
+    }
+
+    [Fact]
+    public void ScrollDeltaFlowsThroughFacadeAndResetsPerFrame()
+    {
+        Input.ClearRegistration();
+        var source = new NullInputSource();
+        var manager = new InputManager(source);
+        Input.Register(manager);
+
+        manager.Update();
+        Assert.Equal(0, Input.ScrollDelta);
+
+        source.ScrollWheelValue = 120;
+        manager.Update();
+        Assert.Equal(120, Input.ScrollDelta);
+
+        manager.Update();
+        Assert.Equal(0, Input.ScrollDelta);
+
+        source.ScrollWheelValue = 0;
+        manager.Update();
+        Assert.Equal(-120, Input.ScrollDelta);
+
+        source.HasFocus = false;
+        source.ScrollWheelValue = 240;
+        manager.Update();
+        Assert.Equal(0, Input.ScrollDelta);
     }
 
     [Fact]

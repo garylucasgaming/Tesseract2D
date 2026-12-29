@@ -22,6 +22,8 @@ import PixelArtTool from './PixelArtTool.jsx';
 import InspectorTool from './InspectorTool.jsx';
 import ManagersSystemsTool from './ManagersSystemsTool.jsx';
 import MixerTool from './MixerTool.jsx';
+import MultiplayerTestTool from './MultiplayerTestTool.jsx';
+import MultiplayerSettingsTool from './MultiplayerSettingsTool.jsx';
 import PreferencesTool from './PreferencesTool.jsx';
 import ProfilerTool from './ProfilerTool.jsx';
 import ProjectSettingsTool from './ProjectSettingsTool.jsx';
@@ -51,6 +53,8 @@ export const REAL_TOOL_BODIES = {
   inspector: InspectorTool,
   'managers-systems': ManagersSystemsTool,
   mixer: MixerTool,
+  'multiplayer-test': MultiplayerTestTool,
+  'multiplayer-settings': MultiplayerSettingsTool,
   'pixel-art': PixelArtTool,
   'scene-graph': SceneGraphTool,
   preferences: PreferencesTool,

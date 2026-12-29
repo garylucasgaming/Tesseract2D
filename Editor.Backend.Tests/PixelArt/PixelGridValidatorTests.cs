@@ -1,4 +1,5 @@
 using Editor.Backend.PixelArt;
+using T2D.PixelGrid;
 using Xunit;
 
 namespace Editor.Backend.Tests;

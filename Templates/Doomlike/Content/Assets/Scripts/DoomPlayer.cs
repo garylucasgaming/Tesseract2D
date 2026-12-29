@@ -2,6 +2,7 @@
 using System;
 using Engine.Core.ECS;
 using Engine.Core.ECS.Components;
+using Engine.Core.Gameplay;
 using Engine.Core.Runtime;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -103,6 +104,7 @@ public class DoomPlayer : ScriptComponent
         SyncFlashlightCone();
 
         CaptureSpawnIfNeeded();
+        SyncRaycastCameraElevation();
         UpdateHud();
     }
 
@@ -163,12 +165,29 @@ public class DoomPlayer : ScriptComponent
             float sin = MathF.Sin(_yaw);
             Vector2 dir = new Vector2(cos, sin) * forward + new Vector2(-sin, cos) * strafe;
             if (dir.LengthSquared() > 0.000001f)
-            {
                 dir.Normalize();
+            else
+                dir = Vector2.Zero;
+
+            Vector2 delta = dir * (MoveSpeed * FrameDt);
+
+            // Doc 36 R4: the engine collider path owns the span-gated rule and
+            // step-up Z tween (MaxStepUp is configured on the raycast view);
+            // flat 2D scenes keep the legacy circle check.
+            if (TileMapColliderSystem.IsRaycastScene(scene) && scene != null)
+            {
+                float maxStepUp = _raycastView?.MaxStepUp ?? 8f;
+                TileMapColliderSystem.TryMoveRaycastCircle(
+                    scene, _transform, delta, CollisionRadius, maxStepUp, FrameDt);
+            }
+            else if (delta.LengthSquared() > 0.000001f)
+            {
                 Vector2 pos = _transform.WorldPosition;
-                DoomRuntimeUtil.TryMoveCircle(scene, ref pos, dir * (MoveSpeed * FrameDt), CollisionRadius);
+                DoomRuntimeUtil.TryMoveCircle(scene, ref pos, delta, CollisionRadius);
                 _transform.WorldPosition = pos;
             }
+
+            SyncRaycastCameraElevation();
         }
 
         if (Input.WasPressed("Fire") && _fireCooldown <= 0f)
@@ -481,6 +500,22 @@ public class DoomPlayer : ScriptComponent
         if (_flashlightLight == null || _flashlightTransform == null)
             return;
         _flashlightTransform.Rotation = _yaw;
+    }
+
+    /// <summary>
+    /// Doc 36 R4: the raycast eye adds the camera entity's TransformComponent.Z
+    /// to EyeHeight; mirror the player's step-up Z onto the camera child so
+    /// stepping onto raised sectors raises the view.
+    /// </summary>
+    private void SyncRaycastCameraElevation()
+    {
+        if (_transform == null || _raycastView is not Engine.Core.ECS.GameComponent viewComponent)
+            return;
+        var cameraTransform = viewComponent.gameObject?.GetComponent<TransformComponent>();
+        if (cameraTransform == null || ReferenceEquals(cameraTransform, _transform))
+            return;
+        if (MathF.Abs(cameraTransform.Z - _transform.Z) > 0.0001f)
+            cameraTransform.Z = _transform.Z;
     }
 
     private void EnsureHud()

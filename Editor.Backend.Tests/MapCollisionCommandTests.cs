@@ -67,6 +67,53 @@ public sealed class MapCollisionCommandTests
     }
 
     [Fact]
+    public void RaycastSectorCommandsWriteFieldsAndListCarriesThem()
+    {
+        using var fixture = new MapCommandsTests.MapFixture();
+        var (harness, map) = CreateHarness(fixture);
+
+        // Legacy-safe defaults: not raycast geometry, floor 0, no ceiling,
+        // ceiling height at one standard 32 px tile.
+        Assert.False(map.IsRaycastGeometry);
+        Assert.Equal(0f, map.FloorHeight);
+        Assert.False(map.HasCeiling);
+        Assert.Equal(32f, map.CeilingHeight);
+
+        var geometry = MapCommandsTests.Dispatch(
+            harness.Dispatcher, "map.raycastGeometry.setEnabled", new { mapName = map.MapName, enabled = true })
+            .GetAwaiter().GetResult();
+        Assert.True(geometry.Success, geometry.Error);
+        Assert.True(map.IsRaycastGeometry);
+
+        var sector = MapCommandsTests.Dispatch(
+            harness.Dispatcher,
+            "map.sector.set",
+            new
+            {
+                mapName = map.MapName,
+                originX = 64.5,
+                originY = -32.25,
+                floorHeight = 48.0,
+                hasCeiling = true,
+                ceilingHeight = 160.0,
+            }).GetAwaiter().GetResult();
+        Assert.True(sector.Success, sector.Error);
+        Assert.Equal(64.5f, map.Origin.X);
+        Assert.Equal(-32.25f, map.Origin.Y);
+        Assert.Equal(48f, map.FloorHeight);
+        Assert.True(map.HasCeiling);
+        Assert.Equal(160f, map.CeilingHeight);
+
+        var summary = Assert.Single(harness.Service.List().Maps, m => m.Name == map.MapName);
+        Assert.True(summary.IsRaycastGeometry);
+        Assert.Equal(64.5, summary.OriginX);
+        Assert.Equal(-32.25, summary.OriginY);
+        Assert.Equal(48.0, summary.FloorHeight);
+        Assert.True(summary.HasCeiling);
+        Assert.Equal(160.0, summary.CeilingHeight);
+    }
+
+    [Fact]
     public void CollisionSwitchCommandRejectsUnknownMaps()
     {
         using var fixture = new MapCommandsTests.MapFixture();

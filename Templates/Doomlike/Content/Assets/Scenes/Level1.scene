@@ -3,9 +3,17 @@ SceneName: Level1
 Id: c0000000-0000-4000-8000-000000000001
 TileMapFiles:
 - Level1_Level1Map.yaml
+- Level1_Floor.yaml
+- Level1_Ceiling.yaml
+- Level1_Step.yaml
+- Level1_Platform.yaml
 ActiveMapIndex: 0
 VisibleMaps:
 - Level1Map
+- Level1Floor
+- Level1Ceiling
+- Level1Step
+- Level1Platform
 Managers: []
 Systems:
 - Engine.Core.ECS.Systems.PlayerControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -43,6 +51,8 @@ Entities:
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
+      Z: 0
+      BodyHeight: 32
       WorldPosition:
         X: 224
         Y: 160
@@ -117,7 +127,15 @@ Entities:
       ViewDistance: 960
       ResolutionScale: 1
       ViewYawRadians: 0
+      Pitch: 0
       DistanceShading: 0.8
+      EyeHeight: 32
+      MaxStepUp: 8
+      SkyColor:
+        X: 0.04
+        Y: 0.05
+        Z: 0.1
+        W: 1
       EnableLighting: true
       IsPrimary: false
       Zoom: 1
@@ -1267,7 +1285,7 @@ Entities:
   Components:
     TransformComponent:
       Origin: Center
-      X: 928
+      X: 736
       Y: 1184
       XOffset: 0
       YOffset: 0
@@ -1276,8 +1294,9 @@ Entities:
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
+      Z: 16
       WorldPosition:
-        X: 928
+        X: 736
         Y: 1184
       LocalPosition:
         X: 0
@@ -1919,9 +1938,9 @@ Entities:
         Y: 1
     AmbientLight2D:
       Color:
-        X: 0.12
-        Y: 0.11
-        Z: 0.16
+        X: 0.18
+        Y: 0.16
+        Z: 0.22
       Intensity: 1
       Radius: 256
       FalloffPower: 2
@@ -2364,8 +2383,8 @@ Entities:
       Y: 0
       XOffset: 0
       YOffset: 0
-      SizeX: 190
-      SizeY: 107
+      SizeX: 312
+      SizeY: 175
       ScaleX: 1
       ScaleY: 1
       Rotation: 0
@@ -2376,8 +2395,8 @@ Entities:
         X: 0
         Y: 0
       Size:
-        X: 190
-        Y: 107
+        X: 312
+        Y: 175
       Scale:
         X: 1
         Y: 1
@@ -2459,6 +2478,7 @@ Entities:
         TargetComponentTypeName: ''
         MethodName: ''
       Space: Screen
+      SortOrder: 0
       AspectMode: None
       DesignResolutionX: 0
       DesignResolutionY: 0
@@ -2472,7 +2492,14 @@ Entities:
       TextScaleRelativeToFont: false
       CanvasDrawLayer: UI
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -2552,7 +2579,14 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000001
         ComponentType: SpriteComponent
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -2632,7 +2666,14 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000002
         ComponentType: SpriteComponent
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -2689,6 +2730,10 @@ Entities:
       Text: OBJECTIVE
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 80
       TextColor:
@@ -2697,7 +2742,14 @@ Entities:
         Z: 0.25
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -2754,6 +2806,10 @@ Entities:
       Text: Destroy all demons, then activate the exit switch.
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 48
       TextColor:
@@ -2762,7 +2818,14 @@ Entities:
         Z: 0.98
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -2842,7 +2905,14 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000005
         ComponentType: SpriteComponent
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -2906,6 +2976,10 @@ Entities:
         E / ENTER  Use   R  Restart
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 50
       TextColor:
@@ -2914,7 +2988,14 @@ Entities:
         Z: 0.94
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -2993,8 +3074,18 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: b2000000-0000-4000-8000-000000000007
         ComponentType: SpriteComponent
+      ImageMode: Simple
+      FillAmount: 1
+      FillDirection: LeftToRight
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3074,7 +3165,14 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000008
         ComponentType: SpriteComponent
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3154,7 +3252,14 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000009
         ComponentType: SpriteComponent
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3211,6 +3316,10 @@ Entities:
       Text: HEALTH 100
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 86
       TextColor:
@@ -3219,7 +3328,14 @@ Entities:
         Z: 0.56
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3276,6 +3392,10 @@ Entities:
       Text: AMMO 24
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 86
       TextColor:
@@ -3284,7 +3404,14 @@ Entities:
         Z: 0.4
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3341,6 +3468,10 @@ Entities:
       Text: DEMONS 0/6
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 86
       TextColor:
@@ -3349,7 +3480,14 @@ Entities:
         Z: 0.5
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3428,8 +3566,18 @@ Entities:
         $ref: Engine.Core.ECS.GameComponent
         GameObjectId: b2000000-0000-4000-8000-000000000013
         ComponentType: SpriteComponent
+      ImageMode: Simple
+      FillAmount: 1
+      FillDirection: LeftToRight
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3509,7 +3657,14 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000014
         ComponentType: SpriteComponent
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3566,6 +3721,10 @@ Entities:
       Text: ''
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 54
       TextColor:
@@ -3574,7 +3733,14 @@ Entities:
         Z: 0.35
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3654,7 +3820,14 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000016
         ComponentType: SpriteComponent
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3711,6 +3884,10 @@ Entities:
       Text: ''
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 54
       TextColor:
@@ -3719,7 +3896,14 @@ Entities:
         Z: 0.45
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3799,7 +3983,14 @@ Entities:
         GameObjectId: b2000000-0000-4000-8000-000000000018
         ComponentType: SpriteComponent
       IsActive: true
+      RaycastTarget: true
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3856,6 +4047,10 @@ Entities:
       Text: FOUNDRY CLEARED
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 140
       TextColor:
@@ -3864,7 +4059,14 @@ Entities:
         Z: 0.3
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3921,6 +4123,10 @@ Entities:
       Text: All demons purged. The Foundry is sealed.
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 60
       TextColor:
@@ -3929,7 +4135,14 @@ Entities:
         Z: 0.96
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:
@@ -3986,6 +4199,10 @@ Entities:
       Text: Press R or Enter to restart
       MaxWidth: 0
       WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
       FontSpacing: 0
       TextSize: 54
       TextColor:
@@ -3994,7 +4211,14 @@ Entities:
         Z: 1
       FontAssetPath: Kenney Future
       IsActive: true
+      RaycastTarget: false
       AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
       isHovered: false
       isClicked: false
       Hovered:

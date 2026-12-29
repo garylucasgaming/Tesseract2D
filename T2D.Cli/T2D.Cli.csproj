@@ -3,10 +3,14 @@
   <!--
     T2D.Cli — standalone AI-bridge client for the Tesseract2D editor.
 
-    Pure named-pipe client: deliberately has ZERO ProjectReferences so the
+    Pure named-pipe client: deliberately has NO editor/engine references so the
     tool can be packaged and installed without dragging the editor or engine
-    assemblies along. The only contract with the editor is the JSON-lines
-    protocol documented in Editor.Backend/Ai/AiCommandHost.cs.
+    assemblies along. The one ProjectReference is T2D.PixelGrid — the
+    dependency-light pixelgrid.v1 format library backing the offline
+    `t2d pixelart ...` verbs, which read .pxgrid.yaml files directly with no
+    editor running; that is a deliberate packaging exception, not an editor
+    dependency. The contract with the editor itself is still only the
+    JSON-lines protocol documented in Editor.Backend/Ai/AiCommandHost.cs.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -24,6 +28,12 @@
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- pixelgrid.v1 format core (serializer/validator/renderer); kept
+         dependency-light on purpose so tool packaging stays lean. -->
+    <ProjectReference Include="..\T2D.PixelGrid\T2D.PixelGrid.csproj" />
   </ItemGroup>
 
 </Project>

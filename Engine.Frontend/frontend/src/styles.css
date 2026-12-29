@@ -4515,6 +4515,129 @@ input[type="text"]:focus {
   min-width: 0;
 }
 
+.multiplayer-test-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.multiplayer-settings-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 12px;
+  overflow: hidden;
+  background: linear-gradient(145deg, var(--t2d-surface-start), var(--t2d-surface-end));
+}
+
+.multiplayer-settings-tool .preferences-error {
+  margin: 0;
+}
+
+.multiplayer-test-tool .multiplayer-test-help {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.multiplayer-test-tool .multiplayer-test-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.multiplayer-test-tool .multiplayer-test-count,
+.multiplayer-test-tool .multiplayer-test-args {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.multiplayer-test-tool .multiplayer-test-count > span,
+.multiplayer-test-tool .multiplayer-test-args > span {
+  color: var(--t2d-text-muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.multiplayer-test-tool .multiplayer-test-args input {
+  min-height: 24px;
+  padding: 2px 7px;
+  font: inherit;
+  font-size: 10px;
+}
+
+.multiplayer-test-tool .multiplayer-test-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.multiplayer-test-tool .multiplayer-test-buttons button {
+  flex: 1;
+  min-height: 28px;
+  padding: 5px 10px;
+  color: var(--t2d-text-primary);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.multiplayer-test-tool .multiplayer-test-buttons button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.multiplayer-test-tool .multiplayer-test-instances {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.multiplayer-test-tool .multiplayer-test-instance {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border: 1px solid var(--border-muted);
+  border-radius: 6px;
+  background: rgba(8, 4, 22, 0.55);
+  font-size: 9px;
+}
+
+.multiplayer-test-tool .multiplayer-test-instance-state {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.multiplayer-test-tool .multiplayer-test-instance-state[data-alive='yes'] {
+  color: var(--t2d-cyan);
+}
+
+.multiplayer-test-tool .multiplayer-test-instance-state[data-alive='no'] {
+  color: var(--danger-text);
+}
+
+.multiplayer-test-tool .multiplayer-test-instance-pid {
+  color: var(--t2d-text-primary);
+}
+
+.multiplayer-test-tool .multiplayer-test-instance-time {
+  color: var(--t2d-text-muted);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
 .build-tool .build-targets {
   display: flex;
   flex-direction: column;

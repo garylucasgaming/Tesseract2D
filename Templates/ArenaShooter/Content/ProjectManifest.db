@@ -1,0 +1,57 @@
+{
+    "Version":  1,
+    "EngineVersion":  "1.0.0",
+    "ProjectName":  "ArenaShooter",
+    "LastUsedScene":  "Lobby",
+    "TargetPlatforms":  [
+                            "Desktop"
+                        ],
+    "AssetRegistry":  {
+
+                      },
+    "Rendering":  {
+                      "QualityTier":  "Medium",
+                      "GraphicsBackend":  "DesktopGL",
+                      "TargetWidth":  1280,
+                      "TargetHeight":  720,
+                      "LightmapFullResolution":  false
+                  },
+    "Editor":  {
+                   "GridSizeX":  1,
+                   "GridSizeY":  1,
+                   "ShowGrid":  true,
+                   "GizmoMode":  "Transform",
+                   "PanelState":  {
+
+                                  }
+               },
+    "RegisteredScenes":  [
+                             "Content/Assets/Scenes/Lobby.scene",
+                             "Content/Assets/Scenes/Arena.scene"
+                         ],
+    "StartupScene":  "Content/Assets/Scenes/Lobby.scene",
+    "AudioMixer":  "",
+    "AudioSoftwareMixing":  false,
+    "Content":  {
+                    "ContentRoot":  "Content",
+                    "AssetsRoot":  "Content/Assets",
+                    "ScriptSourceRoot":  "Content/Assets/Scripts",
+                    "ScriptOutputRoot":  "",
+                    "ScenesRoot":  "Content/Assets/Scenes",
+                    "DatabasesRoot":  "Content/Assets/Databases",
+                    "TargetPlatform":  "Desktop"
+                },
+    "Physics":  {
+                    "CategoryNames":  [
+                                      ]
+                },
+    "Multiplayer":  {
+                        "TickRate":  20,
+                        "MaxPlayers":  4,
+                        "Port":  27015,
+                        "NatPunch":  false,
+                        "PunchServerAddress":  "",
+                        "DefaultAuthority":  "Server",
+                        "JoinScene":  "Arena"
+                    }
+}

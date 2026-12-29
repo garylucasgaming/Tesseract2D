@@ -1,0 +1,1056 @@
+Version: 1
+SceneName: Arena
+Id: a5e00000-0000-4000-8000-0000000000a1
+TileMapFiles:
+- Arena_Floor.yaml
+- Arena_Walls.yaml
+ActiveMapIndex: 1
+VisibleMaps:
+- Floor
+- Walls
+Managers: []
+Systems:
+- Engine.Core.ECS.Systems.PlayerControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.InteractionSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.CharacterControllerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AnimTreeSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.LightingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.RaycastRenderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.Gameplay.TileMapColliderSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.KinematicPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PhysicsPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.PathFollowerSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.FlowFieldPathfindingSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.AgentAvoidanceSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.ParticleUpdateSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.CurveTweenSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.TimelineSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+- Engine.Core.ECS.Systems.GraphSystem, Engine.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+Entities:
+- Version: 1
+  Name: ArenaRoot
+  Id: a5e00000-0000-4000-8000-000000000101
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: Camera
+  Id: a5e00000-0000-4000-8000-000000000102
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    GameCameraComponent:
+      IsPrimary: true
+      Zoom: 1
+      Rotation: 0
+      IgnoreRotation: true
+      FollowOffset:
+        X: 0
+        Y: 0
+      FollowSmoothing: 0
+      LimitEnabled: false
+      LimitLeft: 0
+      LimitTop: 0
+      LimitRight: 0
+      LimitBottom: 0
+      LimitSmoothed: false
+      DeadZone: 0
+      Offset:
+        X: 0
+        Y: 0
+      SnapToPixels: true
+      BackgroundColor:
+        X: 0.05
+        Y: 0.07
+        Z: 0.12
+        W: 1
+- Version: 1
+  Name: SpawnPoint_NW
+  Id: a5e00000-0000-4000-8000-000000000110
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: -962
+      Y: -712
+      XOffset: -962
+      YOffset: -712
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: -962
+        Y: -712
+      LocalPosition:
+        X: -962
+        Y: -712
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: SpawnPoint_N
+  Id: a5e00000-0000-4000-8000-000000000111
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: -712
+      XOffset: 0
+      YOffset: -712
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: -712
+      LocalPosition:
+        X: 0
+        Y: -712
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: SpawnPoint_NE
+  Id: a5e00000-0000-4000-8000-000000000112
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 962
+      Y: -712
+      XOffset: 962
+      YOffset: -712
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 962
+        Y: -712
+      LocalPosition:
+        X: 962
+        Y: -712
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: SpawnPoint_W
+  Id: a5e00000-0000-4000-8000-000000000113
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: -962
+      Y: 0
+      XOffset: -962
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: -962
+        Y: 0
+      LocalPosition:
+        X: -962
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: SpawnPoint_E
+  Id: a5e00000-0000-4000-8000-000000000114
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 962
+      Y: 0
+      XOffset: 962
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 962
+        Y: 0
+      LocalPosition:
+        X: 962
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: SpawnPoint_SW
+  Id: a5e00000-0000-4000-8000-000000000115
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: -962
+      Y: 712
+      XOffset: -962
+      YOffset: 712
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: -962
+        Y: 712
+      LocalPosition:
+        X: -962
+        Y: 712
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: SpawnPoint_S
+  Id: a5e00000-0000-4000-8000-000000000116
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 0
+      Y: 712
+      XOffset: 0
+      YOffset: 712
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 712
+      LocalPosition:
+        X: 0
+        Y: 712
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: SpawnPoint_SE
+  Id: a5e00000-0000-4000-8000-000000000117
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 962
+      Y: 712
+      XOffset: 962
+      YOffset: 712
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 962
+        Y: 712
+      LocalPosition:
+        X: 962
+        Y: 712
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+- Version: 1
+  Name: GameDirector
+  Id: a5e00000-0000-4000-8000-000000000120
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    ArenaGameCoordinator:
+      PlayerEntityName: Player
+      StartingWeaponRow: Pistol
+      PlayerSpriteRef: players:0
+      LastMessage: ''
+      IsNetworked: false
+      IsServer: true
+      IsActive: true
+    ArenaNetHub:
+      Epoch: 0
+- Version: 1
+  Name: WaveDirector
+  Id: a5e00000-0000-4000-8000-000000000121
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    WaveDirector:
+      DatabaseName: Waves
+      SpawnPointPrefix: SpawnPoint_
+      FirstWaveDelay: 2.5
+      IntermissionSeconds: 4
+      CurrentWaveNumber: 0
+      CurrentWaveName: ''
+      AliveWaveEnemies: 0
+      WaveInProgress: false
+      LastMessage: ''
+      IsActive: true
+- Version: 1
+  Name: Hud
+  Id: a5e00000-0000-4000-8000-000000000122
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    HudController:
+      RefreshInterval: 0.15
+      IsActive: true
+- Version: 1
+  Name: HUDCanvas
+  Id: a5e00000-0000-4000-8000-000000000130
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 0
+      Y: 0
+      XOffset: 0
+      YOffset: 0
+      SizeX: 292
+      SizeY: 164
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 0
+        Y: 0
+      LocalPosition:
+        X: 0
+        Y: 0
+      Size:
+        X: 292
+        Y: 164
+      Scale:
+        X: 1
+        Y: 1
+    UICanvasComponent:
+      isInitialized: true
+      ChildElements:
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-000000000131
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-000000000132
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-000000000133
+        ComponentType: LabelComponent
+      - $ref: Engine.Core.ECS.GameComponent
+        GameObjectId: a5e00000-0000-4000-8000-000000000134
+        ComponentType: LabelComponent
+      FocusNavigationEnabled: false
+      FocusBorderColor:
+        X: 255
+        Y: 200
+        Z: 40
+      FocusBorderThickness: 2
+      Cancelled:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Space: Screen
+      SortOrder: 0
+      AspectMode: None
+      DesignResolutionX: 0
+      DesignResolutionY: 0
+      PixelPerfect: false
+      SafeAreaEnabled: false
+      SafeAreaLeft: 0
+      SafeAreaTop: 0
+      SafeAreaRight: 0
+      SafeAreaBottom: 0
+      TextScaleBase: 48
+      TextScaleRelativeToFont: false
+      CanvasDrawLayer: UI
+      IsActive: true
+      RaycastTarget: true
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: WeaponLabel
+  Id: a5e00000-0000-4000-8000-000000000131
+  ParentId: a5e00000-0000-4000-8000-000000000130
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 20
+      Y: 12
+      XOffset: 20
+      YOffset: 12
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 20
+        Y: 12
+      LocalPosition:
+        X: 20
+        Y: 12
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Weapon
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 72
+      TextColor:
+        X: 0.93
+        Y: 0.96
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: HpLabel
+  Id: a5e00000-0000-4000-8000-000000000132
+  ParentId: a5e00000-0000-4000-8000-000000000130
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 20
+      Y: 56
+      XOffset: 20
+      YOffset: 56
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 20
+        Y: 56
+      LocalPosition:
+        X: 20
+        Y: 56
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: HP
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 72
+      TextColor:
+        X: 0.93
+        Y: 0.96
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: WaveLabel
+  Id: a5e00000-0000-4000-8000-000000000133
+  ParentId: a5e00000-0000-4000-8000-000000000130
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 20
+      Y: 100
+      XOffset: 20
+      YOffset: 100
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 20
+        Y: 100
+      LocalPosition:
+        X: 20
+        Y: 100
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Wave
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 72
+      TextColor:
+        X: 0.93
+        Y: 0.96
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: ScoreLabel
+  Id: a5e00000-0000-4000-8000-000000000134
+  ParentId: a5e00000-0000-4000-8000-000000000130
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: TopLeft
+      X: 20
+      Y: 144
+      XOffset: 20
+      YOffset: 144
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 1
+      ScaleY: 1
+      Rotation: 0
+      WorldPosition:
+        X: 20
+        Y: 144
+      LocalPosition:
+        X: 20
+        Y: 144
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 1
+        Y: 1
+    LabelComponent:
+      ChildElements: []
+      Text: Score
+      MaxWidth: 0
+      WrapText: false
+      HorizontalAlignment: Left
+      VerticalAlignment: Top
+      TextOverflow: Visible
+      FitToWidth: false
+      FontSpacing: 0
+      TextSize: 72
+      TextColor:
+        X: 0.93
+        Y: 0.96
+        Z: 1
+      FontAssetPath: Kenney Future
+      IsActive: true
+      RaycastTarget: false
+      AnchorMode: None
+      StretchHorizontal: false
+      StretchVertical: false
+      StretchMarginLeft: 0
+      StretchMarginRight: 0
+      StretchMarginTop: 0
+      StretchMarginBottom: 0
+      isHovered: false
+      isClicked: false
+      Hovered:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      HoverExit:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Clicked:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+      Released:
+        $ref: Engine.Core.Runtime.GameEvent
+        TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+        TargetComponentTypeName: ''
+        MethodName: ''
+- Version: 1
+  Name: Dress_Pad_Health
+  Id: a0166b74-16c3-43dd-85cc-a62482c92e3c
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 430
+      Y: -540
+      XOffset: 430
+      YOffset: -540
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 6
+      ScaleY: 6
+      Rotation: 0
+      WorldPosition:
+        X: 430
+        Y: -540
+      LocalPosition:
+        X: 430
+        Y: -540
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 6
+        Y: 6
+    SpriteComponent:
+      isUI: false
+      SpriteSheetPath: arena_tiles
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Background
+      LayerDepth: 0.15
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: Dress_Pad_Shotgun
+  Id: aaebfc65-2056-4683-9c64-aa1d31be2e4d
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: -650
+      Y: -180
+      XOffset: -650
+      YOffset: -180
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 6
+      ScaleY: 6
+      Rotation: 0
+      WorldPosition:
+        X: -650
+        Y: -180
+      LocalPosition:
+        X: -650
+        Y: -180
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 6
+        Y: 6
+    SpriteComponent:
+      isUI: false
+      SpriteSheetPath: arena_tiles
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Background
+      LayerDepth: 0.15
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: Dress_Pad_SMG
+  Id: 0d3ec7ad-ff87-4d96-817a-95b8fa0ba217
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: 600
+      Y: 260
+      XOffset: 600
+      YOffset: 260
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 6
+      ScaleY: 6
+      Rotation: 0
+      WorldPosition:
+        X: 600
+        Y: 260
+      LocalPosition:
+        X: 600
+        Y: 260
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 6
+        Y: 6
+    SpriteComponent:
+      isUI: false
+      SpriteSheetPath: arena_tiles
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Background
+      LayerDepth: 0.15
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0
+- Version: 1
+  Name: Dress_Pad_Pistol
+  Id: ba7f6957-4f73-40a0-b200-c73a8a81c1f4
+  ParentId: 00000000-0000-0000-0000-000000000000
+  Tags: []
+  Components:
+    TransformComponent:
+      Origin: Center
+      X: -430
+      Y: 540
+      XOffset: -430
+      YOffset: 540
+      SizeX: 16
+      SizeY: 16
+      ScaleX: 6
+      ScaleY: 6
+      Rotation: 0
+      WorldPosition:
+        X: -430
+        Y: 540
+      LocalPosition:
+        X: -430
+        Y: 540
+      Size:
+        X: 16
+        Y: 16
+      Scale:
+        X: 6
+        Y: 6
+    SpriteComponent:
+      isUI: false
+      SpriteSheetPath: arena_tiles
+      SliceIndex: 5
+      Colour:
+        X: 255
+        Y: 255
+        Z: 255
+      SortingLayer: Background
+      LayerDepth: 0.15
+      Effects: None
+      NineSliceEnabled: false
+      NineSliceLeft: 0
+      NineSliceTop: 0
+      NineSliceRight: 0
+      NineSliceBottom: 0
+      UseSpriteOrigin: false
+      SprteOrigin:
+        X: 0
+        Y: 0

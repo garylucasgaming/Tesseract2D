@@ -1,0 +1,10 @@
+Version: 1
+Name: projectiles
+TexturePath: projectiles
+CellWidth: 24
+CellHeight: 24
+Spacing: 0
+Margin: 0
+Slices:
+- Name: bullet
+  Index: 0

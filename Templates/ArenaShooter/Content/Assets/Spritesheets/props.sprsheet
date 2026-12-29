@@ -1,0 +1,22 @@
+Version: 1
+Name: props
+TexturePath: props
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: tree_small
+  Index: 0
+- Name: tree_round
+  Index: 1
+- Name: bush_round
+  Index: 2
+- Name: bush_small
+  Index: 3
+- Name: mushrooms
+  Index: 4
+- Name: sprout
+  Index: 5
+- Name: bush_tall
+  Index: 6

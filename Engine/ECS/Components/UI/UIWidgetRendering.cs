@@ -50,10 +50,28 @@ namespace Engine.Core.ECS.Components.UI
         public static void DrawRect(SpriteBatch sb, Texture2D texture, Vector2 destTopLeft,
             Vector2 destSize, Color color, Rectangle? clip)
         {
-            if(destSize.X <= 0f || destSize.Y <= 0f)
+            if(texture == null)
                 return;
 
-            var source = new Rectangle(0, 0, texture.Width, texture.Height);
+            DrawRect(sb, texture, new Rectangle(0, 0, texture.Width, texture.Height),
+                destTopLeft, destSize, color, clip);
+        }
+
+        /// <summary>
+        /// Draws a sub-rect (<paramref name="source"/>) of <paramref name="texture"/>
+        /// into the destination rect, with the same proportional clip crop as
+        /// the whole-texture overload.
+        /// </summary>
+        public static void DrawRect(SpriteBatch sb, Texture2D texture, Rectangle source,
+            Vector2 destTopLeft, Vector2 destSize, Color color, Rectangle? clip)
+        {
+            if(sb == null || texture == null)
+                return;
+            if(destSize.X <= 0f || destSize.Y <= 0f)
+                return;
+            if(source.Width <= 0 || source.Height <= 0)
+                return;
+
             float scaleSourceX = source.Width;
             float scaleSourceY = source.Height;
 
@@ -91,6 +109,46 @@ namespace Engine.Core.ECS.Components.UI
         }
 
         /// <summary>
+        /// Draws <paramref name="source"/> tiled at native pixel size into
+        /// <paramref name="destination"/>, clipped to <paramref name="clip"/>
+        /// through the shared DrawRect path (UIImageComponent tiled mode).
+        /// </summary>
+        public static void DrawTiled(SpriteBatch sb, Texture2D texture, Rectangle source,
+            Rectangle destination, Color color, Rectangle? clip)
+        {
+            foreach(var piece in UIImageMath.BuildTilePieces(source, destination, clip))
+            {
+                DrawRect(sb, texture, piece.Source,
+                    new Vector2(piece.Destination.X, piece.Destination.Y),
+                    new Vector2(piece.Destination.Width, piece.Destination.Height),
+                    color, null);
+            }
+        }
+
+        /// <summary>
+        /// Draws <paramref name="source"/> cropped to <paramref name="fillAmount"/>
+        /// in <paramref name="direction"/> (UIImageComponent filled mode). The
+        /// source is cropped, not squashed, so the visible slice matches the
+        /// filled portion of the destination rect.
+        /// </summary>
+        public static void DrawFilled(SpriteBatch sb, Texture2D texture, Rectangle source,
+            Vector2 destTopLeft, Vector2 destSize, UIFillDirection direction, float fillAmount,
+            Color color, Rectangle? clip)
+        {
+            float amount = UIImageMath.ClampFillAmount(fillAmount);
+            if(amount <= 0f)
+                return;
+
+            var sourceRect = UIImageMath.ComputeFillSourceRect(source, amount, direction);
+            if(sourceRect.Width <= 0 || sourceRect.Height <= 0)
+                return;
+
+            UIProgressBarMath.ComputeFillRect(destTopLeft, destSize, amount, direction,
+                out var fillTopLeft, out var fillSize);
+            DrawRect(sb, texture, sourceRect, fillTopLeft, fillSize, color, clip);
+        }
+
+        /// <summary>
         /// A frame border around the rect: four filled rects through the same
         /// DrawRect path. This is the focus indication (doc 35 sec. 3.4) and
         /// deliberately reuses the canvas's sprite batch rather than a
@@ -119,10 +177,16 @@ namespace Engine.Core.ECS.Components.UI
         /// constrained to GameComponent).
         /// </summary>
         public static void DrawWidgetOverlays(UIElementComponent child, SpriteBatch sb,
-            TransformComponent transform, Vector2 drawPosition, in UICanvasScreenLayout layout, Rectangle? clip)
+            TransformComponent transform, Vector2 drawPosition, in UICanvasScreenLayout layout, Rectangle? clip,
+            UICanvasComponent? canvas = null)
         {
             switch(child)
             {
+                case UITextFieldComponent textField:
+                    if(canvas != null)
+                        textField.DrawOverlay(sb, transform, drawPosition, layout, clip, canvas);
+                    break;
+
                 case UIProgressBarComponent progressBar:
                     progressBar.DrawOverlay(sb, transform, drawPosition, layout, clip);
                     break;
@@ -137,6 +201,14 @@ namespace Engine.Core.ECS.Components.UI
 
                 case UIScrollViewComponent scrollView:
                     scrollView.DrawOverlay(sb, transform, drawPosition, layout, clip);
+                    break;
+
+                case UIDropdownComponent dropdown:
+                    dropdown.DrawOverlay(sb, transform, drawPosition, layout, clip, canvas);
+                    break;
+
+                case UIWindowComponent window:
+                    window.DrawOverlay(sb, transform, drawPosition, layout, clip, canvas);
                     break;
             }
         }

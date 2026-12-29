@@ -1,0 +1,24 @@
+Version: 1
+Name: pickups
+TexturePath: pickups
+CellWidth: 24
+CellHeight: 24
+Spacing: 0
+Margin: 0
+Slices:
+- Name: health
+  Index: 0
+- Name: ammo
+  Index: 1
+- Name: weapon_pistol
+  Index: 2
+- Name: weapon_smg
+  Index: 3
+- Name: weapon_shotgun
+  Index: 4
+- Name: upgrade_pierce
+  Index: 5
+- Name: upgrade_explosive
+  Index: 6
+- Name: upgrade_enlarged
+  Index: 7

@@ -385,6 +385,26 @@ public sealed class LauncherWindow : IDisposable
                 forwarder.SetKey(name, down);
                 break;
             }
+            case "paste":
+            {
+                // Browser paste event forwarded as a text-insert payload for the
+                // focused engine text field (ContentKind/MaxLength still apply).
+                var text = root.TryGetProperty("text", out var textElement) &&
+                    textElement.ValueKind == JsonValueKind.String
+                    ? textElement.GetString()
+                    : null;
+                forwarder.QueueTextInput(text);
+                break;
+            }
+            case "focus":
+            {
+                // Real window focus (WebView window focus/blur). Losing it clears
+                // held game input and arms the engine's focus-loss guard.
+                var focused = root.TryGetProperty("focused", out var focusedElement) &&
+                    focusedElement.ValueKind == JsonValueKind.True;
+                forwarder.SetWindowFocused(focused);
+                break;
+            }
             case "clear":
                 forwarder.Clear();
                 break;

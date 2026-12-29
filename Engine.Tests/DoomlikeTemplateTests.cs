@@ -274,7 +274,7 @@ public sealed class DoomlikeTemplateTests
     private static Vector2 ScaleOf(GameScene scene, string entityName)
         => TransformOf(scene, entityName).Scale;
 
-    private static Map ActiveMap(DoomHarness h) => Assert.Single(h.Scene.SceneMaps);
+    private static Map ActiveMap(DoomHarness h) => h.Scene.ActiveMap;
 
     private static (int Width, int Height) PngSize(string path)
     {
@@ -617,6 +617,177 @@ public sealed class DoomlikeTemplateTests
     }
 
     // ------------------------------------------------------------------
+    // Plan doc 36 R3: sector floor/ceiling maps + camera eye height
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void SectorFloorAndCeilingMapsAndCameraEyeHeightAreAuthored()
+    {
+        using var h = new DoomHarness();
+
+        // Wall map + floor/ceiling surface maps + R4 step/platform sector maps,
+        // all raycast sectors.
+        Assert.Equal(5, h.Scene.SceneMaps.Count);
+        var wall = h.Scene.SceneMaps.Single(m => m.MapName == "Level1Map");
+        var floor = h.Scene.SceneMaps.Single(m => m.MapName == "Level1Floor");
+        var ceiling = h.Scene.SceneMaps.Single(m => m.MapName == "Level1Ceiling");
+        var step = h.Scene.SceneMaps.Single(m => m.MapName == "Level1Step");
+        var platform = h.Scene.SceneMaps.Single(m => m.MapName == "Level1Platform");
+        foreach (var sector in new[] { wall, floor, ceiling })
+        {
+            Assert.True(sector.IsRaycastGeometry, $"{sector.MapName} must be raycast geometry");
+            Assert.True(sector.IsEnabled);
+            Assert.Equal(wall.Width, sector.Width);
+            Assert.Equal(wall.Height, sector.Height);
+            Assert.Equal(wall.TileSize, sector.TileSize);
+            Assert.Equal(wall.Origin, sector.Origin);
+            Assert.Equal(0f, sector.FloorHeight);
+            Assert.True(sector.HasCeiling);
+            Assert.Equal(64f, sector.CeilingHeight);
+        }
+        Assert.Equal("doom_walls", wall.TileSetPath);
+        Assert.Equal("doom_surfaces", floor.TileSetPath);
+        Assert.Equal("doom_surfaces", ceiling.TileSetPath);
+
+        // Authored roles: walls Wall, floor map Floor, ceiling map Ceiling.
+        var wallRoles = wall.TileIndexDataDictionary.Values.OfType<TileDataComponent>().Select(t => t.RaycastRole).Distinct().ToArray();
+        Assert.Equal(new[] { RaycastRole.Wall }, wallRoles);
+        var floorTiles = floor.TileIndexDataDictionary.Values.OfType<TileDataComponent>().ToArray();
+        Assert.Equal(2, floorTiles.Length);
+        Assert.All(floorTiles, t => Assert.Equal(RaycastRole.Floor, t.RaycastRole));
+        Assert.All(floorTiles, t => Assert.False(t.hasCollider));
+        Assert.Contains(floorTiles, t => t.AssetID == Guid.Parse("9a000000-0000-4000-8000-000000000013"));
+        Assert.Contains(floorTiles, t => t.AssetID == Guid.Parse("9a000000-0000-4000-8000-000000000014"));
+        var ceilingTiles = ceiling.TileIndexDataDictionary.Values.OfType<TileDataComponent>().ToArray();
+        Assert.Equal(2, ceilingTiles.Length);
+        Assert.All(ceilingTiles, t => Assert.Equal(RaycastRole.Ceiling, t.RaycastRole));
+        Assert.All(ceilingTiles, t => Assert.False(t.hasCollider));
+        Assert.Contains(ceilingTiles, t => t.AssetID == Guid.Parse("9a000000-0000-4000-8000-000000000015"));
+        Assert.Contains(ceilingTiles, t => t.AssetID == Guid.Parse("9a000000-0000-4000-8000-000000000016"));
+
+        // Database presets carry all four variant rows with matching roles/IDs.
+        var surfacesDb = floor.TileDatabase;
+        Assert.NotNull(surfacesDb);
+        Assert.Equal("DoomSurfaces", surfacesDb!.Name);
+        Assert.Equal(6, surfacesDb.ComponentDatabase.Count); // 2 legacy presets + 4 surface variants
+        foreach (var kvp in floor.TileIndexDataDictionary)
+        {
+            var tile = Assert.IsType<TileDataComponent>(kvp.Value);
+            Assert.Contains(surfacesDb.ComponentDatabase.Values, row => row.AssetID == tile.AssetID);
+        }
+        foreach (var kvp in ceiling.TileIndexDataDictionary)
+        {
+            var tile = Assert.IsType<TileDataComponent>(kvp.Value);
+            Assert.Contains(surfacesDb.ComponentDatabase.Values, row => row.AssetID == tile.AssetID);
+        }
+
+        // Surface atlas retarget: floor variants are sheet cells 0/1, ceiling
+        // variants cells 2/3, remapped through TileProperties (custom grid ints
+        // 1/2 because 0 is the empty-cell convention).
+        Assert.Equal(
+            new Dictionary<int, int> { [0] = 1, [1] = 2 },
+            floor.TileProperties.OrderBy(k => k.Key).ToDictionary(k => k.Key, k => k.Value));
+        Assert.Equal(
+            new Dictionary<int, int> { [2] = 1, [3] = 2 },
+            ceiling.TileProperties.OrderBy(k => k.Key).ToDictionary(k => k.Key, k => k.Value));
+
+        // Variant scatter: floor and ceiling grids each mix both authored variants
+        // in clustered regions instead of a uniform single-tile fill.
+        var floorGridVals = new HashSet<int>();
+        var ceilingGridVals = new HashSet<int>();
+        for (int y = 0; y < floor.Height; y++)
+        for (int x = 0; x < floor.Width; x++)
+        {
+            floorGridVals.Add(floor.GetGridValue(x, y));
+            ceilingGridVals.Add(ceiling.GetGridValue(x, y));
+        }
+        Assert.Equal(new[] { 1, 2 }, floorGridVals.OrderBy(v => v).ToArray());
+        Assert.Equal(new[] { 1, 2 }, ceilingGridVals.OrderBy(v => v).ToArray());
+        // Grid custom ints resolve to the intended doom_surfaces sheet cells.
+        Assert.True(TileDisplayResolver.TryResolveBaseTile(floor, null, 1, 0, 0, 4, out var floorGrateCell) && floorGrateCell == 0);
+        Assert.True(TileDisplayResolver.TryResolveBaseTile(floor, null, 2, 0, 0, 4, out var floorConcreteCell) && floorConcreteCell == 1);
+        Assert.True(TileDisplayResolver.TryResolveBaseTile(ceiling, null, 1, 0, 0, 4, out var ceilingPanelCell) && ceilingPanelCell == 2);
+        Assert.True(TileDisplayResolver.TryResolveBaseTile(ceiling, null, 2, 0, 0, 4, out var ceilingGrateCell) && ceilingGrateCell == 3);
+
+        // Surface maps never block rays; the wall map's walls do.
+        Assert.False(RaycastRenderSystem.IsRaycastCellSolid(floor, 3, 2));
+        Assert.False(RaycastRenderSystem.IsRaycastCellSolid(ceiling, 3, 2));
+        Assert.True(RaycastRenderSystem.IsRaycastCellSolid(wall, 0, 0));
+
+        // The surface grid is fully authored (every cell resolves a tile).
+        for (int y = 0; y < floor.Height; y++)
+        for (int x = 0; x < floor.Width; x++)
+        {
+            Assert.True(floor.GetGridValue(x, y) > 0);
+            Assert.True(ceiling.GetGridValue(x, y) > 0);
+        }
+
+        // Camera adoption: EyeHeight half the 64px wall height + authored sky.
+        var camera = h.Entity("PlayerCamera").GetComponent<RaycastCameraComponent>()!;
+        Assert.Equal(32f, camera.EyeHeight);
+        Assert.Equal(8f, camera.MaxStepUp);
+        Assert.True(camera.SkyColor.W > 0f);
+        var playerTransform = h.PlayerTransform;
+        Assert.Equal(0f, playerTransform.Z);
+        Assert.Equal(32f, playerTransform.BodyHeight);
+
+        // R4 demo step/platform sector maps: sparse footprint cells only, with
+        // incremental floor heights (step 8 -> platform 16, 8px increments).
+        foreach (var sector in new[] { step, platform })
+        {
+            Assert.True(sector.IsRaycastGeometry);
+            Assert.True(sector.IsEnabled);
+            Assert.Equal(TileSize, sector.TileSize);
+            Assert.Equal(Vector2.Zero, sector.Origin);
+            Assert.True(sector.HasCeiling);
+            Assert.Equal(64f, sector.CeilingHeight);
+            Assert.Equal("doom_surfaces", sector.TileSetPath);
+            Assert.Equal("DoomSurfaces", sector.TileDatabaseName);
+            Assert.Equal(
+                new Dictionary<int, int> { [0] = 1, [1] = 2 },
+                sector.TileProperties.OrderBy(k => k.Key).ToDictionary(k => k.Key, k => k.Value));
+            Assert.All(
+                sector.TileIndexDataDictionary.Values.OfType<TileDataComponent>(),
+                t => Assert.Equal(RaycastRole.Floor, t.RaycastRole));
+        }
+        Assert.Equal(8f, step.FloorHeight);
+        Assert.Equal(16f, platform.FloorHeight);
+        Assert.True(step.GetGridValue(9, 17) > 0);
+        Assert.Equal(2, step.GetGridValue(9, 17)); // FloorConcrete step tread
+        Assert.Equal(0, step.GetGridValue(8, 17));
+        var platformVals = new List<int>();
+        foreach (var (x, y) in new[] { (10, 17), (11, 17), (10, 18), (11, 18) })
+        {
+            Assert.True(platform.GetGridValue(x, y) > 0, $"platform cell ({x},{y}) should be authored");
+            platformVals.Add(platform.GetGridValue(x, y));
+        }
+        Assert.Contains(1, platformVals); // FloorGrate accent
+        Assert.Contains(2, platformVals); // FloorConcrete body
+        Assert.Equal(0, platform.GetGridValue(9, 17));
+    }
+
+    [Fact]
+    public void ElevatedPickupBillboardSitsOnPlatformSectorFloor()
+    {
+        using var h = new DoomHarness();
+        var pickup = h.Entity("PickupAmmo3");
+        var transform = pickup.GetComponent<TransformComponent>()!;
+        var platform = h.Scene.SceneMaps.Single(m => m.MapName == "Level1Platform");
+
+        // R5 template exercise: PickupAmmo3 is elevated onto the floor-16
+        // platform sector with an absolute TransformComponent.Z = 16.
+        Assert.Equal(16f, transform.Z);
+        int cellX = (int)MathF.Floor((transform.WorldPosition.X - platform.Origin.X) / platform.TileSize);
+        int cellY = (int)MathF.Floor((transform.WorldPosition.Y - platform.Origin.Y) / platform.TileSize);
+        Assert.True(platform.GetGridValue(cellX, cellY) > 0,
+            $"PickupAmmo3 should sit on an authored platform cell, got ({cellX},{cellY})");
+        Assert.Equal(platform.FloorHeight, transform.Z);
+
+        var camera = h.Entity("PlayerCamera").GetComponent<RaycastCameraComponent>()!;
+        Assert.Equal(0f, camera.Pitch);
+    }
+
+    // ------------------------------------------------------------------
     // Plan doc 35 D5: player flashlight (Flashlight child of PlayerCamera)
     // ------------------------------------------------------------------
 
@@ -669,6 +840,7 @@ public sealed class DoomlikeTemplateTests
         var root = ProjectRoot();
         var textures = Path.Combine(root, "Content", "Assets", "Textures");
         Assert.Equal((256, 64), PngSize(Path.Combine(textures, "doom_walls.png")));
+        Assert.Equal((256, 64), PngSize(Path.Combine(textures, "doom_surfaces.png")));
         Assert.Equal((512, 64), PngSize(Path.Combine(textures, "doom_sprites.png")));
         Assert.Equal((32, 32), PngSize(Path.Combine(textures, "ui_panel.png")));
         Assert.Equal((16, 16), PngSize(Path.Combine(textures, "ui_accent.png")));
@@ -732,7 +904,7 @@ public sealed class DoomlikeTemplateTests
         Assert.Contains("CC0", credits);
         foreach (var expected in new[]
         {
-            "doom_walls.png", "doom_sprites.png", "doom_sprites.sprsheet",
+            "doom_walls.png", "doom_surfaces.png", "doom_sprites.png", "doom_sprites.sprsheet",
             "ui_panel.png", "ui_accent.png", "crosshair.png", "weapon_blaster.png", "Kenney Future.ttf",
             "sfx_shot.wav", "sfx_hit.wav", "sfx_enemy_die.wav", "sfx_player_hurt.wav",
             "sfx_pickup.wav", "sfx_exit.wav", "sfx_denied.wav", "sfx_win.wav",
@@ -996,6 +1168,185 @@ public sealed class DoomlikeTemplateTests
         Call(player, "AddHealth", 999);
         Assert.Equal(100, Prop<int>(player, "Health"));
         Assert.Equal("HEALTH 100", LabelText(h.Scene, "HealthLabel"));
+    }
+
+    // ------------------------------------------------------------------
+    // Plan doc 36 R4: step-up walking + z-gated raycast collision
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void SpawnStraightAhead_FarCorridorEndWallRendersWithoutFallbackSliver()
+    {
+        // Regression (doc 36 R3/R5): the sector timeline must march to the
+        // enclosing map geometry, not stop at the shading ViewDistance (960).
+        // At spawn the corridor-end wall is 1248 px away; before the fix the
+        // center columns emitted no face and the uncovered fallback drew a
+        // ~33 px floor sliver + sky gap at the horizon.
+        using var h = new DoomHarness();
+        var system = h.Scene.Systems.GetSystem<Engine.Core.ECS.Systems.RaycastRenderSystem>()!;
+        var sectors = system.ResolveRaycastSectors(h.Scene);
+        var eye = new Vector2(224, 160);
+        int columns = 1280, vpH = 720;
+        float tanHalf = MathF.Tan(66f * MathF.PI / 180f * 0.5f);
+        float focal = columns * 0.5f / tanHalf;
+        float march = Engine.Core.ECS.Systems.RaycastRenderSystem.ComputeSectorMarchDistance(sectors, eye);
+        Assert.True(march > 1248f, $"March distance {march} must reach the far corridor wall");
+
+        var spans = new Engine.Core.ECS.Systems.RaycastRenderSystem.ColumnSpanRecord[columns * 4];
+        var spanCounts = new int[columns];
+        var faces = new Engine.Core.ECS.Systems.RaycastRenderSystem.WallFaceRecord[columns * 8];
+        var faceCounts = new int[columns];
+        var hits = new Engine.Core.ECS.Systems.RaycastRenderSystem.RayHit[columns];
+        var depth = new float[columns];
+        Engine.Core.ECS.Systems.RaycastRenderSystem.CastSectorColumns(
+            sectors, eye, 32f, 1f, 0f, 0f, tanHalf,
+            columns, 960f, focal, 360f, vpH,
+            spans, spanCounts, faces, faceCounts, hits, depth, marchDistancePx: march);
+
+        int col = columns / 2;
+        Assert.Equal(1, faceCounts[col]);
+        var face = faces[col * 8];
+        Assert.True(face.Active);
+        Assert.Equal(0, face.SectorIndex);
+        Assert.Equal(23, face.CellX);
+        Assert.Equal(2, face.CellY);
+        Assert.False(face.IsStepFace);
+        Assert.True(face.ScreenBottom - face.ScreenTop > 40f,
+            $"Far wall face must render at full height, got {face.ScreenTop}..{face.ScreenBottom}");
+
+        // Only the two full ceiling/floor spans remain (no hasCeiling=false sky
+        // gap and no mid-screen floor sliver).
+        Assert.Equal(2, spanCounts[col]);
+        for (int s = 0; s < spanCounts[col]; s++)
+        {
+            var span = spans[col * 4 + s];
+            Assert.True(span.HasCeiling);
+            Assert.False(span.YStart == 360 && span.YEnd == 393);
+        }
+    }
+
+    [Fact]
+    public void PlayerStepsUpStairwayWithZTweenAndCameraElevation()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+        var player = PlayerScript(h);
+        Assert.Equal(0f, Prop<float>(player, "Yaw"), 4);
+
+        // Base floor cell (8,17) center, facing +X toward step (9,17) floor 8
+        // then platform (10..11, 17..18) floor 16. Each increment is 8 px,
+        // exactly MaxStepUp.
+        h.TeleportPlayer(8.5f * TileSize, 17.5f * TileSize);
+        h.PlayerTransform.Z = 0f;
+        var cameraTransform = h.Entity("PlayerCamera").GetComponent<TransformComponent>()!;
+
+        h.Input.Keys.Add(Keys.W);
+        bool sawIntermediateStepTween = false;
+        for (int frame = 0; frame < 60; frame++)
+        {
+            h.Frames(1);
+            var t = h.PlayerTransform;
+            if (t.WorldPosition.X > 9.05f * TileSize && t.WorldPosition.X < 9.8f * TileSize &&
+                t.Z > 0.05f && t.Z < 7.95f)
+            {
+                sawIntermediateStepTween = true;
+            }
+            if (t.WorldPosition.X > 10.2f * TileSize && t.Z >= 15.99f)
+                break;
+        }
+        h.Input.Keys.Remove(Keys.W);
+        h.Frames(3);
+
+        Assert.True(sawIntermediateStepTween, "Step-up Z should tween over frames, not snap immediately");
+        Assert.True(h.PlayerTransform.WorldPosition.X > 10.1f * TileSize,
+            $"Player should climb onto the raised platform (X={h.PlayerTransform.WorldPosition.X})");
+        Assert.Equal(16f, h.PlayerTransform.Z, 2);
+        Assert.Equal(h.PlayerTransform.Z, cameraTransform.Z, 2);
+    }
+
+    [Fact]
+    public void PlayerIsBlockedByStepTallerThanMaxStepUp()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+
+        // Base floor cell (9,18) center, directly left of platform cell (10,18)
+        // floor 16 with no intermediate step: 16 > MaxStepUp 8 -> blocked.
+        h.TeleportPlayer(9.5f * TileSize, 18.5f * TileSize);
+        h.PlayerTransform.Z = 0f;
+        h.Input.Keys.Add(Keys.W);
+        h.Frames(45);
+        h.Input.Keys.Remove(Keys.W);
+        h.Frames(2);
+
+        float platformEdge = 10f * TileSize - 16f;
+        Assert.True(h.PlayerTransform.WorldPosition.X <= platformEdge + 0.6f,
+            $"High step should block at the platform edge {platformEdge}, got {h.PlayerTransform.WorldPosition.X}");
+        Assert.Equal(0f, h.PlayerTransform.Z, 3);
+    }
+
+    private static Map MakeTestRaycastWallMap(int cellX, int cellY, float floorHeight, float ceilingHeight)
+    {
+        var template = new TileDataComponent
+        {
+            AssetID = Guid.NewGuid(),
+            DisplayName = "TestWall",
+            TileSize = TileSize,
+            hasCollider = true,
+            RaycastRole = RaycastRole.Wall,
+        };
+        var database = new Database { Name = "TestWalls", DatabaseType = nameof(TileDataComponent) };
+        database.ComponentDatabase[template.AssetID] = template;
+
+        var map = new Map(MapWidth, MapHeight)
+        {
+            MapName = "TestOverpass",
+            TileSize = TileSize,
+            TileDatabase = database,
+            IsEnabled = true,
+            IsRaycastGeometry = true,
+            FloorHeight = floorHeight,
+            CeilingHeight = ceilingHeight,
+            HasCeiling = true,
+        };
+        map.SetTileData(cellX, cellY, (DataComponent)template.Clone());
+        return map;
+    }
+
+    [Fact]
+    public void PlayerPassesUnderHighOverpassWallAndIsBlockedWhenWallSpanIntersects()
+    {
+        using var h = new DoomHarness();
+        DeactivateEnemiesExcept(h.Scene);
+
+        // Row 19 is open floor between the platform and the south wall; place
+        // a wall cell at (12,19) whose sector span is above the player's body
+        // (40..64 vs feet..head 0..32) -> pass under via the span rule.
+        var overpass = MakeTestRaycastWallMap(12, 19, floorHeight: 40f, ceilingHeight: 64f);
+        h.Scene.SceneMaps.Add(overpass);
+
+        h.TeleportPlayer(8.5f * TileSize, 19.5f * TileSize);
+        h.PlayerTransform.Z = 0f;
+        h.Input.Keys.Add(Keys.W);
+        h.Frames(70);
+        h.Input.Keys.Remove(Keys.W);
+        h.Frames(2);
+        Assert.True(h.PlayerTransform.WorldPosition.X > 12f * TileSize + 4f,
+            $"Player should pass under the high wall span (X={h.PlayerTransform.WorldPosition.X})");
+
+        // Lower the same wall cell's sector into the mover span (20..64 vs
+        // 0..32): the wall now blocks before the cell boundary.
+        overpass.FloorHeight = 20f;
+        h.TeleportPlayer(8.5f * TileSize, 19.5f * TileSize);
+        h.PlayerTransform.Z = 0f;
+        h.Input.Keys.Add(Keys.W);
+        h.Frames(70);
+        h.Input.Keys.Remove(Keys.W);
+        h.Frames(2);
+        float wallEdge = 12f * TileSize - 16f;
+        Assert.True(h.PlayerTransform.WorldPosition.X <= wallEdge + 0.6f,
+            $"Intersecting wall span should block at {wallEdge}, got {h.PlayerTransform.WorldPosition.X}");
+        Assert.Equal(0f, h.PlayerTransform.Z, 3);
     }
 
     [Fact]

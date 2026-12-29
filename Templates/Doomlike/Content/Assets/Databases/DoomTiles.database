@@ -7,6 +7,7 @@ DataEntries:
     DisplayName: DoomTile_Brick
     TileSize: 64
     TileType: Stone
+    RaycastRole: Wall
     hasCollider: true
     Tags:
     - solid
@@ -21,6 +22,7 @@ DataEntries:
     DisplayName: DoomTile_Stone
     TileSize: 64
     TileType: Stone
+    RaycastRole: Wall
     hasCollider: true
     Tags:
     - solid
@@ -35,6 +37,7 @@ DataEntries:
     DisplayName: DoomTile_Metal
     TileSize: 64
     TileType: Stone
+    RaycastRole: Wall
     hasCollider: true
     Tags:
     - solid

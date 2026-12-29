@@ -70,6 +70,9 @@ public sealed class MapCommandsTests
         "map.database.set",
         // Phase 6b tilemap runtime systems: per-map collision gate.
         "map.collision.setEnabled",
+        // R1 raycast sector data model: geometry opt-in + sector fields write.
+        "map.raycastGeometry.setEnabled",
+        "map.sector.set",
         "map.paint.mode.set",
         "map.tool.set",
         "map.tool.brush",

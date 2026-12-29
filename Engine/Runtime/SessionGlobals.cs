@@ -18,11 +18,19 @@ namespace Engine.Core.Runtime
 
         /// <summary>
         /// Compatibility session for callers that have not been given one yet.
-        /// New hosts should construct and inject their own instance.
+        /// New hosts should construct and inject their own instance. It is created
+        /// WITHOUT registering on the static <see cref="Input"/> façade: this type
+        /// has no explicit static constructor, so the initializer can run lazily on
+        /// the first static access — after a real session already registered. A
+        /// registering fallback would then hijack the façade with a manager nothing
+        /// ever updates (Desktop inputs read all-zero while raw devices work).
         /// </summary>
-        public static SessionGlobals Current { get; set; } = new();
+        public static SessionGlobals Current { get; set; } = new(registerInputFacade: false);
 
-        public SessionGlobals(IEngineContext? context = null, IInputSource? inputSource = null)
+        public SessionGlobals(
+            IEngineContext? context = null,
+            IInputSource? inputSource = null,
+            bool registerInputFacade = true)
         {
             Context = context ?? EngineContext.Current;
             InputSource = inputSource ?? new MonoGameInputSource();
@@ -30,9 +38,14 @@ namespace Engine.Core.Runtime
             EditorCamera = new Camera2D();
             Viewport = new Viewport(0, 0, 1, 1);
             // Give the static Input façade a target; the last created session wins
-            // and Dispose only removes its own registration.
-            Input.Register(InputManager);
+            // and Dispose only removes its own registration. The lazy compatibility
+            // session opts out so it can never overwrite a live host's manager.
+            if(registerInputFacade)
+                Input.Register(InputManager);
         }
+
+        /// <summary>Creates the unregistered compatibility session (same path as <see cref="Current"/>'s initializer).</summary>
+        internal static SessionGlobals CreateCompatibilitySession() => new(registerInputFacade: false);
 
         public IEngineContext Context { get; }
         public IInputSource InputSource { get; }
@@ -48,6 +61,18 @@ namespace Engine.Core.Runtime
         /// null on sessions whose host has no GameRuntime.
         /// </summary>
         public GlobalStateStore? GlobalState { get; set; }
+
+        /// <summary>
+        /// The <see cref="GameHost"/> this session runs under, wired by the
+        /// host itself at construction (the same seam that points
+        /// <see cref="GlobalState"/> at <see cref="GameRuntime.GlobalState"/>).
+        /// Gameplay scripts and systems reach the host through the session
+        /// instance they were given — no statics, no service locator. Null on
+        /// sessions created without a host (editor tooling, bare tests): the
+        /// "no host" behavior is a null, so callers branch explicitly instead
+        /// of throwing.
+        /// </summary>
+        public GameHost? Host { get; set; }
 
         /// <summary>
         /// Loud convenience accessor for script call sites: returns the wired

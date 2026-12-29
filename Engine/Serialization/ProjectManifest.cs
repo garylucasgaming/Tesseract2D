@@ -80,6 +80,46 @@ namespace Engine.Core.Serialization
         public List<string?> CategoryNames { get; set; } = new();
     }
 
+    /// <summary>
+    /// Editor-authored multiplayer session settings persisted in the project
+    /// manifest. The editor validates and persists these; in-built games consume
+    /// them at runtime through <c>Engine.Networking.Session.MultiplayerLauncher</c>.
+    /// </summary>
+    public sealed class MultiplayerSettingsDto
+    {
+        /// <summary>Session simulation tick rate in Hz (validated 1..240 by the editor).</summary>
+        public int TickRate { get; set; } = 30;
+
+        /// <summary>Maximum players the session admits (validated 1..64 by the editor).</summary>
+        public int MaxPlayers { get; set; } = 8;
+
+        /// <summary>UDP port the listen/dedicated server binds (validated 1..65535 by the editor).</summary>
+        public int Port { get; set; } = 27015;
+
+        /// <summary>Opts the session into NAT punch-through when a transport supports it.</summary>
+        public bool NatPunch { get; set; }
+
+        /// <summary>
+        /// NAT punch server (introducer) the host registers with and clients
+        /// punch through when <see cref="NatPunch"/> is true, as "host" or
+        /// "host:port" (a bare host uses the launcher's default punch port).
+        /// Only meaningful when <see cref="NatPunch"/> is true.
+        /// </summary>
+        public string PunchServerAddress { get; set; } = "";
+
+        /// <summary>
+        /// Default replicated-entity authority: "Server" or "PlayerOwner". Unknown
+        /// values normalize to "Server".
+        /// </summary>
+        public string DefaultAuthority { get; set; } = "Server";
+
+        /// <summary>
+        /// Scene players join into and the dedicated server loads (scene name or
+        /// manifest scene path); empty means "use the project's startup scene".
+        /// </summary>
+        public string JoinScene { get; set; } = "";
+    }
+
     public class ProjectManifest
     {
         /// <summary>Pinned manifest schema version; the DTO default references this instead of SerializationVersion.Current.</summary>
@@ -125,6 +165,8 @@ namespace Engine.Core.Serialization
         public ContentSettingsDto Content { get; set; } = new();
 
         public PhysicsSettingsDto Physics { get; set; } = new();
+
+        public MultiplayerSettingsDto Multiplayer { get; set; } = new();
 
         internal void Normalize()
         {
@@ -180,6 +222,17 @@ namespace Engine.Core.Serialization
 
             if (Physics.CategoryNames.Count > 31)
                 Physics.CategoryNames.RemoveRange(31, Physics.CategoryNames.Count - 31);
+
+            Multiplayer ??= new MultiplayerSettingsDto();
+            Multiplayer.DefaultAuthority =
+                string.Equals(Multiplayer.DefaultAuthority, "PlayerOwner", StringComparison.OrdinalIgnoreCase)
+                    ? "PlayerOwner"
+                    : "Server";
+            Multiplayer.JoinScene = string.IsNullOrWhiteSpace(Multiplayer.JoinScene) ? "" : Multiplayer.JoinScene.Trim();
+            Multiplayer.PunchServerAddress =
+                string.IsNullOrWhiteSpace(Multiplayer.PunchServerAddress)
+                    ? ""
+                    : Multiplayer.PunchServerAddress.Trim();
         }
 
         public static void CreateInitialManifest(string projectRootPath, string projectName, List<string> selectedPlatforms)

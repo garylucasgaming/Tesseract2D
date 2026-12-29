@@ -83,6 +83,14 @@ namespace Engine.Core.Runtime
 
         public static bool WasReleased(MouseButton button) => _manager?.WasMouseReleased(button) ?? false;
 
+        /// <summary>
+        /// Scroll-wheel change this frame in MonoGame wheel units (positive = wheel
+        /// up, negative = wheel down; one notch is typically 120). Resets each
+        /// frame with the input snapshot; zero when no session is registered, the
+        /// window is unfocused, or the wheel did not move.
+        /// </summary>
+        public static int ScrollDelta => _manager?.ScrollWheelDelta ?? 0;
+
         // --- UI pointer capture ---------------------------------------------------
 
         /// <summary>

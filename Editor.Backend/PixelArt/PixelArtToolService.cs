@@ -2,6 +2,7 @@ using System.Text.Json;
 using Editor.Backend.Graphs;
 using Engine.Core.Runtime;
 using Engine.Core.Utilities;
+using T2D.PixelGrid;
 
 namespace Editor.Backend.PixelArt;
 

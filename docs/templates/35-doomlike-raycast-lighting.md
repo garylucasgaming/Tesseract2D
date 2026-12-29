@@ -44,4 +44,4 @@ Serialization: field→property conversions on `RaycastViewComponent` (`ViewDist
 
 ## See also
 
-[29-doomlike-raycast-template.md](29-doomlike-raycast-template.md) · [../02-ecs.md](../02-ecs.md) · [../10-known-issues.md](../10-known-issues.md)
+[29 — Doomlike raycast template](../../Templates/Doomlike/) · [36-doomlike-floors-and-z-levels.md](36-doomlike-floors-and-z-levels.md) · [../02-ecs.md](../02-ecs.md) · [../10-known-issues.md](../10-known-issues.md)

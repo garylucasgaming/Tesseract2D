@@ -13,11 +13,37 @@ namespace Engine.Core.ECS.Components.UI
 
         private bool _isActive = true;
         private UIAnchorMode _anchorMode = UIAnchorMode.None;
+        private bool _raycastTarget = true;
+
+        // Layout foundation: stretch anchored sizing. When an axis is
+        // stretched the element's rect is pinned to both edges of its parent
+        // rect (the canvas screen rect for top-level elements, or the nearest
+        // UI parent element's resolved rect) inset by the matching margins.
+        // Both flags default false and margins default 0, leaving the legacy
+        // 9-point anchor pin / authored-size path bit-for-bit unchanged.
+        private bool _stretchHorizontal = false;
+        private bool _stretchVertical = false;
+        private float _stretchMarginLeft = 0f;
+        private float _stretchMarginRight = 0f;
+        private float _stretchMarginTop = 0f;
+        private float _stretchMarginBottom = 0f;
 
         public bool IsActive
         {
             get => _isActive;
             set => _isActive = value;
+        }
+
+        /// <summary>
+        /// Whether this element participates in pointer hit-testing. Defaults
+        /// to true; non-interactive presentation elements such as labels
+        /// default to false so they never steal pointer input from controls
+        /// drawn beneath them.
+        /// </summary>
+        public bool RaycastTarget
+        {
+            get => _raycastTarget;
+            set => _raycastTarget = value;
         }
 
         /// <summary>
@@ -31,6 +57,48 @@ namespace Engine.Core.ECS.Components.UI
         {
             get => _anchorMode;
             set => _anchorMode = value;
+        }
+
+        /// <summary>Stretch the element horizontally between the parent rect's left and right edges.</summary>
+        public bool StretchHorizontal
+        {
+            get => _stretchHorizontal;
+            set => _stretchHorizontal = value;
+        }
+
+        /// <summary>Stretch the element vertically between the parent rect's top and bottom edges.</summary>
+        public bool StretchVertical
+        {
+            get => _stretchVertical;
+            set => _stretchVertical = value;
+        }
+
+        /// <summary>Left inset (authored canvas-local units) applied when <see cref="StretchHorizontal"/> is enabled.</summary>
+        public float StretchMarginLeft
+        {
+            get => _stretchMarginLeft;
+            set => _stretchMarginLeft = value;
+        }
+
+        /// <summary>Right inset (authored canvas-local units) applied when <see cref="StretchHorizontal"/> is enabled.</summary>
+        public float StretchMarginRight
+        {
+            get => _stretchMarginRight;
+            set => _stretchMarginRight = value;
+        }
+
+        /// <summary>Top inset (authored canvas-local units) applied when <see cref="StretchVertical"/> is enabled.</summary>
+        public float StretchMarginTop
+        {
+            get => _stretchMarginTop;
+            set => _stretchMarginTop = value;
+        }
+
+        /// <summary>Bottom inset (authored canvas-local units) applied when <see cref="StretchVertical"/> is enabled.</summary>
+        public float StretchMarginBottom
+        {
+            get => _stretchMarginBottom;
+            set => _stretchMarginBottom = value;
         }
 
 

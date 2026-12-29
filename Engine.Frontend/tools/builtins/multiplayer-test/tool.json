@@ -1,0 +1,16 @@
+{
+  "id": "multiplayer-test",
+  "category": "Utilities",
+  "title": "Multiplayer Test",
+  "apiVersion": 1,
+  "surface": "react",
+  "dock": "right",
+  "permissions": ["project:read", "project:manage"],
+  "commands": ["multiplayer.test.spawnClients", "multiplayer.test.listSpawned", "multiplayer.test.stopAll"],
+  "events": [],
+  "menu": "Window/Multiplayer Test",
+  "defaultVisible": false,
+  "defaultGeometry": { "x": 0, "y": 0, "width": 480, "height": 400 },
+  "minWidth": 420,
+  "minHeight": 320
+}

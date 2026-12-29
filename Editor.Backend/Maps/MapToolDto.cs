@@ -24,7 +24,15 @@ public sealed record MapSummaryDto(
     string GridType = "Square",
     // Phase 6b map-level collision gate consumed by the runtime tilemap
     // collider system. Legacy payloads without this field stay enabled.
-    bool CollisionEnabled = true);
+    bool CollisionEnabled = true,
+    // Raycast sector fields (R1): origin in world px, world-px floor/ceiling
+    // heights (HasCeiling=false encodes open sky).
+    double OriginX = 0,
+    double OriginY = 0,
+    bool IsRaycastGeometry = false,
+    double FloorHeight = 0,
+    bool HasCeiling = false,
+    double CeilingHeight = 32);
 
 public sealed record MapSelectionDto(
     string MapName,
@@ -107,7 +115,13 @@ public sealed record TilePickerDto(
     int SprCellWidth = 0,
     int SprCellHeight = 0,
     int SprSpacing = 0,
-    int SprMargin = 0);
+    int SprMargin = 0,
+    // Raycast sector fields (R1) for the active edit target; legacy payloads
+    // without these fields stay non-raycast with floor 0 and no ceiling.
+    bool IsRaycastGeometry = false,
+    double FloorHeight = 0,
+    bool HasCeiling = false,
+    double CeilingHeight = 32);
 
 /// <summary>Per-tile-type default data of the row bound to the selected tile index.</summary>
 public sealed record TileRowDataDto(

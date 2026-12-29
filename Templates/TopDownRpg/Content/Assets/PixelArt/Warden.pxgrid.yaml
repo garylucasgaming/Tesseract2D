@@ -1,0 +1,76 @@
+format: pixelgrid.v1
+name: Warden
+cell_size: [32, 48]
+grid_size: [1, 1]
+palette:
+  .: null
+  k: "#151419"
+  n: "#1d2029"
+  d: "#2d323c"
+  s: "#414955"
+  a: "#69737a"
+  A: "#969e9b"
+  L: "#c6c6b7"
+  b: "#30231f"
+  r: "#523931"
+  w: "#805a40"
+  h: "#ae8058"
+  f: "#99705b"
+  F: "#d4a384"
+  t: "#f0c7a0"
+  T: "#594a3c"
+  u: "#81705c"
+  c: "#ae9779"
+  C: "#dac5a2"
+  j: "#342829"
+cells:
+  - id: 0
+    rows:
+      - '............bbbbb...............'
+      - '...........rrrrwrb..............'
+      - '..........brrbbbbbb.............'
+      - '..........brbbfFFtF.............'
+      - '..........bbbfFrbbF.............'
+      - '..........bbfrfFktF.............'
+      - '.........uTbfrrfFFtt............'
+      - '........ucCburrbrwTc............'
+      - '.......cCCccTuubrTccC...........'
+      - '......cCcTTCccTurucCTc..........'
+      - '.....TcTTuTTCccTbTcTTu..........'
+      - '.....TssaaduTccCusTusTn.........'
+      - '.....saLAashTuTcTaunssd.........'
+      - '.....asssssawusTaasdddn.........'
+      - '.....sddnddsdwrsassdnnd.........'
+      - '.....dnnnnddddwrssdndsd.........'
+      - '.....nddssasdddwrdnbndd.........'
+      - '.....nssdadnndnnwrdbnnbaA.......'
+      - '.....ndnnndnddddswrbdssds.......'
+      - '.....kndnndnnddddnrbnssbr.......'
+      - '.....nddsnnnnddsssnb.ndrb.......'
+      - '.....dsssabrwwrrrhTb.ndbrn......'
+      - '.....nddsdrrrbbbThbb..sasa......'
+      - '......ddssrrbsdddddb..dssd......'
+      - '......ndssbbnddsdasn...nn.......'
+      - '......ndddbnddssdssdasaaALaas...'
+      - '......kbbndnnsddndss..nssan.d...'
+      - '......ndsdnnsdddnndd..dsL.......'
+      - '......ndsakddsdnknsd..dsA.......'
+      - '.....rrndsndddnknknn..dsA.......'
+      - '.....rjknnnddnkknksn..dsA.......'
+      - '.....rjbddnnkkjkndsd..dsA.......'
+      - '....rrjbbbbbkkjkbbbr..dsA.......'
+      - '....rjbbddssnkjndsan..dsA.......'
+      - '....rjbnsasadk.ndaan..dsA.......'
+      - '...rrjbnsssdn..ndsdn..dsA.......'
+      - '...rjjbbnnnnk..kknnn..dsA.......'
+      - '...jj.b.dssdk...ndsd..dsA.......'
+      - '........ssddk...ndsd..dsA.......'
+      - '........ssnnk...ndsd..dsA.......'
+      - '........sdnn....ndsd..dsA.......'
+      - '........ddnn....kndd..dsA.......'
+      - '........dnnn....kndd..dsA.......'
+      - '........dnnk....knnd..dsA.......'
+      - '........nbbk....kbbn..dsA.......'
+      - '........ddnn....ndsn..dsA.......'
+      - '........nsdddk..nddsdd.sA.......'
+      - '.......kkkkkkk..kkkkkkka........'

@@ -71,6 +71,48 @@ public class SolutionGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void GeneratesServerProjectWhenOptedIn()
+    {
+        var projectRoot = TrackTempDirectory("ServerGame");
+
+        SolutionGenerator.GenerateUserSolution(
+            projectRoot, "ServerGame", new List<string> { "Desktop" }, includeServerTemplate: true);
+
+        var serverCsprojPath = ProjectPaths.GetServerProjectPath(projectRoot, "ServerGame");
+        Assert.True(File.Exists(serverCsprojPath));
+
+        var serverCsproj = File.ReadAllText(serverCsprojPath);
+        Assert.Contains("<OutputType>Exe</OutputType>", serverCsproj);
+        Assert.Contains("Engine.Networking.csproj", serverCsproj);
+        Assert.Contains("ServerGame.Gameplay.csproj", serverCsproj);
+
+        var program = File.ReadAllText(Path.Combine(Path.GetDirectoryName(serverCsprojPath)!, "Program.cs"));
+        Assert.Contains("GameBootstrap.Initialize", program);
+        Assert.Contains("GameplayAssemblyName = \"ServerGame.Gameplay\"", program);
+        Assert.Contains("NullFrameRenderer", program);
+        Assert.Contains("NetworkSession.Host", program);
+
+        var solution = File.ReadAllText(Path.Combine(projectRoot, "ServerGame.sln"));
+        Assert.Contains("ServerGame.Server", solution);
+        Assert.Contains("Engine.Networking", solution);
+    }
+
+    [Fact]
+    public void OmitsServerProjectByDefault()
+    {
+        var projectRoot = TrackTempDirectory("NoServerGame");
+
+        SolutionGenerator.GenerateUserSolution(
+            projectRoot, "NoServerGame", new List<string> { "Desktop" });
+
+        Assert.False(File.Exists(ProjectPaths.GetServerProjectPath(projectRoot, "NoServerGame")));
+
+        var solution = File.ReadAllText(Path.Combine(projectRoot, "NoServerGame.sln"));
+        Assert.DoesNotContain("NoServerGame.Server", solution);
+        Assert.DoesNotContain("Engine.Networking", solution);
+    }
+
+    [Fact]
     public void EnsureDesktopProjectGeneratesMissingDesktopProjectAndAppendsToSolution()
     {
         var projectRoot = TrackTempDirectory("LegacyGame");

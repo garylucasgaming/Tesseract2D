@@ -1,4 +1,6 @@
 using Engine.Core.ECS;
+using Engine.Core.ECS.Components;
+using Engine.Core.ECS.Systems;
 using Engine.Core.GamePlay;
 using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
@@ -58,6 +60,12 @@ namespace Engine.Core.Gameplay
             // fixture per solid cell, keyed by cell for incremental patching.
             public bool IsIso;
             public readonly Dictionary<MapCell, Fixture> IsoFixtures = new();
+
+            // Doc 36 R4: scenes with any IsRaycastGeometry map use role-based
+            // solidity (Wall/None fallback) for fixtures, matching the ray
+            // caster's solid cells. Z-gated blocking is evaluated per mover in
+            // TryQueryRaycastCell/TryMoveRaycastCircle (Aether is 2D).
+            public bool IsRaycast;
         }
 
         private readonly Dictionary<Map, MapColliderEntry> _entries = new();
@@ -95,6 +103,7 @@ namespace Engine.Core.Gameplay
 
             var world = scene.Physics.PhysicsSpace;
             float ppm = PixelsPerMeter;
+            bool raycastScene = IsRaycastScene(scene);
 
             // Reconcile every map: attach/rebuild eligible maps, detach
             // ineligible ones (switch turned off, map hidden, non-Square),
@@ -115,14 +124,16 @@ namespace Engine.Core.Gameplay
 
                 if(!_entries.TryGetValue(map, out var entry))
                 {
-                    entry = Attach(map, world, ppm);
+                    entry = Attach(map, world, ppm, raycastScene);
                 }
-                else if(!ReferenceEquals(entry.AttachedWorld, world))
+                else if(!ReferenceEquals(entry.AttachedWorld, world) || entry.IsRaycast != raycastScene)
                 {
                     // The scene recreated its PhysicsManager (project reload):
                     // the old body died with the old world — full rebuild.
+                    // A scene flipping into/out of the raycast path also
+                    // rebuilds so the solid mask matches the active rule set.
                     Detach(map);
-                    entry = Attach(map, world, ppm);
+                    entry = Attach(map, world, ppm, raycastScene);
                 }
 
                 if(map.DrainCellDataDirty(_dirtyBuffer, out var allDirty))
@@ -156,15 +167,18 @@ namespace Engine.Core.Gameplay
         /// builds the full rect set once. The very first attach happens
         /// lazily on the first play-mode tick, not at scene load.
         /// </summary>
-        private MapColliderEntry Attach(Map map, World world, float ppm)
+        private MapColliderEntry Attach(Map map, World world, float ppm, bool raycastScene)
         {
             var entry = new MapColliderEntry
             {
                 AttachedWorld = world,
                 Body = world.CreateBody(new Vector2(map.Origin.X / ppm, map.Origin.Y / ppm)),
+                IsRaycast = raycastScene,
             };
             entry.Body.BodyType = BodyType.Static;
             entry.IsIso = map.GridType == MapGridType.Isometric;
+            bool useRoleSolidity = raycastScene && map.IsRaycastGeometry;
+            Func<int, int, bool> solid = (x, y) => IsColliderCellSolid(map, useRoleSolidity, x, y);
 
             if(entry.IsIso)
             {
@@ -172,7 +186,7 @@ namespace Engine.Core.Gameplay
                 {
                     for(var x = 0; x < map.Width; x++)
                     {
-                        if(map.IsCellColliderSolid(x, y))
+                        if(solid(x, y))
                             entry.IsoFixtures[new MapCell(x, y)] = CreateIsoFixture(entry.Body, map, x, y, ppm);
                     }
                 }
@@ -180,7 +194,7 @@ namespace Engine.Core.Gameplay
             else
             {
                 entry.Rects.AddRange(TileColliderMesh.BuildRects(
-                    map.Width, map.Height, map.IsCellColliderSolid));
+                    map.Width, map.Height, solid));
                 foreach(var rect in entry.Rects)
                     entry.Fixtures[rect] = CreateFixture(entry.Body, map, rect, ppm);
             }
@@ -206,11 +220,14 @@ namespace Engine.Core.Gameplay
         /// </summary>
         private void SyncDirty(Map map, MapColliderEntry entry, float ppm, bool allDirty)
         {
+            bool useRoleSolidity = entry.IsRaycast && map.IsRaycastGeometry;
+            Func<int, int, bool> solid = (x, y) => IsColliderCellSolid(map, useRoleSolidity, x, y);
+
             if(allDirty)
             {
                 if(entry.IsIso)
                 {
-                    RebuildIso(map, entry, ppm);
+                    RebuildIso(map, entry, ppm, useRoleSolidity);
                     return;
                 }
 
@@ -220,7 +237,7 @@ namespace Engine.Core.Gameplay
                 entry.Rects.Clear();
 
                 entry.Rects.AddRange(TileColliderMesh.BuildRects(
-                    map.Width, map.Height, map.IsCellColliderSolid));
+                    map.Width, map.Height, solid));
                 foreach(var rect in entry.Rects)
                     entry.Fixtures[rect] = CreateFixture(entry.Body, map, rect, ppm);
 
@@ -230,7 +247,7 @@ namespace Engine.Core.Gameplay
             if(entry.IsIso)
             {
                 foreach(var dirty in _dirtyBuffer)
-                    PatchIso(map, entry, ppm, dirty);
+                    PatchIso(map, entry, ppm, dirty, useRoleSolidity);
 
                 return;
             }
@@ -238,7 +255,7 @@ namespace Engine.Core.Gameplay
             foreach(var dirty in _dirtyBuffer)
             {
                 var (removed, added) = TileColliderMesh.PatchRects(
-                    entry.Rects, dirty, map.Width, map.Height, map.IsCellColliderSolid);
+                    entry.Rects, dirty, map.Width, map.Height, solid);
 
                 foreach(var rect in removed)
                 {
@@ -268,7 +285,7 @@ namespace Engine.Core.Gameplay
         /// flip re-attaches from scratch anyway because eligibility drives
         /// Detach; this path covers allDirty data edits on an iso map).
         /// </summary>
-        private void RebuildIso(Map map, MapColliderEntry entry, float ppm)
+        private void RebuildIso(Map map, MapColliderEntry entry, float ppm, bool useRoleSolidity)
         {
             foreach(var fixture in entry.IsoFixtures.Values)
                 entry.Body.Remove(fixture);
@@ -278,7 +295,7 @@ namespace Engine.Core.Gameplay
             {
                 for(var x = 0; x < map.Width; x++)
                 {
-                    if(map.IsCellColliderSolid(x, y))
+                    if(IsColliderCellSolid(map, useRoleSolidity, x, y))
                         entry.IsoFixtures[new MapCell(x, y)] = CreateIsoFixture(entry.Body, map, x, y, ppm);
                 }
             }
@@ -290,7 +307,7 @@ namespace Engine.Core.Gameplay
         /// Untouched cells keep their fixture objects (same stability
         /// contract as the Square rect path).
         /// </summary>
-        private void PatchIso(Map map, MapColliderEntry entry, float ppm, MapCellRect dirty)
+        private void PatchIso(Map map, MapColliderEntry entry, float ppm, MapCellRect dirty, bool useRoleSolidity)
         {
             int minX = Math.Max(0, dirty.X);
             int minY = Math.Max(0, dirty.Y);
@@ -302,7 +319,7 @@ namespace Engine.Core.Gameplay
                 for(var x = minX; x <= maxX; x++)
                 {
                     var cell = new MapCell(x, y);
-                    if(map.IsCellColliderSolid(x, y))
+                    if(IsColliderCellSolid(map, useRoleSolidity, x, y))
                     {
                         if(!entry.IsoFixtures.ContainsKey(cell))
                             entry.IsoFixtures[cell] = CreateIsoFixture(entry.Body, map, x, y, ppm);
@@ -378,6 +395,242 @@ namespace Engine.Core.Gameplay
             fixture.CollidesWith = Category.All;
             fixture.Friction = 0.2f;
             return fixture;
+        }
+
+        // ------------------------------------------------------------------
+        // Doc 36 R4 — raycast-scene z-gated collision + step-up movement
+        // ------------------------------------------------------------------
+
+        /// <summary>Default mover body height in world px (one standard 32 px tile).</summary>
+        public const float DefaultBodyHeight = TransformComponent.DefaultBodyHeight;
+
+        /// <summary>True when the scene contains an enabled square map flagged <see cref="Map.IsRaycastGeometry"/>.</summary>
+        public static bool IsRaycastScene(GameScene? scene)
+        {
+            var maps = scene?.SceneMaps;
+            if(maps == null)
+                return false;
+
+            for(var i = 0; i < maps.Count; i++)
+            {
+                var map = maps[i];
+                if(map != null && map.IsEnabled && map.GridType == MapGridType.Square && map.IsRaycastGeometry)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Half-open span intersection: [minA, maxA) and [minB, maxB). Touching
+        /// endpoints (head exactly on a ceiling plane) do not intersect.
+        /// </summary>
+        public static bool SpansIntersect(float minA, float maxA, float minB, float maxB)
+            => minA < maxB && minB < maxA;
+
+        /// <summary>
+        /// R4 solidity rule: a raycast wall cell blocks a mover iff the mover
+        /// span [feetZ, headZ] intersects the map sector span [FloorHeight,
+        /// CeilingHeight]. Non-wall cells (Floor/Ceiling/None-without-collider)
+        /// never block.
+        /// </summary>
+        public static bool IsWallCellBlockingSpan(Map map, int x, int y, float feetZ, float headZ)
+        {
+            if(!RaycastRenderSystem.IsRaycastCellSolid(map, x, y))
+                return false;
+            return SpansIntersect(feetZ, headZ, map.FloorHeight, map.CeilingHeight);
+        }
+
+        /// <summary>
+        /// Z-gated point query over the scene's raycast sectors: returns false
+        /// when a wall span blocks [feetZ, feetZ + bodyHeight], when a sector
+        /// floor is a step taller than <paramref name="maxStepUp"/> and
+        /// intersects the mover body, or when no sector floor/headroom fits.
+        /// On success <paramref name="supportFloor"/> is the highest reachable
+        /// sector floor (≤ feetZ + maxStepUp) at the point.
+        /// </summary>
+        public static bool TryQueryRaycastCell(
+            GameScene? scene,
+            Vector2 world,
+            float feetZ,
+            float bodyHeight,
+            float maxStepUp,
+            out float supportFloor)
+        {
+            supportFloor = feetZ;
+            var maps = scene?.SceneMaps;
+            if(maps == null)
+                return false;
+
+            const float epsilon = 0.001f;
+            float body = MathF.Max(0f, bodyHeight);
+            float headZ = feetZ + body;
+            float stepLimit = feetZ + MathF.Max(0f, maxStepUp) + epsilon;
+
+            Span<(float Floor, float Ceil)> volumes = stackalloc (float, float)[32];
+            int volumeCount = 0;
+            bool insideAny = false;
+
+            for(var i = 0; i < maps.Count; i++)
+            {
+                var map = maps[i];
+                if(map == null || !map.IsEnabled || map.GridType != MapGridType.Square || !map.IsRaycastGeometry)
+                    continue;
+
+                float tile = map.TileSize > 0 ? map.TileSize : 32f;
+                float lx = (world.X - map.Origin.X) / tile;
+                float ly = (world.Y - map.Origin.Y) / tile;
+                if(lx < 0f || ly < 0f || lx >= map.Width || ly >= map.Height)
+                    continue;
+
+                insideAny = true;
+                int cx = (int)MathF.Floor(lx);
+                int cy = (int)MathF.Floor(ly);
+
+                if(RaycastRenderSystem.IsRaycastCellSolid(map, cx, cy))
+                {
+                    // R4 span rule: wall blocks only when mover and sector spans intersect.
+                    if(SpansIntersect(feetZ, headZ, map.FloorHeight, map.CeilingHeight))
+                        return false;
+                    continue;
+                }
+
+                // Grid value 0 with no tile data is absent (sparse sector maps).
+                if(!RaycastRenderSystem.IsRaycastCellPresent(map, cx, cy))
+                    continue;
+
+                if(volumeCount < volumes.Length)
+                {
+                    float ceiling = map.HasCeiling ? map.CeilingHeight : float.PositiveInfinity;
+                    volumes[volumeCount++] = (map.FloorHeight, ceiling);
+                }
+            }
+
+            if(!insideAny || volumeCount == 0)
+                return false;
+
+            float bestFloor = float.NegativeInfinity;
+            bool found = false;
+            for(var i = 0; i < volumeCount; i++)
+            {
+                var (floor, ceiling) = volumes[i];
+                // A step above MaxStepUp whose riser intersects the mover body blocks.
+                if(floor > stepLimit && floor < headZ - epsilon)
+                    return false;
+                if(floor <= stepLimit && floor > bestFloor)
+                {
+                    bestFloor = floor;
+                    found = true;
+                }
+            }
+
+            if(!found)
+                return false;
+
+            // Headroom: every sector sharing the support floor must clear head.
+            float minCeiling = float.PositiveInfinity;
+            for(var i = 0; i < volumeCount; i++)
+            {
+                if(MathF.Abs(volumes[i].Floor - bestFloor) <= 0.01f)
+                    minCeiling = MathF.Min(minCeiling, volumes[i].Ceil);
+            }
+
+            if(bestFloor + body > minCeiling + epsilon)
+                return false;
+
+            supportFloor = bestFloor;
+            return true;
+        }
+
+        private static bool CanOccupyRaycastCircle(
+            GameScene? scene,
+            Vector2 center,
+            float feetZ,
+            float bodyHeight,
+            float radius,
+            float maxStepUp)
+        {
+            if(!TryQueryRaycastCell(scene, center, feetZ, bodyHeight, maxStepUp, out _))
+                return false;
+
+            float r = MathF.Max(0f, radius);
+            for(var i = 0; i < 8; i++)
+            {
+                float angle = i * MathF.PI * 0.25f;
+                var sample = new Vector2(
+                    center.X + MathF.Cos(angle) * r,
+                    center.Y + MathF.Sin(angle) * r);
+                if(!TryQueryRaycastCell(scene, sample, feetZ, bodyHeight, maxStepUp, out _))
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// R4 engine-side mover path: slides a circle one axis at a time using
+        /// the span-gated raycast rule, allows steps up to
+        /// <paramref name="maxStepUp"/> above <see cref="TransformComponent.Z"/>,
+        /// starts/retargets the mover's Z tween to the support floor, and ticks
+        /// the tween by <paramref name="deltaSeconds"/>. Returns true when XY
+        /// moved. No-op movement in flat (non-raycast) scenes.
+        /// </summary>
+        public static bool TryMoveRaycastCircle(
+            GameScene? scene,
+            TransformComponent? mover,
+            Vector2 delta,
+            float radius,
+            float maxStepUp,
+            float deltaSeconds)
+        {
+            if(mover == null)
+                return false;
+
+            if(!IsRaycastScene(scene))
+            {
+                mover.TickZTween(deltaSeconds);
+                return false;
+            }
+
+            float feet = mover.Z;
+            float body = mover.BodyHeight;
+            Vector2 pos = mover.WorldPosition;
+            bool moved = false;
+
+            if(MathF.Abs(delta.X) > 0f)
+            {
+                var candidate = new Vector2(pos.X + delta.X, pos.Y);
+                if(CanOccupyRaycastCircle(scene, candidate, feet, body, radius, maxStepUp))
+                {
+                    pos.X = candidate.X;
+                    moved = true;
+                }
+            }
+
+            if(MathF.Abs(delta.Y) > 0f)
+            {
+                var candidate = new Vector2(pos.X, pos.Y + delta.Y);
+                if(CanOccupyRaycastCircle(scene, candidate, feet, body, radius, maxStepUp))
+                {
+                    pos.Y = candidate.Y;
+                    moved = true;
+                }
+            }
+
+            if(moved)
+                mover.WorldPosition = pos;
+
+            if(TryQueryRaycastCell(scene, pos, feet, body, maxStepUp, out float supportFloor))
+                mover.SetZTweenTarget(supportFloor);
+
+            mover.TickZTween(deltaSeconds);
+            return moved;
+        }
+
+        private static bool IsColliderCellSolid(Map map, bool useRoleSolidity, int x, int y)
+        {
+            if(!useRoleSolidity)
+                return map.IsCellColliderSolid(x, y);
+            return RaycastRenderSystem.IsRaycastCellSolid(map, x, y);
         }
 
         /// <summary>

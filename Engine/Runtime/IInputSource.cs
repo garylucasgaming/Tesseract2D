@@ -18,7 +18,8 @@ namespace Engine.Core.Runtime
             bool middleButtonDown = false,
             int scrollWheelValue = 0,
             GamePadState gamePadState = default,
-            bool hasFocus = true)
+            bool hasFocus = true,
+            string? textInput = null)
         {
             MousePosition = mousePosition;
             LeftButtonDown = leftButtonDown;
@@ -28,6 +29,7 @@ namespace Engine.Core.Runtime
             ScrollWheelValue = scrollWheelValue;
             GamePadState = gamePadState;
             HasFocus = hasFocus;
+            TextInput = textInput ?? string.Empty;
         }
 
         public Vector2 MousePosition { get; }
@@ -47,6 +49,13 @@ namespace Engine.Core.Runtime
         /// The action map clears all held/edge states on focus loss.
         /// </summary>
         public bool HasFocus { get; }
+
+        /// <summary>
+        /// Text delivered through an input source (for example browser paste
+        /// events forwarded by the editor WebView) for this frame's focused text
+        /// field. Empty when the source only reports keys/pointers.
+        /// </summary>
+        public string TextInput { get; }
     }
 
     /// <summary>

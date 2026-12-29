@@ -23,12 +23,20 @@ public sealed class ViewportInputForwarder
     private bool _pendingRight;
     private bool _pendingMiddle;
     private bool _active;
+    // Real OS/WebView window focus, forwarded from the shell's window
+    // focus/blur events. Distinct from _active (composited mode): the editor
+    // session must report an unfocused window to InputManager so its focus-loss
+    // guard arms and clears held actions, exactly like the native hosts.
+    private bool _windowFocused = true;
     private float _mouseX;
     private float _mouseY;
     private bool _left;
     private bool _right;
     private bool _middle;
     private int _scroll;
+    // Browser paste events forwarded from the shell as text-insert payloads.
+    // Accumulated between captures and delivered once through InputSnapshot.TextInput.
+    private readonly System.Text.StringBuilder _pendingText = new();
 
     public bool IsActive
     {
@@ -45,6 +53,30 @@ public sealed class ViewportInputForwarder
         {
             _active = active;
             if (!active)
+            {
+                ClearLocked();
+            }
+            else
+            {
+                // Re-entering composited mode is a user interaction with the
+                // focused editor; drop any stale blur flag from native view.
+                _windowFocused = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Updates whether the editor shell window has OS input focus. Losing focus
+    /// clears every held key/button/pending edge (a keyup that lands in another
+    /// window will never reach the WebView section) and makes snapshots report
+    /// <see cref="InputSnapshot.HasFocus"/> false until focus returns.
+    /// </summary>
+    public void SetWindowFocused(bool focused)
+    {
+        lock (_gate)
+        {
+            _windowFocused = focused;
+            if (!focused)
                 ClearLocked();
         }
     }
@@ -90,6 +122,20 @@ public sealed class ViewportInputForwarder
     {
         lock (_gate)
             _scroll += delta;
+    }
+
+    /// <summary>
+    /// Queues text from a browser paste event for the next capture. The
+    /// focused text field consumes it through <see cref="InputManager.TypedText"/>
+    /// exactly like typed OS text (ContentKind/MaxLength rules apply).
+    /// </summary>
+    public void QueueTextInput(string? text)
+    {
+        if(string.IsNullOrEmpty(text))
+            return;
+
+        lock (_gate)
+            _pendingText.Append(text);
     }
 
     public void SetKey(string? name, bool down)
@@ -147,11 +193,13 @@ public sealed class ViewportInputForwarder
             var left = _left || _pendingLeft;
             var right = _right || _pendingRight;
             var middle = _middle || _pendingMiddle;
+            var text = _pendingText.ToString();
 
             _pendingKeyEdges.Clear();
             _pendingLeft = false;
             _pendingRight = false;
             _pendingMiddle = false;
+            _pendingText.Clear();
 
             return new InputSnapshot(
                 new Vector2(_mouseX, _mouseY),
@@ -161,7 +209,8 @@ public sealed class ViewportInputForwarder
                 middle,
                 _scroll,
                 default,
-                _active);
+                _active && _windowFocused,
+                text);
         }
     }
 
@@ -175,6 +224,7 @@ public sealed class ViewportInputForwarder
         _pendingLeft = false;
         _pendingRight = false;
         _pendingMiddle = false;
+        _pendingText.Clear();
     }
 
     private static bool TryParseKey(string name, out Keys key)

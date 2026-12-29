@@ -33,6 +33,13 @@ namespace Engine.Core.ECS.Components.UI
         private bool _wrapText = false;
         private float _maxWidth = 0f;
 
+        // Alignment/overflow/fit are opted-in. Defaults match the legacy
+        // single-DrawString path exactly.
+        private UITextHorizontalAlignment _horizontalAlignment = UITextHorizontalAlignment.Left;
+        private UITextVerticalAlignment _verticalAlignment = UITextVerticalAlignment.Top;
+        private UITextOverflow _textOverflow = UITextOverflow.Visible;
+        private bool _fitToWidth = false;
+
         // doc 35 sec. 3.3: draw-text cache (sanitized + wrapped lines). Never
         // serialized: rebuilt by GetDrawLines whenever an input changes. The
         // key compares the text/font by reference (strings and SpriteFonts are
@@ -46,6 +53,35 @@ namespace Engine.Core.ECS.Components.UI
         private bool _drawCacheWrap;
         private float _drawCacheWidth;
         private string[]? _drawCacheLines;
+
+        // Cached aligned/overflow-resolved render plan (only used when a
+        // non-legacy alignment/overflow/fit option is authored).
+        private bool _renderPlanCacheValid;
+        private string? _renderPlanCacheText;
+        private SpriteFont? _renderPlanCacheFont;
+        private float _renderPlanCacheSpacing;
+        private bool _renderPlanCacheWrap;
+        private float _renderPlanCacheWrapWidth;
+        private UITextOverflow _renderPlanCacheOverflow;
+        private float _renderPlanCacheElementWidth;
+        private float _renderPlanCacheElementHeight;
+        private UITextHorizontalAlignment _renderPlanCacheAlignment;
+        private UILabelRenderPlan? _renderPlanCache;
+
+        // Cached FitToWidth shrink factor.
+        private bool _fitCacheValid;
+        private string? _fitCacheText;
+        private SpriteFont? _fitCacheFont;
+        private float _fitCacheSpacing;
+        private float _fitCacheWidth;
+        private float _fitCacheFactor = 1f;
+
+        public LabelComponent()
+        {
+            // Labels are presentation-only by default: they draw but do not
+            // steal pointer input from controls underneath.
+            RaycastTarget = false;
+        }
 
         public string Text
         {
@@ -84,6 +120,57 @@ namespace Engine.Core.ECS.Components.UI
             get => _wrapText;
             set => _wrapText = value;
         }
+
+        /// <summary>
+        /// Horizontal placement of the text inside the element rect.
+        /// Default <see cref="UITextHorizontalAlignment.Left"/> keeps the
+        /// legacy render path untouched.
+        /// </summary>
+        public UITextHorizontalAlignment HorizontalAlignment
+        {
+            get => _horizontalAlignment;
+            set => _horizontalAlignment = value;
+        }
+
+        /// <summary>
+        /// Vertical placement of the text block inside the element rect.
+        /// Default <see cref="UITextVerticalAlignment.Top"/> keeps the legacy
+        /// render path untouched.
+        /// </summary>
+        public UITextVerticalAlignment VerticalAlignment
+        {
+            get => _verticalAlignment;
+            set => _verticalAlignment = value;
+        }
+
+        /// <summary>
+        /// How text exceeding the element rect is treated. Default
+        /// <see cref="UITextOverflow.Visible"/> keeps the legacy render path.
+        /// </summary>
+        public UITextOverflow TextOverflow
+        {
+            get => _textOverflow;
+            set => _textOverflow = value;
+        }
+
+        /// <summary>
+        /// When true (and wrapping is off), uniformly shrinks the text scale so
+        /// the widest line fits the element rect width. Default false.
+        /// </summary>
+        public bool FitToWidth
+        {
+            get => _fitToWidth;
+            set => _fitToWidth = value;
+        }
+
+        /// <summary>True when any non-legacy alignment/overflow/fit option is active.</summary>
+        [Browsable(false)]
+        [IgnoreAttribute]
+        public bool HasCustomTextLayout =>
+            _horizontalAlignment != UITextHorizontalAlignment.Left ||
+            _verticalAlignment != UITextVerticalAlignment.Top ||
+            _textOverflow != UITextOverflow.Visible ||
+            _fitToWidth;
 
         /// <summary>
         /// doc 35 sec. 3.3: tracking (extra spacing, in native font pixels)
@@ -162,10 +249,79 @@ namespace Engine.Core.ECS.Components.UI
             return _drawCacheLines;
         }
 
-        /// <summary>Drops the cached draw lines (e.g. after the font changed).</summary>
+        /// <summary>Drops the cached draw lines/plans (e.g. after the font changed).</summary>
         public void InvalidateDrawCache()
         {
             _drawCacheValid = false;
+            _renderPlanCacheValid = false;
+            _fitCacheValid = false;
+        }
+
+        /// <summary>
+        /// Cached aligned/overflow-resolved draw plan for the non-legacy
+        /// alignment/overflow path. Widths/heights are in font units.
+        /// </summary>
+        public UILabelRenderPlan GetRenderPlan(SpriteFont? font, bool wrapText, float wrapWidthFontUnits,
+            UITextOverflow overflow, float elementWidthFontUnits, float elementHeightFontUnits,
+            UITextHorizontalAlignment horizontalAlignment)
+        {
+            float fontSpacing = font?.Spacing ?? 0f;
+            if(_renderPlanCacheValid &&
+               ReferenceEquals(_renderPlanCacheText, _text) &&
+               ReferenceEquals(_renderPlanCacheFont, font) &&
+               _renderPlanCacheSpacing == fontSpacing &&
+               _renderPlanCacheWrap == wrapText &&
+               _renderPlanCacheWrapWidth == wrapWidthFontUnits &&
+               _renderPlanCacheOverflow == overflow &&
+               _renderPlanCacheElementWidth == elementWidthFontUnits &&
+               _renderPlanCacheElementHeight == elementHeightFontUnits &&
+               _renderPlanCacheAlignment == horizontalAlignment)
+                return _renderPlanCache!;
+
+            _renderPlanCacheText = _text;
+            _renderPlanCacheFont = font;
+            _renderPlanCacheSpacing = fontSpacing;
+            _renderPlanCacheWrap = wrapText;
+            _renderPlanCacheWrapWidth = wrapWidthFontUnits;
+            _renderPlanCacheOverflow = overflow;
+            _renderPlanCacheElementWidth = elementWidthFontUnits;
+            _renderPlanCacheElementHeight = elementHeightFontUnits;
+            _renderPlanCacheAlignment = horizontalAlignment;
+            _renderPlanCache = UILabelTextLayout.BuildRenderPlan(font, _text, wrapText, wrapWidthFontUnits,
+                overflow, elementWidthFontUnits, elementHeightFontUnits, horizontalAlignment);
+            _renderPlanCacheValid = true;
+            return _renderPlanCache;
+        }
+
+        /// <summary>
+        /// Cached uniform shrink factor for FitToWidth: 1 when the widest line
+        /// already fits, else availableWidthFontUnits / measuredWidth.
+        /// </summary>
+        public float GetFitScaleFactor(SpriteFont? font, float availableWidthFontUnits)
+        {
+            if(font == null || availableWidthFontUnits <= 0f)
+                return 1f;
+
+            float fontSpacing = font.Spacing;
+            if(_fitCacheValid &&
+               ReferenceEquals(_fitCacheText, _text) &&
+               ReferenceEquals(_fitCacheFont, font) &&
+               _fitCacheSpacing == fontSpacing &&
+               _fitCacheWidth == availableWidthFontUnits)
+                return _fitCacheFactor;
+
+            float measured = UILabelTextLayout.MeasureMaxLineWidthFontUnits(font, _text);
+            float factor = measured > availableWidthFontUnits && measured > 0f
+                ? availableWidthFontUnits / measured
+                : 1f;
+
+            _fitCacheText = _text;
+            _fitCacheFont = font;
+            _fitCacheSpacing = fontSpacing;
+            _fitCacheWidth = availableWidthFontUnits;
+            _fitCacheFactor = factor;
+            _fitCacheValid = true;
+            return factor;
         }
 
       public float TextSize

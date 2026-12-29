@@ -372,6 +372,36 @@ public sealed class InputActionMapTests
     }
 
     [Fact]
+    public void MouseWheelBindingsDriveButtonActionsAndEdges()
+    {
+        var source = new NullInputSource();
+        var input = new InputManager(source);
+        input.SetActionMap(new InputActionMap(new[]
+        {
+            new InputActionBinding("WeaponNext", InputActionType.Button, new[] { InputBinding.MouseWheelUp() }),
+            new InputActionBinding("WeaponPrev", InputActionType.Button, new[] { InputBinding.MouseWheelDown() }),
+        }));
+
+        input.Update();
+        Assert.False(input.IsActionDown("WeaponNext"));
+
+        source.ScrollWheelValue = 120;
+        input.Update();
+        Assert.True(input.IsActionDown("WeaponNext"));
+        Assert.True(input.WasActionPressed("WeaponNext"));
+        Assert.False(input.IsActionDown("WeaponPrev"));
+
+        input.Update();
+        Assert.False(input.IsActionDown("WeaponNext"));
+        Assert.True(input.WasActionReleased("WeaponNext"));
+
+        source.ScrollWheelValue = 0;
+        input.Update();
+        Assert.True(input.IsActionDown("WeaponPrev"));
+        Assert.True(input.WasActionPressed("WeaponPrev"));
+    }
+
+    [Fact]
     public void FocusLossClearsHeldAndEdgeStates()
     {
         var source = new NullInputSource { KeyboardState = new KeyboardState(Keys.Space) };
@@ -426,6 +456,11 @@ public sealed class InputActionMapTests
         Assert.True(InputBinding.TryParse("Mouse:Left", out var mouseLeft));
         Assert.Equal(InputDevice.Mouse, mouseLeft.Device);
         Assert.Equal("Mouse Left", mouseLeft.GetDisplayName());
+
+        Assert.True(InputBinding.TryParse("Mouse:WheelUp", out var wheelUp));
+        Assert.Equal(InputBinding.MouseWheelUpCode, wheelUp.Code);
+        Assert.Equal("Mouse:WheelUp", wheelUp.ToCompactString());
+        Assert.Equal("Mouse Wheel Up", wheelUp.GetDisplayName());
 
         Assert.False(InputBinding.TryParse("Bogus", out _));
         Assert.False(InputBinding.TryParse(null, out _));

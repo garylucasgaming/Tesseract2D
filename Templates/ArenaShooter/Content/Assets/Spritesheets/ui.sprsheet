@@ -1,0 +1,12 @@
+Version: 1
+Name: ui
+TexturePath: ui
+CellWidth: 48
+CellHeight: 48
+Spacing: 0
+Margin: 0
+Slices:
+- Name: panel
+  Index: 0
+- Name: panel_dark
+  Index: 1

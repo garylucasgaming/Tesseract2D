@@ -1,0 +1,40 @@
+Version: 1
+Name: players
+TexturePath: players
+CellWidth: 24
+CellHeight: 24
+Spacing: 0
+Margin: 0
+Slices:
+- Name: soldier_green_idle
+  Index: 0
+- Name: soldier_green_move_1
+  Index: 1
+- Name: soldier_green_move_2
+  Index: 2
+- Name: soldier_green_dead
+  Index: 3
+- Name: soldier_tan_idle
+  Index: 4
+- Name: soldier_tan_move_1
+  Index: 5
+- Name: soldier_tan_move_2
+  Index: 6
+- Name: soldier_tan_dead
+  Index: 7
+- Name: soldier_purple_idle
+  Index: 8
+- Name: soldier_purple_move_1
+  Index: 9
+- Name: soldier_purple_move_2
+  Index: 10
+- Name: soldier_purple_dead
+  Index: 11
+- Name: soldier_teal_idle
+  Index: 12
+- Name: soldier_teal_move_1
+  Index: 13
+- Name: soldier_teal_move_2
+  Index: 14
+- Name: soldier_teal_dead
+  Index: 15

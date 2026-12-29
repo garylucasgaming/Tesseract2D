@@ -1,0 +1,96 @@
+Version: 1
+ID: 9b000000-0000-4000-8000-000000000002
+DataType: TileDataComponent
+Name: DoomSurfaces
+DataEntries:
+  DoomTile_Floor:
+    DisplayName: DoomTile_Floor
+    TileSize: 64
+    TileType: Stone
+    RaycastRole: Floor
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000011
+  DoomTile_Ceiling:
+    DisplayName: DoomTile_Ceiling
+    TileSize: 64
+    TileType: Stone
+    RaycastRole: Ceiling
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000012
+  DoomTile_FloorGrate:
+    DisplayName: DoomTile_FloorGrate
+    TileSize: 64
+    TileType: Stone
+    RaycastRole: Floor
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000013
+  DoomTile_FloorConcrete:
+    DisplayName: DoomTile_FloorConcrete
+    TileSize: 64
+    TileType: Stone
+    RaycastRole: Floor
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000014
+  DoomTile_CeilingPanel:
+    DisplayName: DoomTile_CeilingPanel
+    TileSize: 64
+    TileType: Stone
+    RaycastRole: Ceiling
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000015
+  DoomTile_CeilingGrate:
+    DisplayName: DoomTile_CeilingGrate
+    TileSize: 64
+    TileType: Stone
+    RaycastRole: Ceiling
+    hasCollider: false
+    IsSlope: false
+    Tags: []
+    TileEvent:
+      $ref: Engine.Core.Runtime.GameEvent
+      TargetGameObjectId: 00000000-0000-0000-0000-000000000000
+      TargetComponentTypeName: ''
+      MethodName: ''
+    TileEventTargetId: ''
+    AssetID: 9a000000-0000-4000-8000-000000000016
+Tags: []

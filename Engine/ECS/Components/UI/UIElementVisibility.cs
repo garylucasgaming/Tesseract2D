@@ -42,6 +42,10 @@ namespace Engine.Core.ECS.Components.UI
             if(element is UICanvasComponent)
                 return true;
 
+            // A closed window hides itself and its whole subtree.
+            if(!IsWindowChainOpen(element))
+                return false;
+
             var node = element.gameObject.Parent;
             while(node != null)
             {
@@ -71,6 +75,12 @@ namespace Engine.Core.ECS.Components.UI
             if(!element!.isEnabled)
                 return false;
 
+            // An authored canvas group with Interactable = false disables
+            // interaction for its subtree, matching the element/ancestor
+            // isEnabled fold above.
+            if(!UICanvasGroupComponent.IsInteractable(element))
+                return false;
+
             var node = element.gameObject!.Parent;
             while(node != null)
             {
@@ -80,6 +90,28 @@ namespace Engine.Core.ECS.Components.UI
                 var ancestor = node.GetComponent<UIElementComponent>();
                 if(ancestor != null && !ancestor.isEnabled)
                     return false;
+
+                node = node.Parent;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// True when no <see cref="UIWindowComponent"/> on the element's own
+        /// GameObject or UI ancestor chain is closed.
+        /// </summary>
+        private static bool IsWindowChainOpen(UIElementComponent element)
+        {
+            var node = element.gameObject;
+            while(node != null)
+            {
+                var window = node.GetComponent<UIWindowComponent>();
+                if(window != null && !window.IsOpen)
+                    return false;
+
+                if(node.HasComponent<UICanvasComponent>())
+                    break;
 
                 node = node.Parent;
             }

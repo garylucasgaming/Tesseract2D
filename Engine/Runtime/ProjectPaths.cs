@@ -67,6 +67,23 @@ namespace Engine.Core.Runtime
                 $"{projectName}.Desktop.csproj");
         }
 
+        /// <summary>
+        /// Directory of the optional project-owned dedicated server host: a headless
+        /// console executable that boots a renderless <c>GameHost</c> over the same
+        /// manifest scene set as the Desktop host.
+        /// </summary>
+        public static string GetServerProjectDirectory(string projectRoot, string projectName)
+        {
+            return Path.Combine(projectRoot, "Source", $"{projectName}.Server");
+        }
+
+        public static string GetServerProjectPath(string projectRoot, string projectName)
+        {
+            return Path.Combine(
+                GetServerProjectDirectory(projectRoot, projectName),
+                $"{projectName}.Server.csproj");
+        }
+
         public static string GetGameplayOutputDirectory(string projectRoot, string projectName)
         {
             return Path.Combine(

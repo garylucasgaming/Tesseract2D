@@ -117,7 +117,13 @@ internal sealed class MapToolService
                 map.IsEnabled,
                 map.LayerOrder,
                 map.GridType.ToString(),
-                map.CollisionEnabled))
+                map.CollisionEnabled,
+                map.Origin.X,
+                map.Origin.Y,
+                map.IsRaycastGeometry,
+                map.FloorHeight,
+                map.HasCeiling,
+                map.CeilingHeight))
             .ToArray();
 
         return new MapListDto(active.MapName, maps, Picker(active));
@@ -244,6 +250,10 @@ internal sealed class MapToolService
             SprMargin = source.SprMargin,
             IsEnabled = source.IsEnabled,
             Origin = source.Origin,
+            IsRaycastGeometry = source.IsRaycastGeometry,
+            FloorHeight = source.FloorHeight,
+            HasCeiling = source.HasCeiling,
+            CeilingHeight = source.CeilingHeight,
             ScrollFactor = source.ScrollFactor,
             TileDatabaseName = source.TileDatabaseName,
             TileProperties = new Dictionary<int, int>(source.TileProperties),
@@ -351,6 +361,53 @@ internal sealed class MapToolService
         var scene = _session.RequireActiveScene();
         var map = RequireMap(scene, request.MapName);
         map.CollisionEnabled = request.Enabled;
+        _sidecarSave.Save(map);
+        return List();
+    }
+
+    /// <summary>
+    /// R1 raycast geometry opt-in: marks a map as one raycast sector consumed
+    /// by the raycast render path. Plain serialized data; false keeps flat 2D
+    /// maps untouched.
+    /// </summary>
+    public MapListDto SetRaycastGeometry(MapSetRaycastGeometryRequest request)
+    {
+        var scene = _session.RequireActiveScene();
+        var map = RequireMap(scene, request.MapName);
+        map.IsRaycastGeometry = request.Enabled;
+        _sidecarSave.Save(map);
+        return List();
+    }
+
+    /// <summary>
+    /// R1 sector fields write (map.sector.set): world-px origin, floor height,
+    /// open-sky flag and ceiling height. Absent (null) fields keep the current
+    /// values.
+    /// </summary>
+    public MapListDto SetSector(MapSectorRequest request)
+    {
+        var scene = _session.RequireActiveScene();
+        var map = RequireMap(scene, request.MapName);
+        if (request.OriginX.HasValue)
+        {
+            map.Origin = new Microsoft.Xna.Framework.Vector2((float)request.OriginX.Value, map.Origin.Y);
+        }
+        if (request.OriginY.HasValue)
+        {
+            map.Origin = new Microsoft.Xna.Framework.Vector2(map.Origin.X, (float)request.OriginY.Value);
+        }
+        if (request.FloorHeight.HasValue)
+        {
+            map.FloorHeight = (float)request.FloorHeight.Value;
+        }
+        if (request.HasCeiling.HasValue)
+        {
+            map.HasCeiling = request.HasCeiling.Value;
+        }
+        if (request.CeilingHeight.HasValue)
+        {
+            map.CeilingHeight = (float)request.CeilingHeight.Value;
+        }
         _sidecarSave.Save(map);
         return List();
     }
@@ -1635,7 +1692,11 @@ internal sealed class MapToolService
             SprCellWidth: map.SprCellWidth,
             SprCellHeight: map.SprCellHeight,
             SprSpacing: map.SprSpacing,
-            SprMargin: map.SprMargin);
+            SprMargin: map.SprMargin,
+            IsRaycastGeometry: map.IsRaycastGeometry,
+            FloorHeight: map.FloorHeight,
+            HasCeiling: map.HasCeiling,
+            CeilingHeight: map.CeilingHeight);
     }
 
     /// <summary>
@@ -2092,6 +2153,24 @@ internal sealed class MapSetCollisionEnabledRequest
 {
     public string MapName { get; set; } = string.Empty;
     public bool Enabled { get; set; } = true;
+}
+
+/// <summary>R1 raycast geometry opt-in toggle.</summary>
+internal sealed class MapSetRaycastGeometryRequest
+{
+    public string MapName { get; set; } = string.Empty;
+    public bool Enabled { get; set; }
+}
+
+/// <summary>R1 sector fields write; absent (null) fields keep the current values.</summary>
+internal sealed class MapSectorRequest
+{
+    public string MapName { get; set; } = string.Empty;
+    public double? OriginX { get; set; }
+    public double? OriginY { get; set; }
+    public double? FloorHeight { get; set; }
+    public bool? HasCeiling { get; set; }
+    public double? CeilingHeight { get; set; }
 }
 
 /// <summary>One viewport tool intent raised by the native viewport (Phase 3b).</summary>

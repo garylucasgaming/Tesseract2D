@@ -62,6 +62,7 @@ namespace Engine.Core.ECS.Components
 
         /// <summary>Whether this animation advances (play-on-start is authored here).</summary>
         [ToggleButton]
+        [Sync]
         public bool Playing
         {
             get => _playing;

@@ -68,15 +68,23 @@ namespace Engine.Core.Runtime
     /// </summary>
     public readonly struct InputBindingContext
     {
-        public InputBindingContext(InputSnapshot snapshot, Vector2 mouseDelta, float sensitivity = 1f)
+        public InputBindingContext(
+            InputSnapshot snapshot,
+            Vector2 mouseDelta,
+            float sensitivity = 1f,
+            int scrollDelta = 0)
         {
             Snapshot = snapshot;
             MouseDelta = mouseDelta;
             Sensitivity = sensitivity;
+            ScrollDelta = scrollDelta;
         }
 
         public InputSnapshot Snapshot { get; }
         public Vector2 MouseDelta { get; }
+
+        /// <summary>Per-frame mouse wheel change in MonoGame wheel units (positive = wheel up).</summary>
+        public int ScrollDelta { get; }
 
         /// <summary>Per-action mouse-delta sensitivity; keyboard and gamepad sources ignore it.</summary>
         public float Sensitivity { get; }
@@ -95,6 +103,8 @@ namespace Engine.Core.Runtime
         public const string MouseMiddleCode = "Middle";
         public const string MouseDeltaXCode = "DeltaX";
         public const string MouseDeltaYCode = "DeltaY";
+        public const string MouseWheelUpCode = "WheelUp";
+        public const string MouseWheelDownCode = "WheelDown";
         public const string GamepadTriggerLeftCode = "TriggerLeft";
         public const string GamepadTriggerRightCode = "TriggerRight";
 
@@ -151,6 +161,14 @@ namespace Engine.Core.Runtime
         public static InputBinding MouseAxis(string code, float sign = 1f) =>
             new(InputDevice.Mouse, code, sign);
 
+        /// <summary>Wheel-up edge binding: active on a frame whose scroll delta is positive.</summary>
+        public static InputBinding MouseWheelUp() =>
+            new(InputDevice.Mouse, MouseWheelUpCode);
+
+        /// <summary>Wheel-down edge binding: active on a frame whose scroll delta is negative.</summary>
+        public static InputBinding MouseWheelDown() =>
+            new(InputDevice.Mouse, MouseWheelDownCode);
+
         /// <summary>Stick axis code; 0/1 = left stick X/Y, 2/3 = right stick X/Y.</summary>
         public static string GamepadStickAxis(int index) => $"Axis{index}";
 
@@ -162,6 +180,11 @@ namespace Engine.Core.Runtime
         public bool IsMouseDeltaAxis =>
             Device == InputDevice.Mouse &&
             Code.StartsWith("Delta", StringComparison.OrdinalIgnoreCase);
+
+        public bool IsMouseWheel =>
+            Device == InputDevice.Mouse &&
+            (string.Equals(Code, MouseWheelUpCode, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(Code, MouseWheelDownCode, StringComparison.OrdinalIgnoreCase));
 
         public Keys KeyboardKey =>
             Enum.TryParse(Code, ignoreCase: true, out Keys key) ? key : Keys.None;
@@ -268,7 +291,7 @@ namespace Engine.Core.Runtime
                 case InputDevice.Mouse:
                     if(IsMouseDeltaAxis)
                         return false;
-                    return MouseButtonDown(snapshot);
+                    return MouseButtonDown(context);
 
                 default:
                     if(TryGetGamepadAxisValue(snapshot.GamePadState, out var value))
@@ -300,7 +323,7 @@ namespace Engine.Core.Runtime
                             : context.MouseDelta.X;
                         return delta * context.Sensitivity * Sign;
                     }
-                    return MouseButtonDown(snapshot) ? Sign : 0f;
+                    return MouseButtonDown(context) ? Sign : 0f;
 
                 default:
                     if(TryGetGamepadAxisValue(snapshot.GamePadState, out var value))
@@ -357,8 +380,15 @@ namespace Engine.Core.Runtime
             return true;
         }
 
-        private bool MouseButtonDown(InputSnapshot snapshot)
+        private bool MouseButtonDown(in InputBindingContext context)
         {
+            if(string.Equals(Code, MouseWheelUpCode, StringComparison.OrdinalIgnoreCase))
+                return context.ScrollDelta > 0;
+
+            if(string.Equals(Code, MouseWheelDownCode, StringComparison.OrdinalIgnoreCase))
+                return context.ScrollDelta < 0;
+
+            var snapshot = context.Snapshot;
             if(string.Equals(Code, MouseLeftCode, StringComparison.OrdinalIgnoreCase))
                 return snapshot.LeftButtonDown;
 
@@ -420,6 +450,12 @@ namespace Engine.Core.Runtime
                     ? "Mouse Delta Y"
                     : "Mouse Delta X";
             }
+
+            if(string.Equals(Code, MouseWheelUpCode, StringComparison.OrdinalIgnoreCase))
+                return "Mouse Wheel Up";
+
+            if(string.Equals(Code, MouseWheelDownCode, StringComparison.OrdinalIgnoreCase))
+                return "Mouse Wheel Down";
 
             if(string.Equals(Code, MouseLeftCode, StringComparison.OrdinalIgnoreCase))
                 return "Mouse Left";

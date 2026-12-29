@@ -401,7 +401,153 @@ public sealed class UIFontTextLayoutTests : IDisposable
         Assert.True(AnyWhiteRow(30, H), "second wrapped line should render");
     }
 
+    // ---- 5. text field visual layer ----------------------------------------
+
+    [Fact]
+    public void CanvasRender_FocusedTextField_DrawsCaretAndHidesPlaceholder()
+    {
+        var (canvas, field, _) = CreateTextFieldScene();
+        field.Placeholder = "A";
+        field.Font = MakeFont(_device);
+        canvas.FocusedElement = field;
+
+        RenderCanvas(canvas);
+        var pixels = ReadBackBuffer();
+
+        Assert.True(field.IsFocused);
+        Assert.Equal("", field.Text);
+        Assert.Equal(Color.White, pixels[25 * W + 50]);
+        Assert.Equal(Color.White, pixels[25 * W + 51]);
+        Assert.Equal(Color.Black, pixels[25 * W + 55]);
+    }
+
+    [Fact]
+    public void CanvasRender_UnfocusedEmptyTextField_DrawsPlaceholderNotCaret()
+    {
+        var (canvas, field, _) = CreateTextFieldScene();
+        field.Placeholder = "A";
+        field.Font = MakeFont(_device);
+
+        RenderCanvas(canvas);
+        int unfocusedWhite = CountWhite();
+        Assert.False(field.IsFocused);
+        Assert.Equal("A", field.Text);
+        Assert.True(unfocusedWhite > 0, "unfocused placeholder text should render");
+
+        canvas.FocusedElement = field;
+        RenderCanvas(canvas);
+        int focusedWhite = CountWhite();
+        Assert.True(field.IsFocused);
+        Assert.Equal("", field.Text);
+        Assert.Equal(Color.White, ReadPixel(50, 25));
+        Assert.Equal(Color.White, ReadPixel(51, 25));
+        Assert.Equal(Color.Black, ReadPixel(55, 25));
+        Assert.True(unfocusedWhite > focusedWhite,
+            "focused empty field should draw only the caret, not the placeholder");
+    }
+
+    [Fact]
+    public void CanvasRender_FocusedTextField_DrawsSelectionHighlight()
+    {
+        var (canvas, field, _) = CreateTextFieldScene();
+        field.Font = MakeFont(_device);
+        field.Value = "AB";
+        field.SelectRange(0, 1);
+        field.TextColor = new Vector3(0f, 0f, 0f); // keep text invisible
+        canvas.FocusedElement = field;
+
+        RenderCanvas(canvas);
+        var selected = ReadPixel(51, 25);
+        Assert.NotEqual(Color.Black, selected);
+        Assert.True(selected.B > selected.R, "selection highlight should be tinted blue");
+        Assert.Equal(Color.Black, ReadPixel(60, 25));
+    }
+
+    [Fact]
+    public void CanvasRender_TextFieldCaretRespectsCanvasLayoutScale()
+    {
+        var (canvas, field, _) = CreateTextFieldScene(x: 25f, y: 10f);
+        canvas.AspectMode = UIAspectMode.Stretch;
+        canvas.DesignResolutionX = 160f;
+        canvas.DesignResolutionY = 120f;
+        field.Font = MakeFont(_device);
+        canvas.FocusedElement = field;
+
+        RenderCanvas(canvas);
+        Assert.Equal(Color.White, ReadPixel(50, 25));
+        Assert.Equal(Color.White, ReadPixel(53, 25));
+        Assert.Equal(Color.Black, ReadPixel(55, 25));
+        Assert.Equal(Color.White, ReadPixel(50, 35));
+        Assert.Equal(Color.Black, ReadPixel(50, 41));
+    }
+
+    [Fact]
+    public void CanvasRender_TextFieldCaretRespectsScrollViewClip()
+    {
+        var (canvas, field, scene) = CreateTextFieldScene(x: 20f, y: 80f, parentToScroll: false);
+
+        var scrollGo = scene.Spawn("Scroll", 0f, 0f);
+        scrollGo.SetParent(canvas.gameObject!);
+        var scroll = scrollGo.AddComponent<UIScrollViewComponent>();
+        scroll.ShowScrollbar = false;
+        var scrollTransform = scrollGo.GetComponent<TransformComponent>()!;
+        scrollTransform.SizeX = 100f;
+        scrollTransform.SizeY = 50f;
+        scrollTransform.Scale = Vector2.One;
+        field.gameObject!.SetParent(scrollGo);
+
+        field.Font = MakeFont(_device);
+        canvas.FocusedElement = field;
+        canvas.ReloadChildren();
+
+        RenderCanvas(canvas);
+        Assert.False(ReadBackBuffer().Any(p => p == Color.White), "caret outside scroll viewport must be clipped");
+
+        field.gameObject.GetComponent<TransformComponent>()!.WorldPosition = new Vector2(20f, 10f);
+        canvas.ReloadChildren();
+        RenderCanvas(canvas);
+        Assert.Equal(Color.White, ReadPixel(20, 15));
+    }
+
     // ---- helpers ----------------------------------------------------------
+
+    private void RenderCanvas(UICanvasComponent canvas)
+    {
+        _device.SetRenderTarget(null);
+        _device.Viewport = new Viewport(0, 0, W, H);
+        _device.Clear(Color.Black);
+        _batch.Begin();
+        canvas.Render(_batch, TestContent());
+        _batch.End();
+    }
+
+    private Color ReadPixel(int x, int y) => ReadBackBuffer()[y * W + x];
+
+    private int CountWhite() => ReadBackBuffer().Count(p => p == Color.White);
+
+    private (UICanvasComponent Canvas, UITextFieldComponent Field, GameScene Scene) CreateTextFieldScene(
+        float x = 50f, float y = 20f, bool parentToScroll = true)
+    {
+        var context = new EngineContext { PlayState = true };
+        var scene = new GameScene(context);
+
+        var canvasGo = scene.Spawn("Canvas", 0f, 0f);
+        var canvas = canvasGo.AddComponent<UICanvasComponent>();
+        canvas.Space = UISpace.Screen;
+
+        var fieldGo = scene.Spawn("Field", x, y);
+        if(parentToScroll)
+            fieldGo.SetParent(canvasGo);
+        var transform = fieldGo.GetComponent<TransformComponent>()!;
+        transform.Scale = Vector2.One;
+        transform.SizeX = 100f;
+        transform.SizeY = 20f;
+        var field = fieldGo.AddComponent<UITextFieldComponent>();
+        field.TextSize = 48f;
+
+        canvas.ReloadChildren();
+        return (canvas, field, scene);
+    }
 
     /// <summary>A screen-space canvas with one label child at (50, 20), PlayState on.</summary>
     private static (UICanvasComponent Canvas, LabelComponent Label, GameScene Scene) CreateCanvasScene()

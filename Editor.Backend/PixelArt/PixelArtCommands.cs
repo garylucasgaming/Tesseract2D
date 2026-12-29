@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Editor.Backend.Commands;
 using Editor.Backend.Events;
+using T2D.PixelGrid;
 
 namespace Editor.Backend.PixelArt;
 

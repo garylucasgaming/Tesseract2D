@@ -209,6 +209,19 @@ namespace Engine.Core.ECS.Components.UI
         public static Vector2 GetElementDrawPosition(UIElementComponent element, TransformComponent transform,
             Vector2 canvasWorldPos, in UICanvasScreenLayout layout)
         {
+            if(element != null && HasStretch(element))
+            {
+                ResolveElementGeometry(element, transform, canvasWorldPos, layout,
+                    out var stretchedDrawPosition, out _, out _);
+                return stretchedDrawPosition;
+            }
+
+            return GetBaseElementDrawPosition(element, transform, canvasWorldPos, layout);
+        }
+
+        private static Vector2 GetBaseElementDrawPosition(UIElementComponent? element, TransformComponent transform,
+            Vector2 canvasWorldPos, in UICanvasScreenLayout layout)
+        {
             Vector2 authored = transform.WorldPosition - canvasWorldPos;
 
             if(element != null && element.AnchorMode != UIAnchorMode.None)
@@ -223,6 +236,153 @@ namespace Engine.Core.ECS.Components.UI
                 return authored;
 
             return authored * layout.Scale + layout.Offset;
+        }
+
+        /// <summary>True when the element has stretch-anchored sizing authored on at least one axis.</summary>
+        public static bool HasStretch(UIElementComponent? element)
+            => element != null && (element.StretchHorizontal || element.StretchVertical);
+
+        /// <summary>Origin fraction (0..1 per axis) for the transform's authored Origin.</summary>
+        public static Vector2 GetOriginFraction(TransformComponent transform)
+        {
+            float x = transform.Origin switch
+            {
+                TransformComponent.TransformOrigin.TopRight or TransformComponent.TransformOrigin.MiddleRight or TransformComponent.TransformOrigin.BottomRight => 1f,
+                TransformComponent.TransformOrigin.Top or TransformComponent.TransformOrigin.Center or TransformComponent.TransformOrigin.Bottom => 0.5f,
+                _ => 0f
+            };
+            float y = transform.Origin switch
+            {
+                TransformComponent.TransformOrigin.MiddleLeft or TransformComponent.TransformOrigin.Center or TransformComponent.TransformOrigin.MiddleRight => 0.5f,
+                TransformComponent.TransformOrigin.BottomLeft or TransformComponent.TransformOrigin.Bottom or TransformComponent.TransformOrigin.BottomRight => 1f,
+                _ => 0f
+            };
+            return new Vector2(x, y);
+        }
+
+        /// <summary>
+        /// Origin vector (matching TransformComponent.OriginVector semantics)
+        /// computed from an effective element size rather than the authored
+        /// Transform.Size. For unstretched elements the effective size equals
+        /// Transform.Size, so this returns OriginVector exactly.
+        /// </summary>
+        public static Vector2 GetOriginVectorForSize(TransformComponent transform, Vector2 size)
+            => GetOriginFraction(transform) * size * transform.Scale;
+
+        private const int MaxParentResolveDepth = 64;
+
+        private static void GetCanvasScreenRect(in UICanvasScreenLayout layout, out Vector2 topLeft, out Vector2 size)
+        {
+            topLeft = new Vector2(layout.ScreenRect.X, layout.ScreenRect.Y);
+            size = new Vector2(layout.ScreenRect.Width, layout.ScreenRect.Height);
+        }
+
+        private static void ResolveParentRect(UIElementComponent element, Vector2 canvasWorldPos,
+            in UICanvasScreenLayout layout, int depth, out Vector2 parentTopLeft, out Vector2 parentSize)
+        {
+            if(depth >= MaxParentResolveDepth)
+            {
+                GetCanvasScreenRect(layout, out parentTopLeft, out parentSize);
+                return;
+            }
+
+            var parentGo = element.gameObject?.Parent;
+            while(parentGo != null)
+            {
+                var uiParent = parentGo.GetComponent<UIElementComponent>();
+                if(uiParent is UICanvasComponent)
+                {
+                    GetCanvasScreenRect(layout, out parentTopLeft, out parentSize);
+                    return;
+                }
+
+                if(uiParent != null)
+                {
+                    var parentTransform = parentGo.GetComponent<TransformComponent>();
+                    if(parentTransform != null)
+                    {
+                        ResolveElementGeometryCore(uiParent, parentTransform, canvasWorldPos, layout, depth + 1,
+                            out _, out parentTopLeft, out parentSize);
+                        return;
+                    }
+                }
+
+                parentGo = parentGo.Parent;
+            }
+
+            GetCanvasScreenRect(layout, out parentTopLeft, out parentSize);
+        }
+
+        /// <summary>
+        /// Resolves an element's full screen-space geometry, honoring
+        /// stretch-anchored sizing relative to its parent rect (the canvas
+        /// screen rect for top-level elements, or the nearest UI parent's
+        /// resolved rect). Unstretched elements return exactly the legacy
+        /// draw-position / Size * Scale results.
+        /// </summary>
+        public static void ResolveElementGeometry(UIElementComponent? element, TransformComponent transform,
+            Vector2 canvasWorldPos, in UICanvasScreenLayout layout,
+            out Vector2 drawPosition, out Vector2 topLeft, out Vector2 size)
+        {
+            ResolveElementGeometryCore(element, transform, canvasWorldPos, layout, 0,
+                out drawPosition, out topLeft, out size);
+        }
+
+        private static void ResolveElementGeometryCore(UIElementComponent? element, TransformComponent transform,
+            Vector2 canvasWorldPos, in UICanvasScreenLayout layout, int depth,
+            out Vector2 drawPosition, out Vector2 topLeft, out Vector2 size)
+        {
+            drawPosition = GetBaseElementDrawPosition(element, transform, canvasWorldPos, layout);
+            Vector2 originFraction = GetOriginFraction(transform);
+            size = new Vector2(
+                transform.SizeX * transform.ScaleX * layout.Scale.X,
+                transform.SizeY * transform.ScaleY * layout.Scale.Y);
+            topLeft = drawPosition - originFraction * size;
+
+            if(!HasStretch(element))
+                return;
+
+            ResolveParentRect(element!, canvasWorldPos, layout, depth, out var parentTopLeft, out var parentSize);
+
+            if(element!.StretchHorizontal)
+            {
+                float left = parentTopLeft.X + element.StretchMarginLeft * layout.Scale.X;
+                float right = parentTopLeft.X + parentSize.X - element.StretchMarginRight * layout.Scale.X;
+                float width = MathF.Max(0f, right - left);
+                topLeft.X = left;
+                size.X = width;
+                drawPosition.X = left + originFraction.X * width;
+            }
+
+            if(element.StretchVertical)
+            {
+                float top = parentTopLeft.Y + element.StretchMarginTop * layout.Scale.Y;
+                float bottom = parentTopLeft.Y + parentSize.Y - element.StretchMarginBottom * layout.Scale.Y;
+                float height = MathF.Max(0f, bottom - top);
+                topLeft.Y = top;
+                size.Y = height;
+                drawPosition.Y = top + originFraction.Y * height;
+            }
+        }
+
+        /// <summary>
+        /// Resolves an element's full geometry including stretch-anchored
+        /// sizing. Prefer this over <see cref="GetElementDrawPosition"/> +
+        /// <see cref="GetElementRect(TransformComponent, Vector2, in UICanvasScreenLayout, out Vector2, out Vector2)"/>
+        /// in render/hit-test paths so stretched elements report their real
+        /// rect and pivot.
+        /// </summary>
+        public static void GetElementRect(UIElementComponent? element, TransformComponent transform,
+            Vector2 drawPosition, Vector2 canvasWorldPos, in UICanvasScreenLayout layout,
+            out Vector2 topLeft, out Vector2 size)
+        {
+            if(!HasStretch(element))
+            {
+                GetElementRect(transform, drawPosition, layout, out topLeft, out size);
+                return;
+            }
+
+            ResolveElementGeometry(element, transform, canvasWorldPos, layout, out _, out topLeft, out size);
         }
 
         /// <summary>

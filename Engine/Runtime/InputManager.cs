@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Engine.Core.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -28,6 +29,13 @@ namespace Engine.Core.Runtime
         // frame-aligned and a disabled UIInputSystem never leaves a stale
         // consumed state behind.
         private readonly bool[] _uiConsumedPointer = new bool[3]; // MouseButton: Left/Right/Middle
+
+        // Typed-text plumbing for text fields: hosts can queue OS text input
+        // (e.g. MonoGame Window.TextInput), otherwise Update() synthesizes
+        // characters from this frame's newly pressed printable keys. Cleared
+        // each frame; the focused text field reads TypedText once.
+        private readonly StringBuilder _pendingTextInput = new();
+        private string _typedText = "";
 
         // Clean, decoupled events for services to subscribe to
         public event Action<Vector2>? OnMouseLeftDown;
@@ -123,12 +131,34 @@ namespace Engine.Core.Runtime
         public bool IsRightButtonDown => _current.RightButtonDown;
         public bool IsMiddleButtonDown => _current.MiddleButtonDown;
         public int ScrollWheelValue => _current.ScrollWheelValue;
-        public int ScrollWheelDelta => _current.ScrollWheelValue - _previous.ScrollWheelValue;
+
+        /// <summary>
+        /// Per-frame wheel change in MonoGame wheel units (positive = wheel up;
+        /// one notch is typically 120). Zero before the first capture or while
+        /// the window is unfocused.
+        /// </summary>
+        public int ScrollWheelDelta => _hasSnapshot && _current.HasFocus
+            ? _current.ScrollWheelValue - _previous.ScrollWheelValue
+            : 0;
         public KeyboardState KeyboardState => _current.KeyboardState;
         public GamePadState PadState => _current.GamePadState;
 
         /// <summary>Per-frame mouse movement in pixels; zeroed on the first frame and around focus changes.</summary>
         public Vector2 MouseDelta { get; private set; }
+
+        /// <summary>Text typed this frame (queued OS text when present, else newly pressed printable keys).</summary>
+        public string TypedText => _typedText;
+
+        /// <summary>
+        /// Queues OS/text-service characters for the next <see cref="Update"/>.
+        /// Hosts may forward MonoGame's <c>Window.TextInput</c> payload here; when
+        /// non-empty on a frame it replaces keyboard synthesis for that frame.
+        /// </summary>
+        public void QueueTextInput(string? text)
+        {
+            if(!string.IsNullOrEmpty(text))
+                _pendingTextInput.Append(text);
+        }
 
         /// <summary>Whether the host window reported input focus for the current frame.</summary>
         /// <remarks>
@@ -192,7 +222,7 @@ namespace Engine.Core.Runtime
         }
 
         private InputBindingContext BuildContext(InputActionBinding action) =>
-            new(_current, MouseDelta, action.Sensitivity);
+            new(_current, MouseDelta, action.Sensitivity, ScrollWheelDelta);
 
         /// <summary>
         /// Re-baselines held actions at a play/stop boundary. The next capture then
@@ -245,8 +275,106 @@ namespace Engine.Core.Runtime
                 UpdateActionStates();
             }
 
+            UpdateTypedText();
+
             RaiseMouseEvents();
             RaiseKeyboardEvents();
+        }
+
+        private void UpdateTypedText()
+        {
+            string queued = _pendingTextInput.ToString();
+            _pendingTextInput.Clear();
+
+            if(!_current.HasFocus)
+            {
+                _typedText = "";
+                return;
+            }
+
+            // Input sources may also deliver text directly in the snapshot (for
+            // example browser paste events forwarded by the editor WebView).
+            string fromSource = _current.TextInput;
+            if(queued.Length > 0 || !string.IsNullOrEmpty(fromSource))
+            {
+                _typedText = queued + fromSource;
+                return;
+            }
+
+            _typedText = SynthesizeTypedText();
+        }
+
+        private string SynthesizeTypedText()
+        {
+            if(!_hasSnapshot)
+                return "";
+
+            // Mirror WasKeyPressed's edge guard: a key held while unfocused or
+            // across a focus-regain must not synthesize a fresh character.
+            if(_hasPrevious && !_previous.HasFocus)
+                return "";
+
+            KeyboardState current = _current.KeyboardState;
+            if(current.IsKeyDown(Keys.LeftControl) || current.IsKeyDown(Keys.RightControl) ||
+               current.IsKeyDown(Keys.LeftAlt) || current.IsKeyDown(Keys.RightAlt))
+                return "";
+
+            bool shift = current.IsKeyDown(Keys.LeftShift) || current.IsKeyDown(Keys.RightShift);
+            StringBuilder sb = new();
+
+            foreach(var key in current.GetPressedKeys())
+            {
+                bool isNewPress = !_hasPrevious || _previous.KeyboardState.IsKeyUp(key);
+                if(!isNewPress)
+                    continue;
+
+                char? typed = MapKeyToChar(key, shift);
+                if(typed.HasValue)
+                    sb.Append(typed.Value);
+            }
+
+            return sb.ToString();
+        }
+
+        private static char? MapKeyToChar(Keys key, bool shift)
+        {
+            if(key >= Keys.A && key <= Keys.Z)
+            {
+                char lower = (char)('a' + (key - Keys.A));
+                return shift ? char.ToUpperInvariant(lower) : lower;
+            }
+
+            if(key >= Keys.D0 && key <= Keys.D9)
+            {
+                int digit = key - Keys.D0;
+                const string shifted = ")!@#$%^&*(";
+                return shift ? shifted[digit] : (char)('0' + digit);
+            }
+
+            if(key >= Keys.NumPad0 && key <= Keys.NumPad9)
+                return (char)('0' + (key - Keys.NumPad0));
+
+            return key switch
+            {
+                Keys.Space => ' ',
+                Keys.OemPeriod => shift ? '>' : '.',
+                Keys.OemComma => shift ? '<' : ',',
+                Keys.OemMinus => shift ? '_' : '-',
+                Keys.OemPlus => shift ? '+' : '=',
+                Keys.OemQuestion => shift ? '?' : '/',
+                Keys.OemSemicolon => shift ? ':' : ';',
+                Keys.OemQuotes => shift ? '"' : '\'',
+                Keys.OemOpenBrackets => shift ? '{' : '[',
+                Keys.OemCloseBrackets => shift ? '}' : ']',
+                Keys.OemPipe => shift ? '|' : '\\',
+                Keys.OemTilde => shift ? '~' : '`',
+                Keys.Decimal => '.',
+                Keys.Add => '+',
+                Keys.Subtract => '-',
+                Keys.Multiply => '*',
+                Keys.Divide => '/',
+                _ => null,
+            };
         }
 
         // Preserved for callers that update one device family directly.

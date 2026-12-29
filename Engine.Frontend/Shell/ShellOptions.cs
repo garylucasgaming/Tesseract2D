@@ -7,9 +7,10 @@ public sealed record ShellOptions(
     string Title,
     Point Location,
     Size Size,
-    string ShellHtmlPath)
+    string ShellHtmlPath,
+    int FrameServerPort = 0)
 {
-    public static ShellOptions CreateDefault()
+    public static ShellOptions CreateDefault(int frameServerPort = 0)
     {
         var shellHtmlPath = Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html");
         if (!File.Exists(shellHtmlPath))
@@ -19,7 +20,8 @@ public sealed record ShellOptions(
             "Tesseract2D — Editor Frontend",
             new Point(80, 60),
             new Size(1440, 900),
-            shellHtmlPath);
+            shellHtmlPath,
+            frameServerPort);
     }
 
     public static Size EditorMinSize => new(300, 220);
@@ -28,7 +30,27 @@ public sealed record ShellOptions(
 
     public Uri LauncherHtmlUri => WithQuery(("mode", "launcher"));
 
-    public Uri EditorHtmlUri => WithQuery(("mode", "editor"));
+    /// <summary>
+    /// Editor-mode shell URI. Carries the loopback frame-server port as
+    /// <c>framePort</c> when known: the document reload that enters editor mode
+    /// is a deterministic delivery channel for it (the one-shot Photino
+    /// announce message can be dropped while the webview is still loading, and
+    /// EditorShell remounts need the port again).
+    /// </summary>
+    public Uri EditorHtmlUri
+    {
+        get
+        {
+            var parameters = new List<(string Key, string Value)> { ("mode", "editor") };
+            if (FrameServerPort > 0)
+            {
+                parameters.Add(("framePort", FrameServerPort.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture)));
+            }
+
+            return WithQuery([.. parameters]);
+        }
+    }
 
     public Uri ToolHtmlUri(string toolId)
     {

@@ -84,6 +84,63 @@ public sealed class GameRuntimeTests
     }
 
     [Fact]
+    public void UnregisterDuringAnotherManagersUpdateIsSafeAndSkipsRemovedManager()
+    {
+        var runtime = new GameRuntime();
+        var victim = new ActionGlobalManager();
+        var mutator = new SecondActionGlobalManager();
+        runtime.Register(mutator);
+        runtime.Register(victim);
+        mutator.OnUpdate = () =>
+        {
+            Assert.True(runtime.Unregister(victim));
+            Assert.False(runtime.Unregister(victim));
+        };
+
+        var exception = Record.Exception(() => runtime.Update(1f / 60f));
+
+        Assert.Null(exception);
+        Assert.Equal(1, mutator.UpdateCount);
+        Assert.Equal(1, victim.InitializeCount);
+        Assert.Equal(0, victim.UpdateCount);
+        Assert.Equal(1, victim.ShutdownCount);
+        Assert.DoesNotContain(victim, runtime.GetRegisteredManagers());
+        Assert.Contains(mutator, runtime.GetRegisteredManagers());
+
+        mutator.OnUpdate = null;
+        runtime.Update(1f / 60f);
+        Assert.Equal(2, mutator.UpdateCount);
+        Assert.Equal(0, victim.UpdateCount);
+        Assert.Equal(1, victim.ShutdownCount);
+    }
+
+    [Fact]
+    public void SelfUnregisterAndRegisterDuringUpdateAreSafe()
+    {
+        var runtime = new GameRuntime();
+        var added = new ActionGlobalManager();
+        var self = new SecondActionGlobalManager();
+        self.OnUpdate = () =>
+        {
+            Assert.True(runtime.Unregister(self));
+            runtime.Register(added);
+        };
+        runtime.Register(self);
+
+        Assert.Null(Record.Exception(() => runtime.Update(1f / 60f)));
+        Assert.Equal(1, self.UpdateCount);
+        Assert.Equal(1, self.ShutdownCount);
+        Assert.Equal(0, added.InitializeCount);
+        Assert.Equal(0, added.UpdateCount);
+        Assert.Same(added, runtime.GetManager<ActionGlobalManager>());
+
+        runtime.Update(1f / 60f);
+        Assert.Equal(1, added.InitializeCount);
+        Assert.Equal(1, added.UpdateCount);
+        Assert.Equal(1, self.UpdateCount);
+    }
+
+    [Fact]
     public void GetManagerFindsByDerivedType()
     {
         var runtime = new GameRuntime();
@@ -365,6 +422,28 @@ public sealed class GameRuntimeTests
         public override void Update(float deltaTime) => UpdateCount++;
 
         public override void Shutdown() => ShutdownCount++;
+    }
+
+    private class ActionGlobalManager : GlobalManager
+    {
+        public Action? OnUpdate { get; set; }
+        public int InitializeCount { get; private set; }
+        public int UpdateCount { get; private set; }
+        public int ShutdownCount { get; private set; }
+
+        public override void Initialize() => InitializeCount++;
+
+        public override void Update(float deltaTime)
+        {
+            UpdateCount++;
+            OnUpdate?.Invoke();
+        }
+
+        public override void Shutdown() => ShutdownCount++;
+    }
+
+    private sealed class SecondActionGlobalManager : ActionGlobalManager
+    {
     }
 
     private sealed class DerivedCountingGlobalManager : CountingGlobalManager

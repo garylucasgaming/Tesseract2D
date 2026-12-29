@@ -1,0 +1,32 @@
+Version: 1
+Name: weapons
+TexturePath: weapons
+CellWidth: 24
+CellHeight: 24
+Spacing: 0
+Margin: 0
+Slices:
+- Name: pistol
+  Index: 0
+- Name: pistol_alt
+  Index: 1
+- Name: smg
+  Index: 2
+- Name: smg_alt
+  Index: 3
+- Name: shotgun
+  Index: 4
+- Name: shotgun_alt
+  Index: 5
+- Name: heart
+  Index: 6
+- Name: bullet
+  Index: 7
+- Name: crosshair_purple
+  Index: 8
+- Name: crosshair_plus
+  Index: 9
+- Name: crosshair_white
+  Index: 10
+- Name: crosshair_white_alt
+  Index: 11

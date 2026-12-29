@@ -113,6 +113,44 @@ public class SceneManagerTests
         Assert.Empty(manager.GetActiveScenes());
     }
 
+    [Fact]
+    public void ActiveScenesCacheReusesSnapshotAndRefreshesOnChanges()
+    {
+        var manager = NewManager();
+        var first = new GameScene();
+        var second = new GameScene();
+        var third = new GameScene();
+        manager.Register("First", first, 0);
+        manager.Register("Second", second, 1);
+        manager.Register("Third", third, 2);
+
+        Assert.Empty(manager.GetActiveScenes());
+
+        manager.Activate("Second");
+        manager.Activate("First");
+        var cached = manager.GetActiveScenes();
+        Assert.Equal(new[] { first, second }, cached);
+        Assert.Same(cached, manager.GetActiveScenes());
+
+        manager.Deactivate("First");
+        var afterDeactivate = manager.GetActiveScenes();
+        Assert.Equal(new[] { second }, afterDeactivate);
+        Assert.NotSame(cached, afterDeactivate);
+        Assert.Equal(new[] { first, second }, cached);
+
+        manager.Activate("Third");
+        Assert.Equal(new[] { second, third }, manager.GetActiveScenes());
+
+        manager.DeactivateAll();
+        Assert.Empty(manager.GetActiveScenes());
+
+        manager.Activate("First");
+        Assert.Equal(new[] { first }, manager.GetActiveScenes());
+
+        manager.Clear();
+        Assert.Empty(manager.GetActiveScenes());
+    }
+
     private static SceneManager NewManager()
     {
         var context = new EngineContext { CurrentProjectRoot = Path.GetTempPath() };

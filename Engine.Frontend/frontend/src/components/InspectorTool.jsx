@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendCommand, subscribe } from '../bridge.js';
 import { evaluateCurve } from '../curveMath.js';
 import ShaderParametersSection from './ShaderParameterEditor.jsx';
+import NetworkComponentSection from './NetworkComponentEditor.jsx';
 
 const REFRESH_EVENTS = new Set(['SelectionChanged', 'SceneHierarchyChanged', 'ScriptTypesReloaded']);
 // TransformChanged is deliberately NOT a full-refresh event: gizmo drags emit it
@@ -2367,6 +2368,10 @@ export default function InspectorTool() {
           const visibleFields = shadowedLegacyFields.length > 0
             ? fields.filter((field) => !shadowedLegacyFields.includes(field.name))
             : fields;
+          // NetworkComponent (Networking plan Phase 1): the dedicated network
+          // section owns the picklist/ownership/interval fields; the generic
+          // reflection-backed field blocks would only partially cover them.
+          const isNetworkCard = /(^|\.)NetworkComponent$/.test(String(card.typeName || ''));
 
           return (
             <article className="inspector-card" key={key}>
@@ -2421,19 +2426,29 @@ export default function InspectorTool() {
               {isExpanded && (
                 <div className="inspector-card-body">
                   {card.error && <p className="inspector-error" role="alert">{card.error}</p>}
-                  {isShaderCard && selectedId != null && (
-                    <ShaderParametersSection
+                  {isNetworkCard && selectedId != null ? (
+                    <NetworkComponentSection
                       entityId={String(selectedId)}
-                      typeName={card.typeName}
-                      effectKeyHint={String(card.values?.EffectPath?.value ?? '').trim()}
-                      textureKeys={Array.isArray(assetKeys?.texture) ? assetKeys.texture : []}
+                      componentTypes={componentTypes}
                       disabled={saving || busy}
-                      onLegacyShadowNames={handleShaderParamShadowNames}
                     />
+                  ) : (
+                    <>
+                      {isShaderCard && selectedId != null && (
+                        <ShaderParametersSection
+                          entityId={String(selectedId)}
+                          typeName={card.typeName}
+                          effectKeyHint={String(card.values?.EffectPath?.value ?? '').trim()}
+                          textureKeys={Array.isArray(assetKeys?.texture) ? assetKeys.texture : []}
+                          disabled={saving || busy}
+                          onLegacyShadowNames={handleShaderParamShadowNames}
+                        />
+                      )}
+                      {visibleFields.length === 0 && !card.error ? (
+                        <p className="inspector-empty">No editable properties.</p>
+                      ) : renderFieldBlocks(card.typeName, visibleFields, card.values)}
+                    </>
                   )}
-                  {visibleFields.length === 0 && !card.error ? (
-                    <p className="inspector-empty">No editable properties.</p>
-                  ) : renderFieldBlocks(card.typeName, visibleFields, card.values)}
                 </div>
               )}
             </article>

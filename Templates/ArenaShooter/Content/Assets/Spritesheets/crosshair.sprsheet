@@ -1,0 +1,10 @@
+Version: 1
+Name: crosshair
+TexturePath: crosshair
+CellWidth: 64
+CellHeight: 64
+Spacing: 0
+Margin: 0
+Slices:
+- Name: crosshair
+  Index: 0

@@ -89,8 +89,13 @@ namespace Engine.Core.Runtime
         /// </summary>
         public void Initialize()
         {
-            foreach(var manager in _managers)
+            // Snapshot: a manager lifecycle hook may register/unregister (e.g.
+            // NetworkSession.Initialize lazily registers its helper managers).
+            foreach(var manager in _managers.ToArray())
             {
+                if(!_managers.Contains(manager))
+                    continue;
+
                 if(!manager.IsActive)
                     continue;
 
@@ -112,8 +117,16 @@ namespace Engine.Core.Runtime
         {
             Initialize();
 
-            foreach(var manager in _managers)
+            // Iterate a snapshot so a manager can unregister itself or another
+            // manager during Update (e.g. a NetworkSession ServerDisconnected
+            // subscriber detaching the session while its Poll runs inside this
+            // loop). Removed managers are skipped even if they appear later in
+            // the snapshot; managers registered mid-tick start next tick.
+            foreach(var manager in _managers.ToArray())
             {
+                if(!_managers.Contains(manager))
+                    continue;
+
                 if(manager.IsActive)
                     manager.Update(deltaTime);
             }
@@ -128,8 +141,11 @@ namespace Engine.Core.Runtime
         /// </summary>
         public void Shutdown()
         {
-            foreach(var manager in _managers)
+            foreach(var manager in _managers.ToArray())
             {
+                if(!_managers.Contains(manager))
+                    continue;
+
                 if(!_shutdown.Add(manager))
                     continue;
 

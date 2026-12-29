@@ -4,6 +4,7 @@ using Engine.Core.Utilities;
 using System;
 using System.Globalization;
 using System.Linq;
+using T2D.PixelGrid;
 
 namespace Editor.Backend.Graphs;
 

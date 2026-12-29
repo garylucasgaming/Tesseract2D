@@ -15,6 +15,7 @@ using Editor.Backend.Graphs;
 using Editor.Backend.Input;
 using Editor.Backend.Logging;
 using Editor.Backend.Maps;
+using Editor.Backend.MultiplayerTest;
 using Editor.Backend.PixelArt;
 using Editor.Backend.Particles;
 using Editor.Backend.Properties;
@@ -171,6 +172,12 @@ public sealed class EditorBackendHost : IDisposable
         // manifest (load-modify-save projection; see ProjectManifestCommands).
         ProjectManifestCommands.Register(Catalog, SceneSession);
         ComponentCommands.Register(Catalog, SceneSession);
+        // NetworkComponent inspector (Networking plan Phase 1): React-only
+        // panel over the session's network.component.get/update commands.
+        NetworkComponentCommands.Register(Catalog, SceneSession);
+        // Multiplayer settings tool (Networking plan Phase 2): manifest-level
+        // session settings get/set (React-only; WinForms frozen).
+        MultiplayerSettingsCommands.Register(Catalog, SceneSession);
         LifecycleCommands.Register(Catalog, SceneSession);
         _gameplayScripts = new GameplayScriptService(SceneSession, EventBus);
         ScriptCommands.Register(Catalog, SceneSession, _gameplayScripts);
@@ -250,6 +257,7 @@ public sealed class EditorBackendHost : IDisposable
         InputActionCommands.Register(Catalog, SceneSession);
         ToolCommands.Register(Catalog, Tools, ToolSession);
         BuildCommands.Register(Catalog, SceneSession, new ProjectBuildService(_contentBuildService), EventBus);
+        MultiplayerTestCommands.Register(Catalog, SceneSession);
         LogCommands.Register(Catalog, Logs);
         ProfilerCommands.Register(Catalog);
         TestRunnerCommands.Register(Catalog);

@@ -11,6 +11,14 @@
       "tokens": 10000
     }
   },
+  "agents": {
+    "general": {
+      "model": "opencode-go/deepseek-v4.1-flash-fast"
+    },
+    "explore": {
+      "model": "opencode-go/deepseek-v4.1-flash-fast"
+    }
+  },
   "permissions": [
     {
       "action": "skill",

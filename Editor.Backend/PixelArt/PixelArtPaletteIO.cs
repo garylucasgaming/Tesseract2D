@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using T2D.PixelGrid;
 
 namespace Editor.Backend.PixelArt;
 

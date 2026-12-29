@@ -1,0 +1,40 @@
+Version: 1
+Name: enemies
+TexturePath: enemies
+CellWidth: 24
+CellHeight: 24
+Spacing: 0
+Margin: 0
+Slices:
+- Name: crawler_0
+  Index: 0
+- Name: crawler_1
+  Index: 1
+- Name: crawler_2
+  Index: 2
+- Name: crawler_3
+  Index: 3
+- Name: skitterer_0
+  Index: 4
+- Name: skitterer_1
+  Index: 5
+- Name: skitterer_2
+  Index: 6
+- Name: skitterer_3
+  Index: 7
+- Name: bomber_0
+  Index: 8
+- Name: bomber_1
+  Index: 9
+- Name: bomber_2
+  Index: 10
+- Name: bomber_3
+  Index: 11
+- Name: bruiser_0
+  Index: 12
+- Name: bruiser_1
+  Index: 13
+- Name: bruiser_2
+  Index: 14
+- Name: bruiser_3
+  Index: 15

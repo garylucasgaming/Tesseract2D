@@ -67,6 +67,10 @@ namespace Engine.Core.Runtime
             Scenes = sceneManager ?? new SceneManager(Context, Session);
             Runtime = new GameRuntime();
             Session.GlobalState = Runtime.GlobalState;
+            // The host owns its session: wire the back-reference so gameplay
+            // code can reach GameHost through SessionGlobals.Host (e.g. for
+            // NetworkSession.Host/Connect, which require the host instance).
+            Session.Host = this;
         }
 
         public IEngineContext Context { get; }

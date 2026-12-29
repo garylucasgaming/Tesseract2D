@@ -1,0 +1,28 @@
+Version: 1
+Name: desert_tiles
+TexturePath: desert_tiles
+CellWidth: 16
+CellHeight: 16
+Spacing: 0
+Margin: 0
+Slices:
+- Name: floor_plain
+  Index: 19
+- Name: wall_corner_top_left
+  Index: 51
+- Name: wall_beam_top
+  Index: 52
+- Name: wall_corner_top_right
+  Index: 53
+- Name: wall_border_left
+  Index: 69
+- Name: wall_body
+  Index: 70
+- Name: wall_border_right
+  Index: 71
+- Name: wall_corner_bottom_left
+  Index: 87
+- Name: wall_beam_bottom
+  Index: 88
+- Name: wall_corner_bottom_right
+  Index: 89

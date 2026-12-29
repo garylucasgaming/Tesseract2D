@@ -25,10 +25,11 @@ namespace Engine.Core.ECS.Components.UI
         Base,
         Hovered,
         Pressed,
-        Disabled
+        Disabled,
+        Selected
     }
 
-    public class ButtonComponent : UIElementComponent, IUIFocusable, IUIFocusActivatable
+    public class ButtonComponent : UIElementComponent, IUIFocusable, IUIFocusActivatable, IUISelectableVisual
     {
 
         private string _baseSprite = "";
@@ -119,39 +120,40 @@ namespace Engine.Core.ECS.Components.UI
         /// </summary>
         public const float DisabledTintMultiplier = 0.4f;
 
-        /// <summary>The visual state applied by the most recent <see cref="UpdateVisualState"/>.</summary>
+        /// <summary>
+        /// Optional shared selectable visual layer. When attached to the same
+        /// GameObject (AddComponent&lt;UISelectableComponent&gt;) it drives the
+        /// hover/pressed/disabled/selected visuals; otherwise the legacy
+        /// <see cref="HoverColor"/>/<see cref="ClickedColor"/>/state sprite
+        /// fields keep their existing behavior.
+        /// </summary>
+        [Browsable(false)]
+        [Ignore]
+        public UISelectableComponent? Selectable
+        {
+            get => _selectable ?? gameObject?.GetComponent<UISelectableComponent>();
+            set => _selectable = value;
+        }
+
+        [Browsable(false)]
+        [Ignore]
+        private UISelectableComponent? _selectable;
+
+        /// <summary>Shared selectable selection state (inert when no selectable is authored).</summary>
+        public bool IsSelected
+        {
+            get;
+            set;
+        }
+
+        [Browsable(false)]
+        [Ignore]
+        private readonly UISelectableComponent _legacySelectable = new();
+
+        /// <summary>The visual state applied by the most recent <see cref="UpdateVisualState()"/>.</summary>
         [Browsable(false)]
         [Ignore]
         public ButtonVisualState CurrentVisualState { get; private set; } = ButtonVisualState.Base;
-
-        // State texture caches. Resolved from the serialized sprite paths by
-        // ResolveStateTextures (called from the owning canvas's load pass,
-        // which owns the ContentManager) and applied through the sprite's
-        // animation-override slot so the canvas render picks them up while the
-        // authored BaseSprite stays intact on the sprite itself.
-        [Browsable(false)]
-        [Ignore]
-        private Texture2D? _hoverTexture;
-        [Browsable(false)]
-        [Ignore]
-        private Texture2D? _clickedTexture;
-        private string? _hoverResolvedPath;
-        private string? _clickedResolvedPath;
-
-        // The tint this component last wrote to the sprite, and the base tint
-        // it multiplies from. An external write to sprite.Colour (scripts,
-        // controllers restyling a map node) is detected as "current != last
-        // applied" and adopted as the new base, so runtime restyles keep
-        // working under hover/press.
-        [Browsable(false)]
-        [Ignore]
-        private Vector3 _baseTint;
-        [Browsable(false)]
-        [Ignore]
-        private Vector3 _lastAppliedTint;
-        [Browsable(false)]
-        [Ignore]
-        private bool _hasBaseTint;
 
         /// <summary>
         /// Resolves the serialized Hover/Clicked sprite paths into textures
@@ -165,35 +167,27 @@ namespace Engine.Core.ECS.Components.UI
             if(cm == null)
                 return;
 
-            _hoverTexture = ResolveTexture(HoverSprite, _hoverTexture, ref _hoverResolvedPath, cm);
-            _clickedTexture = ResolveTexture(ClickedSprite, _clickedTexture, ref _clickedResolvedPath, cm);
+            BindLegacySelectable();
+            _legacySelectable.ResolveStateTextures(cm);
+
+            var attached = _selectable ?? gameObject?.GetComponent<UISelectableComponent>();
+            attached?.ResolveStateTextures(cm);
         }
 
-        private static Texture2D? ResolveTexture(string? path, Texture2D? current, ref string? resolvedPath, ContentManager cm)
+        private UISelectableComponent BindLegacySelectable()
         {
-            if(string.IsNullOrWhiteSpace(path))
-                return null;
-
-            if(current != null && string.Equals(path, resolvedPath, StringComparison.Ordinal))
-                return current;
-
-            try
-            {
-                string relativePath = AssetManager.GetContentRelativePath(path, AssetType.Texture);
-                var texture = cm.Load<Texture2D>(relativePath);
-                resolvedPath = path;
-                return texture;
-            }
-            catch(Exception ex)
-            {
-                Log.Error($"[ButtonComponent] Failed to load state sprite '{path}': {ex.Message}");
-                return null; // not cached as resolved; the next load pass retries
-            }
+            _legacySelectable.HoverSprite = HoverSprite;
+            _legacySelectable.PressedSprite = ClickedSprite;
+            _legacySelectable.HoverColor = HoverColor;
+            _legacySelectable.PressedColor = ClickedColor;
+            _legacySelectable.DisabledTintMultiplier = DisabledTintMultiplier;
+            _legacySelectable.TransitionMode = UISelectableTransitionMode.Instant;
+            return _legacySelectable;
         }
 
         /// <summary>
         /// The state the button should present right now: disabled first, then
-        /// pressed, then hovered, then base.
+        /// pressed, then selected, then hovered, then base.
         /// </summary>
         public ButtonVisualState ComputeVisualState()
         {
@@ -201,70 +195,45 @@ namespace Engine.Core.ECS.Components.UI
                 return ButtonVisualState.Disabled;
             if(isClicked)
                 return ButtonVisualState.Pressed;
+            if(IsSelected || Selectable?.IsSelected == true)
+                return ButtonVisualState.Selected;
             if(isHovered)
                 return ButtonVisualState.Hovered;
             return ButtonVisualState.Base;
         }
 
         /// <summary>
-        /// Applies <see cref="ComputeVisualState"/> to this button's sprite:
-        /// swaps the override texture to the state's sprite (hover/pressed) and
-        /// multiplies the base tint by the state's color. Called by the
-        /// <c>UIInputSystem</c> every frame for every button (including hidden
-        /// ones, so a disabled button never keeps stale hover/pressed visuals).
+        /// Applies the current visual state to this button's sprite through the
+        /// shared selectable visual layer: swaps the override texture to the
+        /// state's sprite and multiplies the base tint by the state's color.
+        /// Called by the <c>UIInputSystem</c> every frame for every button
+        /// (including hidden ones, so a disabled button never keeps stale
+        /// hover/pressed visuals).
         /// </summary>
-        public void UpdateVisualState()
+        public void UpdateVisualState() => UpdateVisualState(0f);
+
+        public void UpdateVisualState(float deltaTime)
         {
-            var state = ComputeVisualState();
-            CurrentVisualState = state;
+            var activeSelectable = _selectable ?? gameObject?.GetComponent<UISelectableComponent>();
+            var selectable = activeSelectable ?? BindLegacySelectable();
 
             var sprite = Sprite;
             if(sprite == null && gameObject != null && gameObject.HasComponent<SpriteComponent>())
                 sprite = gameObject.GetComponent<SpriteComponent>();
-            if(sprite == null)
-                return;
 
-            // External tint writes become the new base. On the very first call
-            // (nothing applied yet) the sprite's current color is the base.
-            var current = sprite.Colour;
-            if(!_hasBaseTint || current != _lastAppliedTint)
+            bool disabled = !isEnabled || !IsActive;
+            selectable.Apply(sprite, isHovered, isClicked, disabled, IsSelected, deltaTime);
+            CurrentVisualState = selectable.CurrentVisualState switch
             {
-                _baseTint = current;
-                _hasBaseTint = true;
-            }
-
-            switch(state)
-            {
-                case ButtonVisualState.Disabled:
-                    sprite.OverrideTexture = null;
-                    ApplyTint(sprite, _baseTint * DisabledTintMultiplier);
-                    break;
-
-                case ButtonVisualState.Pressed:
-                    sprite.OverrideTexture = _clickedTexture ?? _hoverTexture;
-                    ApplyTint(sprite, _baseTint * EffectiveColor(ClickedColor));
-                    break;
-
-                case ButtonVisualState.Hovered:
-                    sprite.OverrideTexture = _hoverTexture;
-                    ApplyTint(sprite, _baseTint * EffectiveColor(HoverColor));
-                    break;
-
-                default:
-                    sprite.OverrideTexture = null;
-                    ApplyTint(sprite, _baseTint);
-                    break;
-            }
-
-            _lastAppliedTint = sprite.Colour;
+                UISelectableVisualState.Disabled => ButtonVisualState.Disabled,
+                UISelectableVisualState.Pressed => ButtonVisualState.Pressed,
+                UISelectableVisualState.Hovered => ButtonVisualState.Hovered,
+                UISelectableVisualState.Selected => ButtonVisualState.Selected,
+                _ => ButtonVisualState.Base
+            };
         }
 
-        /// <summary>An unauthored (all-zero) state color means "no change", matching the serialized contract.</summary>
-        private static Vector3 EffectiveColor(Vector3 authored)
-            => authored == Vector3.Zero ? Vector3.One : authored;
-
-        private static void ApplyTint(SpriteComponent sprite, Vector3 tint)
-            => sprite.Colour = tint;
+        public void RefreshSelectableVisual(float deltaTime) => UpdateVisualState(deltaTime);
 
         public override void OnEnabled()
         {

@@ -1,0 +1,4154 @@
+{
+  "schema": "t2d-command-manifest/1",
+  "generatedAt": "2026-12-22 02:33:04Z",
+  "pipeName": "t2d-editor-ai-bridge",
+  "commandCount": 265,
+  "commands": [
+    {
+      "id": "project.open",
+      "title": "Open Project",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "rootPath"
+        ]
+      }
+    },
+    {
+      "id": "project.create",
+      "title": "Create Project",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "parentDirectory",
+          "projectName"
+        ]
+      }
+    },
+    {
+      "id": "project.delete",
+      "title": "Delete Project",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "rootPath"
+        ]
+      }
+    },
+    {
+      "id": "project.recent",
+      "title": "List Recent Projects",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "project.close",
+      "title": "Close Project",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "project.pickFolder",
+      "title": "Pick Folder",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "ai.setup",
+      "title": "Set Up AI Tools (MCP/CLI)",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "skipDoctor": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings.load",
+      "title": "Load Settings",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "settings.save",
+      "title": "Save Settings",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "settings"
+        ]
+      }
+    },
+    {
+      "id": "theme.preview.set",
+      "title": "Set Theme Preview",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "themeColors"
+        ]
+      }
+    },
+    {
+      "id": "theme.preview.clear",
+      "title": "Clear Theme Preview",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "theme.usercss.get",
+      "title": "Get User Theme Css",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "theme.usercss.set",
+      "title": "Set User Theme Css",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "css"
+        ]
+      }
+    },
+    {
+      "id": "theme.usercss.clear",
+      "title": "Clear User Theme Css",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "theme.cssinfo.get",
+      "title": "Get Generated Theme Css",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "theme.preset.list",
+      "title": "List Theme Presets",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "theme.preset.apply",
+      "title": "Apply Theme Preset",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": "theme.preset.import",
+      "title": "Import Theme Preset",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "eyedropper.capture",
+      "title": "Capture Screen for EyeDropper",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "eyedropper.sampleAt",
+      "title": "Sample EyeDropper Capture",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "captureId",
+          "nx",
+          "ny"
+        ]
+      }
+    },
+    {
+      "id": "entity.icon.get",
+      "title": "Get Entity Icons",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "entity.icon.set",
+      "title": "Set Entity Icon",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId"
+        ]
+      }
+    },
+    {
+      "id": "entity.reorder",
+      "title": "Reorder Entity",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "targetId",
+          "position"
+        ]
+      }
+    },
+    {
+      "id": "scene.list",
+      "title": "List Scenes",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "scene.save",
+      "title": "Save Scene",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "scene.activate",
+      "title": "Activate Scene",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "scenePath"
+        ]
+      }
+    },
+    {
+      "id": "scene.reload",
+      "title": "Reload Scene",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "scene.create",
+      "title": "Create Scene File",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "files.list",
+      "title": "List Project Files",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "files.createFolder",
+      "title": "Create Project Folder",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "files.createFile",
+      "title": "Create Project File",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "files.delete",
+      "title": "Delete Project File",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "files.rename",
+      "title": "Rename Project File",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath",
+          "newName"
+        ]
+      }
+    },
+    {
+      "id": "files.open",
+      "title": "Open Project File",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "files.reveal",
+      "title": "Reveal Project File",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "files.import",
+      "title": "Import Project File",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath",
+          "contentBase64"
+        ]
+      }
+    },
+    {
+      "id": "files.createScript",
+      "title": "Create Project Script",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath",
+          "kind",
+          "className"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Template kind; one of the ScriptTemplateKinds keys (case-insensitive).",
+            "enum": [
+              "Script",
+              "Component",
+              "DataComponent",
+              "SystemComponent",
+              "Manager",
+              "Font",
+              "Effect",
+              "LightingEffect",
+              "ShaderGraph",
+              "ShaderGraphLitDirectional",
+              "ShaderGraphLitLightMap"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "files.preview",
+      "title": "Preview Project File",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "project.openCode",
+      "title": "Open Code Project",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "assets.navigate",
+      "title": "Navigate Assets Browser",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "assets.pendingNavigate",
+      "title": "Get Pending Assets Navigation",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "simulation.play",
+      "title": "Play Simulation",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "simulation.pause",
+      "title": "Pause Simulation",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "simulation.stop",
+      "title": "Stop Simulation",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "simulation.state",
+      "title": "Simulation State",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "hierarchy.refresh",
+      "title": "Refresh Hierarchy",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "selection.set",
+      "title": "Set Selection",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": "viewport.mode.set",
+      "title": "Set Viewport Mode",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "Translate",
+              "Scale",
+              "Size",
+              "TilePaint"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "transform.translate",
+      "title": "Translate Entity",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "id": "transform.scale",
+      "title": "Scale Entity",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "id": "transform.size",
+      "title": "Size Entity",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "id": "entity.add",
+      "title": "Add Entity",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "id": "entity.delete",
+      "title": "Delete Entity",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": "entity.reparent",
+      "title": "Reparent Entity",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "parentId"
+        ]
+      }
+    },
+    {
+      "id": "entity.rename",
+      "title": "Rename Entity",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    {
+      "id": "prefab.list",
+      "title": "List Prefabs",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "prefab.create",
+      "title": "Make Prefab",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId"
+        ]
+      }
+    },
+    {
+      "id": "prefab.instantiate",
+      "title": "Load Prefab",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "audio.preview",
+      "title": "Preview Audio Clip",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId"
+        ]
+      }
+    },
+    {
+      "id": "audio.stopPreview",
+      "title": "Stop Audio Preview",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "audio.buses",
+      "title": "List Mixer Buses",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "song.list",
+      "title": "List Song Assets",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "song.create",
+      "title": "Create New Song",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "song.open",
+      "title": "Open Song Asset",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "song.save",
+      "title": "Save Song Asset",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "song"
+        ]
+      }
+    },
+    {
+      "id": "song.preview",
+      "title": "Preview Song",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "song.stopPreview",
+      "title": "Stop Song Preview",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "song.export",
+      "title": "Export Song To Wav",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "mixer.load",
+      "title": "Load Project Mixer",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "mixer.save",
+      "title": "Save Project Mixer",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mixer"
+        ]
+      }
+    },
+    {
+      "id": "assets.keys",
+      "title": "List Asset Keys",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "assetType"
+        ]
+      }
+    },
+    {
+      "id": "project.rendering.get",
+      "title": "Get Project Rendering",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "project.rendering.set",
+      "title": "Set Project Rendering",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "targetWidth",
+          "targetHeight"
+        ]
+      }
+    },
+    {
+      "id": "project.save",
+      "title": "Save Project",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "project.manifest.get",
+      "title": "Get Project Settings",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "project.manifest.save",
+      "title": "Save Project Settings",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "id": "component.types.list",
+      "title": "List Component Types",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "component.add",
+      "title": "Add Component",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentType"
+        ]
+      }
+    },
+    {
+      "id": "component.remove",
+      "title": "Remove Component",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentType"
+        ]
+      }
+    },
+    {
+      "id": "network.component.get",
+      "title": "Get Network Component",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId"
+        ]
+      }
+    },
+    {
+      "id": "network.component.update",
+      "title": "Update Network Component",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "syncedComponentTypeNames",
+          "ownership",
+          "syncIntervalOverride"
+        ]
+      }
+    },
+    {
+      "id": "multiplayer.settings.get",
+      "title": "Get Multiplayer Settings",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "multiplayer.settings.set",
+      "title": "Set Multiplayer Settings",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "lifecycle.list",
+      "title": "List Managers and Systems",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "lifecycle.addManager",
+      "title": "Add Scene Manager",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "typeName"
+        ]
+      }
+    },
+    {
+      "id": "lifecycle.removeManager",
+      "title": "Remove Scene Manager",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "typeName"
+        ]
+      }
+    },
+    {
+      "id": "lifecycle.addSystem",
+      "title": "Add Scene System",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "typeName"
+        ]
+      }
+    },
+    {
+      "id": "lifecycle.removeSystem",
+      "title": "Remove Scene System",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "typeName"
+        ]
+      }
+    },
+    {
+      "id": "scripts.reloadTypes",
+      "title": "Reload Gameplay Script Types",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "spritesheet.list",
+      "title": "List Spritesheets",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "spritesheet.get",
+      "title": "Get Spritesheet",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "spritesheet.previewTexture",
+      "title": "Preview Texture",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "texturePath"
+        ]
+      }
+    },
+    {
+      "id": "spritesheet.textures",
+      "title": "List Texture Keys",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "spritesheet.keys",
+      "title": "List Spritesheet Keys",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "spritesheet.save",
+      "title": "Save Spritesheet",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "texturePath",
+          "cellWidth",
+          "cellHeight",
+          "spacing",
+          "margin"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.list",
+      "title": "List Pixel Art Documents",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "pixelart.get",
+      "title": "Get Pixel Art Document",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.create",
+      "title": "Create Pixel Art Document",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "cellWidth",
+          "cellHeight",
+          "cols",
+          "rows"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.save",
+      "title": "Save Pixel Art Document",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath",
+          "document"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.validate",
+      "title": "Validate Pixel Art Document",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "document"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.exportPng",
+      "title": "Export Pixel Art PNG",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "sourceRelativePath",
+          "kind",
+          "targetRelativePath"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.info",
+      "title": "Summarize Pixel Art Document",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.patchCell",
+      "title": "Patch Pixel Art Cell",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath",
+          "cellId",
+          "rows"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.patchTile",
+      "title": "Patch Pixel Art Tile",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath",
+          "tileId",
+          "rows"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.patchAnimation",
+      "title": "Patch Pixel Art Animation",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath",
+          "name"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.patchPalette",
+      "title": "Patch Pixel Art Palette",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.renderPreview",
+      "title": "Render Pixel Art Preview",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.validateFile",
+      "title": "Validate Pixel Art File",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "relativePath"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.listPalettes",
+      "title": "List Pixel Art Palettes",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "pixelart.importPalette",
+      "title": "Import Pixel Art Palette",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "pixelart.savePalette",
+      "title": "Save Pixel Art Palette",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "colors"
+        ]
+      }
+    },
+    {
+      "id": "curve.list",
+      "title": "List Curves",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "curve.get",
+      "title": "Get Curve",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "curve.save",
+      "title": "Save Curve",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "defaultMode",
+          "keys"
+        ]
+      }
+    },
+    {
+      "id": "timeline.list",
+      "title": "List Timelines",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "timeline.get",
+      "title": "Get Timeline",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "timeline.save",
+      "title": "Save Timeline",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "chains"
+        ]
+      }
+    },
+    {
+      "id": "graph.list",
+      "title": "List Graphs",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "graph.get",
+      "title": "Get Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "graph.open",
+      "title": "Open Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "graph.save",
+      "title": "Save Graph",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "nodes",
+          "edges"
+        ]
+      }
+    },
+    {
+      "id": "graph.validate",
+      "title": "Validate Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "graph.nodeTypes",
+      "title": "List Node Types",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "scenegraph.list",
+      "title": "List Scene Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "scenegraph.get",
+      "title": "Get Scene Graph Node",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": "scenegraph.validate",
+      "title": "Validate Scene Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "scenegraph.layout.get",
+      "title": "Get Scene Graph Layout",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "scenegraph.layout.set",
+      "title": "Set Scene Graph Layout",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "scenePath"
+        ]
+      }
+    },
+    {
+      "id": "noise.list",
+      "title": "List Noises",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "noise.get",
+      "title": "Get Noise",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "noise.open",
+      "title": "Open Noise",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "noise.save",
+      "title": "Save Noise",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "nodes",
+          "edges"
+        ]
+      }
+    },
+    {
+      "id": "noise.validate",
+      "title": "Validate Noise",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "noise.preview",
+      "title": "Preview Noise",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "animtree.list",
+      "title": "List Animation Trees",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "animtree.get",
+      "title": "Get Animation Tree",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "animtree.open",
+      "title": "Open Animation Tree",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "animtree.save",
+      "title": "Save Animation Tree",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "entryStateId",
+          "states",
+          "transitions"
+        ]
+      }
+    },
+    {
+      "id": "animtree.validate",
+      "title": "Validate Animation Tree",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "dialogue.list",
+      "title": "List Dialogue Graphs",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "dialogue.open",
+      "title": "Open Dialogue Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "dialogue.save",
+      "title": "Save Dialogue Graph",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "nodes",
+          "edges"
+        ]
+      }
+    },
+    {
+      "id": "dialogue.validate",
+      "title": "Validate Dialogue Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "dialogue.nodeTypes",
+      "title": "List Dialogue Node Types",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "dialogue.databases",
+      "title": "List Dialogue Databases",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "dialogue.rows",
+      "title": "List Dialogue Rows",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "databaseName"
+        ]
+      }
+    },
+    {
+      "id": "dialogue.rowSchema",
+      "title": "Describe Dialogue Row",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "databaseName",
+          "assetId"
+        ]
+      }
+    },
+    {
+      "id": "dialogue.row.set",
+      "title": "Set Dialogue Row Field",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "databaseName",
+          "assetId",
+          "fieldName"
+        ]
+      }
+    },
+    {
+      "id": "dialogue.sampleDatabase",
+      "title": "Create Sample Dialogue Database",
+      "mutatesScene": false,
+      "mutatesFiles": true,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "shader.reloadEffects",
+      "title": "Reload Shader Effects",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "juicefx.list",
+      "title": "List Shader Graphs",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "juicefx.get",
+      "title": "Get Shader Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "juicefx.open",
+      "title": "Open Shader Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "juicefx.save",
+      "title": "Save Shader Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "nodes",
+          "edges"
+        ]
+      }
+    },
+    {
+      "id": "juicefx.validate",
+      "title": "Validate Shader Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "juicefx.delete",
+      "title": "Delete Shader Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "juicefx.preview",
+      "title": "Preview Shader Graph",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "nodes",
+          "edges"
+        ]
+      }
+    },
+    {
+      "id": "viewport.screenshot",
+      "title": "Screenshot Scene View",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scale": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "description": "Optional downscale factor (0.1\u20131, default 1): the capture stays full-res, only the saved PNG is resampled."
+          },
+          "includeThumbnail": {
+            "type": "boolean",
+            "description": "When true the result additionally carries a base64 PNG thumbnail (\u2264256px long side, ~1 MB budget). Default: false."
+          },
+          "waitForFirstFrame": {
+            "type": "boolean",
+            "description": "When true the capture is held until the first frame drawn while the simulation is playing \u2014 call right after simulation.play for a deterministic gameplay frame instead of possibly the last editor frame. Times out with a first-frame-timeout issue when no playing frame is drawn. Editor overlays remain part of the capture. Default: false."
+          }
+        }
+      }
+    },
+    {
+      "id": "shader.params.describe",
+      "title": "Describe Shader Parameters",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "effectKey"
+        ]
+      }
+    },
+    {
+      "id": "shader.params.get",
+      "title": "Get Shader Parameters",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentType"
+        ]
+      }
+    },
+    {
+      "id": "shader.params.set",
+      "title": "Set Shader Parameters",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentType",
+          "parameters"
+        ]
+      }
+    },
+    {
+      "id": "particles.bursts.get",
+      "title": "Get Particle Bursts",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentType"
+        ]
+      }
+    },
+    {
+      "id": "particles.bursts.set",
+      "title": "Set Particle Bursts",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentType",
+          "bursts"
+        ]
+      }
+    },
+    {
+      "id": "particles.playback",
+      "title": "Control Particle Playback",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentType",
+          "action"
+        ]
+      }
+    },
+    {
+      "id": "particles.scrub",
+      "title": "Scrub Particle Playback",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentType",
+          "time"
+        ]
+      }
+    },
+    {
+      "id": "particles.preset.list",
+      "title": "List Particle Presets",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "particles.applyPreset",
+      "title": "Apply Particle Preset",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "presetId"
+        ]
+      }
+    },
+    {
+      "id": "property.describe",
+      "title": "Describe Property Schema",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "typeName"
+        ]
+      }
+    },
+    {
+      "id": "property.get",
+      "title": "Get Property Value",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentTypeName",
+          "propertyName"
+        ]
+      }
+    },
+    {
+      "id": "property.set",
+      "title": "Set Property Value",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entityId",
+          "componentTypeName",
+          "propertyName",
+          "rawValue"
+        ]
+      }
+    },
+    {
+      "id": "database.list",
+      "title": "List Databases",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "database.describe",
+      "title": "Describe Database",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "databaseName"
+        ]
+      }
+    },
+    {
+      "id": "database.create",
+      "title": "Create Database",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "typeName"
+        ]
+      }
+    },
+    {
+      "id": "database.row.add",
+      "title": "Add Database Row",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "databaseName"
+        ]
+      }
+    },
+    {
+      "id": "database.row.set",
+      "title": "Set Database Row Field",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "databaseName",
+          "assetId",
+          "fieldName",
+          "rawValue"
+        ]
+      }
+    },
+    {
+      "id": "database.row.remove",
+      "title": "Remove Database Row",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "databaseName",
+          "assetId"
+        ]
+      }
+    },
+    {
+      "id": "database.save",
+      "title": "Save Database",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "databaseName"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.get",
+      "title": "Get Map Ruleset",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "map.ruleset.create",
+      "title": "Create Map Ruleset",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.load",
+      "title": "Load Map Ruleset",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.set",
+      "title": "Bind Map Ruleset",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.save",
+      "title": "Save Map Ruleset",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "map.ruleset.family.add",
+      "title": "Add Ruleset Family",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "customValue",
+          "matchMode"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.family.update",
+      "title": "Update Ruleset Family",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "customValue"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.family.remove",
+      "title": "Remove Ruleset Family",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "customValue"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.family.override.set",
+      "title": "Set Ruleset Override",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "customValue",
+          "neighborMask",
+          "sheetTileIndex"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.family.override.remove",
+      "title": "Remove Ruleset Override",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "customValue",
+          "neighborMask"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.family.variant.set",
+      "title": "Set Ruleset Variant",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "customValue",
+          "sheetTileIndex"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.family.variant.remove",
+      "title": "Remove Ruleset Variant",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "customValue",
+          "sheetTileIndex"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.animation.set",
+      "title": "Set Tile Animation",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "sheetTileIndex",
+          "frames"
+        ]
+      }
+    },
+    {
+      "id": "map.ruleset.animation.remove",
+      "title": "Remove Tile Animation",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "sheetTileIndex"
+        ]
+      }
+    },
+    {
+      "id": "map.list",
+      "title": "List Maps",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "map.select",
+      "title": "Select Map",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.setActive",
+      "title": "Set Active Map",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.create",
+      "title": "Create Map",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "width",
+          "height"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.delete",
+      "title": "Delete Map",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.duplicate",
+      "title": "Duplicate Map",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "newName": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.rename",
+      "title": "Rename Map",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName",
+          "newName"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "newName": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.resize",
+      "title": "Resize Map",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.reorder",
+      "title": "Reorder Map",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName",
+          "order"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.setEnabled",
+      "title": "Set Map Enabled",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName",
+          "enabled"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.gridType.set",
+      "title": "Set Map Grid Type",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName",
+          "gridType"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "gridType": {
+            "type": "string",
+            "enum": [
+              "Square",
+              "DualGrid",
+              "Isometric"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tileset.set",
+      "title": "Set Map Tileset",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName",
+          "tilesetPath"
+        ],
+        "description": "Sets the map\u0027s tileset binding. Pass a texture reference (a full project-relative asset key e.g. \u0022kenney_pixel-platformer/Tilemap/tilemap_packed\u0022, or a bare filename \u2014 the runtime resolves the full key first and falls back to the stripped filename) or a spritesheet reference (a bare .sprsheet asset key or a path to a .sprsheet file, e.g. \u0022Dungeon\u0022 or \u0022Assets/Spritesheets/Dungeon.sprsheet\u0022): binding a spritesheet slices tiles by its computed cell metrics (cellWidth/cellHeight/spacing/margin) instead of blind uniform TileSize slicing.",
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "tilesetPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tileset.clear",
+      "title": "Clear Map Tileset",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.database.set",
+      "title": "Set Map Tile Database",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName",
+          "databaseName"
+        ],
+        "description": "Sets the map\u0027s tile-database reference. Use the bare database name (e.g. \u0022Tiles\u0022): resolution strips folder/extension before matching against the scene\u0027s databases, and the per-cell data grid is rebuilt.",
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "databaseName": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.collision.setEnabled",
+      "title": "Set Map Collision Enabled",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mapName",
+          "enabled"
+        ],
+        "properties": {
+          "mapName": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.select",
+      "title": "Select Tile",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tileIndex"
+        ],
+        "properties": {
+          "tileIndex": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.size",
+      "title": "Set Tile Size",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tileSize"
+        ],
+        "properties": {
+          "tileSize": {
+            "type": "integer"
+          },
+          "scale": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.type.set",
+      "title": "Set Tile Type",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tileIndex",
+          "rowId"
+        ],
+        "properties": {
+          "tileIndex": {
+            "type": "integer"
+          },
+          "rowId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.custom-value.set",
+      "title": "Set Tile Custom Value",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tileIndex",
+          "value"
+        ],
+        "properties": {
+          "tileIndex": {
+            "type": "integer"
+          },
+          "value": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.paint.mode.set",
+      "title": "Set Paint Mode",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.value.set",
+      "title": "Set Tile Value",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "value"
+        ],
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "value": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.values.set",
+      "title": "Set Tile Values",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          },
+          "x0": {
+            "type": "integer"
+          },
+          "y0": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.rect.fill",
+      "title": "Fill Tile Rectangle",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height",
+          "value"
+        ],
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "value": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "tilemap.enablepaintmode",
+      "title": "Enable Tile Paint Mode",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "map.tile.data.get",
+      "title": "Get Tile Cell Data",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.data.set",
+      "title": "Set Tile Cell Data",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "tileType": {
+            "type": "string"
+          },
+          "hasCollider": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tileEventTargetId": {
+            "type": "string"
+          },
+          "tileEventComponentType": {
+            "type": "string"
+          },
+          "tileEventMethod": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tile.row-data.set",
+      "title": "Set Tile Row Data",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tileIndex"
+        ],
+        "properties": {
+          "tileIndex": {
+            "type": "integer"
+          },
+          "tileType": {
+            "type": "string"
+          },
+          "hasCollider": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tool.set",
+      "title": "Set Paint Tool",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tool"
+        ],
+        "properties": {
+          "tool": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.tool.brush",
+      "title": "Set Brush Size",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "size"
+        ],
+        "properties": {
+          "size": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "id": "map.undo",
+      "title": "Undo",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "map.redo",
+      "title": "Redo",
+      "mutatesScene": true,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "input.actions.list",
+      "title": "List Input Actions",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "configPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.action.add",
+      "title": "Add Input Action",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Button",
+              "Axis"
+            ]
+          },
+          "configPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.action.remove",
+      "title": "Remove Input Action",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "configPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.action.rename",
+      "title": "Rename Input Action",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "configPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.action.setType",
+      "title": "Set Input Action Type",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Button",
+              "Axis"
+            ]
+          },
+          "configPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.action.setProperties",
+      "title": "Set Input Action Properties",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "deadzone": {
+            "type": "number"
+          },
+          "invert": {
+            "type": "boolean"
+          },
+          "sensitivity": {
+            "type": "number"
+          },
+          "configPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.binding.add",
+      "title": "Add Input Binding",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "actionName",
+          "binding"
+        ],
+        "properties": {
+          "actionName": {
+            "type": "string"
+          },
+          "binding": {
+            "type": "object",
+            "required": [
+              "device",
+              "code"
+            ],
+            "properties": {
+              "device": {
+                "type": "string",
+                "enum": [
+                  "Keyboard",
+                  "Mouse",
+                  "Gamepad"
+                ]
+              },
+              "code": {
+                "type": "string"
+              },
+              "sign": {
+                "type": "number"
+              },
+              "modifiers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "configPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.binding.remove",
+      "title": "Remove Input Binding",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "actionName",
+          "binding"
+        ],
+        "properties": {
+          "actionName": {
+            "type": "string"
+          },
+          "binding": {
+            "type": "object",
+            "required": [
+              "device",
+              "code"
+            ],
+            "properties": {
+              "device": {
+                "type": "string",
+                "enum": [
+                  "Keyboard",
+                  "Mouse",
+                  "Gamepad"
+                ]
+              },
+              "code": {
+                "type": "string"
+              },
+              "sign": {
+                "type": "number"
+              },
+              "modifiers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "configPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.overrides.get",
+      "title": "Get Input Action Overrides",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "id": "input.overrides.clear",
+      "title": "Clear Input Action Overrides",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "actionName": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "input.monitor.poll",
+      "title": "Poll Input Monitor",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "id": "tools.list",
+      "title": "List Tools",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "tools.open",
+      "title": "Open Tool",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": "tools.host.set",
+      "title": "Move Tool Host",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "docked"
+        ]
+      }
+    },
+    {
+      "id": "tools.close",
+      "title": "Close Tool",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": "tools.reload",
+      "title": "Reload Tools",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "tools.create",
+      "title": "Create Tool",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ]
+      }
+    },
+    {
+      "id": "build.jobs.start",
+      "title": "Start Build Job",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "package",
+              "scripts",
+              "content"
+            ]
+          },
+          "target": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.jobs.status",
+      "title": "Build Job Status",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "jobId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.jobs.cancel",
+      "title": "Cancel Build Job",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "jobId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.targets.list",
+      "title": "List Build Targets",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "build.run",
+      "title": "Build Package",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "id": "build.reveal",
+      "title": "Reveal Build Package",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "id": "multiplayer.test.spawnClients",
+      "title": "Spawn Game Clients",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "count"
+        ]
+      }
+    },
+    {
+      "id": "multiplayer.test.listSpawned",
+      "title": "List Spawned Game Clients",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "multiplayer.test.stopAll",
+      "title": "Stop Spawned Game Clients",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "log.replay",
+      "title": "Replay Log",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string",
+            "description": "Exact log level to match: Info, Warning, Error or Print."
+          },
+          "keyword": {
+            "type": "string",
+            "description": "Case-insensitive substring matched against each entry\u0027s message."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of entries returned, taken from the end after filtering."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "id": "log.client.append",
+      "title": "Append Client Log",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message"
+        ]
+      }
+    },
+    {
+      "id": "profiler.stats",
+      "title": "Profiler Stats",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "profiler.setEnabled",
+      "title": "Set Profiler Enabled",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ]
+      }
+    },
+    {
+      "id": "profiler.reset",
+      "title": "Reset Profiler",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "testrunner.list",
+      "title": "List Test Projects",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "testrunner.setEnabled",
+      "title": "Set Test Runner Enabled",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ]
+      }
+    },
+    {
+      "id": "testrunner.run",
+      "title": "Run Test Project",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "id": "testrunner.status",
+      "title": "Test Runner Status",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "console.status",
+      "title": "Runtime Console Status",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "id": "console.setEnabled",
+      "title": "Set Runtime Console Enabled",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ]
+      }
+    },
+    {
+      "id": "console.exec",
+      "title": "Execute Runtime Command",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "command"
+        ]
+      }
+    },
+    {
+      "id": "editor.status",
+      "title": "Editor Status",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "undo.execute",
+      "title": "Undo",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "redo.execute",
+      "title": "Redo",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": true,
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "project.dirty.get",
+      "title": "Get Dirty State",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "command.batch",
+      "title": "Batch Commands",
+      "mutatesScene": false,
+      "mutatesFiles": false,
+      "undoable": false,
+      "requiresEditorMode": false,
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "requests"
+        ],
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

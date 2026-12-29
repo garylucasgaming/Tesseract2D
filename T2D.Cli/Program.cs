@@ -48,6 +48,11 @@ switch (verb)
     case "serve-mcp" when rest.Length == 0:
         return await T2dMcpServer.RunAsync(rest, cancellation).ConfigureAwait(false);
 
+    case "pixelart" when rest.Length >= 1:
+        // Offline pixelgrid.v1 surface: reads .pxgrid.yaml files directly from
+        // disk — the only verbs that work without the editor running.
+        return PixelArtCommands.Run(rest);
+
     default:
         Console.Error.WriteLine($"[t2d] FAIL — unknown or malformed invocation: '{string.Join(' ', args)}'");
         Console.Error.WriteLine(Usage());
@@ -90,7 +95,9 @@ static string Usage() => """
 
     The editor exposes its full command surface over a local named pipe
     (t2d-editor-ai-bridge, JSON-lines). This tool connects to it, and the
-    Tesseract2D editor must be running for every verb except --help.
+    Tesseract2D editor must be running for every verb except --help and the
+    offline 'pixelart' subcommands (which read .pxgrid.yaml files directly
+    from disk using plain filesystem paths).
 
     Verbs:
       doctor                     check pipe, command catalog, and project state
@@ -106,6 +113,20 @@ static string Usage() => """
                                  (default: ./t2d-command-manifest.json)
       mcp-config                 print ready-to-paste MCP client config snippets
       serve-mcp                  run the MCP stdio server for AI agents
+      pixelart validate <file>   load + validate a .pxgrid.yaml file (offline,
+                                 filesystem path); prints a summary or the
+                                 structured validation errors
+      pixelart info <file>       offline structural summary: palette tokens,
+                                 cell ids, tile ids + sizes, tilemap dims,
+                                 animations
+      pixelart export <file> --out <png> --cell <id> | --tile <id> | --tilemap |
+                                 --sheet [--strip horizontal|vertical|grid]
+                                 [--grid-columns n]
+                                 offline render of one selection to a PNG file
+      pixelart patch <file> --cell <id> --rows <rowsFile | ->
+                                 offline replace of one cell's ASCII rows from
+                                 a text file or stdin ('-'); writes only when
+                                 the patched file validates + round-trips
       version                    print the tool version
 
     Exit codes: 0 ok · 1 bad arguments · 2 editor bridge unreachable · 3 command/check failed.

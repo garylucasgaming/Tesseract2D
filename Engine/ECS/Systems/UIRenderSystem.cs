@@ -72,7 +72,16 @@ namespace Engine.Core.ECS.Systems
             {
                 int signature = gameObjects.Count;
                 foreach(var go in gameObjects)
-                    signature ^= System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(go);
+                {
+                    if(go == null)
+                        continue;
+
+                    var canvas = go.GetComponent<UICanvasComponent>();
+                    int itemHash = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(go);
+                    itemHash = itemHash * 31 + (canvas?.SortOrder ?? 0);
+                    itemHash = itemHash * 31 + (canvas != null ? (int)canvas.Space : -1);
+                    signature ^= itemHash;
+                }
 
                 if(NeedsToBeSorted || !_hasCanvasSetSignature || signature != _lastCanvasSetSignature)
                 {
@@ -131,6 +140,26 @@ namespace Engine.Core.ECS.Systems
                     WorldSpaceCanvases.Add(go);
                 }
             }
+
+            // Deterministic draw order: SortOrder ascending (lower draws first,
+            // higher draws on top), ties broken by stable canvas identity.
+            ScreenSpaceCanvases.Sort(CompareCanvasDrawOrder);
+            WorldSpaceCanvases.Sort(CompareCanvasDrawOrder);
+        }
+
+        private static int CompareCanvasDrawOrder(GameObject? a, GameObject? b)
+        {
+            int orderA = a?.GetComponent<UICanvasComponent>()?.SortOrder ?? 0;
+            int orderB = b?.GetComponent<UICanvasComponent>()?.SortOrder ?? 0;
+            int cmp = orderA.CompareTo(orderB);
+            if(cmp != 0)
+                return cmp;
+
+            cmp = (a?.Id ?? Guid.Empty).CompareTo(b?.Id ?? Guid.Empty);
+            if(cmp != 0)
+                return cmp;
+
+            return string.CompareOrdinal(a?.Name, b?.Name);
         }
 
     }

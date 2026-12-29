@@ -1,4 +1,5 @@
 using Engine.Core.ECS.Attributes;
+using Microsoft.Xna.Framework;
 using System;
 
 namespace Engine.Core.ECS.Components
@@ -31,9 +32,21 @@ namespace Engine.Core.ECS.Components
     /// </summary>
     public class RaycastCameraComponent : GameCameraComponent, IRaycastView
     {
+        /// <summary>Default eye height: half the standard 32 px tile (doc 36 R3).</summary>
+        public const float DefaultEyeHeight = 16f;
+
+        /// <summary>Default max step-up height: quarter of the standard 32 px tile (doc 36 R4).</summary>
+        public const float DefaultMaxStepUp = 8f;
+
+        /// <summary>Pitch clamp: ±60° in radians (doc 36 R5 stretch).</summary>
+        public const float MaxPitchRadians = MathF.PI / 3f;
+
         private float _fovDegrees = 66f;
         private float _resolutionScale = 1f;
         private float _viewDistance = 1024f;
+        private float _eyeHeight = DefaultEyeHeight;
+        private float _maxStepUp = DefaultMaxStepUp;
+        private Vector4 _skyColor = new Vector4(0f, 0f, 0f, 1f);
 
         [Header("Projection")]
         /// <summary>Horizontal field of view in degrees (Wolf3D uses 66).</summary>
@@ -69,11 +82,47 @@ namespace Engine.Core.ECS.Components
         [Angle(radians: true)]
         public float ViewYawRadians { get; set; }
 
+        /// <summary>Pitch in radians (positive = up), clamped to ±60° (doc 36 R5 stretch). Sector path shears the horizon; legacy scenes ignore it.</summary>
+        [Angle(radians: true)]
+        public float Pitch
+        {
+            get => _pitch;
+            set => _pitch = Math.Clamp(value, -MaxPitchRadians, MaxPitchRadians);
+        }
+        private float _pitch;
+
         [Header("Atmosphere")]
         /// <summary>0 = unshaded walls/sprites; 1 = linear falloff to black at <see cref="ViewDistance"/> (side-facing walls darken further for the classic doom read).</summary>
         [Range(0f, 1f, 0.05f)]
         [Precision(2)]
         public float DistanceShading { get; set; } = 0.85f;
+
+        /// <summary>Eye elevation above the sector floor plane in world px (doc 36 R3). Default half the standard 32 px tile (16); sector path only.</summary>
+        [Min(0)]
+        [Step(8)]
+        [Unit("px")]
+        public float EyeHeight
+        {
+            get => _eyeHeight;
+            set => _eyeHeight = value;
+        }
+
+        /// <summary>Maximum sector floor step-up allowed in world px (doc 36 R4). Default 8 = quarter of the standard 32 px tile; raycast collision only.</summary>
+        [Min(0)]
+        [Step(1)]
+        [Unit("px")]
+        public float MaxStepUp
+        {
+            get => _maxStepUp;
+            set => _maxStepUp = value;
+        }
+
+        /// <summary>Flat open-sky color (RGBA 0–1) drawn where a sector has no ceiling; default black matches the historical clear color.</summary>
+        public Vector4 SkyColor
+        {
+            get => _skyColor;
+            set => _skyColor = value;
+        }
 
         [Header("Lighting")]
         /// <summary>

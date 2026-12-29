@@ -34,6 +34,10 @@ namespace Engine.Core.GamePlay
         private GameScene _contextScene;
         private Vector2 _origin = Vector2.Zero;
         private Vector2 _scrollFactor = new Vector2(1f, 1f);
+        private bool _isRaycastGeometry = false;
+        private float _floorHeight = 0f;
+        private bool _hasCeiling = false;
+        private float _ceilingHeight = DefaultCeilingHeight;
         private MapGridType _gridType = MapGridType.Square;
         private ITileMapSource? _tileSource;
         private int _sliceZ;
@@ -423,6 +427,54 @@ namespace Engine.Core.GamePlay
                 _origin = value;
                 MarkAllChunksDirty();
             }
+        }
+
+        /// <summary>
+        /// Default ceiling height in world px (one standard 32 px tile). Used
+        /// when a map has no authored <see cref="CeilingHeight"/> and when
+        /// legacy map YAML omits the field.
+        /// </summary>
+        public const float DefaultCeilingHeight = 32f;
+
+        /// <summary>
+        /// Marks this map as one raycast sector consumed by the raycast render
+        /// path. Plain serialized data only; false by default so flat 2D scenes
+        /// are unaffected.
+        /// </summary>
+        public bool IsRaycastGeometry
+        {
+            get => _isRaycastGeometry;
+            set => _isRaycastGeometry = value;
+        }
+
+        /// <summary>
+        /// Sector floor elevation in world pixels (the sector's z). Default 0.
+        /// </summary>
+        public float FloorHeight
+        {
+            get => _floorHeight;
+            set => _floorHeight = value;
+        }
+
+        /// <summary>
+        /// Whether this sector has a ceiling. False encodes open sky; the
+        /// renderer ignores <see cref="CeilingHeight"/> while this is false.
+        /// </summary>
+        public bool HasCeiling
+        {
+            get => _hasCeiling;
+            set => _hasCeiling = value;
+        }
+
+        /// <summary>
+        /// Sector ceiling elevation in world pixels, used when
+        /// <see cref="HasCeiling"/> is true. Defaults to
+        /// <see cref="DefaultCeilingHeight"/> (32 px, one standard tile).
+        /// </summary>
+        public float CeilingHeight
+        {
+            get => _ceilingHeight;
+            set => _ceilingHeight = value;
         }
 
         /// <summary>

@@ -88,11 +88,19 @@ internal static class Program
 
         var forwardedViewportInput = new ViewportInputForwarder();
         using var frameHub = new ViewportFrameHub();
+        // Frame transport: JPEG goes over a loopback HTTP server consumed by a
+        // native <img> (multipart/x-mixed-replace) instead of Photino
+        // SendWebMessage, which leaks every payload buffer natively
+        // (tryphotino/photino.Native #165). One small message announces the
+        // port to the shell below, after the launcher window exists.
+        using var frameServer = new ViewportFrameServer();
+        frameServer.Start();
+        frameHub.BindServer(frameServer);
         Log.Info(
-            "[Viewport] Frame hub ready.",
+            $"[Viewport] Frame hub ready (frame server port {frameServer.Port}).",
             "frontend",
             "viewport");
-        var options = ShellOptions.CreateDefault();
+        var options = ShellOptions.CreateDefault(frameServer.Port);
         using var host = new EditorBackendHost(() => new EditorInputSource(forwardedViewportInput));
         // Launcher/editor folder pickers (open project, create-project parent
         // directory) go through this native dialog seam; see Shell/FolderPicker.
@@ -140,12 +148,30 @@ internal static class Program
             // picker payload so the webview tool and paint router stay in sync, and
             // mark the scene dirty like every other map write (only when the tool
             // actually mutated the grid).
+            // Failures publish MapPaintRejected so the Tilemap tool can surface the
+            // reason in the UI; console logging alone left rejected clicks silent.
+            void PublishPaintRejected(string message)
+            {
+                try
+                {
+                    host.EventBus.Publish(new EditorEvent(
+                        EditorEventTypes.MapPaintRejected,
+                        JsonSerializer.SerializeToElement(new { message }, CamelCaseDtoOptions),
+                        "viewport.tilepaint"));
+                }
+                catch
+                {
+                    // Reporting must never mask the original failure.
+                }
+            }
+
             try
             {
                 var service = MapPaintRoute.Service;
                 if (service is null)
                 {
                     Console.Error.WriteLine("[TilePaint] no tilemap backend registered; paint dropped");
+                    PublishPaintRejected("No tilemap backend is registered; the paint was dropped.");
                     return;
                 }
 
@@ -169,10 +195,12 @@ internal static class Program
             {
                 // Gate off (paint mode disabled, Tilemap tool closed, playing).
                 Console.Error.WriteLine($"[TilePaint] blocked: {ex.Message}");
+                PublishPaintRejected(ex.Message);
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"[WARN] Viewport paint failed: {ex.Message}");
+                PublishPaintRejected($"Viewport paint failed: {ex.Message}");
             }
         });
 
@@ -222,6 +250,21 @@ internal static class Program
         Thread? viewportThread = null;
         LauncherWindow? launcher = null;
         ToolWindowManager? tools = null;
+
+        // Editor clipboard bridge: composited copy requests are forwarded to
+        // the React shell via a small shell message (fulfilled with
+        // navigator.clipboard.writeText / execCommand fallback); paste text
+        // flows the other way through viewport-input kind "paste".
+        Clipboard.Backend = new EditorClipboardBackend(
+            () => coordinator.IsComposited,
+            message =>
+            {
+                var target = launcher;
+                if (target is null)
+                    return false;
+                target.SendMessage(message);
+                return true;
+            });
 
         void StartViewport()
         {
@@ -347,7 +390,14 @@ internal static class Program
             },
             shellGate);
         windows.SetLauncher(launcher.SendMessage);
-        frameHub.BindSender(launcher.SendMessage);
+        // Announce the frame server port to the React shell (one small message,
+        // far below the chunk threshold — the transport-swap design keeps all
+        // high-volume JPEG traffic on the loopback HTTP server).
+        if (frameServer.Port > 0)
+        {
+            launcher.SendMessage(
+                JsonSerializer.Serialize(new { type = "viewport-frame-server", port = frameServer.Port }));
+        }
 
         var nativeToolClosePublisher = new NativeToolClosePublisher(host.Dispatcher);
         var manager = new ToolWindowManager(options, bridge, (id, generation, geometry) =>

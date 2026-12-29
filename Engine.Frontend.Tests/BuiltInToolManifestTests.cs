@@ -19,6 +19,7 @@ public class BuiltInToolManifestTests
         "timeline-editor", "noise-editor", "dialogue-editor", "animation-tree",
         "juicefx", "tool-wizard", "scene-graph", "profiler", "test-runner",
         "chiptune", "mixer", "project-settings", "pixel-art", "particles",
+        "multiplayer-test", "multiplayer-settings",
     };
 
     [Fact]
@@ -393,6 +394,8 @@ public class BuiltInToolManifestTests
             ["mixer"] = "Content",
             ["pixel-art"] = "Content",
             ["particles"] = "Content",
+            ["multiplayer-test"] = "Utilities",
+            ["multiplayer-settings"] = "Utilities",
         };
 
         foreach (var manifest in LoadBuiltIns())
